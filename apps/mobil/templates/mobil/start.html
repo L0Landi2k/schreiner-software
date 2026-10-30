@@ -1,0 +1,103 @@
+{% extends "mobil/_layout.html" %}
+{% block titel %}Baustelle{% endblock %}
+{% block mobil %}
+<div class="m-kopf">
+  <div>
+    <div class="eyebrow">{% icon "sun" "" 14 %} {{ heute|date:"l, j. F" }}</div>
+    <h1>{{ gruss }}, {{ request.user.first_name|default:request.user.username }}</h1>
+    {% if heute_h %}<div class="sub">Heute gebucht: <strong>{{ heute_h|zahl }} h</strong></div>{% endif %}
+  </div>
+</div>
+
+{% if darf_zeit %}
+{{ uhr_json|json_script:"uhr-daten" }}
+<div x-data="stoppuhr({ uhr: JSON.parse(document.getElementById('uhr-daten').textContent), stand: {% now 'U' %}000, bereich: 'montage' })">
+  <div class="m-uhr" :class="{ laeuft }">
+    <template x-if="laeuft">
+      <div>
+        <div class="status"><span class="uhr-puls"></span> Stoppuhr läuft</div>
+        <div class="ziffern" x-text="anzeige">0:00:00</div>
+        <div class="projekt" x-text="label"></div>
+        <div class="mt">
+          <button type="button" class="m-btn oak" @click="stoppen()" :disabled="beschaeftigt">{% icon "square" %} Stoppen</button>
+        </div>
+      </div>
+    </template>
+    <template x-if="!laeuft">
+      <div>
+        <div class="status ruhe">{% icon "timer" "" 16 %} Stoppuhr</div>
+        {% if schnell %}
+        <div class="small muted mb-sm">Worauf buchst du?</div>
+        <div class="chip-wahl">
+          {% for p in schnell %}
+          <button type="button" :class="{ aktiv: projekt === '{{ p.pk }}' }" @click="waehlen('{{ p.pk }}', '{{ p.nummer|escapejs }} · {{ p.titel|escapejs }}')"><b>{{ p.titel }}</b><span>{{ p.nummer }} · {{ p.kunde }}</span></button>
+          {% endfor %}
+          <button type="button" :class="{ aktiv: projekt === '' }" @click="waehlen('', '')"><b>Ohne Projekt</b><span>Werkstatt, Büro …</span></button>
+        </div>
+        {% endif %}
+        <div class="bereich-wahl mt-sm">
+          {% for wert, text in bereiche %}<label><input type="radio" value="{{ wert }}" x-model="bereich">{{ text|cut:" / Reparatur"|cut:" / Planung" }}</label>{% endfor %}
+        </div>
+        <div class="mt">
+          <button type="button" class="m-btn primary" @click="starten()" :disabled="beschaeftigt">{% icon "play" %} <span x-text="projektLabel ? 'Start: ' + projektLabel.split(' · ')[0] : 'Stoppuhr starten'">Stoppuhr starten</span></button>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
+{% endif %}
+
+<section class="m-abschnitt">
+  <h2>Meine Termine heute <a href="{% url 'kalender:start' %}?ansicht=liste&nur=meine">Kalender</a></h2>
+  <div class="m-liste">
+    {% for t in heute_termine %}
+    <a class="m-eintrag" href="{% if t.projekt %}{% url 'mobil:projekt' t.projekt.pk %}{% else %}{% url 'kalender:start' %}?ansicht=liste&nur=meine{% endif %}">
+      <div class="zeit">{% if t.ganztaegig %}<b>ganz</b><span>tägig</span>{% else %}<b>{{ t.beginn|time:"H:i" }}</b><span>bis {{ t.ende|time:"H:i" }}</span>{% endif %}</div>
+      <div class="grow"><div class="t">{{ t.titel }}</div><div class="u">{{ t.get_art_display }}{% if t.ort %} · {{ t.ort }}{% endif %}</div></div>
+      <span class="pfeil">{% icon "chevron-right" %}</span>
+    </a>
+    {% empty %}
+    <div class="m-leer">{% icon "calendar-days" "" 18 %}<div class="mt-sm">Heute keine Termine.</div></div>
+    {% endfor %}
+  </div>
+  {% if morgen_termine %}
+  <div class="small muted mt-sm" style="padding:0 4px">Morgen: {% for t in morgen_termine %}{{ t.beginn|time:"H:i" }} {{ t.titel }}{% if not forloop.last %} · {% endif %}{% endfor %}</div>
+  {% endif %}
+</section>
+
+<section class="m-abschnitt" x-data="{ q: '' }">
+  <h2>Projekt suchen</h2>
+  <div class="m-suche">
+    {% icon "search" "" 20 %}
+    <input type="search" name="q" placeholder="Kunde, Straße, Nummer …" autocomplete="off" x-model="q"
+           hx-get="{% url 'mobil:suche' %}" hx-trigger="input changed delay:220ms, search" hx-target="#m-treffer" enterkeyhint="search">
+  </div>
+  <div id="m-treffer" class="m-suche-ergebnis"></div>
+</section>
+
+{% if zuletzt %}
+<section class="m-abschnitt">
+  <h2>Zuletzt besucht</h2>
+  <div class="m-liste">
+    {% for p in zuletzt %}{% include "mobil/_projekt_zeile.html" %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if meine %}
+<section class="m-abschnitt">
+  <h2>Meine Projekte</h2>
+  <div class="m-liste">
+    {% for p in meine %}{% include "mobil/_projekt_zeile.html" %}{% endfor %}
+  </div>
+</section>
+{% endif %}
+{{ offline_urls|json_script:"offline-urls" }}
+{% endblock %}
+{% block skripte_extra %}
+<script>
+  window.addEventListener("load", function () {
+    try { Baustelle.vormerken(JSON.parse(document.getElementById("offline-urls").textContent)); } catch (e) {}
+  });
+</script>
+{% endblock %}
