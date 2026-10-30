@@ -1,0 +1,22 @@
+from django.conf import settings
+from django.contrib import admin
+from django.urls import include, path
+
+from apps.core import views as core_views
+
+urlpatterns = [
+    path("", include("apps.core.urls")),
+    path("kunden/", include("apps.kunden.urls")),
+    path("projekte/", include("apps.projekte.urls")),
+    path("kalkulation/", include("apps.kalkulation.urls")),
+    path("belege/", include("apps.belege.urls")),
+    path("posteingang/", include("apps.posteingang.urls")),
+    path("zeiten/", include("apps.zeiterfassung.urls")),
+    path("kalender/", include("apps.kalender.urls")),
+    path("m/", include("apps.mobil.urls")),
+    path("system/", admin.site.urls),
+    path("dateien/<path:pfad>", core_views.datei_ausliefern, name="datei"),
+]
+
+admin.site.site_header = "Schreiner-Plattform · Systemverwaltung"
+admin.site.site_title = "Systemverwaltung"

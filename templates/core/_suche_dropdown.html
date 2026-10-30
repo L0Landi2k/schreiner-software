@@ -1,0 +1,15 @@
+{% if not begriff %}
+  <div class="muted small" style="padding:10px 12px">Tipp: Nach Name, Straße, Projektnummer, Dekor oder Rechnungsnummer suchen.</div>
+{% elif not gruppen %}
+  <div class="muted small" style="padding:10px 12px">Nichts gefunden für „{{ begriff }}“.</div>
+{% else %}
+  {% for g in gruppen %}
+  <div class="search-group">
+    <div class="search-group-title">{% icon g.icon 14 %}{{ g.titel }}</div>
+    {% for t in g.eintraege|slice:":6" %}
+      <a class="search-hit" href="{{ t.url }}"><span class="t">{{ t.titel }}</span>{% if t.untertitel %}<span class="u">{{ t.untertitel }}</span>{% endif %}</a>
+    {% endfor %}
+  </div>
+  {% endfor %}
+  <a class="search-hit" href="{% url 'core:suche' %}?q={{ begriff|urlencode }}"><span class="u">Alle {{ anzahl }} Treffer anzeigen →</span></a>
+{% endif %}

@@ -1,0 +1,116 @@
+{% extends "base.html" %}
+{% block titel %}Übersicht{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{{ heute|date:"l, j. F Y" }}</div>
+    <h1>{{ gruss }}, {{ request.user.first_name|default:request.user.username }}</h1>
+  </div>
+  <div class="actions">
+    {% if laufende_uhr %}<a class="btn oak" href="{% url 'zeiterfassung:start' %}">{% icon "timer" %} Läuft: {{ laufende_uhr.projekt.nummer|default:"ohne Projekt" }}</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid g4 mb">
+  {% if anzahl_anfragen is not None %}
+  <a class="card kpi" href="{% url 'projekte:liste' %}?status=anfrage"><span class="label">{% icon "sparkles" 15 %} Neue Anfragen</span><span class="value">{{ anzahl_anfragen }}</span><span class="hint">warten auf ein Angebot</span></a>
+  {% endif %}
+  {% if anzahl_angebote is not None %}
+  <a class="card kpi" href="{% url 'belege:liste' %}?typ=angebot&status=offen"><span class="label">{% icon "file-text" 15 %} Offene Angebote</span><span class="value">{{ angebote_summe|euro_rund }}</span><span class="hint">{{ anzahl_angebote }} Angebot{{ anzahl_angebote|pluralize:"e" }} netto</span></a>
+  {% endif %}
+  {% if anzahl_laufend is not None %}
+  <a class="card kpi" href="{% url 'projekte:liste' %}?status=laufend"><span class="label">{% icon "hammer" 15 %} Laufende Aufträge</span><span class="value">{{ anzahl_laufend }}</span><span class="hint">in Arbeit, Montage oder Abrechnung</span></a>
+  {% endif %}
+  {% if anzahl_rechnungen is not None %}
+  <a class="card kpi" href="{% url 'belege:liste' %}?typ=rechnungen&status=offen"><span class="label">{% icon "receipt" 15 %} Offene Rechnungen</span><span class="value">{{ rechnungen_summe|euro_rund }}</span><span class="hint">{{ anzahl_rechnungen }} brutto{% if ueberfaellig %} · <span style="color:var(--bad)">{{ ueberfaellig|length }} überfällig</span>{% endif %}</span></a>
+  {% elif stunden_woche is not None %}
+  <a class="card kpi" href="{% url 'zeiterfassung:start' %}"><span class="label">{% icon "clock" 15 %} Meine Stunden</span><span class="value">{{ stunden_woche|zahl }} h</span><span class="hint">diese Woche</span></a>
+  {% endif %}
+</div>
+
+<div class="grid side">
+  <div class="stack">
+    {% if nachfassen %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "send" %} Angebote nachfassen</h2><span class="small muted">seit über 14 Tagen ohne Antwort</span></div>
+      <div class="list">
+        {% for b in nachfassen %}
+        <a class="list-item" href="{{ b.get_absolute_url }}">
+          <div class="icon-box oak">{% icon "file-text" %}</div>
+          <div class="grow"><div class="main-t">{{ b.kunde }} · {{ b.projekt.titel }}</div><div class="sub-t">{{ b.nummer }} vom {{ b.datum|date:"d.m.Y" }} · {{ b.datum|timesince }}</div></div>
+          <div class="num strong">{{ b.netto|euro_rund }}</div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if laufend is not None %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "folder-kanban" %} Laufende Aufträge</h2><a class="btn sm ghost" href="{% url 'projekte:liste' %}?ansicht=board">Tafel {% icon "arrow-right" 14 %}</a></div>
+      {% if laufend %}
+      <div class="list">
+        {% for p in laufend %}
+        <a class="list-item" href="{{ p.get_absolute_url }}">
+          <div class="icon-box accent">{% icon "hammer" %}</div>
+          <div class="grow"><div class="main-t">{{ p.titel }}</div><div class="sub-t">{{ p.nummer }} · {{ p.kunde }}{% if p.montage_von %} · Montage {{ p.montage_von|date:"d.m." }}{% endif %}</div></div>
+          {% status_badge p %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><div class="icon-box">{% icon "folder-kanban" %}</div><h3>Keine laufenden Aufträge</h3><p>Sobald ein Angebot angenommen ist, erscheint es hier.</p></div>
+      {% endif %}
+    </div>
+    {% endif %}
+
+    {% if anfragen %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "sparkles" %} Neue Anfragen</h2><a class="btn sm ghost" href="{% url 'projekte:neu' %}">{% icon "plus" 14 %} Anfrage</a></div>
+      <div class="list">
+        {% for p in anfragen %}
+        <a class="list-item" href="{{ p.get_absolute_url }}">
+          <div class="grow"><div class="main-t">{{ p.titel }}</div><div class="sub-t">{{ p.kunde }} · {{ p.anfrage_datum|date:"d.m.Y" }}</div></div>
+          {% if request.user|darf:"kalkulation.bearbeiten" %}<span class="btn sm">{% icon "calculator" 14 %} Kalkulieren</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    {% if posteingang_pruefen %}
+    <a class="card kpi" href="{% url 'posteingang:start' %}"><span class="label">{% icon "inbox" 15 %} Posteingang</span><span class="value">{{ posteingang_pruefen }}</span><span class="hint">Belege und Mails zu prüfen</span></a>
+    {% endif %}
+    {% if termine is not None %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "calendar-days" %} Nächste 7 Tage</h2><a class="btn sm ghost" href="{% url 'kalender:start' %}">Kalender</a></div>
+      {% if termine %}
+      <div class="list">
+        {% for t in termine %}
+        <div class="list-item">
+          <div style="width:44px" class="center"><div class="tiny muted">{{ t.beginn|date:"D" }}</div><div class="strong">{{ t.beginn|date:"d." }}</div></div>
+          <div class="grow"><div class="main-t truncate">{{ t.titel }}</div><div class="sub-t">{% if not t.ganztaegig %}{{ t.beginn|time:"H:i" }}–{{ t.ende|time:"H:i" }} · {% endif %}{{ t.get_art_display }}</div></div>
+          <div class="row" style="gap:2px">{% for u in t.teilnehmer.all %}<span class="avatar sm" style="background:{{ u.farbe }}" title="{{ u }}">{{ u.initialen }}</span>{% endfor %}</div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}<div class="empty small">Keine Termine geplant.</div>{% endif %}
+    </div>
+    {% endif %}
+    {% if ueberfaellig %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "triangle-alert" %} Überfällig</h2></div>
+      <div class="list">{% for r in ueberfaellig %}<a class="list-item" href="{{ r.get_absolute_url }}"><div class="grow"><div class="main-t">{{ r.kunde }}</div><div class="sub-t">{{ r.nummer }} · fällig {{ r.faellig_am|date:"d.m.Y" }}</div></div><span class="num">{{ r.brutto|euro }}</span></a>{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% if zuletzt %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "history" %} Zuletzt bearbeitet</h2></div>
+      <div class="list">{% for p in zuletzt %}<a class="list-item" href="{{ p.get_absolute_url }}"><div class="grow"><div class="main-t truncate">{{ p.titel }}</div><div class="sub-t">{{ p.kunde }}</div></div><span class="tiny muted">{{ p.geaendert|timesince }}</span></a>{% endfor %}</div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

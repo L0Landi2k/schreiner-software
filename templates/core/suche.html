@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block titel %}Suche{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><h1>Suche</h1><div class="sub">{% if begriff %}{{ anzahl }} Treffer für „{{ begriff }}“{% else %}Suchbegriff oben eingeben{% endif %}</div></div></div>
+{% for g in gruppen %}
+<div class="card mb">
+  <div class="card-head"><h2>{% icon g.icon %}{{ g.titel }}</h2><span class="badge plain">{{ g.eintraege|length }}</span></div>
+  <div class="list">
+    {% for t in g.eintraege %}
+      <a class="list-item" href="{{ t.url }}"><div class="grow"><div class="main-t">{{ t.titel }}</div><div class="sub-t">{{ t.untertitel }}</div></div>{% if t.datum %}<span class="small muted">{{ t.datum|date:"d.m.Y" }}</span>{% endif %}{% icon "chevron-right" "faint" %}</a>
+    {% endfor %}
+  </div>
+</div>
+{% empty %}
+{% if begriff %}<div class="card"><div class="empty"><div class="icon-box">{% icon "search" %}</div><h3>Keine Treffer</h3><p>Versuch es mit einem Teil des Namens oder der Straße.</p></div></div>{% endif %}
+{% endfor %}
+{% endblock %}

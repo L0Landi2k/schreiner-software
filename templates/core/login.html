@@ -1,0 +1,37 @@
+{% load static %}<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Anmelden · {{ firma_name }}</title>
+  <meta name="theme-color" content="#2f4a3f">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="{% static 'img/icon.svg' %}" type="image/svg+xml">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+</head>
+<body>
+<div class="login-wrap">
+  <section class="login-art">
+    <div class="brand" style="padding:0"><span class="brand-mark" style="background:#e9f0ec;color:#2f4a3f">{{ firma_name|slice:":1" }}</span><span class="brand-name" style="color:#fff">{{ firma_name }}</span></div>
+    <div>
+      <h2>Vom ersten Anruf bis zur Schlussrechnung. An einem Ort.</h2>
+      <p class="mt">Kunden, Kalkulation, Angebote, Lieferscheine und Stunden – sauber abgelegt und in Sekunden wiedergefunden.</p>
+    </div>
+    <p class="tiny" style="opacity:.7">Zugang nur über das Firmen-VPN.</p>
+  </section>
+  <section class="login-form">
+    <form method="post">
+      {% csrf_token %}
+      <h1>Anmelden</h1>
+      <p class="muted mt-sm mb">Mit deinem Benutzernamen und Passwort.</p>
+      {% if form.errors %}<div class="alert bad mb"><span>Benutzername oder Passwort stimmt nicht.</span></div>{% endif %}
+      <div class="stack">
+        <div class="field"><label for="id_username">Benutzername</label><input type="text" name="username" id="id_username" autofocus autocomplete="username" required></div>
+        <div class="field"><label for="id_password">Passwort</label><input type="password" name="password" id="id_password" autocomplete="current-password" required></div>
+        <input type="hidden" name="next" value="{{ next }}">
+        <button class="btn primary lg block" type="submit">Anmelden</button>
+      </div>
+    </form>
+  </section>
+</div>
+</body>
+</html>
