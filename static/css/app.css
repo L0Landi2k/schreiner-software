@@ -497,6 +497,9 @@ a.list-item:hover { background: var(--surface-2); }
   .kpi { padding: 12px 14px; }
   .kpi .value { font-size: 21px; }
   .kpi .label, .kpi .hint { font-size: 12px; }
+  .card-foot.row { flex-wrap: wrap; }
+  .card-foot.row > .grow { display: none; }
+  .card-head { flex-wrap: wrap; }
   .form-grid > * { grid-column: span 12 !important; }
   .mobile-only { display: initial; }
   .desktop-only { display: none !important; }
@@ -583,3 +586,9 @@ a.list-item:hover { background: var(--surface-2); }
 .bauteil.bt-arbeit { border-left-color: var(--info); } .bauteil.bt-fremd, .bauteil.bt-sonder { border-left-color: var(--warn); }
 .optional-pos { border-style: dashed; }
 .tile .t { overflow-wrap: anywhere; hyphens: auto; }
+
+/* Kundenimport */
+.import-spalten { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 14px 16px; }
+.import-spalten select.zugeordnet { border-color: var(--accent); background-color: var(--accent-soft); }
+.ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+tr.muted td { color: var(--muted); }

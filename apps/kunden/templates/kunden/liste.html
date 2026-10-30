@@ -5,7 +5,7 @@
   <div><h1>Kunden</h1><div class="sub">{{ anzahl }} Kunde{{ anzahl|pluralize:"n" }}</div></div>
   <div class="actions">
     {% if request.user|darf:"kunden.auswertung" %}<a class="btn" href="{% url 'kunden:auswertung' %}">{% icon "chart-column" %} Auswertung</a>{% endif %}
-    {% if request.user|darf:"kunden.bearbeiten" %}<a class="btn ghost" href="{% url 'kunden:export' %}" title="Export als CSV">{% icon "download" %}</a>
+    {% if request.user|darf:"kunden.bearbeiten" %}<a class="btn ghost" href="{% url 'kunden:import' %}" title="Kunden aus Excel oder Outlook importieren">{% icon "upload" %} Import</a><a class="btn ghost" href="{% url 'kunden:export' %}" title="Export als CSV">{% icon "download" %}</a>
     <a class="btn primary" href="{% url 'kunden:neu' %}">{% icon "plus" %} Kunde</a>{% endif %}
   </div>
 </div>

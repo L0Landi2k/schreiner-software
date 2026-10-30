@@ -3,6 +3,7 @@ from django.core.paginator import Paginator
 from django.db.models import Q
 from django.http import HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -207,3 +208,64 @@ def export_csv(request):
     for k in Kunde.objects.filter(zusammengefuehrt_in__isnull=True).order_by("kundennummer"):
         w.writerow([k.kundennummer, k.get_typ_display(), k.anrede, k.vorname, k.nachname, k.firma, k.strasse, k.plz, k.ort, k.telefon, k.mobil, k.email, k.get_bewertung_display()])
     return antwort
+
+
+IMPORT_SITZUNG = "kunden_import"
+
+
+@recht_erforderlich("kunden.bearbeiten")
+def importieren(request):
+    """Kunden aus Excel/CSV übernehmen: hochladen → Spalten zuordnen → prüfen → anlegen."""
+    from . import importieren as imp
+
+    daten = request.session.get(IMPORT_SITZUNG)
+    if request.method == "POST" and request.FILES.get("datei"):
+        datei = request.FILES["datei"]
+        try:
+            kopf, zeilen = imp.datei_lesen(datei)
+        except imp.ImportFehler as fehler:
+            messages.error(request, str(fehler))
+            return redirect("kunden:import")
+        request.session[IMPORT_SITZUNG] = {"kopf": kopf, "zeilen": zeilen, "dateiname": datei.name, "zuordnung": {str(i): f for i, f in imp.zuordnung_vorschlagen(kopf).items()}}
+        return redirect("kunden:import")
+    if request.GET.get("neu") or (request.method == "POST" and request.POST.get("aktion") == "abbrechen"):
+        request.session.pop(IMPORT_SITZUNG, None)
+        return redirect("kunden:import")
+    if not daten:
+        return render(request, "kunden/import.html", {"schritt": "hochladen"})
+
+    kopf, zeilen = daten["kopf"], daten["zeilen"]
+    if request.method == "POST":
+        zuordnung = {str(i): request.POST.get(f"spalte_{i}", "") for i in range(len(kopf))}
+        daten["zuordnung"] = zuordnung
+        request.session[IMPORT_SITZUNG] = daten
+    zuordnung = {int(i): f for i, f in daten["zuordnung"].items() if f in imp.FELD_NAMEN and f}
+    herkunft = request.POST.get("herkunft") or f"Import {daten['dateiname']} ({timezone.localdate():%d.%m.%Y})"
+
+    if request.method == "POST" and request.POST.get("aktion") == "importieren":
+        if not ({"nachname", "firma", "name"} & set(zuordnung.values())):
+            messages.error(request, "Bitte mindestens eine Spalte als Nachname, Name oder Firma zuordnen.")
+        else:
+            zaehler = imp.ausfuehren(kopf, zeilen, zuordnung, herkunft, request.user, dubletten_anlegen=bool(request.POST.get("dubletten_anlegen")))
+            request.session.pop(IMPORT_SITZUNG, None)
+            protokollieren("import", request.user, {"art": "kunden", "datei": daten["dateiname"], **zaehler})
+            teile = [f"{zaehler['angelegt']} Kunden angelegt"]
+            if zaehler["dublette"]:
+                teile.append(f"{zaehler['dublette']} schon vorhandene übersprungen")
+            if zaehler["doppelt"]:
+                teile.append(f"{zaehler['doppelt']} doppelte Zeilen übersprungen")
+            if zaehler["leer"]:
+                teile.append(f"{zaehler['leer']} Zeilen ohne Namen übersprungen")
+            messages.success(request, ", ".join(teile) + ".")
+            return redirect(f"{reverse('kunden:liste')}?sort=neu")
+
+    vorschau = imp.pruefen(kopf, zeilen, zuordnung)
+    anzahl = {s: sum(1 for v in vorschau if v["status"] == s) for s in ("neu", "dublette", "doppelt", "leer")}
+    spalten = [{"index": i, "kopf": k, "feld": zuordnung.get(i, ""), "beispiele": [z[i] for z in zeilen[:3] if z[i]][:2]} for i, k in enumerate(kopf)]
+    belegt = {f for v in vorschau[:100] for f in v["werte"]}
+    felder_sichtbar = [f for f, _ in imp.FELDER if f in belegt and f not in ("anrede", "titel", "notizen", "quelle")]
+    return render(request, "kunden/import.html", {
+        "schritt": "pruefen", "dateiname": daten["dateiname"], "spalten": spalten, "felder": imp.FELDER,
+        "vorschau": vorschau[:100], "gesamt": len(vorschau), "anzahl": anzahl, "herkunft": herkunft,
+        "felder_sichtbar": [(f, imp.FELD_NAMEN[f]) for f in felder_sichtbar][:9],
+    })

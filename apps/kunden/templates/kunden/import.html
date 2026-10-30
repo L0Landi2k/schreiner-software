@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% block titel %}Kunden importieren{% endblock %}
+{% block breite %}{% if schritt == "pruefen" %}wide{% else %}narrow{% endif %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div><div class="eyebrow"><a href="{% url 'kunden:liste' %}">Kunden</a></div><h1>Kunden importieren</h1>
+    <div class="sub">Alte Kundenliste aus Excel oder Kontakte aus Outlook übernehmen. Vorhandene Kunden werden erkannt und nicht doppelt angelegt.</div></div>
+</div>
+
+{% if schritt == "hochladen" %}
+<form class="card" method="post" enctype="multipart/form-data" x-data="{ name: '' }">{% csrf_token %}
+  <div class="card-body stack">
+    <label class="dropzone" @dragover.prevent="$el.classList.add('over')" @dragleave="$el.classList.remove('over')" @drop.prevent="$el.classList.remove('over'); $refs.datei.files = $event.dataTransfer.files; name = $event.dataTransfer.files[0]?.name || ''">
+      <input type="file" name="datei" accept=".xlsx,.xlsm,.csv,.txt" required hidden x-ref="datei" @change="name = $event.target.files[0]?.name || ''">
+      <div>{% icon "file-spreadsheet" 28 %}</div>
+      <strong x-text="name || 'Excel- oder CSV-Datei wählen'">Excel- oder CSV-Datei wählen</strong>
+      <div class="small">oder hierher ziehen · höchstens 5.000 Zeilen</div>
+    </label>
+    <div class="small muted">
+      <strong>Outlook-Kontakte:</strong> In Outlook unter Datei → Öffnen und Exportieren → Importieren/Exportieren → „In Datei exportieren“ → „Kommagetrennte Werte“ den Ordner Kontakte wählen.
+      Die erste Zeile muss die Spaltenüberschriften enthalten, die Spalten ordnest du im nächsten Schritt zu.
+    </div>
+  </div>
+  <div class="card-foot row"><span class="grow"></span><a class="btn ghost" href="{% url 'kunden:liste' %}">Abbrechen</a><button class="btn primary">{% icon "arrow-right" %} Weiter</button></div>
+</form>
+{% else %}
+<form method="post">{% csrf_token %}
+<div class="grid g4 mb">
+  <div class="card kpi"><span class="label">{% icon "user-plus" 14 %} Neu</span><span class="value">{{ anzahl.neu }}</span><span class="hint">werden angelegt</span></div>
+  <div class="card kpi"><span class="label">{% icon "users" 14 %} Schon vorhanden</span><span class="value">{{ anzahl.dublette }}</span><span class="hint">werden übersprungen</span></div>
+  <div class="card kpi"><span class="label">{% icon "copy" 14 %} Doppelt in der Datei</span><span class="value">{{ anzahl.doppelt }}</span><span class="hint">nur einmal angelegt</span></div>
+  <div class="card kpi"><span class="label">{% icon "circle-alert" 14 %} Ohne Namen</span><span class="value">{{ anzahl.leer }}</span><span class="hint">werden ignoriert</span></div>
+</div>
+
+<div class="card mb">
+  <div class="card-head"><h2>{% icon "columns-3" %} Spalten zuordnen</h2><span class="muted small">{{ dateiname }} · {{ gesamt }} Zeile{{ gesamt|pluralize:"n" }}</span></div>
+  <div class="card-body">
+    <div class="import-spalten">
+      {% for s in spalten %}
+      <label class="field">
+        <span class="label">{{ s.kopf|default:"(ohne Überschrift)" }}</span>
+        <select name="spalte_{{ s.index }}" onchange="this.form.requestSubmit()" class="{% if s.feld %}zugeordnet{% endif %}">
+          {% for w, t in felder %}<option value="{{ w }}" {% if s.feld == w %}selected{% endif %}>{{ t }}</option>{% endfor %}
+        </select>
+        <span class="tiny muted ellipsis">{{ s.beispiele|join:" · "|default:"–" }}</span>
+      </label>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+
+<div class="card mb">
+  <div class="card-head"><h2>{% icon "list-checks" %} Vorschau</h2>{% if gesamt > 100 %}<span class="muted small">erste 100 von {{ gesamt }} Zeilen</span>{% endif %}</div>
+  <div class="table-wrap">
+    <table class="table">
+      <thead><tr><th>Zeile</th><th>Status</th>{% for f, n in felder_sichtbar %}<th>{{ n }}</th>{% endfor %}</tr></thead>
+      <tbody>
+      {% for v in vorschau %}
+        <tr class="{% if v.status != 'neu' %}muted{% endif %}">
+          <td class="num">{{ v.nr }}</td>
+          <td class="nowrap">
+            {% if v.status == "neu" %}<span class="badge ok">Neu</span>
+            {% elif v.status == "dublette" %}<span class="badge warn" title="{{ v.treffer.gruende|join:', ' }}">Vorhanden</span> <a class="tiny" href="{{ v.treffer.kunde.get_absolute_url }}" target="_blank">{{ v.treffer.kunde.kundennummer }}</a>
+            {% elif v.status == "doppelt" %}<span class="badge">Doppelt</span>
+            {% else %}<span class="badge bad">Ohne Namen</span>{% endif %}
+          </td>
+          {% for f, n in felder_sichtbar %}<td class="ellipsis" style="max-width:220px">{{ v.werte|get:f|default:"" }}</td>{% endfor %}
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-body form-grid">
+    <label class="field" style="grid-column: span 6"><span class="label">Herkunft (steht bei jedem Kunden)</span><input type="text" name="herkunft" value="{{ herkunft }}" maxlength="100"></label>
+    <label class="check" style="grid-column: span 6; align-self:end"><input type="checkbox" name="dubletten_anlegen"> Auch schon vorhandene Kunden neu anlegen (nicht empfohlen)</label>
+  </div>
+  <div class="card-foot row">
+    <button class="btn ghost" name="aktion" value="abbrechen" formnovalidate>Andere Datei</button>
+    <span class="grow"></span>
+    <button class="btn" name="aktion" value="vorschau">{% icon "refresh-cw" %} Vorschau aktualisieren</button>
+    <button class="btn primary" name="aktion" value="importieren" {% if not anzahl.neu %}disabled{% endif %}>{% icon "check" %} {{ anzahl.neu }} Kunde{{ anzahl.neu|pluralize:"n" }} anlegen</button>
+  </div>
+</div>
+</form>
+{% endif %}
+{% endblock %}
