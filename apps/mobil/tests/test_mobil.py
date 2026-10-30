@@ -118,7 +118,7 @@ def test_aufmass(client, monteur):
     assert r.status_code == 201
     a = Aufmass.objects.get(projekt=p)
     assert a.raum == "Flur" and len(a.masse) == 1
-    assert a.masse[0]["breite"] == 1.25 or a.masse[0]["breite"] == 1250  # „1.250“ als Tausenderpunkt oder Dezimal
+    assert a.masse[0]["breite"] == 1250  # „1.250“ mit Tausenderpunkt
     assert a.masse[0]["tiefe"] == 600.5 and a.masse[0]["anzahl"] == 2
 
 
