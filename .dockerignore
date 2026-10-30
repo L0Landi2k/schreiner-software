@@ -1,0 +1,11 @@
+.venv
+.git
+.claude
+.env
+media
+daten
+sicherung
+staticfiles
+**/__pycache__
+*.pyc
+node_modules

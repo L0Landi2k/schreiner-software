@@ -1,0 +1,69 @@
+# Schreiner-Plattform auf dem NAS
+#   cp .env.example .env   (Werte eintragen)
+#   docker compose up -d --build
+# Aufruf im Büro-Netz / per VPN: http://<NAS-IP>:8000  (HTTPS für die Handy-App: siehe docs/BETRIEB.md)
+
+name: schreiner
+
+x-app: &app
+  build: .
+  image: schreiner-plattform:latest
+  env_file: .env
+  environment:
+    POSTGRES_HOST: db
+    MEDIA_ROOT: /daten/dateien
+  volumes:
+    - ./daten/dateien:/daten/dateien
+  depends_on:
+    db:
+      condition: service_healthy
+  restart: unless-stopped
+
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-schreiner}
+      POSTGRES_USER: ${POSTGRES_USER:-schreiner}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD in .env setzen}
+      TZ: Europe/Berlin
+    volumes:
+      - ./daten/datenbank:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-schreiner} -d ${POSTGRES_DB:-schreiner}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  web:
+    <<: *app
+    environment:
+      POSTGRES_HOST: db
+      MEDIA_ROOT: /daten/dateien
+      MIGRATIONEN: "1"
+    ports:
+      - "${PORT:-8000}:8000"
+
+  worker:
+    # Holt alle 5 Minuten neue Mails aus Microsoft 365, sortiert sie und liest Belege aus
+    <<: *app
+    command: ["python", "manage.py", "posteingang_abrufen", "--schleife"]
+    healthcheck:
+      disable: true
+
+  backup:
+    image: postgres:16-alpine
+    env_file: .env
+    environment:
+      POSTGRES_HOST: db
+      TZ: Europe/Berlin
+    entrypoint: ["/bin/sh", "/backup.sh"]
+    volumes:
+      - ./docker/backup.sh:/backup.sh:ro
+      - ./daten/dateien:/daten/dateien:ro
+      - ./sicherung:/sicherung
+    depends_on:
+      db:
+        condition: service_healthy
+    restart: unless-stopped

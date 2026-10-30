@@ -33,6 +33,8 @@ def normalisieren(text):
     text = unicodedata.normalize("NFKD", str(text))
     text = "".join(z for z in text if not unicodedata.combining(z))
     text = text.lower().replace("ß", "ss")
+    # Müller = Mueller = Muller (gleiche Faltung wie apps.kunden.models.normalisiere_text)
+    text = text.replace("ae", "a").replace("oe", "o").replace("ue", "u")
     text = re.sub(r"[^a-z0-9@.\-/ ]+", " ", text)
     text = text.replace("/", " ").replace("-", " ")
     return re.sub(r"\s+", " ", text).strip()
