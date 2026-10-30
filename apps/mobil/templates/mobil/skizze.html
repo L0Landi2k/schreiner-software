@@ -1,0 +1,41 @@
+{% extends "mobil/_layout.html" %}
+{% load static %}
+{% block titel %}Skizze · {{ p.nummer }}{% endblock %}
+{% block mobil %}
+<div x-data="skizze({ projekt: '{{ p.pk }}', zurueck: '{% url 'mobil:projekt' p.pk %}', nummer: '{{ p.nummer|escapejs }}' })" class="skizze-seite">
+  <a class="m-zurueck" href="{% url 'mobil:projekt' p.pk %}">{% icon "chevron-left" "" 16 %} {{ p.nummer }} · {{ p.titel }}</a>
+  <div class="m-kopf">
+    <div><div class="eyebrow">{% icon "pen-tool" "" 14 %} Skizze</div><h1>Skizze zeichnen</h1></div>
+  </div>
+
+  <div class="skizze-werkzeug" role="toolbar" aria-label="Werkzeuge">
+    <template x-for="f in farben" :key="f">
+      <button type="button" class="farbe" :class="{ aktiv: farbe === f && !radierer }" :style="'background:' + f" @click="farbe = f; radierer = false" :aria-label="'Farbe ' + f"></button>
+    </template>
+    <span class="sep"></span>
+    <template x-for="s in staerken" :key="s">
+      <button type="button" class="wz" :class="{ aktiv: staerke === s && !radierer }" @click="staerke = s; radierer = false" :aria-label="'Strichstärke ' + s">
+        <span class="strich" :style="'width:' + (s + 6) + 'px;height:' + s + 'px'"></span>
+      </button>
+    </template>
+    <span class="sep"></span>
+    <button type="button" class="wz" :class="{ aktiv: radierer }" @click="radierer = !radierer" aria-label="Radierer" title="Radierer"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
+    <button type="button" class="wz" @click="rueckgaengig()" :disabled="!striche.length" aria-label="Rückgängig" title="Rückgängig">{% icon "undo-2" %}</button>
+    <button type="button" class="wz" @click="raster = !raster" :class="{ aktiv: raster }" aria-label="Raster" title="Raster">{% icon "layers" %}</button>
+    <button type="button" class="wz" @click="leeren()" :disabled="!striche.length" aria-label="Alles löschen" title="Alles löschen">{% icon "trash-2" %}</button>
+  </div>
+
+  <div class="leinwand-rahmen" :class="{ raster }" x-ref="rahmen">
+    <canvas x-ref="leinwand" @pointerdown="druck($event)" @pointermove="zug($event)" @pointerup="los($event)" @pointercancel="los($event)" @pointerleave="los($event)" aria-label="Zeichenfläche"></canvas>
+    <div class="leinwand-leer" x-show="!striche.length">{% icon "pen-tool" "" 22 %}<span>Mit Finger oder Stift zeichnen</span></div>
+  </div>
+
+  <div class="m-fuss">
+    <div class="field mb-sm"><input type="text" x-model="titel" placeholder="Titel, z. B. Nische Flur" aria-label="Titel der Skizze"></div>
+    <button type="button" class="m-btn primary" @click="speichern()" :disabled="beschaeftigt || !striche.length">{% icon "check" %} Skizze speichern</button>
+  </div>
+</div>
+{% endblock %}
+{% block skripte_extra %}
+<script src="{% static 'mobil/skizze.js' %}"></script>
+{% endblock %}

@@ -146,8 +146,24 @@ def projekt_suche(request):
 # ---------------------------------------------------------------------------
 
 
+def _projekt_aus_parameter(wert):
+    try:
+        return Projekt.objects.select_related("kunde").filter(pk=int(wert)).first()
+    except (TypeError, ValueError):
+        return None
+
+
 @recht_erforderlich("stunden.eigene")
 def start(request):
+    # Aus der Projektakte: ?abrechnen=<pk> öffnet die Abrechnung, ?projekt=<pk> wählt das Projekt vor
+    if request.GET.get("abrechnen"):
+        ziel = _projekt_aus_parameter(request.GET.get("abrechnen"))
+        if ziel and hat_recht(request.user, "stunden.abrechnen"):
+            return redirect("zeiterfassung:abrechnen", pk=ziel.pk)
+        if ziel and hat_recht(request.user, "stunden.alle"):
+            return redirect("zeiterfassung:projekt", pk=ziel.pk)
+        messages.error(request, "Für die Abrechnung fehlt die Berechtigung." if ziel else "Projekt nicht gefunden.")
+    vorwahl = _projekt_aus_parameter(request.GET.get("projekt")) if request.GET.get("projekt") else None
     montag = services.woche_aus_parameter(request.GET.get("woche"))
     daten = services.woche(request.user, montag)
     uhr = services.laufende_uhr(request.user)
@@ -168,6 +184,11 @@ def start(request):
         "heute": heute,
         "bereiche": Zeiteintrag.Bereich.choices,
         "monatssumme": Zeiteintrag.objects.filter(mitarbeiter=request.user, datum__year=heute.year, datum__month=heute.month, laeuft=False).aggregate(s=Sum("stunden"))["s"] or D("0"),
+        "vorwahl": vorwahl,
+        "vorwahl_stunden": (
+            Zeiteintrag.objects.filter(projekt=vorwahl, mitarbeiter=request.user, laeuft=False).aggregate(s=Sum("stunden"))["s"] or D("0")
+        ) if vorwahl else None,
+        "neu_url": reverse("zeiterfassung:neu") + (f"?projekt={vorwahl.pk}" if vorwahl else ""),
     }
     return render(request, "zeiterfassung/start.html", ctx)
 

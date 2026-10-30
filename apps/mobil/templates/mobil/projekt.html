@@ -1,0 +1,299 @@
+{% extends "mobil/_layout.html" %}
+{% block titel %}{{ p.titel }}{% endblock %}
+{% block mobil %}
+<div x-data="sheets" @erfasst="zu(); if ($event.detail.status === 'gesendet' && ['notiz', 'zeit', 'bon'].includes($event.detail.art)) setTimeout(() => location.reload(), 650)">
+<a class="m-zurueck" href="{% url 'mobil:start' %}">{% icon "chevron-left" "" 16 %} Heute</a>
+<div class="m-kopf">
+  <div style="min-width:0">
+    <div class="eyebrow">{% if p.art == "wartung" %}{% icon "wrench" "" 14 %}{% else %}{% icon "hammer" "" 14 %}{% endif %} {{ p.nummer }} · {{ p.get_art_display }}{% if p.externe_referenz %} · Auftrag {{ p.externe_referenz }}{% endif %}</div>
+    <h1>{{ p.titel }}</h1>
+    <div class="sub">{{ k }}</div>
+  </div>
+  <span class="badge {% if p.ist_offen %}accent{% endif %}">{{ p.get_status_display }}</span>
+</div>
+
+{% if darf_zeit %}
+{{ uhr_json|json_script:"uhr-daten" }}
+<div class="mb" x-data="stoppuhr({ uhr: JSON.parse(document.getElementById('uhr-daten').textContent), stand: {% now 'U' %}000, projekt: '{{ p.pk }}', projektLabel: '{{ p.nummer|escapejs }} · {{ p.titel|escapejs }}', bereich: '{{ bereich_vorschlag }}' })">
+  <div class="m-uhr kompakt" :class="{ laeuft }">
+    <template x-if="laeuft">
+      <div class="m-uhr-zeile">
+        <div class="grow" style="min-width:0">
+          <div class="status"><span class="uhr-puls"></span> <span x-text="label.indexOf('{{ p.nummer|escapejs }}') === 0 ? 'Läuft auf diesem Projekt' : 'Läuft auf anderem Projekt'"></span></div>
+          <div class="ziffern" x-text="anzeige">0:00:00</div>
+          <div class="projekt truncate" x-show="label.indexOf('{{ p.nummer|escapejs }}') !== 0" x-text="label"></div>
+        </div>
+        <button type="button" class="m-btn oak rund" @click="stoppen()" :disabled="beschaeftigt" aria-label="Stoppuhr stoppen">{% icon "square" %}</button>
+      </div>
+    </template>
+    <template x-if="!laeuft">
+      <div>
+        <div class="bereich-wahl">
+          {% for wert, text in bereiche %}<label><input type="radio" value="{{ wert }}" x-model="bereich">{{ text|cut:" / Reparatur"|cut:" / Planung" }}</label>{% endfor %}
+        </div>
+        <div class="m-zeile mt-sm">
+          <button type="button" class="m-btn primary" @click="starten()" :disabled="beschaeftigt">{% icon "play" %} Stoppuhr</button>
+          <button type="button" class="m-btn" @click="auf('zeit')">{% icon "clock" %} Zeit nachtragen</button>
+        </div>
+      </div>
+    </template>
+  </div>
+</div>
+{% endif %}
+
+{% if p.objekt_adresse or telefone %}
+<div class="m-adresse">
+  {% if p.objekt_adresse %}
+  <div class="row" style="gap:12px;align-items:flex-start">
+    <div class="icon-box accent">{% icon "map-pin" %}</div>
+    <div class="grow">
+      {% if p.objekt_bezeichnung %}<div class="small muted">{{ p.objekt_bezeichnung }}</div>{% endif %}
+      <div class="adr">{{ p.objekt_strasse }}<br>{{ p.objekt_plz }} {{ p.objekt_ort }}</div>
+    </div>
+  </div>
+  {% if p.objekt_hinweis %}<div class="alert warn hinweis">{% icon "key-round" %}<div>{{ p.objekt_hinweis }}</div></div>{% endif %}
+  {% endif %}
+  <div class="m-zeile mt">
+    {% if p.objekt_adresse %}<a class="m-btn klein primary" href="{{ maps_url }}" target="_blank" rel="noopener">{% icon "map-pin" %} Navigation</a>{% endif %}
+    {% if telefone %}<a class="m-btn klein" href="tel:{{ telefone.0.1|cut:' ' }}">{% icon "phone" %} Anrufen</a>{% endif %}
+  </div>
+  {% if telefone|length > 1 %}
+  <div class="m-telefone mt-sm">
+    {% for titel, nr in telefone %}<a href="tel:{{ nr|cut:' ' }}">{% icon "phone" "" 14 %} <span class="grow truncate">{{ titel }}</span> <b>{{ nr }}</b></a>{% endfor %}
+  </div>
+  {% endif %}
+</div>
+{% endif %}
+
+{% if darf_hochladen or darf_zeit %}
+<section class="m-abschnitt">
+  <h2>Erfassen</h2>
+  <div class="m-aktionen" x-data="fotoUpload({ projekt: '{{ p.pk }}' })" x-id="['foto']">
+    {% if darf_hochladen %}
+    <label class="m-aktion">
+      <span class="icon-box accent">{% icon "camera" %}</span>Foto
+      <input type="file" accept="image/*" capture="environment" multiple @change="gewaehlt($event)" aria-label="Foto aufnehmen">
+    </label>
+    <a class="m-aktion" href="{% url 'mobil:skizze' p.pk %}"><span class="icon-box info">{% icon "pen-tool" %}</span>Skizze</a>
+    <button type="button" class="m-aktion" @click="auf('notiz')"><span class="icon-box oak">{% icon "sticky-note" %}</span>Notiz</button>
+    <a class="m-aktion" href="{% url 'mobil:aufmass' p.pk %}"><span class="icon-box">{% icon "ruler" %}</span>Aufmaß</a>
+    {% endif %}
+    {% if darf_zeit %}
+    <button type="button" class="m-aktion" @click="auf('zeit')"><span class="icon-box ok">{% icon "clock" %}</span>Zeit buchen</button>
+    {% endif %}
+    {% if darf_hochladen %}
+    <button type="button" class="m-aktion" @click="auf('bon')"><span class="icon-box warn">{% icon "receipt" %}</span>Material-Bon{% if bon_anzahl %}<span class="zahl">{{ bon_anzahl }}</span>{% endif %}</button>
+    {% endif %}
+
+    <template x-if="bilder.length">
+      <div class="m-neu-bilder">
+        <div class="m-galerie">
+          <template x-for="b in bilder" :key="b.id">
+            <div class="neu-bild">
+              <img :src="b.url" alt="" x-show="b.url">
+              <span class="status" :class="{ ok: b.status === 'gesendet', wartet: b.status === 'wartet' }">
+                <template x-if="b.status === 'gesendet'"><span>{% icon "check" "" 14 %}</span></template>
+                <template x-if="b.status === 'wartet'"><span>{% icon "upload" "" 13 %}</span></template>
+                <template x-if="b.status === 'verkleinert' || b.status === 'sendet'"><span class="spinner"></span></template>
+                <template x-if="b.status === 'fehler'"><span>{% icon "x" "" 13 %}</span></template>
+              </span>
+            </div>
+          </template>
+        </div>
+      </div>
+    </template>
+  </div>
+</section>
+{% endif %}
+
+{% if p.beschreibung %}
+<section class="m-abschnitt">
+  <h2>Beschreibung</h2>
+  <div class="m-text">{{ p.beschreibung }}</div>
+</section>
+{% endif %}
+
+{% if bilder or plaene %}
+<section class="m-abschnitt">
+  <h2>Pläne &amp; Fotos <span class="tiny muted">{{ bilder|length|add:plaene|length }}</span></h2>
+  {% if plaene %}
+  <div class="m-liste mb-sm">
+    {% for d in plaene %}
+    <a class="m-eintrag" href="{{ d.datei.url }}" target="_blank" rel="noopener">
+      <div class="icon-box {% if d.kategorie == 'plan' %}info{% endif %}">{% icon "file-text" %}</div>
+      <div class="grow" style="min-width:0"><div class="t truncate">{{ d.titel }}</div><div class="u">{{ d.get_kategorie_display }} · {{ d.datum|date:"d.m.Y" }}</div></div>
+      <span class="pfeil">{% icon "external-link" "" 16 %}</span>
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+  {% if bilder %}
+  <div class="m-galerie">
+    {% for d in bilder %}
+    <a href="{{ d.datei.url }}" target="_blank" rel="noopener" title="{{ d.titel }}">
+      <img src="{{ d.datei.url }}" alt="{{ d.titel }}" loading="lazy">
+      {% if d.kategorie != "foto" %}<span class="marke">{{ d.get_kategorie_display }}</span>{% endif %}
+    </a>
+    {% endfor %}
+  </div>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if termine %}
+<section class="m-abschnitt">
+  <h2>Termine</h2>
+  <div class="m-liste">
+    {% for t in termine %}
+    <div class="m-eintrag">
+      <div class="zeit"><b>{{ t.beginn|date:"d.m." }}</b><span>{% if t.ganztaegig %}ganztägig{% else %}{{ t.beginn|time:"H:i" }}{% endif %}</span></div>
+      <div class="grow"><div class="t">{{ t.titel }}</div><div class="u">{{ t.get_art_display }}{% for b in t.teilnehmer.all %}{% if forloop.first %} · {% endif %}{{ b.first_name|default:b.username }}{% if not forloop.last %}, {% endif %}{% endfor %}</div></div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if notizen %}
+<section class="m-abschnitt">
+  <h2>Notizen</h2>
+  <div class="m-liste">
+    {% for n in notizen %}
+    <div class="m-notiz">
+      <div class="kopf">{% if n.wichtig %}<span class="badge warn">wichtig</span>{% endif %}{{ n.angelegt|date:"d.m.Y H:i" }}{% if n.autor %} · {{ n.autor.first_name|default:n.autor.username }}{% endif %}{% if n.quelle == "mobil" %} · {% icon "smartphone" "" 12 %}{% endif %}</div>
+      <div style="white-space:pre-line">{{ n.text }}</div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if aufmasse %}
+<section class="m-abschnitt">
+  <h2>Aufmaße</h2>
+  <div class="m-liste">
+    {% for a in aufmasse %}
+    <div class="m-eintrag">
+      <div class="icon-box">{% icon "ruler" %}</div>
+      <div class="grow" style="min-width:0">
+        <div class="t truncate">{{ a.titel }}{% if a.raum %} · {{ a.raum }}{% endif %}</div>
+        <div class="u truncate">{{ a.datum|date:"d.m.Y" }} · {{ a.masse|length }} Position{{ a.masse|length|pluralize:"en" }}{% for m in a.masse|slice:":2" %} · {{ m.bezeichnung|default:"–" }}{% endfor %}</div>
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{% if darf_zeit %}
+<section class="m-abschnitt">
+  <h2>Meine Zeiten hier <span>{{ meine_stunden|zahl }} h</span></h2>
+  <div class="m-liste">
+    {% for e in meine_eintraege %}
+    <div class="m-eintrag">
+      <div class="zeit"><b>{{ e.datum|date:"d.m." }}</b><span>{% if e.beginn %}{{ e.beginn|time:"H:i" }}–{{ e.ende|time:"H:i" }}{% else %}Dauer{% endif %}</span></div>
+      <div class="grow" style="min-width:0"><div class="t truncate">{{ e.get_bereich_display }}</div><div class="u truncate">{{ e.taetigkeit|default:"–" }}</div></div>
+      <b class="nowrap">{{ e.stunden|zahl }} h</b>
+    </div>
+    {% empty %}
+    <div class="m-leer">Noch keine Zeiten auf diesem Projekt.</div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+{# ---------- Bottom-Sheets ---------- #}
+<template x-if="offen"><div class="sheet-hg" @click="zu()"></div></template>
+
+{% if darf_hochladen %}
+<div class="sheet" data-name="notiz" x-show="offen === 'notiz'" x-cloak role="dialog" aria-label="Notiz"
+     x-transition:enter="sheet-rein-enter" x-transition:enter-start="sheet-rein-start" x-transition:enter-end="sheet-rein-ende"
+     x-transition:leave="sheet-raus-leave" x-transition:leave-start="sheet-raus-start" x-transition:leave-end="sheet-raus-ende"
+     @keydown.escape.window="zu()">
+  <div class="griff"></div>
+  <h2>{% icon "sticky-note" %} Notiz</h2>
+  <form x-data="erfassungsform({ url: '{% url 'mobil:api_notiz' %}', art: 'notiz', titel: 'Notiz · {{ p.nummer|escapejs }}' })" @submit.prevent="absenden($el)">
+    {% csrf_token %}
+    <input type="hidden" name="projekt" value="{{ p.pk }}">
+    <div class="field"><textarea name="text" required placeholder="Was ist wichtig? z. B. Wand nicht im Lot, Steckdose versetzen …" autofocus aria-label="Notiz"></textarea></div>
+    <label class="switch mb">
+      <input type="checkbox" name="wichtig" value="1"><span class="track"></span> Als wichtig markieren
+    </label>
+    <div class="m-zeile">
+      <button type="button" class="m-btn klein" @click="zu()">Abbrechen</button>
+      <button class="m-btn klein primary" :disabled="beschaeftigt">{% icon "check" %} Speichern</button>
+    </div>
+  </form>
+</div>
+
+<div class="sheet" data-name="bon" x-show="offen === 'bon'" x-cloak role="dialog" aria-label="Material-Bon"
+     x-transition:enter="sheet-rein-enter" x-transition:enter-start="sheet-rein-start" x-transition:enter-end="sheet-rein-ende"
+     x-transition:leave="sheet-raus-leave" x-transition:leave-start="sheet-raus-start" x-transition:leave-end="sheet-raus-ende"
+     @keydown.escape.window="zu()">
+  <div class="griff"></div>
+  <h2>{% icon "receipt" %} Material-Bon</h2>
+  <form x-data="erfassungsform({ url: '{% url 'mobil:api_bon' %}', art: 'bon', titel: 'Bon · {{ p.nummer|escapejs }}' })" @submit.prevent="absenden($el)">
+    {% csrf_token %}
+    <input type="hidden" name="projekt" value="{{ p.pk }}">
+    <label class="foto-feld">
+      <template x-if="vorschau"><img :src="vorschau" alt="Vorschau"></template>
+      <template x-if="!vorschau"><span class="stack" style="align-items:center;gap:6px">{% icon "camera" "" 28 %}<span>Bon fotografieren</span></span></template>
+      <input type="file" name="datei" accept="image/*,application/pdf" capture="environment" required @change="dateiGewaehlt($event)" aria-label="Bon fotografieren">
+    </label>
+    <div class="field"><label>Was wurde gekauft?</label><input type="text" name="beschreibung" placeholder="z. B. Schrauben, Silikon" required></div>
+    <div class="field"><label>Händler <span class="muted">(optional)</span></label><input type="text" name="haendler" placeholder="z. B. Baumarkt" list="haendler-liste"></div>
+    <datalist id="haendler-liste"><option value="Baumarkt"><option value="Würth"><option value="Holzhandel"></datalist>
+    <p class="tiny muted mb">Der Betrag wird im Büro vom Bon übernommen und mit der Stundenrechnung weiterberechnet.</p>
+    <div class="m-zeile">
+      <button type="button" class="m-btn klein" @click="zu()">Abbrechen</button>
+      <button class="m-btn klein primary" :disabled="beschaeftigt">{% icon "upload" %} Speichern</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+
+{% if darf_zeit %}
+<div class="sheet" data-name="zeit" x-show="offen === 'zeit'" x-cloak role="dialog" aria-label="Zeit buchen"
+     x-transition:enter="sheet-rein-enter" x-transition:enter-start="sheet-rein-start" x-transition:enter-end="sheet-rein-ende"
+     x-transition:leave="sheet-raus-leave" x-transition:leave-start="sheet-raus-start" x-transition:leave-end="sheet-raus-ende"
+     @keydown.escape.window="zu()">
+  <div class="griff"></div>
+  <h2>{% icon "clock" %} Zeit buchen</h2>
+  <form x-data="Object.assign(erfassungsform({ url: '{% url 'mobil:api_zeit' %}', art: 'zeit', titel: 'Zeit · {{ p.nummer|escapejs }}' }), { beginn: '07:00', ende: '', pause: 0, get dauer() { const b = Zeiten.minuten(this.beginn), e = Zeiten.minuten(this.ende); if (b === null || e === null) return ''; let m = e - b; if (m < 0) m += 1440; m -= (parseInt(this.pause, 10) || 0); return m > 0 ? Zeiten.stundenText(m) : 'Pause länger als Arbeitszeit'; } })" @submit.prevent="absenden($el)">
+    {% csrf_token %}
+    <input type="hidden" name="projekt" value="{{ p.pk }}">
+    <div class="field"><label>Datum</label><input type="date" name="datum" value="{{ heute|date:'Y-m-d' }}" max="{{ heute|date:'Y-m-d' }}" required></div>
+    <div class="m-zeile3">
+      <div class="field"><label>Beginn</label><input type="time" name="beginn" x-model="beginn" required></div>
+      <div class="field"><label>Ende</label><input type="time" name="ende" x-model="ende" required></div>
+      <div class="field"><label>Pause</label><input type="number" name="pause_minuten" x-model="pause" min="0" step="5" inputmode="numeric" aria-label="Pause in Minuten"></div>
+    </div>
+    <div class="small muted mb" x-show="dauer" x-text="'Dauer: ' + dauer"></div>
+    <div class="field">
+      <label>Bereich</label>
+      <div class="bereich-wahl">
+        {% for wert, text in bereiche %}<label><input type="radio" name="bereich" value="{{ wert }}" {% if wert == bereich_vorschlag %}checked{% endif %}>{{ text|cut:" / Reparatur"|cut:" / Planung" }}</label>{% endfor %}
+      </div>
+    </div>
+    <div class="field"><label>Tätigkeit</label><input type="text" name="taetigkeit" placeholder="z. B. Korpusse montiert"></div>
+    <div class="m-zeile">
+      <button type="button" class="m-btn klein" @click="zu()">Abbrechen</button>
+      <button class="m-btn klein primary" :disabled="beschaeftigt">{% icon "check" %} Buchen</button>
+    </div>
+  </form>
+</div>
+{% endif %}
+</div>
+{% url 'mobil:projekt' p.pk as hier %}
+{{ hier|json_script:"projekt-url" }}
+{% endblock %}
+{% block skripte_extra %}
+<script>
+  window.addEventListener("load", function () {
+    try {
+      var url = JSON.parse(document.getElementById("projekt-url").textContent);
+      Baustelle.merkeProjekt(url, document.title);
+    } catch (e) {}
+  });
+</script>
+{% endblock %}
