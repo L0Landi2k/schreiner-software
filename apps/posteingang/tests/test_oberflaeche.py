@@ -94,3 +94,36 @@ def test_dashboard_zaehler_importierbar(daten):
     from apps.posteingang.services import zu_pruefen_anzahl
 
     assert zu_pruefen_anzahl() == 2  # eine Mail + ein Lieferschein mit Vorschlag
+
+
+def test_kunde_und_anfrage_aus_mail(client, admin, kunden, mail_anlegen):
+    from apps.core.models import AuditLog
+    from apps.kunden.models import Kunde
+    from apps.projekte.models import Projekt
+
+    mail = mail_anlegen("julia@t-online.de", "Einbauschrank Dachschräge", "Bitte um Angebot", kategorie=Kategorie.KUNDENANFRAGE, status=EingangsMail.Status.NEU)
+    dok, _ = services.dokument_speichern(pdf_aus_text("Skizze"), "skizze.pdf", "application/pdf", "email")
+    mail.anhaenge.add(dok)
+    client.force_login(admin)
+    formular = {"vorname": "Julia", "nachname": "Schneider", "email": "julia@t-online.de", "telefon": "07661 4455", "titel": "Einbauschrank Dachschräge", "art": "einbau", "kunde_auswahl": "neu"}
+    anzahl = Kunde.objects.count()
+    client.post(f"/posteingang/mail/{mail.pk}/anfrage/", formular)
+    assert Kunde.objects.count() == anzahl + 1
+    mail.refresh_from_db()
+    projekt = mail.projekt
+    assert projekt.titel == "Einbauschrank Dachschräge" and projekt.status == Projekt.Status.ANFRAGE
+    assert projekt.kunde.email == "julia@t-online.de"
+    dok.refresh_from_db()
+    assert dok.projekt == projekt and dok.kategorie == "anfrage"
+    assert AuditLog.objects.filter(objekt_typ="projekte.projekt", objekt_id=str(projekt.pk), aktion="angelegt").exists()
+
+    # Gleiche Person noch einmal → Dublette, ohne Bestätigung kein zweiter Kunde
+    zweite = mail_anlegen("julia@t-online.de", "Noch eine Idee", "", kategorie=Kategorie.KUNDENANFRAGE, status=EingangsMail.Status.NEU)
+    client.post(f"/posteingang/mail/{zweite.pk}/anfrage/", {**formular, "titel": "Regal"})
+    assert Kunde.objects.count() == anzahl + 1
+    zweite.refresh_from_db()
+    assert zweite.projekt is None
+    # Bestehenden Kunden wählen → nur neues Projekt
+    client.post(f"/posteingang/mail/{zweite.pk}/anfrage/", {**formular, "titel": "Regal", "kunde_auswahl": str(projekt.kunde_id)})
+    zweite.refresh_from_db()
+    assert zweite.projekt.kunde_id == projekt.kunde_id and Kunde.objects.count() == anzahl + 1

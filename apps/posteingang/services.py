@@ -846,7 +846,8 @@ def anfrage_anlegen(mail, daten, kunde=None, benutzer=None):
             dok.kategorie = "foto" if dok.ist_bild else "anfrage"
         dok.save(update_fields=["projekt", "kunde", "kategorie"])
     zuordnen(mail, projekt=projekt, benutzer=benutzer)
-    protokollieren("anfrage_aus_mail", projekt, {"mail": mail.pk, "kunde_neu": neu}, benutzer=benutzer)
+    # „angelegt“ erscheint in der Zeitleiste der Projektakte („Projekt angelegt“)
+    protokollieren("angelegt", projekt, {"quelle": "posteingang", "mail": mail.pk, "kunde_neu": neu}, benutzer=benutzer)
     return projekt
 
 
