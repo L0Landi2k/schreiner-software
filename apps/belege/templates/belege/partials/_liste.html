@@ -1,0 +1,63 @@
+{% load beleg_ui %}
+<div class="card">
+  {% if seite.object_list %}
+  <div class="table-wrap desktop-only">
+    <table class="table">
+      <thead><tr><th>Beleg</th><th>Kunde · Projekt</th><th>Datum</th><th>Fällig / gültig</th><th class="num">Betrag</th><th>Status</th></tr></thead>
+      <tbody>
+      {% for b in seite %}
+        <tr class="click" onclick="location.href='{{ b.get_absolute_url }}'">
+          <td>
+            <div class="zeile-typ">
+              <div class="icon-box {{ b.icon_farbe }}">{% icon b.icon 16 %}</div>
+              <div><a href="{{ b.get_absolute_url }}" class="beleg-nr{% if not b.nummer %} entwurf{% endif %}">{{ b.nummer|default:"Entwurf" }}</a><div class="tiny muted">{{ b.get_typ_display }}</div></div>
+            </div>
+          </td>
+          <td><div class="strong truncate" style="max-width:320px">{{ b.kunde }}</div><div class="tiny muted truncate" style="max-width:320px">{{ b.projekt.nummer }} · {{ b.projekt.titel }}</div></td>
+          <td class="nowrap">{{ b.datum|date:"d.m.Y" }}</td>
+          <td class="nowrap small">
+            {% if b.ist_rechnung and b.ist_festgeschrieben and b.brutto > 0 %}{{ b.faellig_am|date:"d.m.Y" }}{% elif b.typ == "angebot" and b.gueltig_bis %}<span class="{% if b.ist_abgelaufen %}muted{% endif %}">bis {{ b.gueltig_bis|date:"d.m.Y" }}</span>{% else %}<span class="faint">–</span>{% endif %}
+          </td>
+          <td class="betrag-zelle">{% if b.ist_rechnung %}<strong>{{ b.brutto|geld }}</strong><span class="netto">{{ b.netto|geld }} netto</span>{% else %}<strong>{{ b.netto|geld }}</strong><span class="netto">netto</span>{% endif %}</td>
+          <td>{% include "belege/partials/_status.html" %}</td>
+        </tr>
+      {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  <div class="list mobile-only">
+    {% for b in seite %}
+    <a class="list-item" href="{{ b.get_absolute_url }}">
+      <div class="icon-box {{ b.icon_farbe }}">{% icon b.icon 16 %}</div>
+      <div class="grow">
+        <div class="main-t truncate">{{ b.kunde }}</div>
+        <div class="sub-t truncate">{{ b.nummer|default:"Entwurf" }} · {{ b.get_typ_display }} · {{ b.datum|date:"d.m.y" }}</div>
+        <div class="mt-sm">{% include "belege/partials/_status.html" %}</div>
+      </div>
+      <div class="betrag-zelle"><strong>{% if b.ist_rechnung %}{{ b.brutto|geld }}{% else %}{{ b.netto|geld }}{% endif %}</strong><span class="netto">{% if b.ist_rechnung %}brutto{% else %}netto{% endif %}</span></div>
+    </a>
+    {% endfor %}
+  </div>
+  {% if summe_auswahl %}
+  <div class="auswahl-summe"><span>{{ seite.paginator.count }} Beleg{{ seite.paginator.count|pluralize:"e" }}</span><span>netto <strong>{{ summe_auswahl.n|geld }}</strong></span><span>brutto <strong>{{ summe_auswahl.b|geld }}</strong></span></div>
+  {% endif %}
+  {% else %}
+  <div class="empty">
+    <div class="icon-box">{% icon "file-text" %}</div>
+    {% if gefiltert %}
+      <h3>Keine Belege gefunden</h3><p>Mit diesen Filtern gibt es keine Treffer.</p>
+      <a class="btn sm" href="{% url 'belege:liste' %}">Alle Belege anzeigen</a>
+    {% else %}
+      <h3>Noch keine Belege</h3><p>Angebote entstehen meist direkt aus der Kalkulation – oder hier von Hand.</p>
+      {% if request.user|darf:"belege.bearbeiten" %}<a class="btn primary sm" href="{% url 'belege:neu' %}">{% icon "plus" 14 %} Neuer Beleg</a>{% endif %}
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+{% if seite.has_other_pages %}
+<div class="seiten">
+  {% if seite.has_previous %}<a class="btn sm" href="?{{ parameter }}&seite={{ seite.previous_page_number }}">{% icon "chevron-left" 14 %} Zurück</a>{% endif %}
+  <span class="btn sm ghost disabled">Seite {{ seite.number }} von {{ seite.paginator.num_pages }}</span>
+  {% if seite.has_next %}<a class="btn sm" href="?{{ parameter }}&seite={{ seite.next_page_number }}">Weiter {% icon "chevron-right" 14 %}</a>{% endif %}
+</div>
+{% endif %}

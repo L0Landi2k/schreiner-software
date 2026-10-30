@@ -1,0 +1,33 @@
+<section class="papier-sektion">
+  <div class="sektion-titel"><h3>{{ titel }}</h3>
+    {% if editierbar %}
+    <div class="text-werkzeuge">
+      {% with liste=bausteine|get:feld %}{% if liste %}
+      <div class="rel" x-data="{ open: false }" @click.outside="open = false">
+        <button type="button" class="btn ghost sm" @click="open = !open">{% icon "notebook-pen" 14 %}<span class="desktop-only">Baustein</span> {% icon "chevron-down" 12 %}</button>
+        <div class="menu" x-show="open" x-cloak style="right:0; top:34px; width: 320px">
+          {% for b in liste %}
+            <button type="button" @click="Belege.setzen('feld-{{ feld }}', $el.dataset.text, {{ b.hinweis|yesno:'true,false' }}); open = false" data-text="{{ b.text }}">
+              {% if b.hinweis %}{% icon "plus" 14 %}{% else %}{% icon "file-text" 14 %}{% endif %}
+              <span class="grow"><span class="strong">{{ b.titel }}</span>{% if b.hinweis %}<br><span class="tiny muted">anhängen</span>{% endif %}</span>
+            </button>
+          {% endfor %}
+          <div class="sep"></div>
+          <a href="{% url 'belege:textbausteine' %}">{% icon "settings" 14 %} Bausteine verwalten</a>
+        </div>
+      </div>
+      {% endif %}{% endwith %}
+      <button type="button" class="btn ghost sm" hx-post="{% url 'belege:text_ki' beleg.pk feld %}" hx-target="#{{ feld }}-ki" hx-swap="innerHTML" title="{% if darf_ki %}Mit KI neu formulieren{% else %}Standardtext einsetzen{% endif %}">
+        <span class="htmx-indicator spinner"></span>{% icon "sparkles" 14 %}<span class="desktop-only">Neu formulieren</span>
+      </button>
+    </div>
+    {% endif %}
+  </div>
+  {% if editierbar %}
+    <textarea id="feld-{{ feld }}" class="still wachsend" name="{{ feld }}" rows="3" placeholder="{% if feld == 'einleitung' %}Anrede und einleitende Worte …{% else %}Abschließende Worte, Hinweise …{% endif %}" hx-post="{% url 'belege:kopf' beleg.pk %}" hx-trigger="change" hx-swap="none">{{ wert }}</textarea>
+    <div id="{{ feld }}-ki"></div>
+    {% if "{" in wert %}<div class="platzhalter-info">Platzhalter wie <code>{gueltig_bis}</code> oder <code>{faellig_am}</code> werden beim Festschreiben durch die echten Daten ersetzt.</div>{% endif %}
+  {% else %}
+    {% if wert %}<div class="leserlich">{{ wert }}</div>{% else %}<div class="leer-hinweis small">Kein {{ titel }}.</div>{% endif %}
+  {% endif %}
+</section>

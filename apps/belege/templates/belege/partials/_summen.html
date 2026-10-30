@@ -1,0 +1,22 @@
+{% load beleg_ui %}
+<div id="summen-box" class="card-body"{% if oob %} hx-swap-oob="true"{% endif %}>
+  <div class="price-hero">
+    <span class="label">{% if beleg.ist_angebot %}Angebotssumme{% elif beleg.typ == "storno" %}Stornobetrag{% elif beleg.typ == "gutschrift" %}Gutschrift{% elif beleg.ist_rechnung %}Rechnungsbetrag{% else %}Auftragssumme{% endif %} brutto</span>
+    <span class="value">{{ beleg.brutto|geld }}</span>
+    <span class="sub">{{ beleg.netto|geld }} netto{% if beleg.ist_rechnung and beleg.ist_festgeschrieben and beleg.brutto > 0 %} · fällig {{ beleg.faellig_am|date:"d.m.Y" }}{% endif %}</span>
+  </div>
+  <div class="breakdown mt">
+    {% if beleg.bereits_berechnet %}
+      <span class="t">Leistungen netto</span><span class="v">{{ leistungen_netto|geld }}</span>
+      <span class="t">abzgl. Abschläge</span><span class="v">{{ beleg.bereits_berechnet|negativ|geld }}</span>
+    {% endif %}
+    <span class="t">Netto</span><span class="v">{{ beleg.netto|geld }}</span>
+    {% if firma.kleinunternehmer %}
+      <span class="t">USt (§ 19 UStG)</span><span class="v">entfällt</span>
+    {% else %}
+      {% for satz, basis, steuer in steuergruppen %}<span class="t">USt {{ satz|prozent_kurz }}</span><span class="v">{{ steuer|geld }}</span>{% empty %}<span class="t">USt</span><span class="v">{{ beleg.ust|geld }}</span>{% endfor %}
+    {% endif %}
+    <span class="t sum">Brutto</span><span class="v sum">{{ beleg.brutto|geld }}</span>
+    {% if optional_summe %}<span class="sub-t">Optionale Positionen</span><span class="v sub-t muted">({{ optional_summe|geld }})</span>{% endif %}
+  </div>
+</div>

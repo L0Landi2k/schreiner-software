@@ -1,0 +1,118 @@
+{% extends "base.html" %}{% load static beleg_ui %}
+{% block titel %}DATEV-Export{% endblock %}
+{% block kopf %}<link rel="stylesheet" href="{% static 'belege/belege.css' %}">{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div class="grow">
+    <div class="eyebrow"><a href="{% url 'belege:liste' %}">Belege</a></div>
+    <h1>DATEV-Export</h1>
+    <div class="sub">Buchungsstapel (EXTF, Format 700) mit allen Rechnungs-PDFs für den Steuerberater – statt Belege einzeln buchen zu lassen.</div>
+  </div>
+</div>
+
+{% if neu %}{% for e in exporte %}{% if e.pk|stringformat:"s" == neu %}
+<div class="alert ok mb">{% icon "circle-check" 16 %}<span class="alert-text grow"><strong>Export erstellt:</strong> {{ e.anzahl }} Beleg{{ e.anzahl|pluralize:"e" }}, {{ e.summe_brutto|geld }} brutto. Die Belege sind als exportiert markiert.</span>
+  <a class="btn sm" href="{% url 'belege:datev_datei' e.pk 'csv' %}">{% icon "download" 14 %} CSV</a>
+  {% if e.zip %}<a class="btn sm primary" href="{% url 'belege:datev_datei' e.pk 'zip' %}">{% icon "download" 14 %} ZIP mit PDFs</a>{% endif %}
+</div>
+{% endif %}{% endfor %}{% endif %}
+
+<div class="grid side belege-raster">
+  <div class="stack">
+    <form class="card" method="get" action="{% url 'belege:datev' %}">
+      <div class="card-head"><h2>{% icon "calendar" %} Zeitraum</h2></div>
+      <div class="card-body stack">
+        <div class="chips">
+          {% for titel, z_von, z_bis in zeitraeume %}
+          <a class="chip{% if z_von == von and z_bis == bis %} aktiv-chip{% endif %}" href="?von={{ z_von|date:'Y-m-d' }}&bis={{ z_bis|date:'Y-m-d' }}{% if auch %}&auch_exportierte=1{% endif %}">{{ titel }}</a>
+          {% endfor %}
+        </div>
+        <div class="datev-zeitraum">
+          <div class="field"><label for="datev-von">Von</label><input id="datev-von" type="date" name="von" value="{{ von|date:'Y-m-d' }}"></div>
+          <div class="field"><label for="datev-bis">Bis</label><input id="datev-bis" type="date" name="bis" value="{{ bis|date:'Y-m-d' }}"></div>
+          <label class="switch"><input type="checkbox" name="auch_exportierte" value="1" {% if auch %}checked{% endif %} onchange="this.form.submit()"><span class="track"></span><span class="small">Bereits exportierte einbeziehen</span></label>
+          <button class="btn">{% icon "refresh-cw" %} Anzeigen</button>
+        </div>
+      </div>
+    </form>
+
+    <div class="card">
+      <div class="card-head">
+        <h2>{% icon "receipt" %} Buchungen {{ von|date:"d.m.Y" }} – {{ bis|date:"d.m.Y" }}</h2>
+        <span class="small muted">{{ belege|length }} Beleg{{ belege|length|pluralize:"e" }} · {{ summe|geld }} brutto</span>
+      </div>
+      {% if buchungen %}
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Belegfeld 1</th><th>Datum</th><th>Buchungstext</th><th class="num">Umsatz</th><th>Konto → Gegenkonto</th></tr></thead>
+          <tbody>
+          {% for z in buchungen %}
+          <tr>
+            <td><a class="beleg-nr" href="{{ z.beleg.get_absolute_url }}">{{ z.beleg.nummer }}</a><div class="tiny muted">{{ z.beleg.get_typ_display }}</div></td>
+            <td class="nowrap">{{ z.beleg.datum|date:"d.m.Y" }}</td>
+            <td class="truncate" style="max-width:220px" title="{{ z.text }}">{{ z.text }}</td>
+            <td class="num nowrap">{{ z.brutto|geld }} <span class="tiny muted">{{ z.sh }}</span></td>
+            <td class="nowrap konten-zelle">{{ z.konto }} → {{ z.gegenkonto }}{% if z.satz %}<div class="tiny muted">USt {{ z.satz }} %</div>{% endif %}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" class="card-foot row" style="justify-content:flex-end">{% csrf_token %}
+        <input type="hidden" name="von" value="{{ von|date:'Y-m-d' }}"><input type="hidden" name="bis" value="{{ bis|date:'Y-m-d' }}">
+        {% if auch %}<input type="hidden" name="auch_exportierte" value="1">{% endif %}
+        <span class="small muted grow">Erstellt CSV + ZIP und markiert die Belege als exportiert.</span>
+        <button class="btn primary">{% icon "file-output" %} Export erstellen</button>
+      </form>
+      {% else %}
+      <div class="empty">
+        <div class="icon-box">{% icon "receipt" %}</div>
+        <h3>Keine Rechnungen im Zeitraum</h3>
+        <p>{% if auch %}Im gewählten Zeitraum wurden keine Rechnungen festgeschrieben.{% else %}Alle Rechnungen dieses Zeitraums sind schon exportiert – oder es wurden keine festgeschrieben.{% endif %}</p>
+      </div>
+      {% endif %}
+    </div>
+
+    {% if exporte %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "history" %} Bisherige Exporte</h2></div>
+      <div class="list">
+        {% for e in exporte %}
+        <div class="list-item">
+          <div class="icon-box">{% icon "file-output" 16 %}</div>
+          <div class="grow"><div class="main-t">{{ e.von|date:"d.m.Y" }} – {{ e.bis|date:"d.m.Y" }}</div><div class="sub-t">{{ e.anzahl }} Beleg{{ e.anzahl|pluralize:"e" }} · {{ e.summe_brutto|geld }} · {{ e.erstellt|date:"d.m.Y H:i" }}{% if e.erstellt_von %} · {{ e.erstellt_von.anzeigename }}{% endif %}</div></div>
+          <a class="btn sm ghost" href="{% url 'belege:datev_datei' e.pk 'csv' %}">CSV</a>
+          {% if e.zip %}<a class="btn sm" href="{% url 'belege:datev_datei' e.pk 'zip' %}">{% icon "download" 14 %} ZIP</a>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{% icon "settings" %} Kontierung</h2></div>
+      <div class="card-body stack">
+        <div class="alert warn">{% icon "triangle-alert" 16 %}<span class="alert-text"><strong>Mit dem Steuerberater abstimmen:</strong> Kontenrahmen, Erlöskonten und Debitorenbereich sind Vorschläge und müssen zu Ihrer Buchhaltung passen.</span></div>
+        <div class="datev-konten">
+          <div><div class="label">Berater</div><div class="wert">{{ firma.datev_beraternummer|default:"–" }}</div></div>
+          <div><div class="label">Mandant</div><div class="wert">{{ firma.datev_mandantennummer|default:"–" }}</div></div>
+          <div><div class="label">Kontenrahmen</div><div class="wert">{{ firma.get_datev_kontenrahmen_display }}</div></div>
+          <div><div class="label">Erlöse 19 %</div><div class="wert">{{ firma.datev_erloeskonto_19 }}</div></div>
+          <div><div class="label">Erlöse 7 %</div><div class="wert">{{ firma.datev_erloeskonto_7 }}</div></div>
+          <div><div class="label">Debitoren ab</div><div class="wert">{{ firma.datev_debitor_start|stringformat:"d" }}</div></div>
+        </div>
+        {% for h in hinweise %}<div class="alert">{% icon "info" 16 %}<span class="alert-text">{{ h }}</span></div>{% endfor %}
+        {% if request.user|darf:"einstellungen.bearbeiten" %}<a class="btn ghost sm" href="/einstellungen/firma/">{% icon "pencil" 14 %} In den Firmendaten ändern</a>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>{% icon "info" %} So funktioniert es</h2></div>
+      <div class="card-body small leserlich">Exportiert werden alle festgeschriebenen Rechnungen, Abschlags-, Schluss- und Stornorechnungen im Zeitraum (nach Belegdatum). Je Steuersatz entsteht eine Buchung: Debitor an Erlöskonto, Umsatz brutto, BU-Schlüssel leer (Automatikkonten).
+
+Die ZIP-Datei enthält die CSV und alle Beleg-PDFs (inkl. E-Rechnung) – einfach an den Steuerberater senden oder in DATEV Unternehmen online hochladen.</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,93 @@
+{% load beleg_ui %}
+{# Festschreiben #}
+<div class="overlay" x-show="dlg === 'festschreiben'" x-cloak @click.self="dlg = null">
+  <form class="dialog" method="post" action="{% url 'belege:festschreiben' beleg.pk %}">{% csrf_token %}
+    <div class="dialog-head"><h2>{{ beleg.get_typ_display }} festschreiben?</h2><button type="button" class="btn ghost icon-only" @click="dlg = null" aria-label="Schließen">{% icon "x" %}</button></div>
+    <div class="dialog-body">
+      <p class="lead">Der Beleg erhält die nächste fortlaufende Nummer und das heutige Datum. Danach ist er nach GoBD unveränderbar – Korrekturen sind nur noch per Storno möglich.</p>
+      <dl class="dl">
+        <dt>Empfänger</dt><dd>{{ beleg.empfaenger|first }}</dd>
+        <dt>Betrag</dt><dd class="strong">{{ beleg.brutto|geld }} brutto</dd>
+        <dt>Ablage</dt><dd>PDF{% if beleg.ist_rechnung %} mit ZUGFeRD-E-Rechnung{% if beleg.kunde.leitweg_id %} und XRechnung{% endif %}{% endif %} in der Projektakte {{ beleg.projekt.nummer }}</dd>
+      </dl>
+    </div>
+    <div class="dialog-foot">
+      <a class="btn ghost" href="{% url 'belege:vorschau' beleg.pk %}" target="_blank">{% icon "eye" %} Vorschau</a>
+      <button type="button" class="btn" @click="dlg = null">Abbrechen</button>
+      <button class="btn primary">{% icon "lock" %} Festschreiben</button>
+    </div>
+  </form>
+</div>
+
+{# Bezahlt #}
+<div class="overlay" x-show="dlg === 'bezahlt'" x-cloak @click.self="dlg = null">
+  <form class="dialog" method="post" action="{% url 'belege:status' beleg.pk 'bezahlt' %}">{% csrf_token %}
+    <div class="dialog-head"><h2>Zahlungseingang erfassen</h2><button type="button" class="btn ghost icon-only" @click="dlg = null" aria-label="Schließen">{% icon "x" %}</button></div>
+    <div class="dialog-body">
+      <p class="lead">{{ beleg.anzeige_titel }} über <strong>{{ beleg.brutto|geld }}</strong>.</p>
+      <div class="field"><label for="bezahlt-datum">Bezahlt am</label><input id="bezahlt-datum" type="date" name="datum" value="{% now 'Y-m-d' %}" required></div>
+    </div>
+    <div class="dialog-foot"><button type="button" class="btn" @click="dlg = null">Abbrechen</button><button class="btn primary">{% icon "circle-check" %} Als bezahlt markieren</button></div>
+  </form>
+</div>
+
+{# Storno #}
+<div class="overlay" x-show="dlg === 'storno'" x-cloak @click.self="dlg = null">
+  <form class="dialog" method="post" action="{% url 'belege:stornieren' beleg.pk %}">{% csrf_token %}
+    <div class="dialog-head"><h2>{{ beleg.anzeige_titel }} stornieren</h2><button type="button" class="btn ghost icon-only" @click="dlg = null" aria-label="Schließen">{% icon "x" %}</button></div>
+    <div class="dialog-body">
+      {% if beleg.ist_rechnung %}
+      <div class="alert warn mb">{% icon "triangle-alert" 16 %}<span class="alert-text">Es wird eine Stornorechnung mit eigener Nummer und negativen Beträgen erstellt und festgeschrieben. Die Originalrechnung bleibt unverändert erhalten.</span></div>
+      {% else %}
+      <p class="lead">Der Beleg wird als storniert gekennzeichnet. Er bleibt im Archiv erhalten.</p>
+      {% endif %}
+      <div class="field"><label for="storno-grund">Grund (erscheint im Protokoll{% if beleg.ist_rechnung %} und auf der Stornorechnung{% endif %})</label>
+        <input id="storno-grund" name="grund" required maxlength="300" placeholder="z. B. Rechnungsadresse falsch, Leistung entfällt"></div>
+    </div>
+    <div class="dialog-foot"><button type="button" class="btn" @click="dlg = null">Abbrechen</button><button class="btn danger">{% icon "ban" %} Stornieren</button></div>
+  </form>
+</div>
+
+{# Abschlag #}
+{% if kann_abschlag %}
+<div class="overlay" x-show="dlg === 'abschlag'" x-cloak @click.self="dlg = null">
+  <form class="dialog" method="post" action="{% url 'belege:folgebeleg' beleg.pk 'abschlagsrechnung' %}" x-data="{ art: 'prozent', prozent: 30 }">{% csrf_token %}
+    <div class="dialog-head"><h2>Abschlagsrechnung erstellen</h2><button type="button" class="btn ghost icon-only" @click="dlg = null" aria-label="Schließen">{% icon "x" %}</button></div>
+    <div class="dialog-body">
+      <p class="lead">Auftragssumme {{ beleg.netto|geld }} netto. Der Abschlag wird später in der Schlussrechnung abgezogen.</p>
+      <div class="segmented mb"><label><input type="radio" value="prozent" x-model="art"> Prozent</label><label><input type="radio" value="betrag" x-model="art"> Fester Betrag</label></div>
+      <div class="field" x-show="art === 'prozent'">
+        <label for="abschlag-prozent">Abschlag in Prozent</label>
+        <div class="row wrap">
+          <button type="button" class="btn sm" @click="prozent = 30">30 %</button><button type="button" class="btn sm" @click="prozent = 40">40 %</button><button type="button" class="btn sm" @click="prozent = 50">50 %</button>
+          <div class="input-unit" style="width:120px"><input id="abschlag-prozent" name="abschlag_prozent" x-model="prozent" inputmode="decimal" :disabled="art !== 'prozent'"><span class="unit">%</span></div>
+        </div>
+        <div class="help" x-text="'≈ ' + (Belege.zahl('{{ beleg.netto|betrag }}') * (Belege.zahl(String(prozent)) || 0) / 100).toLocaleString('de-DE', {minimumFractionDigits: 2, maximumFractionDigits: 2}) + ' € netto'"></div>
+      </div>
+      <div class="field" x-show="art === 'betrag'" x-cloak>
+        <label for="abschlag-betrag">Betrag netto</label>
+        <div class="input-unit" style="max-width:200px"><input id="abschlag-betrag" name="betrag" inputmode="decimal" placeholder="z. B. 2.500,00" :disabled="art !== 'betrag'"><span class="unit">€</span></div>
+      </div>
+    </div>
+    <div class="dialog-foot"><button type="button" class="btn" @click="dlg = null">Abbrechen</button><button class="btn primary">{% icon "badge-euro" %} Entwurf erstellen</button></div>
+  </form>
+</div>
+{% endif %}
+
+{# Ablehnen #}
+<div class="overlay" x-show="dlg === 'ablehnen'" x-cloak @click.self="dlg = null">
+  <form class="dialog" method="post" action="{% url 'belege:status' beleg.pk 'abgelehnt' %}">{% csrf_token %}
+    <div class="dialog-head"><h2>Angebot abgelehnt</h2><button type="button" class="btn ghost icon-only" @click="dlg = null" aria-label="Schließen">{% icon "x" %}</button></div>
+    <div class="dialog-body">
+      <div class="field"><label for="ablehn-grund">Grund (optional, nur intern)</label><input id="ablehn-grund" name="grund" maxlength="300" placeholder="z. B. zu teuer, anderer Anbieter, verschoben"></div>
+    </div>
+    <div class="dialog-foot"><button type="button" class="btn" @click="dlg = null">Abbrechen</button><button class="btn">{% icon "circle-x" %} Als abgelehnt markieren</button></div>
+  </form>
+</div>
+
+{# Erinnerung (Inhalt per HTMX) #}
+<div class="overlay" x-show="dlg === 'erinnerung'" x-cloak @click.self="dlg = null">
+  <div class="dialog wide" id="dialog-inhalt">
+    <div class="dialog-body" style="padding:40px; text-align:center"><span class="spinner" style="display:inline-block"></span><p class="muted mt-sm">Text wird formuliert …</p></div>
+  </div>
+</div>

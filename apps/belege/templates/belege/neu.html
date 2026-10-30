@@ -1,0 +1,50 @@
+{% extends "base.html" %}{% load static %}
+{% block titel %}Neuer Beleg{% endblock %}
+{% block kopf %}<link rel="stylesheet" href="{% static 'belege/belege.css' %}">{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'belege:liste' %}">Belege</a></div>
+    <h1>Neuer Beleg</h1>
+    <div class="sub">Jeder Beleg gehört zu genau einer Kommission. Angebote entstehen meist direkt aus der Kalkulation.</div>
+  </div>
+</div>
+
+<form method="post" class="card" x-data="{ typ: '{{ typ }}' }">{% csrf_token %}
+  <div class="card-body stack">
+    <div class="field">
+      <label for="neu-projekt">Projekt / Kommission</label>
+      {% if projekte %}
+      <select id="neu-projekt" name="projekt" required>
+        <option value="">Bitte wählen …</option>
+        {% for p in projekte %}<option value="{{ p.pk }}" {% if projekt and projekt.pk == p.pk %}selected{% endif %}>{{ p.nummer }} · {{ p.titel }} – {{ p.kunde }}</option>{% endfor %}
+      </select>
+      <div class="help">Der Kunde und seine Rechnungsadresse werden aus dem Projekt übernommen.</div>
+      {% else %}
+      <div class="alert info">{% icon "info" 16 %}<span class="alert-text">Es gibt noch kein Projekt. Legen Sie zuerst einen Kunden mit Projekt an.</span></div>
+      {% endif %}
+    </div>
+
+    <div class="field">
+      <label>Belegart</label>
+      <div class="neu-typen">
+        {% for wert, titel, icon_name, text in typen %}
+        <label class="neu-typ" :class="typ === '{{ wert }}' && 'aktiv'">
+          <input type="radio" name="typ" value="{{ wert }}" x-model="typ" {% if typ == wert %}checked{% endif %}>
+          <span class="icon-box {% if wert == 'angebot' %}oak{% elif wert == 'auftragsbestaetigung' %}accent{% else %}info{% endif %}">{% icon icon_name 17 %}</span>
+          <span class="grow"><span class="strong">{{ titel }}</span><span class="tiny muted block-text">{{ text }}</span></span>
+        </label>
+        {% endfor %}
+      </div>
+      <div class="help" x-show="typ === 'rechnung' || typ === 'abschlagsrechnung'" x-cloak>
+        Gibt es zur Kommission schon eine Auftragsbestätigung, werden deren Positionen übernommen bzw. der Abschlag dort berechnet.
+      </div>
+    </div>
+  </div>
+  <div class="card-foot">
+    <a class="btn ghost" href="{% url 'belege:liste' %}">Abbrechen</a>
+    <button class="btn primary" {% if not projekte %}disabled{% endif %}>{% icon "plus" %} Entwurf anlegen</button>
+  </div>
+</form>
+{% endblock %}
