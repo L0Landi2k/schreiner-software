@@ -22,7 +22,7 @@
           <div class="m-liste">
             <template x-for="e in liste" :key="e.id">
               <div class="m-eintrag">
-                <div class="icon-box" :class="e.status === 'fehler' ? 'bad' : 'oak'">{% icon "clock" "" 16 %}</div>
+                <div class="icon-box" :class="e.status === 'fehler' ? 'bad' : 'oak'"><svg class="icon" width="16" height="16" aria-hidden="true"><use :href="'#i-' + icon(e.art)"></use></svg></div>
                 <div class="grow">
                   <div class="t" x-text="e.titel"></div>
                   <div class="u" x-text="zeit(e.erstellt) + (e.status === 'fehler' ? ' · ' + e.fehler : (e.versuche ? ' · ' + e.versuche + ' Versuch(e)' : ''))"></div>

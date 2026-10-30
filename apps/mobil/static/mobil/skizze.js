@@ -32,7 +32,7 @@ document.addEventListener("alpine:init", () => {
     groesse() {
       const c = this.$refs.leinwand;
       const b = this.$refs.rahmen.clientWidth;
-      const frei = window.innerHeight - c.getBoundingClientRect().top - 190;
+      const frei = window.innerHeight - c.getBoundingClientRect().top - window.scrollY * 0 - 210;
       const h = Math.max(320, Math.min(Math.round(b * 1.25), frei > 320 ? frei : 420));
       this._dpr = Math.min(window.devicePixelRatio || 1, 3);
       this._b = b;
