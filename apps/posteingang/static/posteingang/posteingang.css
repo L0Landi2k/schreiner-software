@@ -165,3 +165,7 @@
 /* Raster-Spalten dürfen nie breiter als der Bildschirm werden (lange Betreffzeilen, Tabellen) */
 .grid > * { min-width: 0; }
 .pe-mail > * { min-width: 0; }
+
+/* Sortierregeln */
+.pe-bedingung { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.35; max-width: 340px; }
+.pe-bed-art { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); margin-right: 4px; }

@@ -39,7 +39,7 @@
   <div class="grow"><div class="strong">Wird gerade ausgelesen …</div><div class="small muted">Das dauert meist nur wenige Sekunden.</div></div>
   {% if darf_lieferscheine %}<a class="btn" href="?jetzt=1">Jetzt auslesen</a>{% endif %}
 </div></div>
-{% elif ls.hinweis %}
+{% elif ls.hinweis and ls.status == 'pruefen' %}
 <div class="alert {% if ls.status == 'pruefen' %}warn{% else %}info{% endif %} mb">{% icon "info" %}<div class="alert-text">{{ ls.hinweis }}</div></div>
 {% endif %}
 

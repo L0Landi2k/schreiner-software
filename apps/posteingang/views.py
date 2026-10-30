@@ -201,7 +201,7 @@ def mail(request, pk):
         projekt_arten=Projekt.Art.choices, kunde_projekte=list(m.kunde.projekte.filter(status__in=Projekt.OFFENE_STATUS)[:6]) if m.kunde_id and not m.projekt_id else [],
         domain_lernbar=bool(m.domain and m.domain not in services.FREEMAIL),
         vorschlag_titel=dict(Kategorie.choices).get(m.vorschlag, ""),
-        anfrage_kontakt_felder=[("Vorname", "vorname", "span-4"), ("Nachname", "nachname", "span-4"), ("Firma", "firma", "span-4"), ("Straße und Hausnummer", "strasse", "span-6"), ("PLZ", "plz", "span-2"), ("Ort", "ort", "span-4"), ("Telefon", "telefon", "span-6"), ("E-Mail", "email", "span-6")],
+        anfrage_kontakt_felder=[("Vorname", "vorname", "span-5"), ("Nachname", "nachname", "span-5"), ("Firma", "firma", "span-6"), ("E-Mail", "email", "span-6"), ("Straße und Hausnummer", "strasse", "span-6"), ("PLZ", "plz", "span-2"), ("Ort", "ort", "span-4"), ("Telefon", "telefon", "span-6")],
         sicher=any(d["punkte"] >= 70 for d in dubletten), vorauswahl=_vorauswahl(dubletten),
     )
     return render(request, "posteingang/mail.html", ctx)
@@ -228,7 +228,7 @@ def mail_kategorie(request, pk):
         antwort["HX-Trigger"] = json.dumps({"toast": text + (f" {ergebnis['meldung']}" if ergebnis["meldung"] else "")})
         return antwort
     if ergebnis["meldung"]:
-        messages.error(request, ergebnis["meldung"])
+        messages.info(request, ergebnis["meldung"])
     messages.success(request, text)
     return _zurueck(request, m)
 
