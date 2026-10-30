@@ -1,0 +1,41 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}Soll / Ist{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% icon "clock" "" 14 %} Zeiterfassung</div>
+    <h1>Soll / Ist je Projekt</h1>
+    <div class="sub">Gebuchte Stunden gegen die Stunden aus der neuesten Kalkulation</div>
+  </div>
+  <div class="actions">
+    <div class="segmented">
+      <a href="?status=offen" class="{% if filter_status == 'offen' %}aktiv{% endif %}">Offene</a>
+      <a href="?status=alle" class="{% if filter_status != 'offen' %}aktiv{% endif %}">Alle</a>
+    </div>
+  </div>
+</div>
+{% include "zeiterfassung/_tabs.html" %}
+<div class="card">
+  {% if zeilen %}
+  <div class="table-wrap">
+    <table class="table table-mobile-cards">
+      <thead><tr><th>Projekt</th><th>Status</th><th class="num">Ist</th><th class="num">Soll</th><th style="width:180px">Verbrauch</th><th class="num">Rest</th></tr></thead>
+      <tbody>
+        {% for z in zeilen %}{% with si=z.si p=z.projekt %}
+        <tr class="click" onclick="location.href='{% url 'zeiterfassung:projekt' p.pk %}'">
+          <td data-label="Projekt"><div class="strong">{{ p.nummer }} · {{ p.titel }}</div><div class="small muted">{{ p.kunde }}</div></td>
+          <td data-label="Status">{% status_badge p %}</td>
+          <td data-label="Ist" class="num strong">{{ si.ist|zahl }} h</td>
+          <td data-label="Soll" class="num">{% if si.hat_soll %}{{ si.soll|zahl }} h{% else %}<span class="faint">–</span>{% endif %}</td>
+          <td data-label="Verbrauch"><div class="row" style="gap:8px">{% include "zeiterfassung/_si_meter.html" with z=si.gesamt %}{% if si.prozent is not None %}<span class="tiny {% if si.gesamt.ueber %}strong{% endif %}" style="{% if si.gesamt.ueber %}color:var(--bad){% endif %}">{{ si.prozent }} %</span>{% endif %}</div></td>
+          <td data-label="Rest" class="num">{% if si.hat_soll %}<span style="{% if si.gesamt.ueber %}color:var(--bad){% endif %}">{{ si.gesamt.rest|zahl }} h</span>{% endif %}</td>
+        </tr>
+        {% endwith %}{% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><div class="icon-box">{% icon "chart-column" %}</div><h3>Noch keine Stunden</h3><p>Sobald auf Projekte gebucht wird, erscheint hier der Vergleich mit der Kalkulation.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

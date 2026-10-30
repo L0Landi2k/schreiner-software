@@ -1,0 +1,75 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}Neuer Wartungsauftrag{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'zeiterfassung:wartung' %}">Wartung</a> {% icon "chevron-right" "" 14 %}</div>
+    <h1>Neuer Wartungsauftrag</h1>
+    <div class="sub">Legt eine eigene Kommission an – abgerechnet wird nach Stunden über den Vertrag.</div>
+  </div>
+</div>
+<form method="post" class="stack">
+  {% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert bad">{% icon "circle-alert" %}<div>{{ form.non_field_errors }}</div></div>{% endif %}
+  <div class="card">
+    <div class="card-head"><h2>{% icon "file-check" %} 1 · Vertrag</h2></div>
+    <div class="card-body">
+      <div class="vertrag-kacheln">
+        {% for v in vertraege %}
+        <label class="tile"><input type="radio" name="vertrag" value="{{ v.pk }}" {% if form.vertrag.value|stringformat:"s" == v.pk|stringformat:"s" %}checked{% endif %} required>
+          <span class="t">{{ v.bezeichnung }}</span>
+          <span class="u">{{ v.kunde }}{% if v.vertragsnummer %} · Nr. {{ v.vertragsnummer }}{% endif %}</span>
+          {% if request.user|darf:"stunden.abrechnen" %}<span class="u">{{ v.stundensatz|euro }}/h · {{ v.takt_minuten }}-Min.-Takt{% if v.anfahrt_pauschale %} · Anfahrt {{ v.anfahrt_pauschale|euro }}{% endif %}</span>{% endif %}
+        </label>
+        {% endfor %}
+      </div>
+      {{ form.vertrag.errors }}
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>{% icon "wrench" %} 2 · Auftrag</h2></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field span-4"><label for="{{ form.externe_referenz.id_for_label }}">{{ form.externe_referenz.label }}</label>{{ form.externe_referenz }}{{ form.externe_referenz.errors }}<span class="help">steht später auf der Rechnung</span></div>
+        <div class="field span-8"><label for="{{ form.titel.id_for_label }}">{{ form.titel.label }}</label>{{ form.titel }}{{ form.titel.errors }}</div>
+        <div class="field span-12"><label for="{{ form.beschreibung.id_for_label }}">{{ form.beschreibung.label }}</label>{{ form.beschreibung }}{{ form.beschreibung.errors }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>{% icon "map-pin" %} 3 · Objekt</h2></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field span-12"><label for="{{ form.objekt_bezeichnung.id_for_label }}">{{ form.objekt_bezeichnung.label }}</label>{{ form.objekt_bezeichnung }}</div>
+        <div class="field span-6"><label for="{{ form.objekt_strasse.id_for_label }}">{{ form.objekt_strasse.label }}</label>{{ form.objekt_strasse }}{{ form.objekt_strasse.errors }}</div>
+        <div class="field span-2"><label for="{{ form.objekt_plz.id_for_label }}">PLZ</label>{{ form.objekt_plz }}</div>
+        <div class="field span-4"><label for="{{ form.objekt_ort.id_for_label }}">Ort</label>{{ form.objekt_ort }}</div>
+        <div class="field span-12"><label for="{{ form.objekt_hinweis.id_for_label }}">{{ form.objekt_hinweis.label }}</label>{{ form.objekt_hinweis }}</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>{% icon "calendar-days" %} 4 · Termin &amp; Monteure</h2><span class="small muted">optional</span></div>
+    <div class="card-body">
+      <div class="form-grid">
+        <div class="field span-4"><label for="{{ form.termin_datum.id_for_label }}">Datum</label>{{ form.termin_datum }}{{ form.termin_datum.errors }}</div>
+        <div class="field span-4"><label for="{{ form.termin_von.id_for_label }}">von</label>{{ form.termin_von }}</div>
+        <div class="field span-4"><label for="{{ form.termin_bis.id_for_label }}">bis</label>{{ form.termin_bis }}{{ form.termin_bis.errors }}</div>
+        <div class="field span-12"><label>Monteure</label>
+          <div class="seg-radio">{% for m in form.monteure.field.queryset %}<label><input type="checkbox" name="monteure" value="{{ m.pk }}" {% if m.pk|stringformat:"s" in monteure_gewaehlt %}checked{% endif %}><span class="avatar sm" style="background:{{ m.farbe }};width:18px;height:18px;font-size:8.5px">{{ m.initialen }}</span>{{ m }}</label>{% endfor %}</div>
+          <span class="help">Ohne Uhrzeit wird ein ganztägiger Termin eingetragen. Überschneidungen werden nach dem Speichern angezeigt.</span>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <div class="row between">
+    <a class="btn ghost" href="{% url 'zeiterfassung:wartung' %}">Abbrechen</a>
+    <button class="btn primary lg">{% icon "check" %} Auftrag anlegen</button>
+  </div>
+</form>
+{% endblock %}

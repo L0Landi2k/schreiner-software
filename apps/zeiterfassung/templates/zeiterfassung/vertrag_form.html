@@ -1,0 +1,38 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'zeiterfassung:vertraege' %}">Wartungsverträge</a> {% icon "chevron-right" "" 14 %}</div>
+    <h1>{{ titel }}</h1>
+  </div>
+</div>
+<form method="post" class="card">
+  {% csrf_token %}
+  <div class="card-body">
+    {% if form.non_field_errors %}<div class="alert bad mb">{% icon "circle-alert" %}<div>{{ form.non_field_errors }}</div></div>{% endif %}
+    <div class="form-grid">
+      <div class="field span-6"><label for="{{ form.kunde.id_for_label }}">Vertragspartner (Kunde)</label>{{ form.kunde }}{{ form.kunde.errors }}<span class="help">Der Partner ist Rechnungsempfänger aller Einsätze.</span></div>
+      <div class="field span-6"><label for="{{ form.bezeichnung.id_for_label }}">Bezeichnung</label>{{ form.bezeichnung }}{{ form.bezeichnung.errors }}</div>
+      <div class="field span-4"><label for="{{ form.vertragsnummer.id_for_label }}">Vertragsnummer</label>{{ form.vertragsnummer }}</div>
+      <div class="field span-4"><label for="{{ form.gueltig_ab.id_for_label }}">gültig ab</label>{{ form.gueltig_ab }}{{ form.gueltig_ab.errors }}</div>
+      <div class="field span-4"><label for="{{ form.gueltig_bis.id_for_label }}">gültig bis</label>{{ form.gueltig_bis }}</div>
+    </div>
+    <hr>
+    <div class="form-grid">
+      <div class="field span-3"><label for="{{ form.stundensatz.id_for_label }}">Stundensatz netto</label><div class="input-unit"><input type="text" name="stundensatz" id="{{ form.stundensatz.id_for_label }}" class="num-input" inputmode="decimal" value="{{ form.stundensatz.value|default_if_none:'' }}" required><span class="unit">€/h</span></div>{{ form.stundensatz.errors }}</div>
+      <div class="field span-3"><label for="{{ form.takt_minuten.id_for_label }}">Abrechnungstakt</label>{{ form.takt_minuten }}{{ form.takt_minuten.errors }}</div>
+      <div class="field span-3"><label for="{{ form.anfahrt_pauschale.id_for_label }}">Anfahrtspauschale</label><div class="input-unit"><input type="text" name="anfahrt_pauschale" id="{{ form.anfahrt_pauschale.id_for_label }}" class="num-input" inputmode="decimal" value="{{ form.anfahrt_pauschale.value|default_if_none:'' }}"><span class="unit">€</span></div>{{ form.anfahrt_pauschale.errors }}</div>
+      <div class="field span-3"><label for="{{ form.material_zuschlag_prozent.id_for_label }}">Zuschlag Material</label><div class="input-unit"><input type="text" name="material_zuschlag_prozent" id="{{ form.material_zuschlag_prozent.id_for_label }}" class="num-input" inputmode="decimal" value="{{ form.material_zuschlag_prozent.value|default_if_none:'' }}"><span class="unit">%</span></div>{{ form.material_zuschlag_prozent.errors }}</div>
+      <div class="field span-12"><label for="{{ form.notizen.id_for_label }}">Notizen</label>{{ form.notizen }}</div>
+      <div class="span-12"><label class="switch"><input type="checkbox" name="aktiv" {% if form.aktiv.value %}checked{% endif %}><span class="track"></span><span>Vertrag aktiv</span></label></div>
+    </div>
+    <div class="alert info mt">{% icon "info" %}<div class="alert-text">Die Werte sind Platzhalter und können jederzeit angepasst werden. Bereits erstellte Rechnungen bleiben unverändert.</div></div>
+  </div>
+  <div class="card-foot row between">
+    <a class="btn ghost" href="{% url 'zeiterfassung:vertraege' %}">Abbrechen</a>
+    <button class="btn primary">{% icon "check" "" 16 %} Speichern</button>
+  </div>
+</form>
+{% endblock %}

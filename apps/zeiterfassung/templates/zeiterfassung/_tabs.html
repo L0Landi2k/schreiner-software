@@ -1,0 +1,1 @@
+{% if reiter|length > 1 %}<nav class="tabs">{% for r in reiter %}<a href="{{ r.url }}" class="{% if r.aktiv %}aktiv{% endif %}">{% icon r.icon "" 16 %}{{ r.titel }}</a>{% endfor %}</nav>{% endif %}

@@ -1,0 +1,19 @@
+<div class="overlay" @click.self="$el.remove()" x-data>
+  <form class="dialog" method="post" hx-post="{% if eintrag %}{% url 'zeiterfassung:bearbeiten' eintrag.pk %}{% else %}{% url 'zeiterfassung:neu' %}{% endif %}" hx-target="#dialog" role="dialog" aria-modal="true" aria-labelledby="dlg-titel">
+    <div class="dialog-head">
+      <h2 id="dlg-titel">{% icon "clock" %} {{ titel }}</h2>
+      <button type="button" class="btn ghost icon-only" @click="$el.closest('.overlay').remove()" aria-label="Schließen">{% icon "x" %}</button>
+    </div>
+    <div class="dialog-body">
+      {% include "zeiterfassung/_eintrag_felder.html" %}
+      {% if eintrag %}<p class="tiny muted mt">Erfasst {{ eintrag.angelegt|date:"d.m.Y H:i" }}{% if eintrag.erfasst_mobil %} · mobil{% endif %}{% if eintrag.geaendert and eintrag.geaendert != eintrag.angelegt %} · geändert {{ eintrag.geaendert|date:"d.m.Y H:i" }}{% endif %}{% if eintrag.mitarbeiter_id != request.user.pk %} · {{ eintrag.mitarbeiter }}{% endif %}</p>{% endif %}
+    </div>
+    <div class="dialog-foot">
+      {% if eintrag and not gesperrt %}
+      <button type="button" class="btn danger" style="margin-right:auto" hx-post="{% url 'zeiterfassung:loeschen' eintrag.pk %}" hx-confirm="Eintrag wirklich löschen?" hx-target="#dialog">{% icon "trash-2" "" 16 %} Löschen</button>
+      {% endif %}
+      <button type="button" class="btn ghost" @click="$el.closest('.overlay').remove()">Abbrechen</button>
+      {% if not gesperrt %}<button class="btn primary">{% icon "check" "" 16 %} Speichern</button>{% endif %}
+    </div>
+  </form>
+</div>

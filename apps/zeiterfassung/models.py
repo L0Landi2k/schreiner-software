@@ -66,17 +66,41 @@ class Zeiteintrag(models.Model):
     def __str__(self):
         return f"{self.mitarbeiter} {self.datum:%d.%m.%Y} {self.stunden} h"
 
+    @property
+    def ueber_mitternacht(self):
+        return bool(self.beginn and self.ende and self.ende < self.beginn)
+
+    def brutto_minuten(self):
+        """Minuten von Beginn bis Ende (ohne Pausenabzug); Ende vor Beginn heißt: über Mitternacht."""
+        if not (self.beginn and self.ende):
+            return None
+        start = self.beginn.hour * 60 + self.beginn.minute
+        ende = self.ende.hour * 60 + self.ende.minute
+        minuten = ende - start
+        if minuten < 0:
+            minuten += 24 * 60
+        return minuten
+
+    def netto_minuten(self):
+        brutto = self.brutto_minuten()
+        if brutto is None:
+            return int((D(self.stunden or 0) * 60).quantize(D("1")))
+        return max(brutto - (self.pause_minuten or 0), 0)
+
     def stunden_berechnen(self):
         if self.beginn and self.ende:
-            from datetime import datetime
-
-            start = datetime.combine(self.datum, self.beginn)
-            ende = datetime.combine(self.datum, self.ende)
-            minuten = (ende - start).total_seconds() / 60 - self.pause_minuten
-            if minuten < 0:
-                minuten += 24 * 60
-            self.stunden = (D(minuten) / D(60)).quantize(D("0.01"))
+            self.stunden = (D(self.netto_minuten()) / D(60)).quantize(D("0.01"))
         return self.stunden
+
+    @property
+    def ist_abgerechnet(self):
+        return self.abgerechnet_in_id is not None
+
+    @property
+    def laufzeit_sekunden(self):
+        if not (self.laeuft and self.gestartet):
+            return 0
+        return max(int((timezone.now() - self.gestartet).total_seconds()), 0)
 
     def save(self, *args, **kwargs):
         if self.beginn and self.ende and not self.laeuft:

@@ -1,0 +1,97 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}Stundenrechnung {{ p.nummer }}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'zeiterfassung:wartung' %}">Wartung</a> {% icon "chevron-right" "" 14 %} <a href="{% url 'zeiterfassung:projekt' p.pk %}">{{ p.nummer }}</a></div>
+    <h1>Stundenrechnung erstellen</h1>
+    <div class="sub">{{ p.titel }} · {{ p.objekt_adresse }}{% if p.externe_referenz %} · Partner-Nr. {{ p.externe_referenz }}{% endif %}</div>
+  </div>
+</div>
+
+{% if fehler %}<div class="alert bad mb">{% icon "circle-alert" %}<div class="alert-text">{{ fehler }}</div></div>{% endif %}
+{% if belege_bisher %}<div class="alert info mb">{% icon "info" %}<div class="alert-text">Für diesen Auftrag gibt es bereits {{ belege_bisher|length }} Rechnung{{ belege_bisher|length|pluralize:"en" }} ({% for b in belege_bisher %}<a class="link" href="{{ b.get_absolute_url }}">{{ b.nummer|default:"Entwurf" }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}). Bereits berechnete Stunden erscheinen hier nicht mehr.</div></div>{% endif %}
+
+<form method="post" x-data="{ zeiten: {}, material: {} }">
+  {% csrf_token %}
+  <div class="grid side">
+    <div class="stack">
+      <div class="card">
+        <div class="card-head"><h2>{% icon "clock" %} Arbeitszeit</h2><span class="small muted">{{ v.satz|euro }}/h · {% if v.takt > 1 %}{{ v.takt }}-Minuten-Takt (je Eintrag aufgerundet){% else %}minutengenau{% endif %}</span></div>
+        {% if zeilen_z %}
+        <div class="table-wrap">
+          <table class="table compact abr-tabelle">
+            <thead><tr><th></th><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th>Tätigkeit</th><th class="num">erfasst</th><th class="num">berechnet</th></tr></thead>
+            <tbody>
+              {% for z in zeilen_z %}
+              <tr x-data="{ an: {{ z.an|yesno:'true,false' }} }" :class="{ aus: !an }">
+                <td class="check"><input type="checkbox" name="zeit" value="{{ z.e.pk }}" x-model="an" {% if z.an %}checked{% endif %} aria-label="Eintrag berechnen"></td>
+                <td class="nowrap">{{ z.e.datum|date:"d.m.Y" }}</td>
+                <td>{{ z.e.mitarbeiter }}</td>
+                <td class="nowrap tabular">{% if z.e.beginn %}{{ z.e.beginn|time:"H:i" }}–{{ z.e.ende|time:"H:i" }}{% else %}–{% endif %}{% if z.e.pause_minuten %} <span class="tiny muted">({{ z.e.pause_minuten }} min P.)</span>{% endif %}</td>
+                <td class="small">{{ z.e.get_bereich_display }}{% if z.e.taetigkeit %} · {{ z.e.taetigkeit|truncatechars:50 }}{% endif %}</td>
+                <td class="num">{{ z.e.stunden|zahl }} h</td>
+                <td class="num strong">{{ z.gerundet|zahl }} h</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% else %}
+        <div class="empty small">Keine offenen Stunden auf diesem Auftrag.</div>
+        {% endif %}
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>{% icon "receipt" %} Material der Monteure</h2><a class="btn sm ghost" href="{% url 'zeiterfassung:material_neu' p.pk %}?next={{ request.path|urlencode }}">{% icon "plus" "" 14 %} Beleg</a></div>
+        {% if zeilen_m %}
+        <div class="list">
+          {% for z in zeilen_m %}
+          <div class="list-item" x-data="{ an: {{ z.an|yesno:'true,false' }} }" :style="an ? '' : 'opacity:.45'">
+            <input type="checkbox" name="material" value="{{ z.m.pk }}" x-model="an" {% if z.an %}checked{% endif %} aria-label="Beleg berechnen">
+            {% if z.m.foto and z.m.foto.ist_bild %}<a href="{{ z.m.foto.datei.url }}" target="_blank" rel="noopener"><img src="{{ z.m.foto.datei.url }}" alt="Bon" style="width:48px;height:48px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"></a>{% else %}<div class="icon-box oak">{% icon "receipt" %}</div>{% endif %}
+            <div class="grow">
+              <div class="main-t">{{ z.m.beschreibung }}</div>
+              <div class="sub-t">{{ z.m.datum|date:"d.m.Y" }}{% if z.m.haendler %} · {{ z.m.haendler }}{% endif %}{% if z.m.mitarbeiter %} · {{ z.m.mitarbeiter }}{% endif %} · Zuschlag {{ z.zuschlag|zahl }} %</div>
+            </div>
+            <div class="input-unit" style="width:130px"><input type="text" class="num-input" name="betrag_{{ z.m.pk }}" value="{{ z.m.betrag_netto|zahl:2 }}" inputmode="decimal" aria-label="Netto-Betrag"><span class="unit">€</span></div>
+            <div class="num strong" style="min-width:90px;text-align:right">{% if z.m.betrag_netto %}{{ z.preis|euro }}{% else %}<span class="badge warn">Betrag fehlt</span>{% endif %}</div>
+          </div>
+          {% endfor %}
+        </div>
+        <div class="card-foot small muted">Netto-Betrag laut Bon eintragen; auf der Rechnung erscheint er inkl. Vertragszuschlag. Änderungen mit „Neu berechnen“ übernehmen.</div>
+        {% else %}
+        <div class="empty small">Keine offenen Materialbelege.</div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="stack" style="position:sticky;top:76px">
+      <div class="card">
+        <div class="card-head"><h2>{% icon "file-text" %} Rechnung</h2></div>
+        <div class="card-body stack sm">
+          <div class="field"><label for="betreff">Betreff</label><textarea id="betreff" name="betreff" rows="2" style="min-height:64px">{{ betreff }}</textarea></div>
+          {% if v.pauschale %}
+          <div class="field"><label for="anfahrten">Anfahrten à {{ v.pauschale|euro }}</label><input id="anfahrten" type="number" min="0" name="anfahrten" value="{{ v.anfahrten }}" inputmode="numeric"><span class="help">Vorschlag: eine Anfahrt je Einsatztag</span></div>
+          {% endif %}
+          <hr style="margin:8px 0">
+          <div class="summen-box">
+            <span class="muted">Arbeitszeit ({{ v.stunden_gerundet|zahl }} h)</span><span>{{ v.stunden_gerundet|zahl }} h × {{ v.satz|euro }}</span>
+            {% if v.pauschale and v.anfahrten %}<span class="muted">Anfahrt</span><span>{{ v.anfahrten }} × {{ v.pauschale|euro }}</span>{% endif %}
+            {% if v.materialien %}<span class="muted">Material</span><span>{{ v.materialien|length }} Beleg{{ v.materialien|length|pluralize:"e" }}</span>{% endif %}
+            <span class="strong" style="padding-top:8px">Summe netto</span><span class="gross" style="padding-top:4px">{{ v.summe_netto|euro }}</span>
+          </div>
+        </div>
+        <div class="card-foot stack sm">
+          <button class="btn block" name="aktion" value="vorschau">{% icon "refresh-cw" "" 16 %} Neu berechnen</button>
+          <button class="btn primary lg block" name="aktion" value="erstellen" {% if not v.positionen %}disabled{% endif %}>{% icon "receipt" %} Rechnung erstellen</button>
+          <span class="tiny muted center">Erstellt einen Rechnungsentwurf mit {{ v.positionen|length }} Position{{ v.positionen|length|pluralize:"en" }}. Die Stunden werden danach als abgerechnet markiert.</span>
+        </div>
+      </div>
+      {% if abgerechnet %}
+      <div class="card soft"><div class="card-body small muted">{% icon "lock" "" 14 %} {{ abgerechnet|length }} Eintrag/Einträge bereits abgerechnet.</div></div>
+      {% endif %}
+    </div>
+  </div>
+</form>
+{% endblock %}

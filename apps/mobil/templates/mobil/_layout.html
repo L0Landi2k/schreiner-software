@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{% load static %}
+{% block breite %}narrow mobil-inhalt{% endblock %}
+{% block kopf %}<link rel="stylesheet" href="{% static 'zeiterfassung/zeiten.css' %}"><link rel="stylesheet" href="{% static 'mobil/mobil.css' %}">{% block kopf_extra %}{% endblock %}{% endblock %}
+{% block inhalt %}
+<div class="mobil">
+  <div x-data="syncStatus" x-cloak>
+    <button type="button" class="sync-leiste" :class="{ fehler: !wartend && fehler }" x-show="text" @click="oeffnen()">
+      <span x-show="sendet" class="spinner"></span>
+      <span x-show="!sendet">{% icon "upload" "" 18 %}</span>
+      <span class="grow" x-text="text"></span>
+      <span class="tiny" x-show="offline">offline</span>
+      {% icon "chevron-right" "" 16 %}
+    </button>
+    <template x-if="offen">
+      <div>
+        <div class="sheet-hg" @click="offen = false"></div>
+        <div class="sheet" role="dialog" aria-label="Warteschlange">
+          <div class="griff"></div>
+          <h2>{% icon "upload" %} Warteschlange</h2>
+          <p class="small muted" x-show="offline">Kein Netz – alles bleibt sicher auf dem Handy gespeichert und wird automatisch gesendet.</p>
+          <div class="m-liste">
+            <template x-for="e in liste" :key="e.id">
+              <div class="m-eintrag">
+                <div class="icon-box" :class="e.status === 'fehler' ? 'bad' : 'oak'"><svg class="icon" width="16" height="16" aria-hidden="true"><use :href="'#i-' + icon(e.art)"></use></svg></div>
+                <div class="grow">
+                  <div class="t" x-text="e.titel"></div>
+                  <div class="u" x-text="zeit(e.erstellt) + (e.status === 'fehler' ? ' · ' + e.fehler : (e.versuche ? ' · ' + e.versuche + ' Versuch(e)' : ''))"></div>
+                </div>
+                <button type="button" class="btn sm" x-show="e.status === 'fehler'" @click="nochmal(e.id)">{% icon "refresh-cw" "" 14 %}</button>
+                <button type="button" class="btn sm ghost" x-show="e.status === 'fehler'" @click="if (confirm('Eintrag verwerfen?')) verwerfen(e.id)">{% icon "trash-2" "" 14 %}</button>
+              </div>
+            </template>
+            <div class="m-leer" x-show="!liste.length">Alles hochgeladen.</div>
+          </div>
+          <div class="m-zeile mt">
+            <button type="button" class="m-btn klein" @click="offen = false">Schließen</button>
+            <button type="button" class="m-btn klein primary" @click="senden()" :disabled="offline || !wartend">{% icon "refresh-cw" "" 18 %} Jetzt senden</button>
+          </div>
+        </div>
+      </div>
+    </template>
+  </div>
+  <div class="offline-hinweis">{% icon "circle-alert" "" 16 %} Offline – Erfassungen werden gespeichert und später gesendet.</div>
+  {% block mobil %}{% endblock %}
+</div>
+{% endblock %}
+{% block skripte %}
+<script src="{% static 'zeiterfassung/zeiten.js' %}"></script>
+<script src="{% static 'mobil/sync-kern.js' %}"></script>
+<script src="{% static 'mobil/baustelle.js' %}"></script>
+<script>
+  (function () {
+    var a = document.querySelector('.bottom-nav a[href="{% url "mobil:start" %}"]');
+    if (a) { document.querySelectorAll('.bottom-nav a.aktiv').forEach(function (x) { x.classList.remove('aktiv'); }); a.classList.add('aktiv'); }
+  })();
+</script>
+{% block skripte_extra %}{% endblock %}
+{% endblock %}

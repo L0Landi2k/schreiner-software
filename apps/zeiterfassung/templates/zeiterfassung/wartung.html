@@ -1,0 +1,72 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}Wartung{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% icon "wrench" "" 14 %} Wartung &amp; Reparatur</div>
+    <h1>Wartungsaufträge</h1>
+    <div class="sub">Jeder Einsatz ist eine eigene Kommission mit eigener Stundenrechnung.</div>
+  </div>
+  <div class="actions">
+    <a class="btn" href="{% url 'zeiterfassung:vertraege' %}">{% icon "file-check" "" 16 %} Verträge</a>
+    {% if request.user|darf:"projekte.bearbeiten" %}<a class="btn primary" href="{% url 'zeiterfassung:wartung_neu' %}">{% icon "plus" %} Neuer Wartungsauftrag</a>{% endif %}
+  </div>
+</div>
+{% include "zeiterfassung/_tabs.html" %}
+
+{% if not vertraege %}
+<div class="card accent mb"><div class="card-body row wrap between">
+  <div class="row"><div class="icon-box accent">{% icon "file-check" %}</div><div><div class="strong">Noch kein Wartungsvertrag</div><div class="small muted">Lege den Rahmenvertrag mit dem Wartungspartner an – mit Stundensatz, Takt, Anfahrt und Materialzuschlag.</div></div></div>
+  <a class="btn primary" href="{% url 'zeiterfassung:vertrag_neu' %}">{% icon "plus" %} Vertrag anlegen</a>
+</div></div>
+{% endif %}
+
+<div class="row wrap between mb">
+  <div class="segmented">
+    <a href="?ansicht=offen&vertrag={{ vertrag_id }}" class="{% if ansicht == 'offen' %}aktiv{% endif %}">{% icon "hammer" "" 15 %} Offen</a>
+    <a href="?ansicht=abgerechnet&vertrag={{ vertrag_id }}" class="{% if ansicht == 'abgerechnet' %}aktiv{% endif %}">{% icon "receipt" "" 15 %} Abgerechnet</a>
+  </div>
+  {% if vertraege|length > 1 %}
+  <form method="get" class="row"><input type="hidden" name="ansicht" value="{{ ansicht }}">
+    <select name="vertrag" onchange="this.form.submit()" style="min-width:220px"><option value="">Alle Verträge</option>{% for v in vertraege %}<option value="{{ v.pk }}" {% if vertrag_id == v.pk|stringformat:"s" %}selected{% endif %}>{{ v }}</option>{% endfor %}</select>
+  </form>
+  {% endif %}
+</div>
+
+{% if ansicht == "offen" and projekte %}
+<div class="grid g3 mb">
+  <div class="card kpi"><span class="label">{% icon "wrench" "" 15 %} Offene Einsätze</span><span class="value">{{ projekte|length }}</span><span class="hint">noch nicht abgerechnet</span></div>
+  <div class="card kpi"><span class="label">{% icon "clock" "" 15 %} Offene Stunden</span><span class="value">{{ offen_summe|zahl }} h</span><span class="hint">gebucht, nicht berechnet</span></div>
+  <div class="card kpi"><span class="label">{% icon "circle-check" "" 15 %} Bereit zur Abrechnung</span><span class="value">{{ bereit_anzahl }}</span><span class="hint">mit Stunden oder Material</span></div>
+</div>
+{% endif %}
+
+<div class="card">
+  {% if projekte %}
+  <div class="list">
+    {% for p in projekte %}
+    <div class="list-item{% if request.GET.neu == p.pk|stringformat:'s' %} flash{% endif %}">
+      <div class="icon-box {% if p.bereit and ansicht == 'offen' %}oak{% else %}accent{% endif %}">{% icon "wrench" %}</div>
+      <div class="grow">
+        <div class="main-t"><a href="{{ p.get_absolute_url }}">{{ p.nummer }} · {{ p.titel }}</a></div>
+        <div class="sub-t">{% if p.externe_referenz %}Partner-Nr. <strong>{{ p.externe_referenz }}</strong> · {% endif %}{{ p.objekt_adresse }}{% if p.wartungsvertrag %} · {{ p.wartungsvertrag }}{% endif %}</div>
+        <div class="row wrap mt-sm" style="gap:6px">
+          {% status_badge p %}
+          {% if p.naechster_termin %}<span class="chip">{% icon "calendar-days" "" 13 %} {{ p.naechster_termin.beginn|date:"D d.m. H:i" }}</span>{% endif %}
+          {% if p.stunden_offen %}<span class="chip">{% icon "clock" "" 13 %} {{ p.stunden_offen|zahl }} h offen</span>{% endif %}
+          {% if p.material_offen %}<span class="chip">{% icon "receipt" "" 13 %} {{ p.material_offen }} Bon{{ p.material_offen|pluralize:"s" }}</span>{% endif %}
+          {% if ansicht == "abgerechnet" and p.stunden_gesamt %}<span class="chip">{{ p.stunden_gesamt|zahl }} h gesamt</span>{% endif %}
+        </div>
+      </div>
+      <div class="row" style="gap:6px">
+        <a class="btn sm ghost desktop-only" href="{% url 'zeiterfassung:projekt' p.pk %}">{% icon "chart-column" "" 15 %} Stunden</a>
+        {% if p.bereit %}<a class="btn sm {% if ansicht == 'offen' %}oak{% endif %}" href="{% url 'zeiterfassung:abrechnen' p.pk %}">{% icon "receipt" "" 15 %} Abrechnen</a>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}
+  <div class="empty"><div class="icon-box">{% icon "wrench" %}</div><h3>{% if ansicht == "offen" %}Keine offenen Wartungsaufträge{% else %}Noch nichts abgerechnet{% endif %}</h3><p>Neue Aufträge des Partners legst du mit „Neuer Wartungsauftrag“ an – jeder bekommt eine eigene Kommission.</p></div>
+  {% endif %}
+</div>
+{% endblock %}

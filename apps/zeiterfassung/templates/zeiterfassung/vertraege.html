@@ -1,0 +1,38 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}Wartungsverträge{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'zeiterfassung:wartung' %}">Wartung</a> {% icon "chevron-right" "" 14 %}</div>
+    <h1>Wartungsverträge</h1>
+    <div class="sub">Rahmenverträge mit Partnern – Stundensatz, Takt, Anfahrt und Materialzuschlag gelten für alle Einsätze.</div>
+  </div>
+  <div class="actions"><a class="btn primary" href="{% url 'zeiterfassung:vertrag_neu' %}">{% icon "plus" %} Neuer Vertrag</a></div>
+</div>
+{% include "zeiterfassung/_tabs.html" %}
+<div class="card">
+  {% if vertraege %}
+  <div class="table-wrap">
+    <table class="table table-mobile-cards">
+      <thead><tr><th>Vertrag</th><th>Partner</th><th class="num">Stundensatz</th><th class="num">Takt</th><th class="num">Anfahrt</th><th class="num">Material</th><th class="num">Aufträge</th><th></th></tr></thead>
+      <tbody>
+        {% for v in vertraege %}
+        <tr class="click" onclick="location.href='{% url 'zeiterfassung:vertrag_bearbeiten' v.pk %}'">
+          <td data-label="Vertrag"><div class="strong">{{ v.bezeichnung }}</div>{% if v.vertragsnummer %}<div class="small muted">Nr. {{ v.vertragsnummer }}</div>{% endif %}</td>
+          <td data-label="Partner">{{ v.kunde }}</td>
+          <td data-label="Stundensatz" class="num">{{ v.stundensatz|euro }}</td>
+          <td data-label="Takt" class="num">{{ v.takt_minuten }} min</td>
+          <td data-label="Anfahrt" class="num">{% if v.anfahrt_pauschale %}{{ v.anfahrt_pauschale|euro }}{% else %}–{% endif %}</td>
+          <td data-label="Material" class="num">+{{ v.material_zuschlag_prozent|zahl }} %</td>
+          <td data-label="Aufträge" class="num">{{ v.auftraege_offen }} offen / {{ v.auftraege_gesamt }}</td>
+          <td>{% if v.aktiv %}<span class="badge ok">aktiv</span>{% else %}<span class="badge">inaktiv</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><div class="icon-box">{% icon "file-check" %}</div><h3>Noch kein Vertrag</h3><p>Lege den Rahmenvertrag mit dem Wartungspartner an.</p><a class="btn primary mt" href="{% url 'zeiterfassung:vertrag_neu' %}">{% icon "plus" %} Vertrag anlegen</a></div>
+  {% endif %}
+</div>
+{% endblock %}
