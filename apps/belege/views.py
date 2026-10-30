@@ -182,35 +182,74 @@ def liste(request):
 # ---------------------------------------------------------------------------
 
 
+NEU_TYPEN = [
+    (T.ANGEBOT, "Angebot", "file-text", "Preisangebot an den Kunden"),
+    (T.AUFTRAGSBESTAETIGUNG, "Auftragsbestätigung", "file-check", "Ohne vorheriges Angebot"),
+    (T.RECHNUNG, "Rechnung", "receipt", "z. B. kleine Reparatur, Lieferung"),
+    (T.ABSCHLAGSRECHNUNG, "Abschlagsrechnung", "badge-euro", "Anzahlung vor Fertigstellung"),
+]
+
+
+def _auftragsbasis(projekt):
+    """Festgeschriebene Auftragsbestätigung (sonst angenommenes Angebot) der Kommission."""
+    basis = Beleg.objects.filter(projekt=projekt, festgeschrieben__isnull=False).exclude(status__in=[S.STORNIERT, S.ABGELEHNT])
+    return (
+        basis.filter(typ=T.AUFTRAGSBESTAETIGUNG).order_by("-datum", "-pk").first()
+        or basis.filter(typ=T.ANGEBOT, status=S.ANGENOMMEN).order_by("-datum", "-pk").first()
+    )
+
+
+def _entwurf_zum_projekt(request, projekt, typ):
+    """Legt den Entwurf an – oder führt zum sinnvolleren Weg (vorhandene Rechnung, Rechnung aus dem Auftrag)."""
+    if typ in (T.RECHNUNG, T.ABSCHLAGSRECHNUNG):
+        vorhanden = services.rechnung_vorhanden(projekt)
+        if vorhanden:
+            messages.info(request, f"Für diese Kommission gibt es bereits {vorhanden.anzeige_titel}.")
+            return redirect(vorhanden)
+        basis = _auftragsbasis(projekt)
+        if basis and typ == T.RECHNUNG:
+            try:
+                beleg = services.folgebeleg_erstellen(basis, T.RECHNUNG, user=request.user)
+            except BelegFehler as fehler:
+                messages.error(request, str(fehler))
+                return redirect(basis)
+            messages.success(request, f"{beleg.get_typ_display()} aus {basis.anzeige_titel} erstellt – alle beauftragten Positionen sind übernommen.")
+            return redirect(beleg)
+        if basis and typ == T.ABSCHLAGSRECHNUNG:
+            return redirect(f"{basis.get_absolute_url()}?dialog=abschlag")
+    # Doppelklick / Neu laden: leeren Entwurf von eben wiederverwenden
+    leer = (
+        Beleg.objects.filter(projekt=projekt, typ=typ, festgeschrieben__isnull=True, positionen__isnull=True,
+                             erstellt_von=request.user, angelegt__gte=timezone.now() - timedelta(minutes=10))
+        .order_by("-angelegt").first()
+    )
+    if leer:
+        return redirect(leer)
+    beleg = services.beleg_anlegen(projekt, typ, [], user=request.user)
+    messages.success(request, f"{beleg.get_typ_display()} für {projekt.titel} angelegt.")
+    return redirect(beleg)
+
+
 @recht_erforderlich("belege.bearbeiten")
 def neu(request):
+    """/belege/neu/?projekt=<pk>&typ=angebot|abschlagsrechnung|rechnung legt direkt einen Entwurf an (Projekt-Tab)."""
     from apps.projekte.models import Projekt
 
-    projekte = Projekt.objects.select_related("kunde").order_by("-geaendert")[:300]
-    projekt = None
-    if request.GET.get("projekt"):
-        projekt = Projekt.objects.select_related("kunde").filter(pk=request.GET["projekt"]).first()
-    typen = [
-        (T.ANGEBOT, "Angebot", "file-text", "Preisangebot an den Kunden"),
-        (T.AUFTRAGSBESTAETIGUNG, "Auftragsbestätigung", "file-check", "Ohne vorheriges Angebot"),
-        (T.RECHNUNG, "Rechnung", "receipt", "z. B. kleine Reparatur, Lieferung"),
-        (T.ABSCHLAGSRECHNUNG, "Abschlagsrechnung", "badge-euro", "Anzahlung vor Fertigstellung"),
-    ]
+    erlaubte = [t[0] for t in NEU_TYPEN]
     if request.method == "POST":
-        projekt = get_object_or_404(Projekt, pk=request.POST.get("projekt"))
+        projekt = get_object_or_404(Projekt, pk=request.POST.get("projekt") or 0)
         typ = request.POST.get("typ", T.ANGEBOT)
-        if typ not in dict((t[0], t) for t in typen):
+        if typ not in erlaubte:
             raise Http404
-        if typ == T.RECHNUNG:
-            vorhanden = services.rechnung_vorhanden(projekt)
-            if vorhanden:
-                messages.error(request, f"Für diese Kommission gibt es bereits {vorhanden.anzeige_titel}.")
-                return redirect(vorhanden)
-        beleg = services.beleg_anlegen(projekt, typ, [], user=request.user)
-        messages.success(request, f"{beleg.get_typ_display()} für {projekt.titel} angelegt.")
-        return redirect(beleg)
+        return _entwurf_zum_projekt(request, projekt, typ)
+
+    projekt_id, typ = request.GET.get("projekt", ""), request.GET.get("typ", "")
+    projekt = Projekt.objects.select_related("kunde").filter(pk=projekt_id).first() if projekt_id.isdigit() else None
+    if projekt and typ in erlaubte:
+        return _entwurf_zum_projekt(request, projekt, typ)
+    projekte = Projekt.objects.select_related("kunde").order_by("-geaendert")[:300]
     return render(request, "belege/neu.html", {
-        "projekte": projekte, "projekt": projekt, "typen": typen, "typ": request.GET.get("typ", T.ANGEBOT),
+        "projekte": projekte, "projekt": projekt, "typen": NEU_TYPEN, "typ": typ if typ in erlaubte else T.ANGEBOT,
     })
 
 
@@ -321,7 +360,11 @@ def _kontext(request, beleg):
 @recht_erforderlich("belege.sehen")
 def detail(request, pk):
     beleg = _beleg(pk)
-    return render(request, "belege/detail.html", _kontext(request, beleg))
+    ctx = _kontext(request, beleg)
+    dialog = request.GET.get("dialog")
+    erlaubt = {"abschlag": ctx["kann_abschlag"], "festschreiben": bool(ctx["schritt"]) and not ctx["fehler"]}
+    ctx["start_dialog"] = json.dumps(dialog if erlaubt.get(dialog) else None)
+    return render(request, "belege/detail.html", ctx)
 
 
 def _antwort_teile(request, beleg, *, positionen=False, zeile=None, gespeichert=True):
@@ -819,7 +862,11 @@ def datev_seite(request):
         messages.success(request, f"DATEV-Export mit {export.anzahl} Belegen erstellt.")
         return redirect(f"{reverse('belege:datev')}?neu={export.pk}")
     belege = list(datev.belege_fuer(von, bis, auch))
-    buchungen = datev.buchungen(belege, firma)
+    buchungen = [
+        {"beleg": z["_beleg"], "brutto": z["_brutto"], "text": z["Buchungstext"], "sh": z["Soll/Haben-Kennzeichen"],
+         "konto": z["Konto"], "gegenkonto": z["Gegenkonto (ohne BU-Schlüssel)"], "satz": z["Steuersatz"]}
+        for z in datev.buchungen(belege, firma)
+    ]
     return render(request, "belege/datev.html", {
         "firma": firma, "von": von, "bis": bis, "auch": auch, "belege": belege, "buchungen": buchungen,
         "summe": sum((b.brutto for b in belege), 0),

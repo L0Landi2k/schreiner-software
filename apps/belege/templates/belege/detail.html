@@ -3,7 +3,7 @@
 {% block kopf %}<link rel="stylesheet" href="{% static 'belege/belege.css' %}">{% endblock %}
 {% block breite %}wide{% endblock %}
 {% block inhalt %}
-<div x-data="{ dlg: null }" @keydown.escape.window="dlg = null">
+<div x-data="{ dlg: {{ start_dialog|default:'null' }} }" @keydown.escape.window="dlg = null">
 
 <div class="page-head">
   <div class="grow">

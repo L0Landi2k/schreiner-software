@@ -162,3 +162,27 @@ textarea.wachsend { resize: none; overflow: hidden; min-height: 0; }
   .filterleiste select { flex: 1; min-width: 0; }
   .baustein { grid-template-columns: 1fr; }
 }
+
+/* Neuer Beleg */
+.neu-typen { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.neu-typ { display: flex; gap: 12px; align-items: center; padding: 12px 14px; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; background: var(--surface); transition: border-color .12s, background .12s; }
+.neu-typ:hover { background: var(--surface-2); }
+.neu-typ.aktiv, .neu-typ:has(input:checked) { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); background: var(--accent-soft); }
+.neu-typ input { position: absolute; opacity: 0; pointer-events: none; }
+.neu-typ .block-text { display: block; margin-top: 2px; }
+.card-foot { display: flex; gap: 8px; justify-content: flex-end; align-items: center; }
+
+/* DATEV-Zeitraum */
+.datev-zeitraum { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; }
+.datev-zeitraum .field { width: 170px; }
+.datev-zeitraum .switch { margin-bottom: 9px; }
+.chip.aktiv-chip { border-color: var(--accent); color: var(--accent); background: var(--accent-soft); font-weight: 600; }
+a.chip:hover { border-color: var(--line-strong); color: var(--ink); }
+
+@media (max-width: 860px) {
+  .neu-typen { grid-template-columns: 1fr; }
+  .datev-zeitraum .field { width: auto; flex: 1; min-width: 130px; }
+}
+code.ph { cursor: pointer; font-family: var(--mono); font-size: 11.5px; background: var(--surface-3); padding: 1px 5px; border-radius: 4px; }
+code.ph:hover { background: var(--accent-soft); color: var(--accent); }
+.platzhalter-liste code { font-family: var(--mono); font-size: 12px; }
