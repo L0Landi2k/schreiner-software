@@ -1,0 +1,18 @@
+{% extends "base.html" %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{{ kunde.get_absolute_url }}">{{ kunde }}</a></div><h1>Dublette zusammenführen</h1><div class="sub">Alle Projekte, Belege, Dateien und Notizen der Dublette wandern zu <strong>{{ kunde }} ({{ kunde.kundennummer }})</strong>. Die Dublette wird deaktiviert, ihre Nummer bleibt nachvollziehbar.</div></div></div>
+<div class="card">
+  <div class="list">
+  {% for t in kandidaten %}
+    <form method="post" class="list-item">{% csrf_token %}<input type="hidden" name="dublette" value="{{ t.kunde.pk }}">
+      <div class="grow"><div class="main-t">{{ t.kunde.anzeigename }} · {{ t.kunde.kundennummer }}</div><div class="sub-t">{{ t.kunde.adresse_einzeilig }} · {{ t.kunde.telefon }} {{ t.kunde.email }}</div><div class="tiny muted">{{ t.gruende|join:", " }}{% if t.punkte %} · Übereinstimmung {{ t.punkte }} %{% endif %}</div></div>
+      <button class="btn" onclick="return confirm('{{ t.kunde.anzeigename|escapejs }} in {{ kunde.anzeigename|escapejs }} übernehmen? Das lässt sich nicht automatisch rückgängig machen.')">Übernehmen</button>
+    </form>
+  {% empty %}
+    <div class="empty"><div class="icon-box">{% icon "check" %}</div><h3>Keine ähnlichen Kunden gefunden</h3><p>Gib unten die Kundennummer der Dublette an, wenn du sie kennst.</p></div>
+  {% endfor %}
+  </div>
+  <form class="card-foot row" method="get"><input type="text" name="andere" placeholder="Interne ID der Dublette (aus der Adresse /kunden/ID/)" style="max-width:320px"><button class="btn sm">Hinzufügen</button></form>
+</div>
+{% endblock %}

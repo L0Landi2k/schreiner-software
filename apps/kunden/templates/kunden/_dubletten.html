@@ -1,0 +1,16 @@
+{% if treffer %}
+<div class="alert warn">
+  {% icon "triangle-alert" %}
+  <div class="grow">
+    <div class="strong">Diesen Kunden gibt es vielleicht schon</div>
+    <div class="alert-text stack sm mt-sm">
+      {% for t in treffer %}
+      <div class="row between wrap">
+        <a class="link" href="{{ t.kunde.get_absolute_url }}" target="_blank">{{ t.kunde.anzeigename }} · {{ t.kunde.kundennummer }}</a>
+        <span class="small">{{ t.kunde.adresse_einzeilig }} · {{ t.gruende|join:", " }}</span>
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+</div>
+{% endif %}

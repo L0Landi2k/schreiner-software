@@ -113,3 +113,26 @@ def status_badge(objekt, feld="status"):
     wert = getattr(objekt, feld)
     text = getattr(objekt, f"get_{feld}_display")()
     return {"klasse": status_klasse(wert), "text": text}
+
+
+@register.inclusion_tag("partials/feld.html")
+def feld(bound_field, breite="", **attrs):
+    """Formularfeld im Designsystem: {% feld form.name "span-6" %}"""
+    widget = bound_field.field.widget
+    for k, v in attrs.items():
+        widget.attrs[k.replace("_", "-")] = v
+    typ = getattr(widget, "input_type", "")
+    return {"f": bound_field, "breite": breite, "ist_check": typ == "checkbox"}
+
+
+@register.inclusion_tag("partials/formular_felder.html")
+def formular_felder(form, breiten=None):
+    """Alle sichtbaren Felder eines Formulars im 12er-Raster rendern."""
+    breiten = breiten or {}
+    if isinstance(breiten, str):
+        breiten = dict(teil.split(":") for teil in breiten.split(",") if ":" in teil)
+    felder = []
+    for bf in form.visible_fields():
+        typ = getattr(bf.field.widget, "input_type", "")
+        felder.append({"f": bf, "breite": breiten.get(bf.name, "span-6" if typ != "textarea" else ""), "ist_check": typ == "checkbox"})
+    return {"form": form, "felder": felder}

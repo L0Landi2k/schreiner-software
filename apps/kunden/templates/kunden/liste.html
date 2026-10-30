@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% block titel %}Kunden{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div><h1>Kunden</h1><div class="sub">{{ anzahl }} Kunde{{ anzahl|pluralize:"n" }}</div></div>
+  <div class="actions">
+    {% if request.user|darf:"kunden.auswertung" %}<a class="btn" href="{% url 'kunden:auswertung' %}">{% icon "chart-column" %} Auswertung</a>{% endif %}
+    {% if request.user|darf:"kunden.bearbeiten" %}<a class="btn ghost" href="{% url 'kunden:export' %}" title="Export als CSV">{% icon "download" %}</a>
+    <a class="btn primary" href="{% url 'kunden:neu' %}">{% icon "plus" %} Kunde</a>{% endif %}
+  </div>
+</div>
+<form class="card mb" hx-get="{% url 'kunden:liste' %}" hx-target="#kunden-tabelle" hx-trigger="input changed delay:250ms from:input[name=q], change" hx-push-url="true" hx-vals='{"teil": "1"}'>
+  <div class="card-body row wrap" style="gap:12px">
+    <div class="grow" style="min-width:240px"><input type="search" name="q" value="{{ q }}" placeholder="Name, Ort, Straße, Telefon, E-Mail, Kundennummer …" autofocus></div>
+    <select name="typ" style="width:auto"><option value="">Alle Kundenarten</option>{% for w, t in typen %}<option value="{{ w }}" {% if typ == w %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <select name="bewertung" style="width:auto"><option value="">Alle Bewertungen</option>{% for w, t in bewertungen %}<option value="{{ w }}" {% if bewertung == w %}selected{% endif %}>{{ t }}</option>{% endfor %}</select>
+    <select name="sort" style="width:auto"><option value="name" {% if sort == 'name' %}selected{% endif %}>Nach Name</option><option value="neu" {% if sort == 'neu' %}selected{% endif %}>Neueste zuerst</option><option value="ort" {% if sort == 'ort' %}selected{% endif %}>Nach Ort</option><option value="nummer" {% if sort == 'nummer' %}selected{% endif %}>Nach Nummer</option></select>
+  </div>
+</form>
+<div id="kunden-tabelle">{% include "kunden/_liste_tabelle.html" %}</div>
+{% endblock %}
