@@ -54,6 +54,7 @@
       <div class="card-head"><h2>{% icon "file-text" %} Beleg</h2><div class="row" style="gap:4px"><a class="btn sm ghost" href="{% url 'posteingang:datei' ls.dokument.pk %}" target="_blank" rel="noopener">{% icon "external-link" 14 %} Öffnen</a></div></div>
       <div class="card-body tight">
         <div class="pe-vorschau">{% if ls.dokument.ist_bild %}<img src="{% url 'posteingang:datei' ls.dokument.pk %}" alt="Lieferschein">{% elif ls.dokument.ist_pdf %}<iframe src="{% url 'posteingang:datei' ls.dokument.pk %}#view=FitH" title="Lieferschein"></iframe>{% else %}<div class="empty">Keine Vorschau.</div>{% endif %}</div>
+        {% if ls.dokument.ist_pdf %}<a class="pe-pdf-hinweis" href="{% url 'posteingang:datei' ls.dokument.pk %}" target="_blank" rel="noopener">{% icon "file-text" 18 %} <span class="grow">{{ ls.dokument.dateiname|default:"Lieferschein.pdf" }}</span> {% icon "external-link" 14 %}</a>{% endif %}
       </div>
     </div>
     {% endif %}
