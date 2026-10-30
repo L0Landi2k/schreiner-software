@@ -57,7 +57,7 @@
           <tbody>
           {% for r in regeln %}
           <tr id="regel-{{ r.pk }}" {% if not r.aktiv %}style="opacity:.55"{% endif %}>
-            <td data-label="Bedingung"><div class="chips">{% for art, wert in r.bedingungen %}<span class="chip" title="{{ art }}"><span class="muted">{{ art }}</span> {{ wert|truncatechars:48 }}</span>{% endfor %}</div></td>
+            <td data-label="Bedingung"><div class="pe-bedingung">{% for art, wert in r.bedingungen %}<div><span class="pe-bed-art">{{ art }}</span> <span title="{{ wert }}">{{ wert|truncatechars:60 }}</span></div>{% endfor %}</div></td>
             <td data-label="Kategorie" class="nowrap">{{ r.get_kategorie_display }}</td>
             <td data-label="Herkunft" class="small muted nowrap">{{ r.get_quelle_display }}{% if r.angelegt_von %} · {{ r.angelegt_von.initialen }}{% endif %}</td>
             <td data-label="Treffer" class="num">{{ r.treffer }}</td>
