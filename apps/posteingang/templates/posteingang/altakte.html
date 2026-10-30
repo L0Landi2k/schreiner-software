@@ -22,7 +22,7 @@
   <div class="pe-sticky">
     <div class="card">
       <div class="card-head"><h2>{% icon "scan-line" %} Scan</h2><a class="btn sm ghost" href="{% url 'posteingang:datei' seite.dokument.pk %}" target="_blank" rel="noopener">{% icon "external-link" 14 %} Groß</a></div>
-      <div class="card-body tight"><div class="pe-vorschau">{% if seite.dokument.ist_bild %}<img src="{% url 'posteingang:datei' seite.dokument.pk %}" alt="Scan">{% else %}<iframe src="{% url 'posteingang:datei' seite.dokument.pk %}#view=FitH" title="Scan"></iframe>{% endif %}</div></div>
+      <div class="card-body tight"><div class="pe-vorschau">{% if seite.dokument.ist_bild %}<img src="{% url 'posteingang:datei' seite.dokument.pk %}" alt="Scan">{% else %}<iframe src="{% url 'posteingang:datei' seite.dokument.pk %}#view=FitH" title="Scan"></iframe>{% endif %}</div>{% if not seite.dokument.ist_bild %}<a class="pe-pdf-hinweis" href="{% url 'posteingang:datei' seite.dokument.pk %}" target="_blank" rel="noopener">{% icon "file-text" 18 %} <span class="grow">{{ seite.dokument.dateiname }}</span> {% icon "external-link" 14 %}</a>{% endif %}</div>
     </div>
   </div>
 

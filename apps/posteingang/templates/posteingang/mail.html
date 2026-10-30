@@ -8,8 +8,8 @@
     <div class="eyebrow"><a href="{% url 'posteingang:start' %}">{% icon "arrow-left" 14 %} Posteingang</a><span>·</span><a href="{% url 'posteingang:start' %}?k={{ m.kategorie }}">{{ m.get_kategorie_display }}</a></div>
     <h1 style="overflow-wrap:anywhere">{{ m.betreff|default:"(ohne Betreff)" }}</h1>
     <div class="pe-head-meta">
-      {% if m.richtung == 'ausgang' %}{% icon "send" 14 %} An {{ m.empfaenger.0.name|default:m.empfaenger.0.adresse }}{% else %}{% icon "mail" 14 %} {{ m.absender_name|default:m.absender }}{% if m.absender_name %} &lt;{{ m.absender }}&gt;{% endif %}{% endif %}
-      <span>·</span> {{ m.empfangen|date:"l, d.m.Y H:i" }}
+      {% if m.richtung == 'ausgang' %}<span class="pe-wer">{% icon "send" 14 %} An {{ m.empfaenger.0.name|default:m.empfaenger.0.adresse }}</span>{% else %}<span class="pe-wer">{% icon "mail" 14 %} <span>{{ m.absender_name|default:m.absender }}{% if m.absender_name %} <span class="muted">&lt;{{ m.absender }}&gt;</span>{% endif %}</span></span>{% endif %}
+      <span class="desktop-only">·</span> <span>{{ m.empfangen|date:"l, d.m.Y H:i" }}</span>
     </div>
   </div>
   {% if darf_bearbeiten %}

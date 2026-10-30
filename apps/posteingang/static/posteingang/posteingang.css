@@ -1,6 +1,8 @@
 /* Posteingang – ergänzt das Designsystem (app.css) nur um modulspezifische Bausteine. */
 
 .pe-head-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; color: var(--muted); font-size: 13px; margin-top: 6px; }
+.pe-wer { display: inline-flex; align-items: baseline; gap: 6px; min-width: 0; overflow-wrap: anywhere; }
+.pe-wer > .icon { flex: none; align-self: center; }
 .pe-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ok); display: inline-block; }
 .pe-dot.warn { background: var(--warn); }
 .pe-dot.bad { background: var(--bad); }
@@ -169,3 +171,11 @@
 /* Sortierregeln */
 .pe-bedingung { display: flex; flex-direction: column; gap: 2px; font-size: 13px; line-height: 1.35; max-width: 340px; }
 .pe-bed-art { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; color: var(--faint); margin-right: 4px; }
+
+@media (max-width: 860px) {
+  .card-head { flex-wrap: wrap; row-gap: 6px; }
+  /* Handy-Browser zeigen eingebettete PDFs oft nicht an – dort reicht „Öffnen“ */
+  .pe-vorschau:has(iframe), .pe-vorschau:has(object) { display: none; }
+  .pe-pdf-hinweis { display: flex !important; }
+}
+.pe-pdf-hinweis { display: none; align-items: center; gap: 10px; padding: 12px 14px; border: 1px dashed var(--line-strong); border-radius: var(--r-sm); color: var(--muted); font-size: 13px; }
