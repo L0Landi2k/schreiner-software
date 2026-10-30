@@ -234,3 +234,17 @@ class MaterialbelegForm(forms.ModelForm):
         daten["betrag_netto"] = daten.get("betrag_netto") or D("0")
         daten["betrag_brutto"] = daten.get("betrag_brutto") or D("0")
         return daten
+
+
+class MaterialbelegOhnePreisForm(MaterialbelegForm):
+    """Für Monteure: Bon fotografieren und beschreiben – Beträge trägt das Büro nach."""
+
+    betrag_netto = None
+    betrag_brutto = None
+    zuschlag_prozent = None
+
+    class Meta(MaterialbelegForm.Meta):
+        fields = ["datum", "haendler", "beschreibung"]
+
+    def clean(self):
+        return forms.ModelForm.clean(self)
