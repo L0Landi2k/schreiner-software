@@ -5,7 +5,7 @@
 
 @page {
   size: A4;
-  margin: 26mm 20mm 30mm 25mm;
+  margin: 26mm 20mm 33mm 25mm;
   @top-left { content: element(laufkopf); vertical-align: bottom; padding-bottom: 6mm; }
   @bottom-left { content: element(fuss); vertical-align: top; width: 149mm; }
   @bottom-right {

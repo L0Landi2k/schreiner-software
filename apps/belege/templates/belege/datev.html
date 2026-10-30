@@ -17,7 +17,7 @@
 </div>
 {% endif %}{% endfor %}{% endif %}
 
-<div class="grid side">
+<div class="grid side belege-raster">
   <div class="stack">
     <form class="card" method="get" action="{% url 'belege:datev' %}">
       <div class="card-head"><h2>{% icon "calendar" %} Zeitraum</h2></div>
@@ -44,17 +44,15 @@
       {% if buchungen %}
       <div class="table-wrap">
         <table class="table">
-          <thead><tr><th>Belegfeld 1</th><th>Datum</th><th>Buchungstext</th><th class="num">Umsatz</th><th>S/H</th><th class="num">Konto</th><th class="num">Gegenkonto</th></tr></thead>
+          <thead><tr><th>Belegfeld 1</th><th>Datum</th><th>Buchungstext</th><th class="num">Umsatz</th><th>Konto → Gegenkonto</th></tr></thead>
           <tbody>
           {% for z in buchungen %}
           <tr>
             <td><a class="beleg-nr" href="{{ z.beleg.get_absolute_url }}">{{ z.beleg.nummer }}</a><div class="tiny muted">{{ z.beleg.get_typ_display }}</div></td>
             <td class="nowrap">{{ z.beleg.datum|date:"d.m.Y" }}</td>
-            <td class="truncate" style="max-width:260px">{{ z.text }}</td>
-            <td class="num nowrap">{{ z.brutto|geld }}</td>
-            <td>{{ z.sh }}</td>
-            <td class="num mono">{{ z.konto }}</td>
-            <td class="num mono">{{ z.gegenkonto }}{% if z.satz %} <span class="tiny muted">({{ z.satz }} %)</span>{% endif %}</td>
+            <td class="truncate" style="max-width:220px" title="{{ z.text }}">{{ z.text }}</td>
+            <td class="num nowrap">{{ z.brutto|geld }} <span class="tiny muted">{{ z.sh }}</span></td>
+            <td class="nowrap konten-zelle">{{ z.konto }} → {{ z.gegenkonto }}{% if z.satz %}<div class="tiny muted">USt {{ z.satz }} %</div>{% endif %}</td>
           </tr>
           {% endfor %}
           </tbody>
@@ -98,12 +96,12 @@
       <div class="card-body stack">
         <div class="alert warn">{% icon "triangle-alert" 16 %}<span class="alert-text"><strong>Mit dem Steuerberater abstimmen:</strong> Kontenrahmen, Erlöskonten und Debitorenbereich sind Vorschläge und müssen zu Ihrer Buchhaltung passen.</span></div>
         <div class="datev-konten">
-          <div><div class="label">Berater-Nr.</div><div class="wert">{{ firma.datev_beraternummer|default:"–" }}</div></div>
-          <div><div class="label">Mandanten-Nr.</div><div class="wert">{{ firma.datev_mandantennummer|default:"–" }}</div></div>
+          <div><div class="label">Berater</div><div class="wert">{{ firma.datev_beraternummer|default:"–" }}</div></div>
+          <div><div class="label">Mandant</div><div class="wert">{{ firma.datev_mandantennummer|default:"–" }}</div></div>
           <div><div class="label">Kontenrahmen</div><div class="wert">{{ firma.get_datev_kontenrahmen_display }}</div></div>
           <div><div class="label">Erlöse 19 %</div><div class="wert">{{ firma.datev_erloeskonto_19 }}</div></div>
           <div><div class="label">Erlöse 7 %</div><div class="wert">{{ firma.datev_erloeskonto_7 }}</div></div>
-          <div><div class="label">Debitoren ab</div><div class="wert">{{ firma.datev_debitor_start }}</div></div>
+          <div><div class="label">Debitoren ab</div><div class="wert">{{ firma.datev_debitor_start|stringformat:"d" }}</div></div>
         </div>
         {% for h in hinweise %}<div class="alert">{% icon "info" 16 %}<span class="alert-text">{{ h }}</span></div>{% endfor %}
         {% if request.user|darf:"einstellungen.bearbeiten" %}<a class="btn ghost sm" href="/einstellungen/firma/">{% icon "pencil" 14 %} In den Firmendaten ändern</a>{% endif %}
