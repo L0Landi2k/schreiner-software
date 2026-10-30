@@ -1,0 +1,10 @@
+{% load beleg_ui %}
+{% for p in positionen %}
+  {% include "belege/partials/_position.html" %}
+{% empty %}
+  <div class="pos-leer">
+    <div class="icon-box">{% icon "list-checks" %}</div>
+    <div class="strong" style="color:var(--ink)">Noch keine Positionen</div>
+    <div class="small">{% if editierbar %}Fügen Sie unten die erste Position hinzu – oder erstellen Sie das Angebot direkt aus der Kalkulation.{% else %}Dieser Beleg enthält keine Positionen.{% endif %}</div>
+  </div>
+{% endfor %}

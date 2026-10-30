@@ -1,0 +1,59 @@
+{% load beleg_ui %}
+{% if editierbar %}
+<form id="pos-{{ p.pk }}" data-id="{{ p.pk }}" class="pos-row {{ p.art }}{% if p.optional %} optional{% endif %}"
+      hx-post="{% url 'belege:position' p.pk %}" hx-trigger="change" hx-swap="none" onsubmit="return false">
+  <div class="pos-griff" title="Ziehen zum Sortieren">{% icon "grip-vertical" 16 %}</div>
+  <div class="pos-nr">{{ p.pos_nr }}</div>
+  <div class="pos-bez-zelle">
+    {% if p.art == "text" %}
+      <textarea id="pos-{{ p.pk }}-langtext" class="still wachsend pos-lang" name="langtext" rows="2" placeholder="Hinweis- oder Beschreibungstext …">{{ p.langtext }}</textarea>
+    {% else %}
+      <input class="still pos-bez" name="bezeichnung" value="{{ p.bezeichnung }}" placeholder="{% if p.art == 'titel' %}Überschrift, z. B. Küche{% else %}Bezeichnung{% endif %}" autocomplete="off">
+      {% if p.art != "titel" %}
+      <textarea id="pos-{{ p.pk }}-langtext" class="still wachsend pos-lang" name="langtext" rows="1" placeholder="Beschreibung: Ausführung, Material, Oberfläche, Maße …">{{ p.langtext }}</textarea>
+      <div class="pos-marken">{% if p.optional %}<span class="badge oak">Optional · nicht in der Summe</span>{% endif %}{% if p.rabatt_prozent %}<span class="badge plain">{{ p.rabatt_prozent|prozent_kurz }} Rabatt</span>{% endif %}</div>
+      <div id="pos-{{ p.pk }}-ki"></div>
+      {% endif %}
+    {% endif %}
+  </div>
+  {% if p.art == "leistung" or p.art == "artikel" %}
+  <div class="pos-menge"><span class="m-label">Menge</span><input class="still r" name="menge" value="{{ p.menge|menge }}" inputmode="decimal" data-menge aria-label="Menge"></div>
+  <div class="pos-einheit"><span class="m-label">Einheit</span><input class="still" name="einheit" value="{{ p.einheit }}" list="einheiten" aria-label="Einheit"></div>
+  <div class="pos-preis"><span class="m-label">Einzelpreis €</span><input class="still r" name="einzelpreis" value="{{ p.einzelpreis|betrag }}" inputmode="decimal" data-betrag="2" aria-label="Einzelpreis netto"></div>
+  <div class="pos-gesamt-zelle"><span class="m-label" style="text-align:right">Gesamt</span><span id="pos-{{ p.pk }}-gesamt" class="pos-gesamt{% if p.optional %} optional{% endif %}">{% include "belege/partials/_pos_gesamt.html" %}</span></div>
+  {% endif %}
+  <div class="pos-menue rel" x-data="{ open: false }" @click.outside="open = false">
+    <button type="button" class="btn ghost sm icon-only" @click="open = !open" aria-label="Aktionen für Position">{% icon "ellipsis" 16 %}</button>
+    <div class="menu" x-show="open" x-cloak style="right:0; top:34px">
+      {% if p.art == "leistung" or p.art == "artikel" %}
+        <button type="button" hx-post="{% url 'belege:position_ki' p.pk %}" hx-target="#pos-{{ p.pk }}-ki" hx-swap="innerHTML" @click="open = false">{% icon "sparkles" 15 %} {% if darf_ki %}KI-Text vorschlagen{% else %}Text aus Stichworten{% endif %}</button>
+        <button type="button" hx-post="{% url 'belege:position_aktion' p.pk 'optional' %}" hx-target="#positionen" hx-swap="innerHTML">{% icon "circle-dot" 15 %} {% if p.optional %}Nicht mehr optional{% else %}Als optional markieren{% endif %}</button>
+      {% endif %}
+      <button type="button" hx-post="{% url 'belege:position_aktion' p.pk 'duplizieren' %}" hx-target="#positionen" hx-swap="innerHTML">{% icon "copy" 15 %} Duplizieren</button>
+      <button type="button" hx-post="{% url 'belege:position_aktion' p.pk 'hoch' %}" hx-target="#positionen" hx-swap="innerHTML">{% icon "chevron-up" 15 %} Nach oben</button>
+      <button type="button" hx-post="{% url 'belege:position_aktion' p.pk 'runter' %}" hx-target="#positionen" hx-swap="innerHTML">{% icon "chevron-down" 15 %} Nach unten</button>
+      <div class="sep"></div>
+      <button type="button" style="color:var(--bad)" hx-post="{% url 'belege:position_aktion' p.pk 'loeschen' %}" hx-target="#positionen" hx-swap="innerHTML">{% icon "trash-2" 15 %} Löschen</button>
+    </div>
+  </div>
+</form>
+{% else %}
+<div class="pos-row {{ p.art }}{% if p.optional %} optional{% endif %}">
+  <div class="pos-griff"></div>
+  <div class="pos-nr">{{ p.pos_nr }}</div>
+  <div class="pos-bez-zelle pos-statisch">
+    {% if p.bezeichnung %}<div class="t{% if p.art == 'titel' %} pos-bez{% endif %}">{{ p.bezeichnung }}</div>{% endif %}
+    {% if p.langtext %}<div class="l">{{ p.langtext }}</div>{% endif %}
+    {% if p.optional %}<div class="pos-marken" style="margin-left:0"><span class="badge oak">Optional · nicht in der Summe</span></div>{% endif %}
+  </div>
+  {% if p.art == "leistung" or p.art == "artikel" %}
+  <div class="pos-menge pos-statisch r"><span class="m-label">Menge</span>{{ p.menge|menge }}</div>
+  <div class="pos-einheit pos-statisch"><span class="m-label">Einheit</span>{{ p.einheit }}</div>
+  <div class="pos-preis pos-statisch r"><span class="m-label">Einzelpreis</span>{{ p.einzelpreis|geld }}</div>
+  <div class="pos-gesamt-zelle"><span class="pos-gesamt{% if p.optional %} optional{% endif %}">{% include "belege/partials/_pos_gesamt.html" %}</span></div>
+  {% endif %}
+</div>
+{% endif %}
+{% if forloop.last and editierbar %}
+<datalist id="einheiten"><option value="Stk"><option value="psch"><option value="Std"><option value="m"><option value="lfm"><option value="m²"><option value="m³"><option value="kg"><option value="Satz"><option value="Paar"><option value="Tag"></datalist>
+{% endif %}

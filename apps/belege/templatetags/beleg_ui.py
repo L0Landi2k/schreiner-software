@@ -74,3 +74,16 @@ def iban(wert):
 def negativ(wert):
     d = _d(wert)
     return -d if d is not None else None
+
+
+AKTIONEN = {
+    "angelegt": "Angelegt", "folgebeleg": "Aus Vorgänger erstellt", "festgeschrieben": "Festgeschrieben",
+    "storniert": "Storniert", "bezahlt": "Als bezahlt markiert", "angenommen": "Angenommen", "abgelehnt": "Abgelehnt",
+    "nachgefasst": "Erinnerung geschrieben", "status_zurueck": "Status zurückgesetzt", "neue_version": "Neue Version",
+    "geaendert": "Geändert", "datev_export": "DATEV-Export", "geloescht": "Gelöscht",
+}
+
+
+@register.filter
+def aktion_text(wert):
+    return AKTIONEN.get(wert, str(wert or "").replace("_", " ").capitalize())
