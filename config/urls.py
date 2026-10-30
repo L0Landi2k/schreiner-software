@@ -6,6 +6,7 @@ from apps.core import views as core_views
 
 urlpatterns = [
     path("", include("apps.core.urls")),
+    path("", include("apps.mobil.urls_wurzel")),
     path("kunden/", include("apps.kunden.urls")),
     path("projekte/", include("apps.projekte.urls")),
     path("kalkulation/", include("apps.kalkulation.urls")),
