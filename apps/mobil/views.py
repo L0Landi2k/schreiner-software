@@ -1,6 +1,7 @@
 """Baustellen-Ansicht fürs Handy: Heute, Projekt vor Ort, Erfassen (auch offline) – ohne Preise."""
 import hashlib
 import json
+import re
 from datetime import date, datetime, time, timedelta
 from decimal import Decimal, InvalidOperation
 
@@ -302,6 +303,8 @@ def _zahl(wert):
     try:
         if "," in wert:
             wert = wert.replace(".", "").replace(",", ".")
+        elif re.fullmatch(r"\d{1,3}(\.\d{3})+", wert):
+            wert = wert.replace(".", "")  # „1.250“ = 1250 mm (Tausenderpunkt)
         return float(D(wert))
     except (InvalidOperation, ValueError):
         return None
