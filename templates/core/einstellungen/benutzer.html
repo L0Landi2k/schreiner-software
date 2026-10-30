@@ -1,0 +1,15 @@
+{% extends "base.html" %}
+{% block titel %}Benutzer{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'core:einstellungen' %}">Einstellungen</a></div><h1>Benutzer</h1><div class="sub">Rollen steuern, wer was sieht – Monteure z. B. keine Preise, Werkstatt keine fremden Stunden.</div></div>
+  <div class="actions"><a class="btn" href="{% url 'core:rechte' %}">{% icon "shield-check" %} Rechte</a><a class="btn primary" href="{% url 'core:benutzer_neu' %}">{% icon "user-plus" %} Benutzer</a></div></div>
+<div class="card"><div class="list">
+  {% for b in benutzer %}
+  <a class="list-item" href="{% url 'core:benutzer_bearbeiten' b.pk %}">
+    <span class="avatar" style="background:{{ b.farbe }}">{{ b.initialen }}</span>
+    <div class="grow"><div class="main-t">{{ b.get_full_name|default:b.username }}{% if not b.is_active %} <span class="badge plain">deaktiviert</span>{% endif %}</div><div class="sub-t">{{ b.username }}{% if b.email %} · {{ b.email }}{% endif %}{% if b.last_login %} · zuletzt {{ b.last_login|timesince }}{% endif %}</div></div>
+    <span class="badge {% if b.rolle == 'admin' %}accent{% elif b.rolle == 'monteur' %}info{% else %}plain{% endif %}">{{ b.get_rolle_display }}</span>
+  </a>
+  {% endfor %}
+</div></div>
+{% endblock %}

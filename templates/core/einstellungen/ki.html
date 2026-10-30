@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titel %}KI &amp; Budget{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'core:einstellungen' %}">Einstellungen</a></div><h1>KI &amp; Budget</h1><div class="sub">Claude formuliert Angebotstexte, liest Lieferscheine und Rechnungen aus und ordnet Mails zu. Ist das Budget erreicht, arbeitet die Plattform ohne KI weiter.</div></div></div>
+<div class="grid g3 mb">
+  <div class="card kpi"><span class="label">Verbrauch {% now "F" %}</span><span class="value">{{ monat.summe|euro }}</span><span class="hint">von {{ monat.budget|euro_rund }} · {{ monat.aufrufe }} Aufrufe</span><div class="meter mt-sm"><span style="width:{{ monat.prozent }}%;background:{% if monat.prozent > 85 %}var(--bad){% else %}var(--accent){% endif %}"></span></div></div>
+  <div class="card kpi"><span class="label">Status</span><span class="value">{% if monat.aktiv %}<span class="ok-t">Aktiv</span>{% else %}<span class="warn-t">Aus</span>{% endif %}</span><span class="hint">{% if not monat.schluessel %}API-Schlüssel fehlt (ANTHROPIC_API_KEY in .env){% else %}API-Schlüssel hinterlegt{% endif %}</span></div>
+  <div class="card kpi"><span class="label">Ohne KI</span><span class="value small" style="font-size:15px;line-height:1.4">Textbausteine &amp; manuelle Eingabe</span><span class="hint">nichts bleibt liegen</span></div>
+</div>
+<div class="grid side">
+  <form method="post" class="card">{% csrf_token %}
+    <div class="card-head"><h2>{% icon "settings-2" %} Einstellungen</h2></div>
+    <div class="card-body form-grid">{% formular_felder form %}</div>
+    <div class="card-foot row" style="justify-content:flex-end"><button class="btn primary">Speichern</button></div>
+  </form>
+  <div class="card"><div class="card-head"><h3>Letzte Aufrufe</h3></div>
+    <div class="list">{% for a in aufrufe %}<div class="list-item"><div class="grow"><div class="main-t">{{ a.zweck }}{% if not a.erfolgreich %} <span class="badge bad">Fehler</span>{% endif %}</div><div class="sub-t">{{ a.zeitpunkt|date:"d.m. H:i" }} · {{ a.modell }} · {{ a.eingabe_tokens }}/{{ a.ausgabe_tokens }} Tokens{% if a.fehler %} · {{ a.fehler|truncatechars:60 }}{% endif %}</div></div><span class="num small">{{ a.kosten_eur|euro }}</span></div>{% empty %}<div class="card-body small muted">Noch keine Aufrufe.</div>{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titel %}Nummernkreise{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'core:einstellungen' %}">Einstellungen</a></div><h1>Nummernkreise</h1><div class="sub">Lückenlos und fortlaufend (GoBD). Rechnungsnummern können nicht zurückgesetzt werden.</div></div></div>
+<form method="post" class="card">{% csrf_token %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Kreis</th><th>Präfix</th><th>Startwert</th><th>Jahresbezogen</th><th>Zuletzt vergeben</th><th>Nächste Nummer</th></tr></thead>
+    <tbody>{% for k in kreise %}<tr>
+      <td class="strong">{{ k.bezeichnung }}</td>
+      <td><input name="praefix_{{ k.pk }}" value="{{ k.praefix }}" style="width:90px"></td>
+      <td><input name="start_{{ k.pk }}" value="{{ k.startwert }}" style="width:110px" inputmode="numeric" {% if k.zaehler %}title="Gilt nur, solange der Startwert über dem Zähler liegt"{% endif %}></td>
+      <td>{% if k.jahresbezogen %}{% icon "check" 15 %}{% else %}–{% endif %}</td>
+      <td class="num">{{ k.zaehler|default:"–" }}</td>
+      <td class="mono small">{{ k.vorschau }}</td>
+    </tr>{% endfor %}</tbody>
+  </table></div>
+  <div class="card-foot row" style="justify-content:flex-end"><button class="btn primary">Speichern</button></div>
+</form>
+{% endblock %}

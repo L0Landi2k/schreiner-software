@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titel %}Protokoll{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'core:einstellungen' %}">Einstellungen</a></div><h1>Protokoll</h1><div class="sub">Die letzten 300 Änderungen. Festschreibungen, Stornos und Statuswechsel sind dauerhaft nachvollziehbar.</div></div></div>
+<div class="card"><div class="table-wrap"><table class="table">
+  <thead><tr><th>Zeitpunkt</th><th>Benutzer</th><th>Aktion</th><th>Objekt</th><th>Details</th></tr></thead>
+  <tbody>{% for e in eintraege %}<tr><td class="small nowrap">{{ e.zeitpunkt|date:"d.m.Y H:i" }}</td><td class="small">{{ e.benutzer.anzeigename|default:"System" }}</td><td><span class="badge plain">{{ e.aktion }}</span></td><td class="small">{{ e.objekt_text }}<div class="tiny faint">{{ e.objekt_typ }} #{{ e.objekt_id }}</div></td><td class="tiny muted" style="max-width:340px;word-break:break-word">{% if e.details %}{{ e.details|truncatechars:160 }}{% endif %}</td></tr>{% empty %}<tr><td colspan="5"><div class="empty">Noch keine Einträge.</div></td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

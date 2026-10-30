@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titel %}Rollen &amp; Rechte{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'core:einstellungen' %}">Einstellungen</a></div><h1>Rollen &amp; Rechte</h1><div class="sub">Admin darf immer alles. Abweichungen vom Standard sind markiert.</div></div></div>
+<form method="post" class="card">{% csrf_token %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Recht</th>{% for r, n in rollen %}<th class="center">{{ n }}</th>{% endfor %}</tr></thead>
+    <tbody>
+    {% for bereich, zeilen in bereiche.items %}
+      <tr><td colspan="{{ rollen|length|add:1 }}" class="tiny muted strong" style="background:var(--surface-2);text-transform:uppercase;letter-spacing:.05em">{{ bereich }}</td></tr>
+      {% for z in zeilen %}<tr><td>{{ z.text }}<div class="tiny faint mono">{{ z.schluessel }}</div></td>
+        {% for x in z.rollen %}<td class="center"><input type="checkbox" name="{{ x.rolle }}:{{ z.schluessel }}" {% if x.an %}checked{% endif %} {% if x.an != x.standard %}style="outline:2px solid var(--warn);outline-offset:2px"{% endif %}></td>{% endfor %}</tr>{% endfor %}
+    {% endfor %}
+    </tbody>
+  </table></div>
+  <div class="card-foot row" style="justify-content:flex-end"><button class="btn primary">Rechte speichern</button></div>
+</form>
+{% endblock %}
