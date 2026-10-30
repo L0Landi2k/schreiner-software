@@ -1,0 +1,60 @@
+{% load kalender_tags %}
+<div class="overlay" @click.self="$el.remove()" x-data>
+  <form class="dialog wide" method="post" hx-post="{% if termin %}{% url 'kalender:termin_bearbeiten' termin.pk %}{% else %}{% url 'kalender:termin_neu' %}{% endif %}" hx-target="#dialog" role="dialog" aria-modal="true" aria-labelledby="t-titel"
+        x-data="{ ganz: {{ form.ganztaegig.value|yesno:'true,false' }}, titelGesetzt: {% if form.titel.value %}true{% else %}false{% endif %} }"
+        @projekt-gewaehlt="if ($event.detail) { if (!$refs.ort.value) $refs.ort.value = $event.detail.adresse; if (!titelGesetzt || !$refs.titel.value) { $refs.titel.value = $refs.art.querySelector('input:checked')?.dataset.label + ': ' + $event.detail.titel; } $refs.titel.dispatchEvent(new Event('change', {bubbles: true})); }">
+    {% csrf_token %}
+    {% if termin %}<input type="hidden" name="termin_id" value="{{ termin.pk }}">{% endif %}
+    <div class="dialog-head">
+      <h2 id="t-titel">{% icon "calendar-days" %} {% if termin %}Termin bearbeiten{% else %}Neuer Termin{% endif %}</h2>
+      <button type="button" class="btn ghost icon-only" @click="$el.closest('.overlay').remove()" aria-label="Schließen">{% icon "x" %}</button>
+    </div>
+    <div class="dialog-body">
+      {% if konflikte %}
+      <div class="konflikt-box mb" role="alert">
+        <div class="row strong">{% icon "triangle-alert" "" 18 %} Überschneidung – {{ konflikte|length }} Konflikt{{ konflikte|length|pluralize:"e" }}</div>
+        <ul>{% for k in konflikte %}<li><strong>{{ k.benutzer.anzeigename }}</strong> ist am {{ k.termin.beginn|date:"D d.m." }} ({{ k.termin.dauer_text }}) schon verplant: „{{ k.termin.titel }}“ · {{ k.termin.get_art_display }}</li>{% endfor %}</ul>
+        <div class="small mt-sm" style="color:var(--ink-2)">Du kannst trotzdem speichern – z. B. wenn der Termin kurz ist oder bewusst parallel läuft.</div>
+      </div>
+      {% endif %}
+      {% if form.non_field_errors %}<div class="alert bad mb">{% icon "circle-alert" %}<div>{{ form.non_field_errors }}</div></div>{% endif %}
+      <div class="form-grid">
+        <div class="field span-12"><label>Art</label>
+          <div class="art-wahl" x-ref="art">{% for wert, text in form.fields.art.choices %}<label><input type="radio" name="art" value="{{ wert }}" data-label="{{ text|cut:' / Abwesend'|cut:' / Reparatur' }}" {% if form.art.value == wert %}checked{% endif %}>{% icon wert|art_icon "" 15 %}{{ text }}</label>{% endfor %}</div>
+        </div>
+        <div class="field span-12"><label>Projekt</label>{% include "zeiterfassung/_projektwahl.html" with name="projekt" projekt=projekt_wahl platzhalter="Projekt suchen (optional) …" %}</div>
+        <div class="field span-12"><label for="t-titel-in">Titel</label><input type="text" id="t-titel-in" name="titel" x-ref="titel" value="{{ form.titel.value|default:'' }}" required maxlength="200" placeholder="z. B. Montage Küche Familie Berger" @input="titelGesetzt = true">{{ form.titel.errors }}</div>
+
+        <div class="span-12"><label class="switch"><input type="checkbox" name="ganztaegig" x-model="ganz" {% if form.ganztaegig.value %}checked{% endif %}><span class="track"></span><span>Ganztägig</span></label></div>
+        <div class="field span-3"><label for="t-dv">Datum</label><input type="date" id="t-dv" name="datum_von" value="{{ form.datum_von.value|date:'Y-m-d'|default:form.datum_von.value }}" required @change="if (!$refs.db.value || $refs.db.value < $event.target.value) $refs.db.value = $event.target.value">{{ form.datum_von.errors }}</div>
+        <div class="field span-3" x-show="!ganz"><label for="t-zv">von</label><input type="time" id="t-zv" name="zeit_von" value="{{ form.zeit_von.value|time:'H:i'|default:form.zeit_von.value|default:'' }}">{{ form.zeit_von.errors }}</div>
+        <div class="field span-3"><label for="t-db">bis Datum</label><input type="date" id="t-db" x-ref="db" name="datum_bis" value="{{ form.datum_bis.value|date:'Y-m-d'|default:form.datum_bis.value|default:'' }}">{{ form.datum_bis.errors }}</div>
+        <div class="field span-3" x-show="!ganz"><label for="t-zb">bis</label><input type="time" id="t-zb" name="zeit_bis" value="{{ form.zeit_bis.value|time:'H:i'|default:form.zeit_bis.value|default:'' }}">{{ form.zeit_bis.errors }}</div>
+
+        <div class="field span-12"><label>Teilnehmer</label>
+          <div class="tn-wahl">
+            {% for u in benutzer %}
+            <label style="--c: {{ u.farbe }}"><input type="checkbox" name="teilnehmer" value="{{ u.pk }}" {% if u.pk|stringformat:"s" in gewaehlt %}checked{% endif %}><span class="avatar" style="background:{{ u.farbe }}">{{ u.initialen }}</span>{{ u.anzeigename }}</label>
+            {% endfor %}
+          </div>
+        </div>
+        <div class="span-12" id="konflikte-live" hx-post="{% url 'kalender:pruefen' %}" hx-trigger="change from:closest form delay:250ms{% if not konflikte %}, load delay:50ms{% endif %}" hx-include="closest form" hx-target="this" hx-swap="innerHTML"></div>
+
+        <div class="field span-12"><label for="t-ort">Ort</label><input type="text" id="t-ort" name="ort" x-ref="ort" value="{{ form.ort.value|default:'' }}" maxlength="300" placeholder="Adresse – wird beim Projekt automatisch übernommen"></div>
+        <div class="field span-12"><label for="t-notiz">Notiz</label><textarea id="t-notiz" name="notiz" rows="3" placeholder="Hinweise für das Team">{{ form.notiz.value|default:'' }}</textarea></div>
+      </div>
+    </div>
+    <div class="dialog-foot">
+      {% if termin %}
+      <button type="button" class="btn danger" style="margin-right:auto" hx-post="{% url 'kalender:termin_loeschen' termin.pk %}" hx-confirm="Termin „{{ termin.titel }}“ löschen?" hx-target="#dialog">{% icon "trash-2" "" 16 %}<span class="desktop-only">Löschen</span></button>
+      {% if termin.projekt %}<a class="btn ghost desktop-only" href="{{ termin.projekt.get_absolute_url }}">{% icon "folder-open" "" 16 %} Projekt</a>{% endif %}
+      {% endif %}
+      <button type="button" class="btn ghost" @click="$el.closest('.overlay').remove()">Abbrechen</button>
+      {% if konflikte %}
+      <button class="btn danger" name="trotzdem" value="1">{% icon "triangle-alert" "" 16 %} Trotzdem speichern</button>
+      {% else %}
+      <button class="btn primary">{% icon "check" "" 16 %} Speichern</button>
+      {% endif %}
+    </div>
+  </form>
+</div>

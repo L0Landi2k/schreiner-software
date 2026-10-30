@@ -1,0 +1,96 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}Zeiten{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% icon "clock" "" 14 %} Zeiterfassung</div>
+    <h1>Meine Woche</h1>
+    <div class="sub">KW {{ kw }} · {{ w.montag|date:"d.m." }} – {{ w.sonntag|date:"d.m.Y" }}</div>
+  </div>
+  <div class="actions">
+    <div class="wochen-kopf">
+      <a class="btn icon-only" href="?woche={{ vorige|date:'Y-m-d' }}" aria-label="Vorige Woche">{% icon "chevron-left" %}</a>
+      {% if not ist_aktuelle_woche %}<a class="btn" href="?">Heute</a>{% endif %}
+      <a class="btn icon-only" href="?woche={{ naechste|date:'Y-m-d' }}" aria-label="Nächste Woche">{% icon "chevron-right" %}</a>
+    </div>
+    <button class="btn primary" hx-get="{% url 'zeiterfassung:neu' %}" hx-target="#dialog">{% icon "plus" %} Zeit buchen</button>
+  </div>
+</div>
+
+{% include "zeiterfassung/_tabs.html" %}
+
+{% if uhr %}
+<div class="card uhr-karte laeuft mb" x-data="laufzeit('{{ uhr.gestartet|date:'c' }}')">
+  <span class="uhr-puls" aria-hidden="true"></span>
+  <div>
+    <div class="uhr-ziffern" x-text="anzeige">–:–</div>
+    <div class="small muted mt-sm">seit {{ uhr.gestartet|date:"H:i" }} Uhr · {{ uhr.get_bereich_display }}</div>
+  </div>
+  <div class="grow">
+    {% if uhr.projekt %}<div class="strong">{{ uhr.projekt.nummer }} · {{ uhr.projekt.titel }}</div><div class="small muted">{{ uhr.projekt.kunde }}</div>{% else %}<div class="strong">Ohne Projekt</div>{% endif %}
+    {% if uhr_lang %}<div class="badge warn mt-sm">Läuft seit über 12 Stunden – vergessen?</div>{% endif %}
+  </div>
+  <form method="post" action="{% url 'zeiterfassung:stoppuhr_stopp' %}" class="row wrap" style="gap:8px">
+    {% csrf_token %}
+    <input type="text" name="taetigkeit" placeholder="Was wurde gemacht? (optional)" value="{{ uhr.taetigkeit }}" style="min-width:220px">
+    <input type="number" name="pause_minuten" min="0" step="5" placeholder="Pause min" style="width:110px" inputmode="numeric" aria-label="Pause in Minuten">
+    <button class="btn oak lg">{% icon "square" %} Stoppen</button>
+  </form>
+</div>
+{% else %}
+<div class="card uhr-karte mb">
+  <div class="icon-box accent" style="width:44px;height:44px">{% icon "timer" "" 22 %}</div>
+  <form method="post" action="{% url 'zeiterfassung:stoppuhr_start' %}" class="uhr-form">
+    {% csrf_token %}
+    <div class="field"><label>Projekt</label>{% include "zeiterfassung/_projektwahl.html" with name="projekt" platzhalter="Projekt für die Stoppuhr …" %}</div>
+    <div class="field"><label for="uhr-bereich">Bereich</label>
+      <select name="bereich" id="uhr-bereich">{% for wert, text in bereiche %}<option value="{{ wert }}">{{ text }}</option>{% endfor %}</select>
+    </div>
+    <button class="btn primary lg">{% icon "play" %} Stoppuhr starten</button>
+  </form>
+</div>
+{% endif %}
+
+<div class="grid g4 mb">
+  <div class="card kpi"><span class="label">{% icon "clock" "" 15 %} Diese Woche</span><span class="value">{{ w.gesamt|zahl }} h</span><span class="hint">{% for b, s in w.je_bereich.items %}{{ b }} {{ s|zahl }} h{% if not forloop.last %} · {% endif %}{% empty %}noch nichts gebucht{% endfor %}</span></div>
+  <div class="card kpi"><span class="label">{% icon "calendar-days" "" 15 %} {{ heute|date:"F" }}</span><span class="value">{{ monatssumme|zahl }} h</span><span class="hint">im laufenden Monat</span></div>
+  {% for t in w.tage %}{% if t.heute %}
+  <div class="card kpi"><span class="label">{% icon "sun" "" 15 %} Heute</span><span class="value">{{ t.summe|zahl }} h</span><span class="hint">{% if t.von %}{{ t.von|time:"H:i" }}–{{ t.bis|time:"H:i"|default:"…" }}{% if t.pause %} · {{ t.pause }} min Pause{% endif %}{% else %}noch keine Buchung{% endif %}</span></div>
+  {% endif %}{% endfor %}
+</div>
+
+<div class="card">
+  {% for t in w.tage %}
+  <section class="tag{% if t.heute %} heute{% endif %}{% if t.wochenende %} wochenende{% endif %}">
+    <div class="tag-kopf">
+      <div class="tag-name"><span class="wd">{{ t.datum|date:"D" }}</span><span class="dt">{{ t.datum|date:"d.m." }}</span>{% if t.heute %}<span class="badge accent plain">Heute</span>{% endif %}</div>
+      <div class="tag-balken" aria-hidden="true"><span style="width: {{ t.balken }}%"></span></div>
+      <div class="row" style="gap:8px">
+        {% if t.hinweis %}<span class="badge warn" title="{{ t.hinweis }}">Pause prüfen</span>{% endif %}
+        <span class="tag-summe">{% if t.summe %}{{ t.summe|zahl }} h{% else %}<span class="faint">–</span>{% endif %}</span>
+      </div>
+      <button class="btn sm ghost icon-only" hx-get="{% url 'zeiterfassung:neu' %}?datum={{ t.datum|date:'Y-m-d' }}" hx-target="#dialog" aria-label="Zeit am {{ t.datum|date:'d.m.' }} buchen">{% icon "plus" "" 16 %}</button>
+    </div>
+    {% if t.eintraege %}
+    <div class="list tag-eintraege">
+      {% for e in t.eintraege %}
+      <a class="list-item" href="{% url 'zeiterfassung:bearbeiten' e.pk %}" hx-get="{% url 'zeiterfassung:bearbeiten' e.pk %}" hx-target="#dialog" hx-push-url="false">
+        <span class="bereich-dot b-{{ e.bereich }}" title="{{ e.get_bereich_display }}"></span>
+        <span class="eintrag-zeit">{% if e.laeuft %}ab {{ e.beginn|time:"H:i" }}{% elif e.beginn %}{{ e.beginn|time:"H:i" }}–{{ e.ende|time:"H:i" }}{% if e.ueber_mitternacht %} <span class="tiny muted">+1</span>{% endif %}{% else %}Dauer{% endif %}</span>
+        <div class="grow">
+          <div class="main-t truncate">{% if e.projekt %}{{ e.projekt.nummer }} · {{ e.projekt.titel }}{% else %}Ohne Projekt{% endif %}</div>
+          <div class="sub-t truncate">{{ e.get_bereich_display }}{% if e.taetigkeit %} · {{ e.taetigkeit }}{% endif %}{% if e.pause_minuten %} · {{ e.pause_minuten }} min Pause{% endif %}</div>
+        </div>
+        {% if e.laeuft %}<span class="badge oak">läuft</span>{% elif e.ist_abgerechnet %}<span class="badge ok desktop-only">abgerechnet</span>{% endif %}
+        {% if e.erfasst_mobil %}<span class="faint desktop-only" title="mobil erfasst">{% icon "smartphone" "" 15 %}</span>{% endif %}
+        <span class="eintrag-h">{% if not e.laeuft %}{{ e.stunden|zahl }} h{% endif %}</span>
+      </a>
+      {% endfor %}
+    </div>
+    {% endif %}
+  </section>
+  {% endfor %}
+</div>
+<p class="tiny muted mt">Arbeitszeiterfassung: Beginn, Ende und Pausen werden je Eintrag gespeichert. Hinweise zu Pausen folgen § 4 ArbZG (über 6 h: 30 min, über 9 h: 45 min).</p>
+<div id="dialog"></div>
+{% endblock %}

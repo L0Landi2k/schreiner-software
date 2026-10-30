@@ -1,0 +1,46 @@
+{% csrf_token %}
+{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+{% if form.non_field_errors %}<div class="alert bad mb">{% icon "circle-alert" %}<div>{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div></div>{% endif %}
+{% if gesperrt %}<div class="alert info mb">{% icon "lock" %}<div>Dieser Eintrag ist bereits abgerechnet und kann nicht mehr geändert werden.</div></div>{% endif %}
+<fieldset {% if gesperrt %}disabled{% endif %} style="border:0;padding:0;margin:0">
+<div class="form-grid" x-data="zeitformular({modus: '{{ form.modus.value|default:'zeiten' }}', beginn: '{{ form.beginn.value|time:'H:i'|default:form.beginn.value|default:'' }}', ende: '{{ form.ende.value|time:'H:i'|default:form.ende.value|default:'' }}', pause: '{{ form.pause_minuten.value|default:0 }}'})">
+  {% if form.mitarbeiter %}
+  <div class="field span-6"><label for="{{ form.mitarbeiter.id_for_label }}">Mitarbeiter</label>{{ form.mitarbeiter }}{{ form.mitarbeiter.errors }}</div>
+  {% endif %}
+  <div class="field {% if form.mitarbeiter %}span-6{% endif %}"><label>Projekt</label>{% include "zeiterfassung/_projektwahl.html" with name="projekt" projekt=projekt_wahl %}{{ form.projekt.errors }}<span class="help">Leer lassen für allgemeine Zeiten (z. B. Werkstatt aufräumen, Büro).</span></div>
+
+  <div class="field span-6"><label for="{{ form.datum.id_for_label }}">Datum</label>{{ form.datum }}{{ form.datum.errors }}</div>
+  <div class="field span-6"><label>Erfassung</label>
+    <div class="segmented block">
+      <label><input type="radio" name="modus" value="zeiten" x-model="modus"> Von – bis</label>
+      <label><input type="radio" name="modus" value="dauer" x-model="modus"> Nur Dauer</label>
+    </div>
+  </div>
+
+  <div class="span-12" x-show="modus === 'zeiten'">
+    <div class="feld-zeile">
+      <div class="field"><label for="{{ form.beginn.id_for_label }}">Beginn</label>
+        <div class="time-wrap"><input type="time" name="beginn" id="{{ form.beginn.id_for_label }}" x-model="beginn" value="{{ form.beginn.value|time:'H:i'|default:form.beginn.value|default:'' }}"><button type="button" class="btn ghost sm" @click="jetzt('beginn')" title="Jetzt">{% icon "clock" "" 15 %}</button></div>{{ form.beginn.errors }}</div>
+      <div class="field"><label for="{{ form.ende.id_for_label }}">Ende</label>
+        <div class="time-wrap"><input type="time" name="ende" id="{{ form.ende.id_for_label }}" x-model="ende" value="{{ form.ende.value|time:'H:i'|default:form.ende.value|default:'' }}"><button type="button" class="btn ghost sm" @click="jetzt('ende')" title="Jetzt">{% icon "clock" "" 15 %}</button></div>{{ form.ende.errors }}</div>
+      <div class="field"><label for="{{ form.pause_minuten.id_for_label }}">Pause (min)</label><input type="number" name="pause_minuten" id="{{ form.pause_minuten.id_for_label }}" min="0" step="5" inputmode="numeric" x-model="pause" value="{{ form.pause_minuten.value|default:0 }}">{{ form.pause_minuten.errors }}</div>
+    </div>
+    <div class="dauer-anzeige mt-sm" x-show="dauerText" x-cloak>{% icon "timer" "" 16 %}<span x-text="dauerText"></span><span class="badge info" x-show="mitternacht">über Mitternacht</span></div>
+  </div>
+  <div class="field span-6" x-show="modus === 'dauer'" x-cloak>
+    <label for="{{ form.dauer.id_for_label }}">Dauer (Stunden)</label>
+    <div class="input-unit"><input type="text" name="dauer" id="{{ form.dauer.id_for_label }}" inputmode="decimal" placeholder="z. B. 2,5 oder 2:30" value="{{ form.dauer.value|default_if_none:'' }}"><span class="unit">h</span></div>
+    {{ form.dauer.errors }}
+    <span class="help">Für die gesetzliche Arbeitszeiterfassung besser Beginn und Ende angeben.</span>
+  </div>
+
+  <div class="field span-12"><label>Bereich</label>
+    <div class="seg-radio">{% for wert, text in form.fields.bereich.choices %}<label><input type="radio" name="bereich" value="{{ wert }}" {% if form.bereich.value == wert %}checked{% endif %}><span class="bereich-dot b-{{ wert }}"></span>{{ text }}</label>{% endfor %}</div>
+    {{ form.bereich.errors }}
+  </div>
+  <div class="field span-12"><label for="{{ form.taetigkeit.id_for_label }}">Tätigkeit</label>{{ form.taetigkeit }}{{ form.taetigkeit.errors }}</div>
+  {% if form.abrechenbar %}
+  <div class="span-12"><label class="switch"><input type="checkbox" name="abrechenbar" {% if form.abrechenbar.value %}checked{% endif %}><span class="track"></span><span>Abrechenbar (bei Stundenabrechnung berechnen)</span></label></div>
+  {% endif %}
+</div>
+</fieldset>

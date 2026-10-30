@@ -1,0 +1,6 @@
+{% if konflikte %}
+<div class="konflikt-box" role="status">
+  <div class="row strong" style="gap:8px">{% icon "triangle-alert" "" 16 %} Achtung: Überschneidung</div>
+  <ul>{% for k in konflikte %}<li><strong>{{ k.benutzer.anzeigename }}</strong>: „{{ k.termin.titel }}“ · {{ k.termin.beginn|date:"D d.m." }} {{ k.termin.dauer_text }}</li>{% endfor %}</ul>
+</div>
+{% endif %}

@@ -1,0 +1,21 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'zeiterfassung:start' %}">Zeiten</a> {% icon "chevron-right" "" 14 %}</div>
+    <h1>{{ titel }}</h1>
+  </div>
+</div>
+<form class="card" method="post">
+  <div class="card-body">{% include "zeiterfassung/_eintrag_felder.html" %}</div>
+  <div class="card-foot row between">
+    <a class="btn ghost" href="{{ next|default:'/zeiten/' }}">Abbrechen</a>
+    {% if not gesperrt %}<button class="btn primary">{% icon "check" "" 16 %} Speichern</button>{% endif %}
+  </div>
+</form>
+{% if eintrag and not gesperrt %}
+<form method="post" action="{% url 'zeiterfassung:loeschen' eintrag.pk %}" class="mt" onsubmit="return confirm('Eintrag wirklich löschen?')">{% csrf_token %}<button class="btn danger sm">{% icon "trash-2" "" 15 %} Eintrag löschen</button></form>
+{% endif %}
+{% endblock %}

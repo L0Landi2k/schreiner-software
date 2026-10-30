@@ -1,0 +1,44 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}Materialbeleg{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{{ p.get_absolute_url }}">{{ p.nummer }} · {{ p.titel }}</a> {% icon "chevron-right" "" 14 %}</div>
+    <h1>{% if beleg %}Materialbeleg bearbeiten{% else %}Materialbeleg erfassen{% endif %}</h1>
+    <div class="sub">Unterwegs gekauftes Material – wird mit der Stundenrechnung weiterberechnet.</div>
+  </div>
+</div>
+<form method="post" enctype="multipart/form-data" class="card" x-data="{ netto: '{{ form.betrag_netto.value|default_if_none:''|escapejs }}', brutto: '{{ form.betrag_brutto.value|default_if_none:''|escapejs }}' }">
+  {% csrf_token %}
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <div class="card-body">
+    <div class="form-grid">
+      {% if beleg and beleg.foto %}
+      <div class="span-12">{% if beleg.foto.ist_bild %}<a href="{{ beleg.foto.datei.url }}" target="_blank" rel="noopener"><img src="{{ beleg.foto.datei.url }}" alt="Bon" style="max-height:260px;border-radius:10px;border:1px solid var(--line)"></a>{% else %}<a class="btn" href="{{ beleg.foto.datei.url }}" target="_blank">{% icon "paperclip" "" 16 %} Beleg öffnen</a>{% endif %}</div>
+      {% endif %}
+      {% if form.foto_datei %}
+      <div class="field span-12"><label>Foto vom Bon</label><label class="dropzone" style="display:block">{% icon "camera" "" 22 %}<div class="mt-sm">Foto aufnehmen oder Datei wählen</div><input type="file" name="foto_datei" accept="image/*,application/pdf" capture="environment" style="margin-top:10px"></label></div>
+      {% endif %}
+      <div class="field span-8"><label for="{{ form.beschreibung.id_for_label }}">Was wurde gekauft?</label>{{ form.beschreibung }}{{ form.beschreibung.errors }}</div>
+      <div class="field span-4"><label for="{{ form.datum.id_for_label }}">Datum</label>{{ form.datum }}</div>
+      <div class="field span-12"><label for="{{ form.haendler.id_for_label }}">Händler</label>{{ form.haendler }}</div>
+      {% if mit_preis %}
+      <div class="field span-4"><label>Betrag netto</label><div class="input-unit"><input type="text" name="betrag_netto" class="num-input" inputmode="decimal" x-model="netto" value="{{ form.betrag_netto.value|default_if_none:'' }}"><span class="unit">€</span></div>{{ form.betrag_netto.errors }}</div>
+      <div class="field span-4"><label>Betrag brutto</label><div class="input-unit"><input type="text" name="betrag_brutto" class="num-input" inputmode="decimal" x-model="brutto" value="{{ form.betrag_brutto.value|default_if_none:'' }}"><span class="unit">€</span></div><span class="help">Eins von beiden genügt – der andere Wert wird berechnet.</span></div>
+      <div class="field span-4"><label>Eigener Zuschlag</label><div class="input-unit"><input type="text" name="zuschlag_prozent" class="num-input" inputmode="decimal" value="{{ form.zuschlag_prozent.value|default_if_none:'' }}" placeholder="aus Vertrag"><span class="unit">%</span></div></div>
+      <div class="span-12"><label class="switch"><input type="checkbox" name="weiterberechnen" {% if form.weiterberechnen.value %}checked{% endif %}><span class="track"></span><span>An den Kunden weiterberechnen</span></label></div>
+      {% else %}
+      <div class="span-12"><div class="alert info">{% icon "info" %}<div class="alert-text">Den Betrag ergänzt das Büro bei der Abrechnung anhand des Fotos.</div></div></div>
+      {% endif %}
+    </div>
+  </div>
+  <div class="card-foot row between">
+    <div class="row">
+      <a class="btn ghost" href="{{ next|default:p.get_absolute_url }}">Abbrechen</a>
+      {% if beleg %}<button class="btn danger" name="aktion" value="loeschen" onclick="return confirm('Materialbeleg löschen?')">{% icon "trash-2" "" 15 %} Löschen</button>{% endif %}
+    </div>
+    <button class="btn primary">{% icon "check" "" 16 %} Speichern</button>
+  </div>
+</form>
+{% endblock %}

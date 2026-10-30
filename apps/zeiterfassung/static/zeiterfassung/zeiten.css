@@ -1,0 +1,96 @@
+/* Zeiterfassung & gemeinsame Bausteine (Projektauswahl, Dialog-Formulare) */
+
+/* Projektauswahl */
+.pw { position: relative; }
+.pw-gewaehlt { display: flex; align-items: center; gap: 10px; min-height: 42px; padding: 6px 6px 6px 12px; border: 1px solid var(--accent-line); background: var(--accent-soft); border-radius: var(--r-sm); }
+.pw-gewaehlt .t { font-weight: 600; color: var(--ink); }
+.pw-gewaehlt .u { font-size: 12px; color: var(--muted); }
+.pw-feld { position: relative; }
+.pw-feld > .icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); color: var(--muted); pointer-events: none; }
+.pw-feld input { padding-left: 36px !important; }
+.pw-liste { position: absolute; z-index: 90; left: 0; right: 0; top: calc(100% + 4px); max-height: 300px; overflow: auto; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); box-shadow: var(--shadow-lg); padding: 5px; }
+.pw-treffer { display: flex; flex-direction: column; width: 100%; text-align: left; padding: 8px 10px; border: 0; background: none; border-radius: var(--r-sm); cursor: pointer; font: inherit; color: var(--ink); }
+.pw-treffer:hover, .pw-treffer.aktiv { background: var(--surface-3); }
+.pw-treffer .t { font-weight: 560; font-size: 13.5px; }
+.pw-treffer .u { font-size: 12px; color: var(--muted); }
+.pw-leer { padding: 14px; text-align: center; color: var(--muted); font-size: 13px; }
+
+/* Radio als Segmente / Chips */
+.seg-radio { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg-radio label { position: relative; display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 99px; cursor: pointer; font-weight: 550; font-size: 13px; color: var(--ink-2); background: var(--surface); transition: background .12s, border-color .12s; }
+.seg-radio label:hover { border-color: var(--faint); }
+.seg-radio input { position: absolute; opacity: 0; pointer-events: none; }
+.seg-radio label:has(input:checked) { background: var(--accent); border-color: var(--accent); color: var(--accent-ink); }
+.seg-radio label:has(input:focus-visible) { box-shadow: var(--focus); }
+
+.dauer-anzeige { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border-radius: var(--r-sm); background: var(--surface-2); border: 1px dashed var(--line-strong); font-variant-numeric: tabular-nums; font-weight: 600; color: var(--ink-2); }
+.dauer-anzeige .icon { color: var(--accent); }
+.feld-zeile { display: grid; grid-template-columns: 1fr 1fr 110px; gap: 10px; }
+.time-wrap { display: flex; gap: 6px; }
+.time-wrap .btn { flex: none; }
+
+/* Stoppuhr */
+.uhr-karte { display: flex; align-items: center; gap: 18px; padding: 18px 20px; flex-wrap: wrap; }
+.uhr-karte.laeuft { border-color: var(--oak); background: linear-gradient(120deg, var(--oak-soft), var(--surface) 65%); }
+.uhr-ziffern { font-size: 34px; font-weight: 680; letter-spacing: -0.02em; font-variant-numeric: tabular-nums; line-height: 1; }
+.uhr-puls { width: 10px; height: 10px; border-radius: 50%; background: var(--oak); box-shadow: 0 0 0 0 color-mix(in srgb, var(--oak) 60%, transparent); animation: puls 1.8s infinite; flex: none; }
+@keyframes puls { 70% { box-shadow: 0 0 0 10px transparent; } 100% { box-shadow: 0 0 0 0 transparent; } }
+.uhr-form { display: grid; grid-template-columns: minmax(220px, 2fr) minmax(150px, 1fr) auto; gap: 10px; align-items: end; flex: 1; }
+@media (max-width: 860px) { .uhr-form { grid-template-columns: 1fr; } .uhr-ziffern { font-size: 30px; } }
+
+/* Woche */
+.wochen-kopf { display: flex; align-items: center; gap: 6px; }
+.wochen-kopf .kw { font-weight: 600; padding: 0 6px; min-width: 150px; text-align: center; font-variant-numeric: tabular-nums; }
+.tag { border-bottom: 1px solid var(--line); }
+.tag:last-child { border-bottom: 0; }
+.tag-kopf { display: grid; grid-template-columns: 112px 1fr auto auto; align-items: center; gap: 14px; padding: 12px 18px; }
+.tag.heute .tag-kopf { background: linear-gradient(90deg, var(--accent-soft), transparent 60%); }
+.tag-name { display: flex; align-items: baseline; gap: 8px; }
+.tag-name .wd { font-weight: 650; width: 24px; }
+.tag-name .dt { color: var(--muted); font-size: 13px; font-variant-numeric: tabular-nums; }
+.tag.wochenende .tag-name .wd { color: var(--muted); }
+.tag-balken { height: 6px; border-radius: 99px; background: var(--surface-3); overflow: hidden; }
+.tag-balken span { display: block; height: 100%; background: var(--accent); border-radius: 99px; }
+.tag-summe { font-weight: 650; font-variant-numeric: tabular-nums; min-width: 56px; text-align: right; }
+.tag-eintraege .list-item { padding-left: 144px; }
+.eintrag-zeit { font-variant-numeric: tabular-nums; min-width: 104px; color: var(--ink-2); font-size: 13px; }
+.eintrag-h { font-variant-numeric: tabular-nums; font-weight: 600; min-width: 52px; text-align: right; }
+.bereich-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; flex: none; }
+.b-werkstatt { background: #2f4a3f; } .b-montage { background: #a96f32; } .b-fahrt { background: #2c5b87; } .b-buero { background: #8a8f86; } .b-wartung { background: #9a6410; }
+@media (max-width: 860px) {
+  .tag-kopf { grid-template-columns: 1fr auto auto; padding: 12px 14px; }
+  .tag-kopf .tag-balken { display: none; }
+  .tag-eintraege .list-item { padding-left: 14px; }
+  .eintrag-zeit { min-width: 0; }
+  .feld-zeile { grid-template-columns: 1fr 1fr; }
+  .feld-zeile > :last-child { grid-column: span 2; }
+}
+
+/* Team-Matrix */
+.matrix td.num, .matrix th.num { min-width: 64px; }
+.matrix td.leer { color: var(--faint); }
+.matrix td.wenig { color: var(--warn); }
+.matrix th.we, .matrix td.we { background: var(--surface-2); }
+
+/* Soll/Ist */
+.si-meter { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; min-width: 120px; }
+.si-meter span { display: block; height: 100%; border-radius: 99px; background: var(--accent); }
+.si-meter.warn span { background: var(--warn); }
+.si-meter.ueber span { background: var(--bad); }
+
+/* Abrechnung */
+.abr-tabelle td.check { width: 36px; }
+.abr-tabelle tr.aus td { opacity: .45; }
+.summen-box { display: grid; grid-template-columns: 1fr auto; gap: 6px 18px; font-variant-numeric: tabular-nums; }
+.summen-box .gross { font-size: 22px; font-weight: 680; letter-spacing: -0.02em; }
+.vertrag-kacheln { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 10px; }
+.vertrag-kacheln .tile { padding: 14px 16px; }
+
+/* Dialog-Erweiterungen */
+.dialog form { margin: 0; }
+.dialog .dialog-head h2 { display: flex; align-items: center; gap: 8px; }
+@media (max-width: 860px) {
+  .overlay { padding: 0; align-items: end; }
+  .dialog, .dialog.wide { width: 100%; max-height: 94vh; border-radius: 18px 18px 0 0; }
+  .dialog-foot { border-radius: 0; padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+}

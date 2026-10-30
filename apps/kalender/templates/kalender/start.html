@@ -1,0 +1,120 @@
+{% extends "base.html" %}
+{% load static kalender_tags %}
+{% block titel %}Teamkalender{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block kopf %}<link rel="stylesheet" href="{% static 'zeiterfassung/zeiten.css' %}"><link rel="stylesheet" href="{% static 'kalender/kalender.css' %}">{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% icon "calendar-days" "" 14 %} Teamkalender</div>
+    <h1>{% if ansicht == "monat" %}{{ zeitraum_text }}{% elif ansicht == "liste" %}Termine{% else %}Wochenplan{% endif %}</h1>
+    <div class="sub">{% if ansicht == "woche" %}{{ zeitraum_text }} · {{ plan.anzahl }} Termin{{ plan.anzahl|pluralize:"e" }}{% elif ansicht == "liste" %}{{ zeitraum_text }}{% else %}Alle Termine des Teams{% endif %}</div>
+  </div>
+  <div class="actions">
+    <div class="segmented" role="tablist">
+      <a href="?ansicht=woche&datum={{ tag|date:'Y-m-d' }}" class="{% if ansicht == 'woche' %}aktiv{% endif %}">{% icon "users-round" "" 15 %}<span class="desktop-only">Woche</span></a>
+      <a href="?ansicht=monat&datum={{ tag|date:'Y-m-d' }}" class="{% if ansicht == 'monat' %}aktiv{% endif %}">{% icon "calendar-days" "" 15 %}<span class="desktop-only">Monat</span></a>
+      <a href="?ansicht=liste&datum={{ heute|date:'Y-m-d' }}" class="{% if ansicht == 'liste' %}aktiv{% endif %}">{% icon "list-checks" "" 15 %}<span class="desktop-only">Liste</span></a>
+    </div>
+    <div class="kal-nav">
+      <a class="btn icon-only" href="?ansicht={{ ansicht }}&datum={{ vorige|date:'Y-m-d' }}{% if nur_monteure %}&nur=monteure{% endif %}" aria-label="Zurück">{% icon "chevron-left" %}</a>
+      <a class="btn" href="?ansicht={{ ansicht }}{% if nur_monteure %}&nur=monteure{% endif %}">Heute</a>
+      <a class="btn icon-only" href="?ansicht={{ ansicht }}&datum={{ naechste|date:'Y-m-d' }}{% if nur_monteure %}&nur=monteure{% endif %}" aria-label="Weiter">{% icon "chevron-right" %}</a>
+    </div>
+    <a class="btn ghost" href="{% url 'kalender:abo' %}" title="In Outlook oder am Handy abonnieren">{% icon "link" "" 16 %}<span class="desktop-only">Abonnieren</span></a>
+    {% if darf_bearbeiten %}<button class="btn primary" hx-get="{% url 'kalender:termin_neu' %}?datum={% if ansicht == 'woche' and not ist_aktuell %}{{ montag|date:'Y-m-d' }}{% else %}{{ heute|date:'Y-m-d' }}{% endif %}" hx-target="#dialog">{% icon "plus" %} Neuer Termin</button>{% endif %}
+  </div>
+</div>
+
+{% if ansicht == "woche" %}
+<div class="row between mb wrap">
+  <div class="segmented">
+    <a href="?ansicht=woche&datum={{ tag|date:'Y-m-d' }}" class="{% if not nur_monteure %}aktiv{% endif %}">Alle</a>
+    <a href="?ansicht=woche&datum={{ tag|date:'Y-m-d' }}&nur=monteure" class="{% if nur_monteure %}aktiv{% endif %}">{% icon "hammer" "" 14 %} Monteure</a>
+  </div>
+  <div class="legend"><span><i style="background:var(--surface-3);background-image:repeating-linear-gradient(135deg,transparent 0 3px,var(--line-strong) 3px 4px)"></i>ausgebucht</span><span><i style="background:var(--bad)"></i>Überschneidung</span><span><i style="background:var(--accent)"></i>Auslastung (8 h)</span></div>
+</div>
+<div class="card plan-wrap">
+  <div class="plan">
+    <div class="kopfzelle ecke">Mitarbeiter</div>
+    {% for t in plan.tage %}<div class="kopfzelle{% if t == heute %} heute{% endif %}">{{ t|date:"l"|slice:":2" }}<span class="gross">{{ t|date:"d.m." }}</span></div>{% endfor %}
+
+    {% if plan.ohne %}
+    <div class="person ohne-zeile"><div class="icon-box" style="width:30px;height:30px">{% icon "calendar" "" 15 %}</div><div><div class="name">Ohne Zuordnung</div><div class="rolle">Lieferungen, Firmentermine</div></div></div>
+    {% for z in plan.ohne.zellen %}
+    <div class="zelle{% if z.tag.weekday >= 5 %} we{% endif %}{% if z.tag == heute %} heute{% endif %}">
+      {% for b in z.bloecke %}{% include "kalender/_block.html" %}{% endfor %}
+    </div>
+    {% endfor %}
+    {% endif %}
+
+    {% for zeile in plan.zeilen %}
+    <div class="person">
+      <span class="avatar" style="background:{{ zeile.benutzer.farbe }}">{{ zeile.benutzer.initialen }}</span>
+      <div class="truncate"><div class="name truncate">{{ zeile.benutzer.anzeigename }}</div><div class="rolle">{{ zeile.benutzer.get_rolle_display }}</div></div>
+    </div>
+    {% for z in zeile.zellen %}
+    <div class="zelle{% if z.tag.weekday >= 5 %} we{% endif %}{% if z.tag == heute %} heute{% endif %}{% if z.ausgebucht %} ausgebucht{% endif %}{% if z.konflikt %} konflikt{% endif %}" {% if z.minuten %}title="{{ z.minuten|minuten_h }} verplant"{% endif %}>
+      {% if z.konflikt %}<span class="konflikt-marke" title="Termine überschneiden sich">{% icon "triangle-alert" "" 11 %}</span>{% endif %}
+      {% for b in z.bloecke %}{% include "kalender/_block.html" %}{% endfor %}
+      {% if z.minuten %}<div class="last" aria-hidden="true"><span style="width:{{ z.auslastung }}%"></span></div>{% endif %}
+      {% if darf_bearbeiten %}<button class="neu" hx-get="{% url 'kalender:termin_neu' %}?datum={{ z.tag|date:'Y-m-d' }}&benutzer={{ zeile.benutzer.pk }}" hx-target="#dialog" aria-label="Termin für {{ zeile.benutzer.anzeigename }} am {{ z.tag|date:'d.m.' }}">{% icon "plus" "" 14 %}</button>{% endif %}
+    </div>
+    {% endfor %}
+    {% endfor %}
+  </div>
+</div>
+
+{% elif ansicht == "monat" %}
+<div class="card" style="overflow:hidden">
+  <div class="monat">
+    <div class="wt">Mo</div><div class="wt">Di</div><div class="wt">Mi</div><div class="wt">Do</div><div class="wt">Fr</div><div class="wt">Sa</div><div class="wt">So</div>
+    {% for woche in m.wochen %}{% for d in woche %}
+    <div class="mt-tag{% if not d.im_monat %} aus{% endif %}{% if d.heute %} heute{% endif %}">
+      <a class="nr" href="?ansicht=woche&datum={{ d.tag|date:'Y-m-d' }}" title="Woche anzeigen">{{ d.tag.day }}</a>
+      {% if darf_bearbeiten %}<button class="btn sm ghost icon-only neu" hx-get="{% url 'kalender:termin_neu' %}?datum={{ d.tag|date:'Y-m-d' }}" hx-target="#dialog" aria-label="Termin am {{ d.tag|date:'d.m.' }}">{% icon "plus" "" 14 %}</button>{% endif %}
+      <div class="chips-mobil" style="display:contents">
+      {% for b in d.bloecke|slice:":4" %}
+      <button class="mchip" style="--c: {{ b.farbe }}" hx-get="{% url 'kalender:termin_bearbeiten' b.termin.pk %}" hx-target="#dialog" title="{{ b.zeit }} {{ b.termin.titel }}"><i></i>{% if not b.termin.ganztaegig and not b.fortsetzung %}<span class="zt">{{ b.termin.beginn|time:"H:i" }}</span>{% endif %}<span>{{ b.termin.titel }}</span></button>
+      {% endfor %}
+      </div>
+      {% if d.bloecke|length > 4 %}<a class="mehr" href="?ansicht=woche&datum={{ d.tag|date:'Y-m-d' }}">+{{ d.bloecke|length|add:"-4" }} weitere</a>{% endif %}
+    </div>
+    {% endfor %}{% endfor %}
+  </div>
+</div>
+
+{% else %}
+<div class="row between mb wrap">
+  <div class="segmented">
+    <a href="?ansicht=liste&datum={{ tag|date:'Y-m-d' }}" class="{% if not nur_meine %}aktiv{% endif %}">Alle</a>
+    <a href="?ansicht=liste&datum={{ tag|date:'Y-m-d' }}&nur=meine" class="{% if nur_meine %}aktiv{% endif %}">{% icon "user" "" 14 %} Meine</a>
+  </div>
+</div>
+<div class="card">
+  {% for g in agenda %}
+  <div class="ag-tag">
+    <div class="ag-datum{% if g.tag == heute %} heute{% endif %}"><div class="wd">{{ g.tag|date:"D" }}</div><div class="tg">{{ g.tag|date:"d." }}</div><div class="tiny muted">{{ g.tag|date:"M" }}</div></div>
+    <div class="ag-liste">
+      {% for b in g.bloecke %}
+      <button class="kb{% if b.termin.art == 'abwesend' %} abwesend{% endif %}" style="--c: {{ b.farbe }}" hx-get="{% url 'kalender:termin_bearbeiten' b.termin.pk %}" hx-target="#dialog">
+        <span class="z">{% icon b.termin.art|art_icon "" 13 %} {{ b.zeit }}</span>
+        <span class="grow" style="min-width:0">
+          <span class="t" style="display:block">{{ b.termin.titel }}</span>
+          <span class="p" style="display:block">{{ b.termin.get_art_display }}{% if b.termin.ort %} · {{ b.termin.ort }}{% endif %}</span>
+        </span>
+        <span class="row" style="gap:2px">{% for u in b.termin.teilnehmer.all %}<span class="avatar sm" style="background:{{ u.farbe }}" title="{{ u }}">{{ u.initialen }}</span>{% endfor %}</span>
+      </button>
+      {% endfor %}
+    </div>
+  </div>
+  {% empty %}
+  <div class="empty"><div class="icon-box">{% icon "calendar-days" %}</div><h3>Keine Termine</h3><p>In den nächsten vier Wochen ist nichts geplant.</p></div>
+  {% endfor %}
+</div>
+{% endif %}
+
+<div id="dialog"></div>
+{% if neu_oeffnen %}<div hx-get="{% url 'kalender:termin_neu' %}?datum={{ heute|date:'Y-m-d' }}" hx-trigger="load" hx-target="#dialog"></div>{% endif %}
+{% endblock %}
+{% block skripte %}<script src="{% static 'zeiterfassung/zeiten.js' %}"></script>{% endblock %}

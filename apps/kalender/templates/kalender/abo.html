@@ -1,0 +1,40 @@
+{% extends "base.html" %}
+{% block titel %}Kalender abonnieren{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'kalender:start' %}">Teamkalender</a> {% icon "chevron-right" "" 14 %}</div>
+    <h1>Kalender abonnieren</h1>
+    <div class="sub">Termine automatisch in Outlook, auf dem iPhone oder in Google Kalender – aktualisiert sich selbst.</div>
+  </div>
+</div>
+<div class="stack">
+  <div class="card">
+    <div class="card-head"><h2>{% icon "link" %} Dein persönlicher Link</h2>{% if abo.zuletzt_abgerufen %}<span class="small muted">zuletzt abgerufen {{ abo.zuletzt_abgerufen|timesince }}</span>{% endif %}</div>
+    <div class="card-body stack sm" x-data="{ kopiert: '' }">
+      <label class="label">Nur meine Termine</label>
+      <div class="row"><input type="text" readonly value="{{ url }}" class="mono" id="abo-url" @focus="$el.select()"><button type="button" class="btn" @click="navigator.clipboard.writeText('{{ url|escapejs }}'); kopiert = 'eigen'; App.toast('Link kopiert')">{% icon "copy" "" 16 %}<span x-text="kopiert === 'eigen' ? 'Kopiert' : 'Kopieren'">Kopieren</span></button></div>
+      <label class="label mt-sm">Alle Termine des Teams</label>
+      <div class="row"><input type="text" readonly value="{{ url_alle }}" class="mono" @focus="$el.select()"><button type="button" class="btn" @click="navigator.clipboard.writeText('{{ url_alle|escapejs }}'); kopiert = 'alle'; App.toast('Link kopiert')">{% icon "copy" "" 16 %}<span x-text="kopiert === 'alle' ? 'Kopiert' : 'Kopieren'">Kopieren</span></button></div>
+      <div class="row wrap mt-sm"><a class="btn primary" href="{{ webcal }}">{% icon "calendar-days" "" 16 %} In Kalender-App öffnen</a></div>
+      <div class="alert warn mt-sm">{% icon "lock" %}<div class="alert-text">Der Link ist geheim und funktioniert ohne Anmeldung. Nicht weitergeben. Falls er doch in falsche Hände gerät: unten einen neuen erzeugen.</div></div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>{% icon "info" %} So geht's in Outlook</h2></div>
+    <div class="card-body">
+      <ol class="small" style="margin:0;padding-left:18px;line-height:1.8">
+        <li>Outlook öffnen → <strong>Kalender</strong> → <strong>Kalender hinzufügen</strong> → <strong>Aus dem Internet abonnieren</strong>.</li>
+        <li>Den Link oben einfügen und bestätigen, Namen z. B. „Schreinerei“ vergeben.</li>
+        <li>Outlook aktualisiert das Abo selbstständig (meist alle 30 bis 60 Minuten).</li>
+      </ol>
+      <p class="small muted mt">iPhone: Einstellungen → Kalender → Accounts → Account hinzufügen → Andere → Kalenderabo hinzufügen.</p>
+    </div>
+  </div>
+  <form method="post" class="card soft" onsubmit="return confirm('Neuen Link erzeugen? Bestehende Abos funktionieren dann nicht mehr.')">
+    {% csrf_token %}
+    <div class="card-body row between wrap"><div class="small muted">Neuer Link: der alte wird sofort ungültig.</div><button class="btn danger sm">{% icon "refresh-cw" "" 15 %} Neuen Link erzeugen</button></div>
+  </form>
+</div>
+{% endblock %}
