@@ -27,7 +27,7 @@
             <div class="main-t truncate">{{ ls.lieferant_anzeige|default:"Lieferant unbekannt" }} · {{ ls.nummer|default:"ohne Nr." }}</div>
             <div class="sub-t truncate">{% if ls.datum %}{{ ls.datum|date:"d.m.Y" }} · {% endif %}{% if ls.status == 'vorgeschlagen' %}Aufteilung vorgeschlagen – bitte bestätigen{% else %}{{ ls.hinweis|default:"Bitte prüfen" }}{% endif %}</div>
           </div>
-          {% if ls.status == 'vorgeschlagen' %}<span class="btn sm primary desktop-only">Prüfen</span>{% else %}{% status_badge ls %}{% endif %}
+          {% if ls.status == 'vorgeschlagen' %}<span class="btn sm primary desktop-only">Prüfen</span>{% else %}<span class="badge {{ ls.status_klasse }}">{{ ls.get_status_display }}</span>{% endif %}
         </a>
         {% endfor %}
       </div>
@@ -59,11 +59,11 @@
               {% for ls in gruppe.eintraege %}
               <tr class="click" onclick="location.href='{{ ls.get_absolute_url }}'">
                 <td data-label="Datum" class="nowrap">{{ ls.datum|date:"d.m.Y"|default:"–" }}</td>
-                <td data-label="Lieferant"><a href="{{ ls.get_absolute_url }}" class="strong">{{ ls.lieferant_anzeige|default:"unbekannt" }}</a>{% if ls.quelle == 'scan' %} <span class="tiny muted">· Scan</span>{% endif %}</td>
-                <td data-label="Nummer" class="mono small">{{ ls.nummer|default:"–" }}</td>
+                <td data-label="Lieferant"><a href="{{ ls.get_absolute_url }}" class="strong">{{ ls.lieferant_anzeige|default:"unbekannt" }}</a>{% if ls.quelle == 'scan' %}<div class="tiny muted">Scan</div>{% endif %}</td>
+                <td data-label="Nummer" class="mono small nowrap">{{ ls.nummer|default:"–" }}</td>
                 <td data-label="Projekte"><div class="chips">{% for p in ls.projekt_liste %}<span class="chip" title="{{ p.titel }}">{{ p.nummer }}</span>{% empty %}{% if ls.kommission %}<span class="small muted truncate" style="max-width:200px;display:inline-block">{{ ls.kommission }}</span>{% else %}<span class="muted">–</span>{% endif %}{% endfor %}</div></td>
                 <td data-label="Positionen" class="num">{{ ls.positionen.all|length }}</td>
-                <td data-label="Status">{% status_badge ls %}</td>
+                <td data-label="Status"><span class="badge {{ ls.status_klasse }}">{{ ls.get_status_display }}</span></td>
               </tr>
               {% endfor %}
             </tbody>

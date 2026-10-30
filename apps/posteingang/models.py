@@ -353,6 +353,10 @@ class Lieferschein(models.Model):
     def ist_offen(self):
         return self.status in (self.Status.WARTET, self.Status.PRUEFEN, self.Status.VORGESCHLAGEN)
 
+    @property
+    def status_klasse(self):
+        return {"wartet": "plain", "pruefen": "warn", "vorgeschlagen": "info", "zugeordnet": "ok", "abgelegt": "plain"}.get(self.status, "plain")
+
     def projekte(self):
         from apps.projekte.models import Projekt
 

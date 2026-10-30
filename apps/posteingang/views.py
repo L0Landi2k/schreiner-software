@@ -61,13 +61,22 @@ def _mail_holen(request, pk):
     return mail
 
 
+# Weiche Trennstellen für lange Kategorienamen in schmalen Spalten
+UMBRUCH = {
+    Kategorie.KUNDENANFRAGE: "Kunden\u00adanfragen",
+    Kategorie.AUFTRAGSBESTAETIGUNG: "Auftrags\u00adbestätigungen",
+    Kategorie.LIEFERANTENANGEBOT: "Lieferanten\u00adangebote",
+    Kategorie.EINGANGSRECHNUNG: "Eingangs\u00adrechnungen",
+}
+
+
 def _kategorien_fuer(user):
     erlaubt = []
     for k in Kategorie:
         if k in VERTRAULICHE_KATEGORIEN and not hat_recht(user, "preise.einkauf"):
             continue
         text, icon, farbe = KATEGORIE_INFO[k]
-        erlaubt.append({"wert": k.value, "titel": k.label, "icon": icon, "farbe": farbe, "beschreibung": text})
+        erlaubt.append({"wert": k.value, "titel": k.label, "umbruch": UMBRUCH.get(k, k.label), "icon": icon, "farbe": farbe, "beschreibung": text})
     return erlaubt
 
 
