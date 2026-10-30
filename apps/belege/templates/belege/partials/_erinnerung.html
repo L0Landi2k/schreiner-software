@@ -1,0 +1,15 @@
+<div class="dialog-head"><h2>Erinnerung zum Angebot {{ beleg.nummer }}</h2><button type="button" class="btn ghost icon-only" @click="dlg = null" aria-label="Schließen">{% icon "x" %}</button></div>
+<div class="dialog-body">
+  <p class="lead small">{% if mit_ki %}{% icon "sparkles" 14 %} Von der KI formuliert – bitte lesen und bei Bedarf anpassen.{% else %}Vorlage aus dem Textbaustein „Erinnerung“.{% endif %} Danach kopieren oder direkt im Mailprogramm öffnen.</p>
+  <div class="field mb"><label for="erinnerung-betreff">Betreff</label><input id="erinnerung-betreff" value="{{ betreff }}"></div>
+  <div class="field"><label for="erinnerung-text">Text</label><textarea id="erinnerung-text" class="erinnerung-text">{{ text }}</textarea></div>
+</div>
+<div class="dialog-foot" style="flex-wrap:wrap">
+  <button type="button" class="btn ghost" hx-get="{% url 'belege:erinnerung' beleg.pk %}" hx-target="#dialog-inhalt">{% icon "refresh-cw" %} Neu</button>
+  <span class="grow"></span>
+  <button type="button" class="btn" onclick="Belege.kopieren('erinnerung-text', this)">{% icon "copy" %} Kopieren</button>
+  {% if beleg.kunde.email %}
+  <a class="btn" href="#" onclick="this.href = 'mailto:{{ beleg.kunde.email|urlencode }}?subject=' + encodeURIComponent(document.getElementById('erinnerung-betreff').value) + '&body=' + encodeURIComponent(document.getElementById('erinnerung-text').value)">{% icon "mail" %} In E-Mail öffnen</a>
+  {% endif %}
+  <form method="post" action="{% url 'belege:status' beleg.pk 'nachgefasst' %}">{% csrf_token %}<button class="btn primary">{% icon "check" %} Als erinnert vermerken</button></form>
+</div>

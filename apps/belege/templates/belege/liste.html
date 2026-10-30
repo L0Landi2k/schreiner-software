@@ -1,0 +1,46 @@
+{% extends "base.html" %}{% load static beleg_ui %}
+{% block titel %}Belege{% endblock %}
+{% block kopf %}<link rel="stylesheet" href="{% static 'belege/belege.css' %}">{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">Angebote, Aufträge und Rechnungen</div>
+    <h1>Belege</h1>
+  </div>
+  <div class="actions">
+    {% if request.user|darf:"belege.finalisieren" %}<a class="btn" href="{% url 'belege:datev' %}">{% icon "file-output" %}<span class="desktop-only">DATEV-Export</span></a>{% endif %}
+    <a class="btn" href="{% url 'belege:textbausteine' %}">{% icon "notebook-pen" %}<span class="desktop-only">Textbausteine</span></a>
+    {% if request.user|darf:"belege.bearbeiten" %}<a class="btn primary" href="{% url 'belege:neu' %}">{% icon "plus" %} Neuer Beleg</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid g4 mb">
+  <a class="card kpi" href="?typ=angebot&status=offen"><span class="label">{% icon "file-text" 15 %} Offene Angebote</span><span class="value">{{ k.angebote_summe|euro_rund }}</span><span class="hint">{{ k.angebote_anzahl }} Angebot{{ k.angebote_anzahl|pluralize:"e" }} · netto</span></a>
+  <a class="card kpi" href="?typ=rechnungen&status=offen"><span class="label">{% icon "receipt" 15 %} Offene Rechnungen</span><span class="value">{{ k.rechnungen_summe|euro_rund }}</span><span class="hint">{{ k.rechnungen_anzahl }} Rechnung{{ k.rechnungen_anzahl|pluralize:"en" }} · brutto</span></a>
+  <a class="card kpi{% if k.ueberfaellig_anzahl %} alarm{% endif %}" href="?typ=rechnungen&status=ueberfaellig"><span class="label">{% icon "triangle-alert" 15 %} Überfällig</span><span class="value">{{ k.ueberfaellig_summe|euro_rund }}</span><span class="hint">{% if k.ueberfaellig_anzahl %}{{ k.ueberfaellig_anzahl }} Rechnung{{ k.ueberfaellig_anzahl|pluralize:"en" }} über dem Zahlungsziel{% else %}alles im grünen Bereich{% endif %}</span></a>
+  <a class="card kpi" href="?status=entwurf"><span class="label">{% icon "pencil" 15 %} Entwürfe</span><span class="value">{{ k.entwuerfe }}</span><span class="hint">noch nicht festgeschrieben</span></a>
+</div>
+
+<form class="filterleiste" method="get" action="{% url 'belege:liste' %}" x-data="{ zeitraum: '{{ zeitraum }}' }"
+      hx-get="{% url 'belege:liste' %}?teil=1" hx-target="#beleg-liste" hx-push-url="true" hx-trigger="change, input from:#beleg-suche delay:300ms, submit">
+  <input type="hidden" name="typ" value="{{ typ }}">
+  <div class="segmented">
+    {% for wert, titel in typ_filter %}
+      <a href="?typ={{ wert }}{% if status %}&status={{ status }}{% endif %}{% if zeitraum %}&zeitraum={{ zeitraum }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if typ == wert %}aktiv{% endif %}">{{ titel }}</a>
+    {% endfor %}
+  </div>
+  <select name="status" aria-label="Status">
+    {% for wert, titel in status_filter %}<option value="{{ wert }}" {% if status == wert %}selected{% endif %}>{{ titel }}</option>{% endfor %}
+  </select>
+  <select name="zeitraum" aria-label="Zeitraum" x-model="zeitraum">
+    {% for wert, titel in zeitraum_filter %}<option value="{{ wert }}" {% if zeitraum == wert %}selected{% endif %}>{{ titel }}</option>{% endfor %}
+  </select>
+  <div class="datum-paar" x-show="zeitraum === 'eigener'" x-cloak>
+    <input type="date" name="von" value="{{ von|date:'Y-m-d' }}" aria-label="von"> – <input type="date" name="bis" value="{{ bis|date:'Y-m-d' }}" aria-label="bis">
+  </div>
+  <div class="suche-feld">{% icon "search" %}<input id="beleg-suche" type="search" name="q" value="{{ q }}" placeholder="Nummer, Kunde, Projekt, Position …" autocomplete="off"></div>
+  {% if gefiltert %}<a class="btn ghost sm" href="{% url 'belege:liste' %}">{% icon "x" 14 %} Filter zurücksetzen</a>{% endif %}
+</form>
+
+<div id="beleg-liste">{% include "belege/partials/_liste.html" %}</div>
+{% endblock %}
