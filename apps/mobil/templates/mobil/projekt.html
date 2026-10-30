@@ -131,7 +131,7 @@
   <div class="m-galerie">
     {% for d in bilder %}
     <a href="{{ d.datei.url }}" target="_blank" rel="noopener" title="{{ d.titel }}">
-      <img src="{{ d.datei.url }}" alt="{{ d.titel }}" loading="lazy">
+      <img src="{{ d.datei.url }}" alt="{{ d.titel }}" loading="lazy" onerror="this.parentNode.classList.add('fehlt')">
       {% if d.kategorie != "foto" %}<span class="marke">{{ d.get_kategorie_display }}</span>{% endif %}
     </a>
     {% endfor %}
