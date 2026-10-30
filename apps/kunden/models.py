@@ -15,6 +15,8 @@ def normalisiere_text(wert):
     wert = "".join(z for z in wert if not unicodedata.combining(z))
     wert = wert.lower().replace("ß", "ss")
     wert = re.sub(r"\b(str|strasse|straße)\b\.?", "strasse", wert)
+    # Müller = Mueller = Muller
+    wert = wert.replace("ae", "a").replace("oe", "o").replace("ue", "u")
     return re.sub(r"[^a-z0-9]", "", wert)
 
 
