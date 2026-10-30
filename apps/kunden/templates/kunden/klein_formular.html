@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{{ kunde.get_absolute_url }}">{{ kunde }}</a></div><h1>{{ titel }}</h1></div></div>
+<form method="post" class="card">{% csrf_token %}
+  <div class="card-body form-grid">{% formular_felder form %}</div>
+  <div class="card-foot row between">
+    {% if obj.pk %}<button class="btn danger" name="loeschen" value="1" onclick="return confirm('Wirklich löschen?')">{% icon "trash-2" %} Löschen</button>{% else %}<span></span>{% endif %}
+    <div class="row"><a class="btn ghost" href="{{ kunde.get_absolute_url }}">Abbrechen</a><button class="btn primary">Speichern</button></div>
+  </div>
+</form>
+{% endblock %}

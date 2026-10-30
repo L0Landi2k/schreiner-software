@@ -1,0 +1,73 @@
+{% extends "base.html" %}
+{% block titel %}{% if kunde %}{{ kunde }} bearbeiten{% else %}Neuer Kunde{% endif %}{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'kunden:liste' %}">Kunden</a>{% if kunde %} {% icon "chevron-right" 12 %} <a href="{{ kunde.get_absolute_url }}">{{ kunde }}</a>{% endif %}</div>
+    <h1>{% if kunde %}Kunde bearbeiten{% else %}Neuer Kunde{% endif %}</h1>
+  </div>
+</div>
+<form method="post" x-data="{ typ: '{{ form.typ.value|default:'privat' }}' }">
+  {% csrf_token %}
+  {% if treffer %}
+  <div class="mb">{% include "kunden/_dubletten.html" %}
+    <div class="row mt-sm"><button class="btn" name="trotzdem" value="1">Trotzdem neu anlegen</button><span class="small muted">oder oben den bestehenden Kunden öffnen</span></div>
+  </div>
+  {% endif %}
+  {% if form.non_field_errors %}<div class="alert bad mb">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>{% endif %}
+  <div class="card mb">
+    <div class="card-head"><h2>{% icon "user" %} Wer?</h2></div>
+    <div class="card-body">
+      <div class="segmented block mb" role="radiogroup">
+        {% for w, t in form.fields.typ.choices %}<label><input type="radio" name="typ" value="{{ w }}" x-model="typ" {% if form.typ.value == w %}checked{% endif %}>{{ t }}</label>{% endfor %}
+      </div>
+      <div class="form-grid" hx-get="{% url 'kunden:dubletten' %}" hx-trigger="input changed delay:500ms from:.dub" hx-target="#dubletten-live" hx-include="closest form" {% if kunde %}hx-vals='{"ausser": "{{ kunde.pk }}"}'{% endif %}>
+        <div class="field span-12" x-show="typ !== 'privat'" x-cloak>{{ form.firma.label_tag }}<input class="dub" type="text" name="firma" value="{{ form.firma.value|default:'' }}" placeholder="Firmenname"></div>
+        {% feld form.anrede "span-3" %}
+        {% feld form.titel "span-2" %}
+        <div class="field span-3"><label for="id_vorname">Vorname</label><input class="dub" type="text" name="vorname" id="id_vorname" value="{{ form.vorname.value|default:'' }}"></div>
+        <div class="field span-4"><label for="id_nachname">Nachname</label><input class="dub" type="text" name="nachname" id="id_nachname" value="{{ form.nachname.value|default:'' }}" {% if not kunde %}autofocus{% endif %}></div>
+        <div class="span-12" id="dubletten-live"></div>
+      </div>
+    </div>
+  </div>
+  <div class="card mb">
+    <div class="card-head"><h2>{% icon "map-pin" %} Adresse und Kontakt</h2></div>
+    <div class="card-body form-grid">
+      <div class="field span-8"><label for="id_strasse">Straße und Hausnummer</label><input class="dub" type="text" name="strasse" id="id_strasse" value="{{ form.strasse.value|default:'' }}"></div>
+      {% feld form.zusatz "span-4" %}
+      <div class="field span-3"><label for="id_plz">PLZ</label><input class="dub" type="text" inputmode="numeric" name="plz" id="id_plz" value="{{ form.plz.value|default:'' }}"></div>
+      {% feld form.ort "span-6" %}
+      {% feld form.land "span-3" %}
+      <div class="field span-4"><label for="id_telefon">Telefon</label><input class="dub" type="tel" name="telefon" id="id_telefon" value="{{ form.telefon.value|default:'' }}"></div>
+      <div class="field span-4"><label for="id_mobil">Mobil</label><input class="dub" type="tel" name="mobil" id="id_mobil" value="{{ form.mobil.value|default:'' }}"></div>
+      <div class="field span-4"><label for="id_email">E-Mail</label><input class="dub" type="email" name="email" id="id_email" value="{{ form.email.value|default:'' }}">{% if form.email.errors %}<ul class="errorlist">{% for e in form.email.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}</div>
+    </div>
+  </div>
+  <details class="card mb" {% if kunde %}open{% endif %}>
+    <summary class="card-head" style="cursor:pointer;list-style:none"><h2>{% icon "receipt" %} Rechnung und Einschätzung</h2><span class="small muted">optional</span></summary>
+    <div class="card-body form-grid">
+      {% feld form.zahlungsziel_tage "span-3" %}
+      {% feld form.rabatt_prozent "span-3" %}
+      {% feld form.ust_id "span-3" %}
+      {% feld form.leitweg_id "span-3" %}
+      {% feld form.e_rechnung "span-12" %}
+      {% feld form.bewertung "span-4" %}
+      {% feld form.bewertung_notiz "span-8" %}
+      {% feld form.quelle "span-4" %}
+      {% feld form.betreuer "span-4" %}
+      {% feld form.website "span-4" %}
+      {% feld form.schlagworte_text "span-12" %}
+      {% feld form.notizen "span-12" %}
+    </div>
+  </details>
+  <div class="row between">
+    <a class="btn ghost" href="{% if kunde %}{{ kunde.get_absolute_url }}{% else %}{% url 'kunden:liste' %}{% endif %}">Abbrechen</a>
+    <div class="row">
+      {% if not kunde %}<button class="btn" type="submit" formaction="?weiter=projekt">Speichern & Projekt anlegen</button>{% endif %}
+      <button class="btn primary" type="submit">{% icon "check" %} Speichern</button>
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,27 @@
+<div class="card">
+  {% if seite.object_list %}
+  <div class="table-wrap">
+  <table class="table table-mobile-cards">
+    <thead><tr><th>Kunde</th><th>Kontakt</th><th>Ort</th><th class="num">Projekte</th>{% if umsatz %}<th class="num">Umsatz</th>{% endif %}<th></th></tr></thead>
+    <tbody>
+    {% for k in seite.object_list %}
+      <tr class="click" onclick="location='{{ k.get_absolute_url }}'">
+        <td><div class="row"><span class="avatar sm" style="background:{% if k.typ == 'privat' %}var(--accent){% else %}var(--oak){% endif %}">{{ k.anzeigename|slice:":1"|upper }}</span><div><div class="strong">{{ k.anzeigename }}</div><div class="tiny muted">{{ k.kundennummer }} · {{ k.get_typ_display }}{% if k.firma and k.typ != 'privat' and k.nachname %} · {{ k.vorname }} {{ k.nachname }}{% endif %}</div></div></div></td>
+        <td data-label="Kontakt"><div class="small">{{ k.telefon|default:k.mobil }}</div><div class="tiny muted truncate" style="max-width:220px">{{ k.email }}</div></td>
+        <td data-label="Ort"><div class="small">{{ k.plz }} {{ k.ort }}</div><div class="tiny muted">{{ k.strasse }}</div></td>
+        <td data-label="Projekte" class="num">{{ k.anzahl_projekte }}{% if k.offene_projekte %} <span class="badge info plain">{{ k.offene_projekte }} offen</span>{% endif %}</td>
+        {% if umsatz %}<td data-label="Umsatz" class="num">{{ umsatz|get:k.pk|euro_rund }}</td>{% endif %}
+        <td class="right">{% if k.bewertung == 'schwierig' %}<span class="badge bad">Schwierig</span>{% elif k.bewertung == 'top' %}<span class="badge ok">Sehr angenehm</span>{% endif %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if seite.has_other_pages %}
+  <div class="card-foot row between"><span class="small muted">Seite {{ seite.number }} von {{ seite.paginator.num_pages }}</span>
+    <div class="row">{% if seite.has_previous %}<a class="btn sm" href="?seite={{ seite.previous_page_number }}&q={{ q|urlencode }}&typ={{ typ }}&sort={{ sort }}">{% icon "chevron-left" 14 %}</a>{% endif %}{% if seite.has_next %}<a class="btn sm" href="?seite={{ seite.next_page_number }}&q={{ q|urlencode }}&typ={{ typ }}&sort={{ sort }}">{% icon "chevron-right" 14 %}</a>{% endif %}</div></div>
+  {% endif %}
+  {% else %}
+  <div class="empty"><div class="icon-box">{% icon "users" %}</div><h3>{% if q %}Kein Kunde gefunden{% else %}Noch keine Kunden{% endif %}</h3><p>{% if q %}Prüfe die Schreibweise oder suche nach Ort oder Telefonnummer.{% else %}Lege den ersten Kunden an oder importiere Altakten über den Posteingang.{% endif %}</p>{% if request.user|darf:"kunden.bearbeiten" %}<a class="btn primary mt-sm" href="{% url 'kunden:neu' %}">{% icon "plus" %} Kunde anlegen</a>{% endif %}</div>
+  {% endif %}
+</div>

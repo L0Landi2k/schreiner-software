@@ -1,0 +1,128 @@
+{% extends "base.html" %}
+{% block titel %}{{ kunde }}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'kunden:liste' %}">Kunden</a> {% icon "chevron-right" 12 %} {{ kunde.kundennummer }}</div>
+    <h1>{{ kunde.anzeigename }}
+      {% if kunde.bewertung == 'schwierig' %}<span class="badge bad">Schwierig</span>{% elif kunde.bewertung == 'top' %}<span class="badge ok">Sehr angenehm</span>{% endif %}
+      {% if not kunde.aktiv %}<span class="badge plain">Inaktiv</span>{% endif %}
+    </h1>
+    <div class="sub">{{ kunde.get_typ_display }}{% if kunde.firma and kunde.personenname and kunde.typ != 'privat' %} · {{ kunde.anrede }} {{ kunde.personenname }}{% endif %}{% if kunde.importiert_aus %} · importiert aus {{ kunde.importiert_aus }}{% endif %}</div>
+  </div>
+  <div class="actions">
+    {% if request.user|darf:"projekte.bearbeiten" %}<a class="btn primary" href="{% url 'projekte:neu' %}?kunde={{ kunde.pk }}">{% icon "plus" %} Projekt / Anfrage</a>{% endif %}
+    {% if request.user|darf:"kunden.bearbeiten" %}
+    <a class="btn" href="{% url 'kunden:bearbeiten' kunde.pk %}">{% icon "pencil" %} Bearbeiten</a>
+    <div class="rel" x-data="{ o: false }" @click.outside="o = false"><button class="btn icon-only" @click="o = !o" aria-label="Mehr">{% icon "ellipsis" %}</button>
+      <div class="menu" x-show="o" x-cloak style="right:0;top:42px"><a href="{% url 'kunden:zusammenfuehren' kunde.pk %}">{% icon "git-branch" %} Dublette zusammenführen</a></div></div>
+    {% endif %}
+  </div>
+</div>
+
+{% if moegliche_dubletten %}
+<div class="alert warn mb">{% icon "triangle-alert" %}<div class="grow"><span class="strong">Mögliche Dublette:</span> <span class="alert-text">{% for t in moegliche_dubletten %}<a class="link" href="{{ t.kunde.get_absolute_url }}">{{ t.kunde }} ({{ t.kunde.kundennummer }})</a> – {{ t.gruende|join:", " }}{% if not forloop.last %}; {% endif %}{% endfor %}</span></div>{% if request.user|darf:"kunden.bearbeiten" %}<a class="btn sm" href="{% url 'kunden:zusammenfuehren' kunde.pk %}">Prüfen</a>{% endif %}</div>
+{% endif %}
+
+{% if kennzahlen %}
+<div class="grid g4 mb">
+  <div class="card kpi"><span class="label">Umsatz gesamt</span><span class="value">{{ kennzahlen.umsatz_gesamt|euro_rund }}</span><span class="hint">netto, aus Rechnungen</span></div>
+  <div class="card kpi"><span class="label">Offene Rechnungen</span><span class="value">{{ kennzahlen.offen_brutto|euro_rund }}</span><span class="hint">brutto</span></div>
+  <div class="card kpi"><span class="label">Offene Angebote</span><span class="value">{{ kennzahlen.offene_angebote|length }}</span><span class="hint">{% if kennzahlen.quote is not None %}Auftragsquote {{ kennzahlen.quote }} %{% else %}noch keine Entscheidung{% endif %}</span></div>
+  <div class="card kpi"><span class="label">Kunde seit</span><span class="value">{{ kunde.angelegt|date:"Y" }}</span><span class="hint">{% if kennzahlen.letzte_rechnung %}letzte Rechnung {{ kennzahlen.letzte_rechnung|date:"d.m.Y" }}{% else %}{{ projekte|length }} Projekt{{ projekte|length|pluralize:"e" }}{% endif %}</span></div>
+</div>
+{% endif %}
+
+<div class="grid side">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{% icon "folder-kanban" %} Projekte</h2><span class="badge plain">{{ projekte|length }}</span></div>
+      {% if projekte %}
+      <div class="list">
+        {% for p in projekte %}
+        <a class="list-item" href="{{ p.get_absolute_url }}">
+          <div class="icon-box {% if p.ist_offen %}accent{% endif %}">{% icon "folder-open" %}</div>
+          <div class="grow"><div class="main-t">{{ p.titel }}</div><div class="sub-t">{{ p.nummer }} · {{ p.get_art_display }} · {{ p.anfrage_datum|date:"d.m.Y" }}{% if p.objekt_strasse and p.objekt_strasse != kunde.strasse %} · {{ p.objekt_strasse }}, {{ p.objekt_ort }}{% endif %}</div></div>
+          {% status_badge p %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><div class="icon-box">{% icon "folder-kanban" %}</div><h3>Noch kein Projekt</h3><p>Lege eine Anfrage an, dann landet alles Weitere automatisch dort.</p></div>
+      {% endif %}
+    </div>
+
+    {% if kennzahlen.offene_angebote %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "file-text" %} Offene Angebote</h2></div>
+      <div class="list">{% for b in kennzahlen.offene_angebote %}<a class="list-item" href="{{ b.get_absolute_url }}"><div class="grow"><div class="main-t">{{ b.nummer }} · {{ b.betreff|default:b.projekt.titel }}</div><div class="sub-t">vom {{ b.datum|date:"d.m.Y" }}{% if b.gueltig_bis %} · gültig bis {{ b.gueltig_bis|date:"d.m.Y" }}{% endif %}</div></div><span class="num strong">{{ b.netto|euro }}</span></a>{% endfor %}</div>
+    </div>
+    {% endif %}
+
+    {% if kennzahlen.umsatz_je_jahr %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "chart-column" %} Umsatz je Jahr</h2></div>
+      <div class="card-body">
+        {% with max=kennzahlen.umsatz_je_jahr.0.s %}
+        <div class="stack sm">{% for j in kennzahlen.umsatz_je_jahr %}<div class="row"><span style="width:48px" class="small muted">{{ j.datum__year }}</span><div class="meter grow"><span style="width:{% widthratio j.s kennzahlen.umsatz_gesamt 100 %}%;background:var(--accent)"></span></div><span class="num small" style="width:100px;text-align:right">{{ j.s|euro_rund }}</span></div>{% endfor %}</div>
+        {% endwith %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card" id="notizen">
+      <div class="card-head"><h2>{% icon "sticky-note" %} Notizen</h2></div>
+      <div class="card-body">
+        {% if request.user|darf:"kunden.bearbeiten" %}
+        <form method="post" action="{% url 'kunden:notiz' kunde.pk %}" class="stack sm mb">{% csrf_token %}
+          <textarea name="text" rows="2" placeholder="Notiz zum Kunden, z. B. Telefonat, Besonderheiten …" required></textarea>
+          <div class="row between"><label class="check small"><input type="checkbox" name="wichtig"> wichtig</label><button class="btn sm primary">Notiz speichern</button></div>
+        </form>
+        {% endif %}
+        {% if kunde.notizen %}<div class="alert mb"><div class="alert-text" style="white-space:pre-line">{{ kunde.notizen }}</div></div>{% endif %}
+        {% for n in notizen %}
+        <div class="row top mb-sm"><span class="avatar sm" style="background:{{ n.autor.farbe|default:'#999' }}">{{ n.autor.initialen|default:"?" }}</span><div class="grow"><div class="small" style="white-space:pre-line">{% if n.wichtig %}<span class="badge warn plain">Wichtig</span> {% endif %}{{ n.text }}</div><div class="tiny muted">{{ n.autor }} · {{ n.angelegt|date:"d.m.Y H:i" }}</div></div></div>
+        {% empty %}{% if not kunde.notizen %}<p class="small muted">Noch keine Notizen.</p>{% endif %}{% endfor %}
+      </div>
+    </div>
+
+    {% if dokumente %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "archive" %} Kundenakte (ohne Projekt)</h2></div>
+      <div class="list">{% for d in dokumente %}<a class="list-item" href="{{ d.datei.url }}" target="_blank"><div class="icon-box">{% icon "file-text" %}</div><div class="grow"><div class="main-t">{{ d.titel }}</div><div class="sub-t">{{ d.get_kategorie_display }} · {{ d.datum|date:"d.m.Y" }}</div></div>{% icon "external-link" "faint" %}</a>{% endfor %}</div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{% icon "phone" %} Kontakt</h2></div>
+      <div class="card-body">
+        <dl class="dl">
+          <dt>Adresse</dt><dd>{% for z in kunde.adresszeilen %}{{ z }}<br>{% endfor %}{% if kunde.strasse %}<a class="link small" target="_blank" href="https://maps.google.com/?q={{ kunde.adresse_einzeilig|urlencode }}">Karte öffnen</a>{% endif %}</dd>
+          {% if kunde.telefon %}<dt>Telefon</dt><dd><a class="link" href="tel:{{ kunde.telefon }}">{{ kunde.telefon }}</a></dd>{% endif %}
+          {% if kunde.mobil %}<dt>Mobil</dt><dd><a class="link" href="tel:{{ kunde.mobil }}">{{ kunde.mobil }}</a></dd>{% endif %}
+          {% if kunde.email %}<dt>E-Mail</dt><dd><a class="link" href="mailto:{{ kunde.email }}">{{ kunde.email }}</a></dd>{% endif %}
+          {% if kunde.website %}<dt>Website</dt><dd>{{ kunde.website }}</dd>{% endif %}
+          <dt>Zahlungsziel</dt><dd>{{ kunde.zahlungsziel_tage }} Tage{% if kunde.rabatt_prozent %} · {{ kunde.rabatt_prozent|prozent }} Rabatt{% endif %}</dd>
+          {% if kunde.ust_id %}<dt>USt-IdNr.</dt><dd>{{ kunde.ust_id }}</dd>{% endif %}
+          {% if kunde.leitweg_id %}<dt>Leitweg-ID</dt><dd>{{ kunde.leitweg_id }}</dd>{% endif %}
+          <dt>E-Rechnung</dt><dd>{% if kunde.e_rechnung or kunde.leitweg_id %}Ja{% else %}Nein{% endif %}</dd>
+          {% if kunde.bewertung_notiz %}<dt>Einschätzung</dt><dd>{{ kunde.bewertung_notiz }}</dd>{% endif %}
+          {% if kunde.betreuer %}<dt>Betreuer</dt><dd>{{ kunde.betreuer }}</dd>{% endif %}
+          {% if kunde.quelle %}<dt>Gefunden über</dt><dd>{{ kunde.quelle }}</dd>{% endif %}
+        </dl>
+        {% if kunde.schlagworte.all %}<div class="chips mt">{% for s in kunde.schlagworte.all %}<span class="chip">{% icon "tag" 12 %}{{ s }}</span>{% endfor %}</div>{% endif %}
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Ansprechpartner</h3>{% if request.user|darf:"kunden.bearbeiten" %}<a class="btn sm ghost" href="{% url 'kunden:ansprechpartner_neu' kunde.pk %}">{% icon "plus" 14 %}</a>{% endif %}</div>
+      <div class="list">{% for a in kunde.ansprechpartner.all %}<a class="list-item" href="{% url 'kunden:ansprechpartner' kunde.pk a.pk %}"><div class="grow"><div class="main-t">{{ a.name }}</div><div class="sub-t">{{ a.funktion }}{% if a.telefon %} · {{ a.telefon }}{% endif %}{% if a.email %} · {{ a.email }}{% endif %}</div></div></a>{% empty %}<div class="card-body small muted">Keine weiteren Ansprechpartner.</div>{% endfor %}</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h3>Weitere Adressen</h3>{% if request.user|darf:"kunden.bearbeiten" %}<a class="btn sm ghost" href="{% url 'kunden:adresse_neu' kunde.pk %}">{% icon "plus" 14 %}</a>{% endif %}</div>
+      <div class="list">{% for a in kunde.adressen.all %}<a class="list-item" href="{% url 'kunden:adresse' kunde.pk a.pk %}"><div class="grow"><div class="main-t">{{ a.bezeichnung|default:a.get_art_display }}</div><div class="sub-t">{{ a.einzeilig }}</div></div><span class="badge plain">{{ a.get_art_display }}</span></a>{% empty %}<div class="card-body small muted">Objekt- und Lieferadressen hier hinterlegen.</div>{% endfor %}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,7 @@
+{% for k in kunden %}
+<button type="button" class="search-hit" style="width:100%;text-align:left;border:0;background:none;cursor:pointer;font:inherit" @click="$dispatch('kunde-gewaehlt', { id: {{ k.pk }}, name: '{{ k.anzeigename|escapejs }}', adresse: '{{ k.adresse_einzeilig|escapejs }}' })">
+  <span class="t">{{ k.anzeigename }}</span><span class="u">{{ k.kundennummer }} · {{ k.adresse_einzeilig|default:"keine Adresse" }}</span>
+</button>
+{% empty %}
+<div class="muted small" style="padding:10px">{% if q %}Kein Kunde „{{ q }}“ gefunden.{% else %}Tippen zum Suchen …{% endif %}</div>
+{% endfor %}

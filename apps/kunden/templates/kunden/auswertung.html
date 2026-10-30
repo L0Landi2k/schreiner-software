@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titel %}Kundenauswertung{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div><div class="eyebrow"><a href="{% url 'kunden:liste' %}">Kunden</a></div><h1>Kundenauswertung {{ jahr }}</h1><div class="sub">Umsatz aus festgeschriebenen Rechnungen, netto.</div></div>
+  <div class="segmented">{% for j in jahre %}<a href="?jahr={{ j }}" class="{% if j == jahr %}aktiv{% endif %}">{{ j }}</a>{% endfor %}</div>
+</div>
+<div class="grid g3 mb">
+  <div class="card kpi"><span class="label">Umsatz {{ jahr }}</span><span class="value">{{ gesamt|euro_rund }}</span><span class="hint">{{ anzahl_kunden }} Kunden mit Rechnung</span></div>
+  <div class="card kpi"><span class="label">Offene Angebote</span><span class="value">{{ offene_angebote|length }}</span><span class="hint">warten auf Entscheidung</span></div>
+  <div class="card kpi"><span class="label">Als schwierig markiert</span><span class="value">{{ schwierig|length }}</span><span class="hint">Kunden</span></div>
+</div>
+<div class="grid g2">
+  <div class="card">
+    <div class="card-head"><h2>{% icon "star" %} Umsatzstärkste Kunden</h2></div>
+    {% if rangliste %}
+    <table class="table"><tbody>{% for k, u in rangliste %}<tr class="click" onclick="location='{{ k.get_absolute_url }}'"><td class="muted" style="width:30px">{{ forloop.counter }}</td><td><div class="strong">{{ k }}</div><div class="tiny muted">{{ k.ort }}</div></td><td style="width:35%"><div class="meter"><span style="width:{% widthratio u rangliste.0.1 100 %}%;background:var(--accent)"></span></div></td><td class="num">{{ u|euro_rund }}</td></tr>{% endfor %}</tbody></table>
+    {% else %}<div class="empty">Noch keine Rechnungen in {{ jahr }}.</div>{% endif %}
+  </div>
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{% icon "send" %} Offene Angebote – zum Nachfassen</h2></div>
+      <div class="list">{% for b in offene_angebote %}<a class="list-item" href="{{ b.get_absolute_url }}"><div class="grow"><div class="main-t">{{ b.kunde }}</div><div class="sub-t">{{ b.nummer }} · {{ b.projekt.titel }} · seit {{ b.datum|timesince }}</div></div><span class="num">{{ b.netto|euro_rund }}</span></a>{% empty %}<div class="card-body small muted">Keine offenen Angebote.</div>{% endfor %}</div>
+    </div>
+    <div class="card">
+      <div class="card-head"><h2>{% icon "triangle-alert" %} Schwierige Kunden</h2></div>
+      <div class="list">{% for k in schwierig %}<a class="list-item" href="{{ k.get_absolute_url }}"><div class="grow"><div class="main-t">{{ k }}</div><div class="sub-t">{{ k.bewertung_notiz|default:"ohne Begründung" }}</div></div></a>{% empty %}<div class="card-body small muted">Niemand markiert.</div>{% endfor %}</div>
+    </div>
+  </div>
+</div>
+{% endblock %}
