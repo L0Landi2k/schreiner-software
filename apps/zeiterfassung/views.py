@@ -17,7 +17,7 @@ from apps.core.rechte import hat_recht, recht_erforderlich
 from apps.projekte.models import Dokument, Projekt
 
 from . import services
-from .forms import MaterialbelegForm, StoppuhrForm, WartungsauftragForm, WartungsvertragForm, ZeiteintragForm
+from .forms import MaterialbelegForm, MaterialbelegOhnePreisForm, StoppuhrForm, WartungsauftragForm, WartungsvertragForm, ZeiteintragForm
 from .models import Materialbeleg, Wartungsvertrag, Zeiteintrag
 
 D = Decimal
@@ -695,11 +695,9 @@ def bon_speichern(projekt_obj, user, datei, beschreibung, haendler="", datum=Non
 def material_neu(request, projekt_pk):
     projekt_obj = get_object_or_404(Projekt, pk=projekt_pk)
     mit_preis = hat_recht(request.user, "stunden.abrechnen")
+    formular = MaterialbelegForm if mit_preis else MaterialbelegOhnePreisForm
     if request.method == "POST":
-        form = MaterialbelegForm(request.POST, request.FILES)
-        if not mit_preis:
-            for feld in ("betrag_netto", "betrag_brutto", "zuschlag_prozent", "weiterberechnen"):
-                form.fields.pop(feld, None)
+        form = formular(request.POST, request.FILES)
         if form.is_valid():
             d = form.cleaned_data
             bon_speichern(
@@ -709,10 +707,7 @@ def material_neu(request, projekt_pk):
             messages.success(request, "Materialbeleg gespeichert.")
             return _neu_laden(request, _weiter(request, reverse("zeiterfassung:projekt", args=[projekt_obj.pk]) if hat_recht(request.user, "stunden.alle") else reverse("zeiterfassung:start")))
     else:
-        form = MaterialbelegForm(initial={"datum": timezone.localdate()})
-        if not mit_preis:
-            for feld in ("betrag_netto", "betrag_brutto", "zuschlag_prozent", "weiterberechnen"):
-                form.fields.pop(feld, None)
+        form = formular(initial={"datum": timezone.localdate()})
     ctx = {"titel": "Materialbeleg", "reiter": _reiter(request, "wartung"), "form": form, "p": projekt_obj, "mit_preis": mit_preis, "next": _weiter(request, "")}
     return render(request, "zeiterfassung/material_form.html", ctx)
 
