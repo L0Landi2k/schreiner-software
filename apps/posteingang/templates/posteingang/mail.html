@@ -100,7 +100,7 @@
         <a class="list-item" href="{{ ls.get_absolute_url }}">
           <div class="icon-box info">{% icon "truck" %}</div>
           <div class="grow"><div class="main-t">Lieferschein {{ ls.nummer|default:"ohne Nr." }}</div><div class="sub-t">{{ ls.lieferant_anzeige|default:"Lieferant unbekannt" }}{% if ls.datum %} · {{ ls.datum|date:"d.m.Y" }}{% endif %} · {{ ls.positionen.all|length }} Position{{ ls.positionen.all|length|pluralize:"en" }}</div></div>
-          {% status_badge ls %}
+          <span class="badge {{ ls.status_klasse }}">{{ ls.get_status_display }}</span>
         </a>
         {% endfor %}
       </div>
@@ -202,7 +202,7 @@
           <div class="pe-trenner">Ändern</div>
           <div class="pe-katwahl">
             {% for k in kategorien %}{% if k.wert != 'pruefen' %}
-            <label title="{{ k.beschreibung }}"><input type="radio" name="kategorie" value="{{ k.wert }}" x-model="kat">{% icon k.icon 15 %} {{ k.titel }}</label>
+            <label title="{{ k.beschreibung }}"><input type="radio" name="kategorie" value="{{ k.wert }}" x-model="kat">{% icon k.icon 15 %} <span>{{ k.umbruch }}</span></label>
             {% endif %}{% endfor %}
           </div>
           <div class="pe-lernen" x-show="kat !== '{{ m.kategorie }}'" x-cloak>
@@ -252,6 +252,8 @@
       <div class="card-body">
         <dl class="dl" style="grid-template-columns: 110px 1fr">
           <dt>Postfach</dt><dd>{{ m.postfach.name|default:"–" }}</dd>
+          <dt>{% if m.richtung == 'ausgang' %}Gesendet{% else %}Empfangen{% endif %}</dt><dd>{{ m.empfangen|date:"d.m.Y H:i" }}</dd>
+          {% if m.richtung == 'eingang' %}<dt>Outlook</dt><dd>{% if m.verschoben_in %}Ordner „{{ m.verschoben_in }}“{% else %}<span class="muted">im Posteingang</span>{% endif %}</dd>{% endif %}
           {% if m.cc %}<dt>Kopie</dt><dd class="small">{% for e in m.cc %}{{ e.adresse }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
           {% if m.kosten_eur %}<dt>KI-Kosten</dt><dd class="num">{{ m.kosten_eur|euro:3 }}</dd>{% endif %}
           {% if m.bearbeitet_von %}<dt>Bearbeitet</dt><dd>{{ m.bearbeitet_von }} · {{ m.bearbeitet_am|date:"d.m. H:i" }}</dd>{% endif %}

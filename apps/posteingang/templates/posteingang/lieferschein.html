@@ -6,7 +6,7 @@
 <div class="page-head">
   <div>
     <div class="eyebrow"><a href="{% url 'posteingang:lieferscheine' %}">{% icon "arrow-left" 14 %} Lieferscheine</a><span>·</span><span>{{ ls.monat|date:"F Y" }}</span></div>
-    <h1>Lieferschein {{ ls.nummer|default:"ohne Nummer" }} {% status_badge ls %}</h1>
+    <h1>Lieferschein {{ ls.nummer|default:"ohne Nummer" }} <span class="badge {{ ls.status_klasse }}">{{ ls.get_status_display }}</span></h1>
     <div class="pe-head-meta">
       {% icon "building-2" 14 %} {{ ls.lieferant_anzeige|default:"Lieferant unbekannt" }}
       {% if ls.datum %}<span>·</span> {{ ls.datum|date:"d.m.Y" }}{% endif %}

@@ -31,7 +31,7 @@
 .pe-mail .pe-link::after { content: ""; position: absolute; inset: 0; }
 .pe-mail .pe-von { display: flex; gap: 8px; align-items: baseline; min-width: 0; }
 .pe-mail .pe-von .strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pe-mail .pe-betreff { font-weight: 550; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pe-mail .pe-betreff { display: block; font-weight: 550; color: var(--ink); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pe-mail .pe-auszug { font-size: 12.5px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pe-mail .pe-meta { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; font-size: 12px; color: var(--muted); white-space: nowrap; }
 .pe-mail .pe-chips { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; position: relative; z-index: 1; }
@@ -71,8 +71,8 @@
 .pe-sticky { position: sticky; top: calc(var(--topbar) + 12px); }
 
 /* Einordnen */
-.pe-katwahl { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.pe-katwahl label { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; font-size: 13px; font-weight: 550; background: var(--surface); }
+.pe-katwahl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.pe-katwahl label { min-width: 0; overflow-wrap: anywhere; line-height: 1.25; display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: var(--r-sm); cursor: pointer; font-size: 13px; font-weight: 550; background: var(--surface); }
 .pe-katwahl label:hover { border-color: var(--line-strong); }
 .pe-katwahl label .icon { color: var(--muted); }
 .pe-katwahl input { position: absolute; opacity: 0; pointer-events: none; }
@@ -149,7 +149,6 @@
   .pe-mail { grid-template-columns: 30px minmax(0, 1fr); padding: 12px 14px; }
   .pe-mail .pe-meta { grid-column: 2; flex-direction: row; align-items: center; justify-content: flex-start; flex-wrap: wrap; }
   .pe-mail .icon-box { width: 30px; height: 30px; }
-  .pe-katwahl { grid-template-columns: 1fr; }
   .pe-zuo, .pe-zuo-neu { margin-left: 0; }
   .pe-zuo-zeile { grid-template-columns: 1fr auto; }
   .pe-zuo-zeile .ziel { grid-column: 1 / -1; order: -1; }
@@ -161,4 +160,8 @@
 
 .pe-ls-grid { grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr); align-items: start; }
 .pe-alt-grid { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); align-items: start; }
-@media (max-width: 1100px) { .pe-ls-grid, .pe-alt-grid { grid-template-columns: 1fr; } }
+@media (max-width: 1100px) { .pe-ls-grid, .pe-alt-grid { grid-template-columns: minmax(0, 1fr); } }
+
+/* Raster-Spalten dürfen nie breiter als der Bildschirm werden (lange Betreffzeilen, Tabellen) */
+.grid > * { min-width: 0; }
+.pe-mail > * { min-width: 0; }
