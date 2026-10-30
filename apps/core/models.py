@@ -137,6 +137,14 @@ class Nummernkreis(models.Model):
     def __str__(self):
         return self.bezeichnung
 
+    @property
+    def vorschau(self):
+        from django.utils import timezone
+
+        jahr = timezone.localdate().year
+        zaehler = 0 if (self.jahresbezogen and self.jahr != jahr) else self.zaehler
+        return self.formatieren(jahr, max(zaehler + 1, self.startwert))
+
     def formatieren(self, jahr, wert):
         nummer = str(wert).zfill(self.stellen)
         teile = [t for t in [self.praefix, str(jahr) if self.jahresbezogen else "", nummer] if t]

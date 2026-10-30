@@ -44,6 +44,7 @@ def kalkulation(request):
         class Meta:
             model = KalkulationsEinstellungen
             exclude = ["geaendert", "geaendert_von"]
+            labels = {"standard_korpusmaterial": "Standard-Korpusmaterial", "standard_rueckwand": "Standard-Rückwand", "standard_kante": "Standard-Kante"}
 
     form = Form(request.POST or None, instance=obj)
     if request.method == "POST" and form.is_valid():

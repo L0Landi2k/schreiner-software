@@ -1,0 +1,19 @@
+{% extends "base.html" %}
+{% block titel %}Einstellungen{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><h1>Einstellungen</h1><div class="sub">Alle Werte sind Platzhalter und hier jederzeit anpassbar.</div></div></div>
+<div class="grid g3">
+  <a class="card" href="{% url 'core:einstellungen_firma' %}"><div class="card-body row top"><div class="icon-box accent">{% icon "building-2" %}</div><div><div class="strong">Firmendaten</div><div class="small muted">Adresse, Bank, Steuer, Logo, DATEV-Konten</div></div></div></a>
+  <a class="card" href="{% url 'core:einstellungen_kalkulation' %}"><div class="card-body row top"><div class="icon-box oak">{% icon "calculator" %}</div><div><div class="strong">Kalkulationssätze</div><div class="small muted">Stundensätze, Zuschläge, Wagnis &amp; Gewinn, Rundung</div></div></div></a>
+  <a class="card" href="{% url 'kalkulation:stammdaten' %}"><div class="card-body row top"><div class="icon-box">{% icon "layers" %}</div><div><div class="strong">Stammdaten Kalkulation</div><div class="small muted">Material, Verschnitt, Oberflächen, Zeitwerte, Beschläge</div></div></div></a>
+  <a class="card" href="{% url 'core:einstellungen_ki' %}"><div class="card-body row top"><div class="icon-box info">{% icon "sparkles" %}</div><div class="grow"><div class="strong">KI &amp; Budget</div><div class="small muted">{{ ki_monat.summe|euro }} von {{ ki_monat.budget|euro_rund }} diesen Monat{% if not ki_monat.schluessel %} · <span class="warn-t">kein API-Schlüssel</span>{% endif %}</div><div class="meter mt-sm"><span style="width:{{ ki_monat.prozent }}%;background:{% if ki_monat.prozent > 85 %}var(--bad){% else %}var(--accent){% endif %}"></span></div></div></div></a>
+  {% if request.user|darf:"benutzer.verwalten" %}
+  <a class="card" href="{% url 'core:benutzer' %}"><div class="card-body row top"><div class="icon-box">{% icon "users" %}</div><div><div class="strong">Benutzer</div><div class="small muted">Zugänge für Büro, Werkstatt und Monteure</div></div></div></a>
+  <a class="card" href="{% url 'core:rechte' %}"><div class="card-body row top"><div class="icon-box">{% icon "shield-check" %}</div><div><div class="strong">Rollen &amp; Rechte</div><div class="small muted">Wer darf Preise, Kalkulation, Stunden sehen</div></div></div></a>
+  {% endif %}
+  <a class="card" href="{% url 'core:nummernkreise' %}"><div class="card-body row top"><div class="icon-box">{% icon "hash" %}</div><div><div class="strong">Nummernkreise</div><div class="small muted">Kunden, Kommissionen, Angebote, Rechnungen</div></div></div></a>
+  <a class="card" href="{% url 'core:protokoll' %}"><div class="card-body row top"><div class="icon-box">{% icon "history" %}</div><div><div class="strong">Protokoll</div><div class="small muted">Wer hat wann was geändert (GoBD)</div></div></div></a>
+  {% for e in weitere %}<a class="card" href="{{ e.url }}"><div class="card-body row top"><div class="icon-box">{% icon e.icon %}</div><div><div class="strong">{{ e.titel }}</div><div class="small muted">{{ e.text }}</div></div></div></a>{% endfor %}
+  <form class="card" method="post" action="{% url 'core:suchindex_neu' %}">{% csrf_token %}<div class="card-body row top"><div class="icon-box">{% icon "search" %}</div><div class="grow"><div class="strong">Suchindex</div><div class="small muted">Nach einem Import alles neu einlesen</div></div><button class="btn sm">Neu aufbauen</button></div></form>
+</div>
+{% endblock %}

@@ -1,0 +1,9 @@
+{% extends "base.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% if zurueck %}{% url zurueck %}{% else %}{% url 'core:einstellungen' %}{% endif %}">{% if zurueck %}Zurück{% else %}Einstellungen{% endif %}</a></div><h1>{{ titel }}</h1>{% if untertitel %}<div class="sub">{{ untertitel }}</div>{% endif %}</div></div>
+<form method="post" enctype="multipart/form-data" class="card">{% csrf_token %}
+  <div class="card-body form-grid">{% formular_felder form %}</div>
+  <div class="card-foot row between"><a class="btn ghost" href="{% if zurueck %}{% url zurueck %}{% else %}{% url 'core:einstellungen' %}{% endif %}">Abbrechen</a><button class="btn primary">{% icon "check" %} Speichern</button></div>
+</form>
+{% endblock %}
