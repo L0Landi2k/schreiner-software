@@ -1,0 +1,120 @@
+<div class="card" id="positionen">
+  <div class="card-head">
+    <h2>{% icon "boxes" %} Positionen <span class="badge plain">{{ positionen|length }}</span></h2>
+    {% if bearbeitbar and positionen %}<button class="btn sm ghost" hx-post="{% url 'posteingang:lieferschein_aktion' ls.pk 'abgleichen' %}" hx-target="#positionen" hx-swap="outerHTML" title="Vorschläge neu berechnen">{% icon "refresh-cw" 14 %} Neu abgleichen</button>{% endif %}
+  </div>
+
+  {% for p in positionen %}
+  <div class="pe-pos" x-data="{ bearbeiten: false }">
+    <div class="pe-pos-kopf">
+      <div class="pe-pos-nr">{{ p.pos }}</div>
+      <div style="min-width:0">
+        <div class="strong" style="overflow-wrap:anywhere">{{ p.bezeichnung }}</div>
+        <div class="pe-pos-detail">
+          {% if p.artikelnummer %}<span class="mono">Art. {{ p.artikelnummer }}</span>{% endif %}
+          {% if p.dekor %}<span>Dekor {{ p.dekor }}</span>{% endif %}
+          {% if p.kommission %}<span>{% icon "tag" 12 %} {{ p.kommission }}</span>{% endif %}
+          {% if p.bestellnummer %}<span>Best. {{ p.bestellnummer }}</span>{% endif %}
+        </div>
+      </div>
+      <div class="right stack sm" style="align-items:flex-end;gap:4px"><div class="pe-pos-menge">{{ p.menge|zahl:3 }} {{ p.einheit }}</div><span class="badge {{ p.status_anzeige.0 }}">{{ p.status_anzeige.1 }}</span></div>
+    </div>
+
+    {% if p.zuordnungen.all %}
+    <div class="pe-zuo">
+      {% for z in p.zuordnungen.all %}
+      <div class="pe-zuo-zeile {% if z.status == 'bestaetigt' %}bestaetigt{% endif %}">
+        <div class="menge">
+          {% if bearbeitbar and z.status != 'bestaetigt' %}
+            <input type="text" inputmode="decimal" name="menge" value="{{ z.menge|zahl:3 }}" hx-post="{% url 'posteingang:zuordnung_aendern' z.pk %}" hx-trigger="change" hx-target="#positionen" hx-swap="outerHTML" aria-label="Menge für {{ z.projekt.nummer }}"><span class="tiny muted">{{ p.einheit }}</span>
+          {% else %}<span class="strong num small">{{ z.menge|zahl:3 }} {{ p.einheit }}</span>{% endif %}
+        </div>
+        <div class="ziel" style="min-width:0">
+          <div class="truncate"><span class="small">{% icon "arrow-right" 13 %}</span> <a class="strong small" href="{{ z.projekt.get_absolute_url }}">{{ z.projekt.nummer }} · {{ z.projekt.titel }}</a> <span class="tiny muted">{{ z.projekt.kunde }}</span></div>
+          <div class="grund truncate">{% if z.materialbedarf %}Bedarf: {{ z.materialbedarf.bezeichnung }} ({{ z.materialbedarf.bestellmenge_text }}){% else %}ohne Materialbedarf{% endif %}{% if z.begruendung %} · {{ z.begruendung }}{% endif %}</div>
+        </div>
+        <div>
+          {% if bearbeitbar and z.status != 'bestaetigt' %}
+          <button class="btn sm ghost icon-only" hx-post="{% url 'posteingang:zuordnung_aendern' z.pk %}" hx-vals='{"entfernen": "1"}' hx-target="#positionen" hx-swap="outerHTML" aria-label="Zuordnung entfernen" title="Entfernen">{% icon "x" 14 %}</button>
+          {% elif z.status == 'bestaetigt' %}<span style="color:var(--ok)" title="Bestätigt">{% icon "circle-check" 17 %}</span>{% endif %}
+        </div>
+      </div>
+      {% endfor %}
+    </div>
+    {% endif %}
+
+    {% if bearbeitbar %}
+    <div class="pe-zuo-neu row wrap" style="gap:4px">
+      <div class="rel" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+        <button class="btn sm {% if not p.zuordnungen.all %}{% else %}ghost{% endif %}" @click="open = !open; $nextTick(() => $refs.suche && $refs.suche.focus())">{% icon "plus" 14 %} {% if p.zuordnungen.all %}Aufteilen{% else %}Projekt zuordnen{% endif %}</button>
+        <div class="menu" x-show="open" x-cloak style="left:0;top:36px;width:min(460px, 84vw)">
+          {% if p.kandidaten %}
+          <div class="pe-trenner" style="padding:4px 6px">Offener Materialbedarf</div>
+          {% for bedarf, punkte, grund, offen in p.kandidaten %}
+          <button type="button" class="pe-kandidat" hx-post="{% url 'posteingang:position_zuordnen' p.pk %}" hx-vals='{"bedarf": "{{ bedarf.pk }}"}' hx-target="#positionen" hx-swap="outerHTML">
+            <span style="min-width:0"><span class="small strong truncate" style="display:block">{{ bedarf.projekt.nummer }} · {{ bedarf.projekt.titel }}</span><span class="tiny muted truncate" style="display:block">{{ bedarf.bezeichnung }}{% if bedarf.dekor %} · {{ bedarf.dekor }}{% endif %} · offen {{ offen|zahl }} {{ p.einheit }}</span>{% if grund %}<span class="tiny truncate" style="display:block;color:var(--accent)">{{ grund }}</span>{% endif %}</span>
+            <span class="pe-punkte" title="Übereinstimmung">{{ punkte }}</span>
+          </button>
+          {% endfor %}
+          {% endif %}
+          <div class="pe-trenner" style="padding:4px 6px">Anderes Projekt</div>
+          <div style="padding:2px 6px 6px">
+            <input type="search" name="q" x-ref="suche" placeholder="Nummer, Kunde, Bezeichnung …" hx-get="{% url 'posteingang:zuordnung_suche' %}?ziel=position:{{ p.pk }}" hx-trigger="input changed delay:220ms" hx-target="next .treffer" autocomplete="off" aria-label="Projekt suchen">
+            <div class="treffer mt-sm"></div>
+          </div>
+        </div>
+      </div>
+      <button class="btn sm ghost" @click="bearbeiten = !bearbeiten">{% icon "pencil" 14 %} Bearbeiten</button>
+    </div>
+    <form class="form-grid mt" x-show="bearbeiten" x-cloak hx-post="{% url 'posteingang:position_bearbeiten' p.pk %}" hx-target="#positionen" hx-swap="outerHTML" style="padding:12px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--surface-2)">
+      <div class="field span-8"><label>Bezeichnung</label><input type="text" name="bezeichnung" value="{{ p.bezeichnung }}" required></div>
+      <div class="field span-4"><label>Artikelnummer</label><input type="text" name="artikelnummer" value="{{ p.artikelnummer }}"></div>
+      <div class="field span-4"><label>Dekor</label><input type="text" name="dekor" value="{{ p.dekor }}"></div>
+      <div class="field span-2"><label>Menge</label><input type="text" inputmode="decimal" name="menge" value="{{ p.menge|zahl:3 }}" class="num-input"></div>
+      <div class="field span-2"><label>Einheit</label><input type="text" name="einheit" value="{{ p.einheit }}"></div>
+      <div class="field span-4"><label>Kommission</label><input type="text" name="kommission" value="{{ p.kommission }}"></div>
+      <div class="span-12 row between"><button type="button" class="btn sm danger" hx-post="{% url 'posteingang:position_bearbeiten' p.pk %}" hx-vals='{"loeschen": "1"}' hx-target="#positionen" hx-swap="outerHTML" hx-confirm="Position entfernen?">{% icon "trash-2" 14 %} Entfernen</button><button class="btn sm primary">Speichern</button></div>
+    </form>
+    {% endif %}
+  </div>
+  {% empty %}
+  <div class="empty">
+    <div class="icon-box">{% icon "boxes" %}</div>
+    <h3>{% if ls.status == 'wartet' %}Wird ausgelesen …{% else %}Keine Positionen erkannt{% endif %}</h3>
+    <p>{% if ls.status == 'wartet' %}Gleich geht's weiter.{% else %}Positionen unten von Hand eintragen – oder ohne Projekt ablegen.{% endif %}</p>
+  </div>
+  {% endfor %}
+
+  {% if bearbeitbar and ls.status != 'wartet' %}
+  <div class="card-foot" x-data="{ offen: {% if positionen %}false{% else %}true{% endif %} }" style="border-radius:0;background:var(--surface)">
+    <button class="btn sm ghost" x-show="!offen" @click="offen = true">{% icon "plus" 14 %} Position hinzufügen</button>
+    <form x-show="offen" x-cloak class="form-grid" hx-post="{% url 'posteingang:position_neu' ls.pk %}" hx-target="#positionen" hx-swap="outerHTML">
+      <div class="field span-8"><label>Bezeichnung</label><input type="text" name="bezeichnung" placeholder="z. B. Spanplatte W1000 ST9 19 mm" required></div>
+      <div class="field span-4"><label>Artikelnummer</label><input type="text" name="artikelnummer"></div>
+      <div class="field span-4"><label>Dekor</label><input type="text" name="dekor"></div>
+      <div class="field span-2"><label>Menge</label><input type="text" inputmode="decimal" name="menge" class="num-input" required></div>
+      <div class="field span-2"><label>Einheit</label><input type="text" name="einheit" value="Stk"></div>
+      <div class="field span-4"><label>Kommission</label><input type="text" name="kommission"></div>
+      <div class="span-12 row" style="justify-content:flex-end"><button class="btn sm primary">{% icon "plus" 14 %} Hinzufügen</button></div>
+    </form>
+  </div>
+  {% endif %}
+
+  {% if bearbeitbar and positionen %}
+  <div class="card-foot pe-summe">
+    <div class="small">
+      {% if vollstaendig %}<span class="strong" style="color:var(--ok)">{% icon "circle-check" 15 %} Alles zugeordnet.</span> <span class="muted">{{ vorgeschlagen }} Zuordnung{{ vorgeschlagen|pluralize:"en" }} warten auf Bestätigung.</span>
+      {% elif vorgeschlagen %}<span class="strong">{{ vorgeschlagen }} Zuordnung{{ vorgeschlagen|pluralize:"en" }} vorgeschlagen.</span> <span class="muted">Nicht Zugeordnetes gilt als Lagerware.</span>
+      {% else %}<span class="muted">Noch nichts zugeordnet. Ohne Zuordnung wird der Lieferschein nur abgelegt.</span>{% endif %}
+    </div>
+    <form method="post" action="{% url 'posteingang:lieferschein_aktion' ls.pk 'bestaetigen' %}">{% csrf_token %}
+      <button class="btn primary">{% icon "check" 16 %} {% if vorgeschlagen %}Zuordnung bestätigen{% else %}Ablegen{% endif %}</button>
+    </form>
+  </div>
+  {% elif ls.status == 'zugeordnet' %}
+  <div class="card-foot pe-summe">
+    <div class="small"><span class="strong" style="color:var(--ok)">{% icon "circle-check" 15 %} Bestätigt</span> <span class="muted">{% if ls.bestaetigt_von %}von {{ ls.bestaetigt_von }} am {{ ls.bestaetigt_am|date:"d.m.Y" }}{% endif %} – liegt in der Akte von</span></div>
+    <div class="chips">{% for p in ls.projekte %}<a class="chip" href="{{ p.get_absolute_url }}">{% icon "folder-kanban" 13 %} {{ p.nummer }}</a>{% endfor %}</div>
+  </div>
+  {% endif %}
+</div>

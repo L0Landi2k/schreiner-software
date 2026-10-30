@@ -1,0 +1,41 @@
+<div class="pe-mail" id="mail-{{ m.pk }}">
+  <div class="icon-box {% if m.status == 'pruefen' %}warn{% else %}{{ m.kategorie_farbe }}{% endif %}">{% icon m.kategorie_icon 17 %}</div>
+  <div class="grow">
+    <div class="pe-von"><span class="strong">{{ m.absender_anzeige|default:"Unbekannt" }}</span>{% if m.lieferant %}<span class="tiny muted truncate">{{ m.lieferant }}</span>{% elif m.kunde %}<span class="tiny muted truncate">Kunde {{ m.kunde.kundennummer }}</span>{% endif %}</div>
+    <a class="pe-link pe-betreff" href="{% url 'posteingang:mail' m.pk %}{% if weiter %}?weiter={{ weiter|urlencode }}{% endif %}">{{ m.betreff|default:"(ohne Betreff)" }}</a>
+    <div class="pe-auszug">{{ m.text_auszug|default:"–" }}</div>
+    {% if mit_chips %}
+    <div class="pe-chips">
+      {% if m.status == 'pruefen' %}
+        {% if m.vorschlag %}<span class="badge warn">Vermutlich {{ m.get_vorschlag_display }} · {{ m.konfidenz_prozent }} %</span>{% else %}<span class="badge warn">Unklar</span>{% endif %}
+      {% elif m.status == 'neu' %}
+        <span class="badge oak">{{ m.get_kategorie_display }}</span>
+      {% endif %}
+      {% if m.projekt %}<span class="chip">{% icon "folder-kanban" 13 %} {{ m.projekt.nummer }} · {{ m.projekt.titel|truncatechars:28 }}</span>{% endif %}
+      {% if m.fehler %}<span class="badge bad">Fehler</span>{% endif %}
+    </div>
+    {% endif %}
+    {% if mit_aktionen and darf_bearbeiten %}
+    <div class="pe-aktionen">
+      {% if m.status == 'pruefen' and m.vorschlag %}
+        <button class="btn sm primary" hx-post="{% url 'posteingang:mail_kategorie' m.pk %}" hx-vals='{"kategorie": "{{ m.vorschlag }}", "lernen": "absender"}' hx-target="#mail-{{ m.pk }}" hx-swap="outerHTML swap:250ms">{% icon "check" 14 %} {{ m.get_vorschlag_display }}</button>
+        <a class="btn sm" href="{% url 'posteingang:mail' m.pk %}">Anders einordnen</a>
+      {% elif m.status == 'pruefen' %}
+        <a class="btn sm primary" href="{% url 'posteingang:mail' m.pk %}">{% icon "list-checks" 14 %} Einordnen</a>
+      {% elif m.kategorie == 'kundenanfrage' or m.kategorie == 'wartung' %}
+        <a class="btn sm primary" href="{% url 'posteingang:mail' m.pk %}#anfrage">{% icon "file-plus" 14 %} {% if m.kategorie == 'wartung' %}Wartungsauftrag anlegen{% else %}Kunde + Anfrage anlegen{% endif %}</a>
+      {% elif m.kategorie == 'kunde_laufend' %}
+        <a class="btn sm primary" href="{% url 'posteingang:mail' m.pk %}#zuordnung">{% icon "folder-kanban" 14 %} Projekt zuordnen</a>
+      {% endif %}
+      <button class="btn sm ghost" hx-post="{% url 'posteingang:mail_erledigt' m.pk %}" hx-target="#mail-{{ m.pk }}" hx-swap="outerHTML swap:250ms" title="Nichts zu tun">{% icon "check" 14 %} Erledigt</button>
+    </div>
+    {% endif %}
+  </div>
+  <div class="pe-meta">
+    <span title="{{ m.empfangen|date:'d.m.Y H:i' }}">{% if m.empfangen.date == heute %}{{ m.empfangen|time:"H:i" }}{% else %}{{ m.empfangen|date:"d.m." }}{% endif %}</span>
+    {% if not mit_chips %}
+      {% if m.status == 'pruefen' %}<span class="badge warn">Prüfen</span>{% elif m.status == 'neu' %}<span class="badge oak">Offen</span>{% elif m.projekt %}<span class="chip" title="{{ m.projekt.titel }}">{% icon "folder-kanban" 13 %} {{ m.projekt.nummer }}</span>{% endif %}
+    {% endif %}
+    {% if m.anhaenge.all|length %}<span class="row" style="gap:3px">{% icon "paperclip" 13 %} {{ m.anhaenge.all|length }}</span>{% elif m.hat_anhaenge %}{% icon "paperclip" 13 %}{% endif %}
+  </div>
+</div>

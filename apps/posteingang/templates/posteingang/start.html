@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% block titel %}Posteingang{% endblock %}
+{% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% icon "inbox" 14 %} Posteingang</div>
+    <h1>E-Mails</h1>
+    <div class="pe-head-meta">
+      {% if not verbunden %}
+        <span class="pe-dot warn"></span> Outlook noch nicht verbunden
+      {% elif not postfaecher %}
+        <span class="pe-dot warn"></span> Noch kein Postfach eingerichtet
+      {% elif letzter.letzter_fehler %}
+        <span class="pe-dot bad"></span> Letzter Abruf fehlgeschlagen
+      {% elif letzter.letzter_erfolg %}
+        <span class="pe-dot"></span> Zuletzt abgerufen vor {{ letzter.letzter_erfolg|timesince }}
+      {% endif %}
+      {% if gesamt_30 %}<span>·</span><span>{{ gesamt_30 }} Mails in 30 Tagen{% if werbung_30 %}, davon {{ werbung_30 }} Werbung aussortiert{% endif %}</span>{% endif %}
+    </div>
+  </div>
+  <div class="actions">
+    <form class="search" style="max-width:260px" hx-get="{% url 'posteingang:start' %}?teil=liste" hx-target="#mail-liste" hx-swap="outerHTML" hx-include="#aktuelle-k" hx-trigger="input changed delay:300ms from:find input, submit" onsubmit="return false">
+      {% icon "search" %}
+      <input type="search" name="q" value="{{ begriff }}" placeholder="Mails durchsuchen" aria-label="Mails durchsuchen" style="padding-right:12px">
+    </form>
+    {% if darf_bearbeiten and verbunden and postfaecher %}
+    <form method="post" action="{% url 'posteingang:abrufen' %}">{% csrf_token %}
+      <button class="btn">{% icon "refresh-cw" 16 %} <span class="desktop-only">Jetzt abrufen</span></button>
+    </form>
+    {% endif %}
+  </div>
+</div>
+
+{% include "posteingang/_subnav.html" %}
+
+{% if not verbunden or not postfaecher %}
+<div class="alert info mb">
+  {% icon "info" %}
+  <div class="grow"><strong>{% if not verbunden %}Outlook ist noch nicht verbunden.{% else %}Noch kein Postfach eingerichtet.{% endif %}</strong>
+    <span class="alert-text">Mails, Lieferscheine und Rechnungen werden dann automatisch abgeholt und in Outlook-Ordner sortiert. Bis dahin funktionieren Scans, Altakten und manuelle Zuordnung.</span></div>
+  {% if darf_bearbeiten %}<a class="btn sm" href="{% url 'posteingang:einstellungen' %}">Einrichten {% icon "arrow-right" 14 %}</a>{% endif %}
+</div>
+{% endif %}
+
+{% if zu_erledigen or ueberfaellig %}
+<div class="card pe-todo mb">
+  <div class="card-head">
+    <h2>{% icon "list-checks" %} Zu erledigen</h2>
+    <span class="small muted">{{ zu_erledigen|length }} Mail{{ zu_erledigen|length|pluralize:"s" }}{% if ueberfaellig %} · {{ ueberfaellig|length }} ohne Antwort{% endif %}</span>
+  </div>
+  {% for m in zu_erledigen %}{% include "posteingang/_mail_zeile.html" with mit_chips=True mit_aktionen=True %}{% endfor %}
+  {% for a in ueberfaellig %}
+  <div class="pe-mail" id="mail-{{ a.pk }}">
+    <div class="icon-box warn">{% icon "send" 17 %}</div>
+    <div class="grow">
+      <div class="pe-von"><span class="strong">Keine Antwort von {{ a.lieferant|default:a.empfaenger.0.adresse }}</span></div>
+      <a class="pe-link pe-betreff" href="{% url 'posteingang:mail' a.pk %}">{{ a.betreff }}</a>
+      <div class="pe-auszug">Gesendet vor {{ a.empfangen|timesince }}{% if a.projekt %} · {{ a.projekt.nummer }} {{ a.projekt.titel }}{% endif %} – bitte nachfassen.</div>
+      {% if darf_bearbeiten %}<div class="pe-aktionen"><button class="btn sm ghost" hx-post="{% url 'posteingang:mail_erledigt' a.pk %}" hx-target="#mail-{{ a.pk }}" hx-swap="outerHTML swap:250ms">{% icon "check" 14 %} Erledigt</button></div>{% endif %}
+    </div>
+    <div class="pe-meta"><span>{{ a.empfangen|date:"d.m." }}</span></div>
+  </div>
+  {% endfor %}
+</div>
+{% elif seite.paginator.count %}
+<div class="alert ok mb">{% icon "circle-check" %}<div class="alert-text"><strong style="color:var(--ok)">Alles sortiert.</strong> Nichts wartet auf eine Entscheidung.</div></div>
+{% endif %}
+
+{% include "posteingang/_mail_liste.html" %}
+{% endblock %}

@@ -1,0 +1,24 @@
+{% if q|length < 2 %}{% elif not projekte and not kunden %}
+<div class="small muted" style="padding:4px 2px">Nichts gefunden für „{{ q }}“.</div>
+{% else %}
+<div class="pe-treffer"><div class="list">
+  {% for p in projekte %}
+  {% if ziel|slice:":5" == "mail:" %}
+  <form method="post" action="{% url 'posteingang:mail_zuordnen' ziel|slice:'5:' %}" class="list-item">{% csrf_token %}<input type="hidden" name="projekt" value="{{ p.pk }}">
+  {% else %}
+  <form hx-post="{% url 'posteingang:position_zuordnen' ziel|slice:'9:' %}" hx-target="#positionen" hx-swap="outerHTML" class="list-item"><input type="hidden" name="projekt" value="{{ p.pk }}">
+  {% endif %}
+    <div class="icon-box accent" style="width:28px;height:28px">{% icon "folder-kanban" 15 %}</div>
+    <div class="grow"><div class="main-t small truncate">{{ p.nummer }} · {{ p.titel }}</div><div class="sub-t truncate">{{ p.kunde }} · {{ p.get_status_display }}</div></div>
+    <button class="btn sm">Zuordnen</button>
+  </form>
+  {% endfor %}
+  {% for k in kunden %}
+  <form method="post" action="{% url 'posteingang:mail_zuordnen' ziel|slice:'5:' %}" class="list-item">{% csrf_token %}<input type="hidden" name="kunde" value="{{ k.pk }}">
+    <div class="icon-box" style="width:28px;height:28px">{% icon "user" 15 %}</div>
+    <div class="grow"><div class="main-t small truncate">{{ k }}</div><div class="sub-t truncate">Kunde {{ k.kundennummer }}{% if k.ort %} · {{ k.ort }}{% endif %}</div></div>
+    <button class="btn sm">Zuordnen</button>
+  </form>
+  {% endfor %}
+</div></div>
+{% endif %}

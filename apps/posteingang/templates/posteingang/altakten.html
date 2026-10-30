@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+{% block titel %}Altakten-Import{% endblock %}
+{% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% icon "inbox" 14 %} Posteingang</div>
+    <h1>Altakten-Import</h1>
+    <div class="sub">Papierakten scannen, auslesen lassen, Seite für Seite prüfen. Kunden werden nur mit Ihrer Bestätigung angelegt.</div>
+  </div>
+  {% if seiten %}<div class="actions"><a class="btn primary" href="{{ seiten.0.get_absolute_url }}">{% icon "play" 16 %} Prüfung starten</a></div>{% endif %}
+</div>
+
+{% include "posteingang/_subnav.html" %}
+
+{% if wartet %}{% include "posteingang/_fortschritt.html" with rest=wartet gesamt=wartet fertig=0 prozent=3 art="altakte" %}{% endif %}
+
+{% if not ki_aktiv %}<div class="alert warn mb">{% icon "triangle-alert" %}<div class="alert-text">Automatisches Auslesen ist ausgeschaltet – Daten werden von Hand eingetragen.</div></div>{% endif %}
+
+<div class="grid side">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head">
+        <h2>{% icon "list-checks" %} Zu prüfen {% if seiten %}<span class="badge oak">{{ seiten|length }}</span>{% endif %}</h2>
+        <div class="segmented">
+          <a href="?" class="{% if not filter %}aktiv{% endif %}">Alle</a>
+          <a href="?filter=dubletten" class="{% if filter == 'dubletten' %}aktiv{% endif %}">Mit Dubletten-Hinweis</a>
+          <a href="?filter=neu" class="{% if filter == 'neu' %}aktiv{% endif %}">Neue Kunden</a>
+        </div>
+      </div>
+      {% if seiten %}
+      <div class="list">
+        {% for s in seiten %}
+        <a class="list-item" href="{{ s.get_absolute_url }}">
+          <div class="pe-thumb">{% if s.dokument.ist_bild %}<img src="{% url 'posteingang:datei' s.dokument.pk %}" alt="" loading="lazy">{% else %}{% icon "file-text" 18 %}{% endif %}</div>
+          <div class="grow" style="min-width:0">
+            <div class="main-t truncate">{{ s.name_anzeige }}</div>
+            <div class="sub-t truncate">{% if s.daten.strasse or s.daten.ort %}{{ s.daten.strasse }}{% if s.daten.strasse and s.daten.ort %}, {% endif %}{{ s.daten.plz }} {{ s.daten.ort }}{% else %}Adresse nicht erkannt{% endif %}</div>
+            <div class="tiny muted truncate">{% if s.daten.belegart %}{{ s.daten.belegart|capfirst }}{% endif %}{% if s.daten.datum %} · {{ s.daten.datum }}{% endif %}{% if s.daten.betrag %} · {{ s.daten.betrag|euro }}{% endif %} · {{ s.dokument.dateiname|truncatechars:32 }}</div>
+          </div>
+          <div class="stack sm" style="align-items:flex-end;gap:4px">
+            {% if s.dubletten_live %}{% with d=s.dubletten_live.0 %}<span class="badge {% if d.punkte >= 70 %}bad{% else %}warn{% endif %}" title="{{ d.gruende|join:', ' }}">{% if d.punkte >= 70 %}Vorhanden{% else %}Ähnlich{% endif %}: {{ d.name|truncatechars:22 }}</span>{% endwith %}
+            {% elif s.daten %}<span class="badge ok">Neu</span>{% else %}<span class="badge warn">Manuell</span>{% endif %}
+            {% if s.konfidenz and s.konfidenz < 0.7 %}<span class="tiny" style="color:var(--warn)">schwer lesbar</span>{% endif %}
+          </div>
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><div class="icon-box">{% icon "archive" %}</div><h3>{% if filter %}Keine Seiten in diesem Filter{% else %}Nichts zu prüfen{% endif %}</h3><p>{% if wartet %}Die Scans werden gerade ausgelesen.{% else %}Laden Sie gescannte Akten hoch – sie erscheinen hier zur Prüfung.{% endif %}</p></div>
+      {% endif %}
+    </div>
+
+    {% if zuletzt %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "history" %} Zuletzt bearbeitet</h2></div>
+      <div class="list">
+        {% for s in zuletzt %}
+        <a class="list-item" href="{% if s.kunde %}{{ s.kunde.get_absolute_url }}{% else %}{{ s.get_absolute_url }}{% endif %}">
+          <div class="icon-box {% if s.status == 'uebernommen' %}ok{% endif %}">{% if s.status == 'uebernommen' %}{% icon "check" 16 %}{% else %}{% icon "ban" 16 %}{% endif %}</div>
+          <div class="grow" style="min-width:0"><div class="main-t truncate">{% if s.kunde %}{{ s.kunde }}{% else %}{{ s.name_anzeige }}{% endif %}</div><div class="sub-t truncate">{% if s.status == 'uebernommen' %}{% if s.neu_angelegt %}Neu angelegt{% else %}Zugeordnet{% endif %}{% else %}Verworfen{% endif %} · {{ s.bearbeitet_am|date:"d.m. H:i" }}</div></div>
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    {% if darf_import %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "upload" %} Scans hochladen</h2></div>
+      <div class="card-body">
+        {% url 'posteingang:altakten_hochladen' as ziel %}{% url 'posteingang:altakten' as weiter %}
+        {% include "posteingang/_upload.html" with ziel=ziel weiter=weiter titel="Gescannte Akten ablegen" text="PDF oder JPG, beliebig viele. Eine Datei pro Beleg oder Kunde." icon="archive" name_feld=True %}
+      </div>
+    </div>
+    {% endif %}
+    <div class="card soft">
+      <div class="card-body">
+        <ol class="pe-schritte">
+          <li><span><strong>Scannen</strong> – am besten eine PDF je Kunde oder Beleg, Handyfoto geht auch.</span></li>
+          <li><span><strong>Auslesen</strong> – die KI erkennt Name, Adresse, Telefon, Belegart, Datum und Betrag.</span></li>
+          <li><span><strong>Prüfen</strong> – bei Dubletten schlägt das System den vorhandenen Kunden vor.</span></li>
+          <li><span><strong>Übernehmen</strong> – der Scan liegt danach in der Kundenakte.</span></li>
+        </ol>
+      </div>
+    </div>
+    {% if importe %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "layers" %} Stapel</h2>{% if kosten %}<span class="tiny muted">KI gesamt {{ kosten|euro }}</span>{% endif %}</div>
+      <div class="list">
+        {% for i in importe %}
+        <div class="list-item">
+          <div class="grow" style="min-width:0"><div class="main-t truncate">{{ i.name }}</div><div class="sub-t">{{ i.gesamt }} Scan{{ i.gesamt|pluralize:"s" }} · {{ i.uebernommen }} übernommen{% if i.neu_kunden %} ({{ i.neu_kunden }} neu){% endif %}{% if i.verworfen %} · {{ i.verworfen }} verworfen{% endif %}</div></div>
+          {% if i.offen %}<span class="badge oak">{{ i.offen }} offen</span>{% else %}<span class="badge ok">fertig</span>{% endif %}
+        </div>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}

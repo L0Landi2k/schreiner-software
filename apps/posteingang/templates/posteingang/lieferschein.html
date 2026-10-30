@@ -1,0 +1,91 @@
+{% extends "base.html" %}
+{% block titel %}{{ ls }}{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'posteingang:lieferscheine' %}">{% icon "arrow-left" 14 %} Lieferscheine</a><span>·</span><span>{{ ls.monat|date:"F Y" }}</span></div>
+    <h1>Lieferschein {{ ls.nummer|default:"ohne Nummer" }} <span class="badge {{ ls.status_klasse }}">{{ ls.get_status_display }}</span></h1>
+    <div class="pe-head-meta">
+      {% icon "building-2" 14 %} {{ ls.lieferant_anzeige|default:"Lieferant unbekannt" }}
+      {% if ls.datum %}<span>·</span> {{ ls.datum|date:"d.m.Y" }}{% endif %}
+      <span>·</span> {% if ls.quelle == 'scan' %}{% icon "scan-line" 14 %} Scan{% if ls.hochgeladen_von %} von {{ ls.hochgeladen_von }}{% endif %}{% else %}{% icon "mail" 14 %} per E-Mail{% endif %}
+      {% if ls.auslesung == 'ki' %}<span>·</span> per KI ausgelesen{% elif ls.auslesung == 'manuell' %}<span>·</span> von Hand erfasst{% endif %}
+    </div>
+  </div>
+  {% if darf_lieferscheine %}
+  <div class="actions" x-data="{ open: false }">
+    {% if ls.status == 'zugeordnet' %}
+      <form method="post" action="{% url 'posteingang:lieferschein_aktion' ls.pk 'zuruecknehmen' %}" onsubmit="return confirm('Bestätigung zurücknehmen? Die gelieferten Mengen werden zurückgebucht.')">{% csrf_token %}<button class="btn">{% icon "undo-2" 16 %} Zurücknehmen</button></form>
+    {% elif ls.status != 'wartet' %}
+      <div class="rel" @click.outside="open = false">
+        <button class="btn ghost icon-only" @click="open = !open" aria-label="Weitere Aktionen">{% icon "ellipsis" %}</button>
+        <div class="menu" x-show="open" x-cloak style="right:0;top:42px">
+          <form method="post" action="{% url 'posteingang:lieferschein_aktion' ls.pk 'auslesen' %}">{% csrf_token %}<button>{% icon "refresh-cw" %} Neu auslesen</button></form>
+          <form method="post" action="{% url 'posteingang:lieferschein_aktion' ls.pk 'ablegen' %}">{% csrf_token %}<button>{% icon "archive" %} Ohne Projekt ablegen (Lager)</button></form>
+        </div>
+      </div>
+    {% endif %}
+  </div>
+  {% endif %}
+</div>
+
+{% include "posteingang/_subnav.html" %}
+
+{% if ls.status == 'wartet' %}
+<div class="card mb"><div class="card-body row" style="gap:14px">
+  <div class="icon-box accent"><span class="spinner"></span></div>
+  <div class="grow"><div class="strong">Wird gerade ausgelesen …</div><div class="small muted">Das dauert meist nur wenige Sekunden.</div></div>
+  {% if darf_lieferscheine %}<a class="btn" href="?jetzt=1">Jetzt auslesen</a>{% endif %}
+</div></div>
+{% elif ls.hinweis and ls.status == 'pruefen' %}
+<div class="alert {% if ls.status == 'pruefen' %}warn{% else %}info{% endif %} mb">{% icon "info" %}<div class="alert-text">{{ ls.hinweis }}</div></div>
+{% endif %}
+
+<div class="grid pe-ls-grid">
+  <div class="stack">
+    {% include "posteingang/_ls_positionen.html" %}
+  </div>
+
+  <div class="stack pe-sticky">
+    {% if ls.dokument %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "file-text" %} Beleg</h2><div class="row" style="gap:4px"><a class="btn sm ghost" href="{% url 'posteingang:datei' ls.dokument.pk %}" target="_blank" rel="noopener">{% icon "external-link" 14 %} Öffnen</a></div></div>
+      <div class="card-body tight">
+        <div class="pe-vorschau">{% if ls.dokument.ist_bild %}<img src="{% url 'posteingang:datei' ls.dokument.pk %}" alt="Lieferschein">{% elif ls.dokument.ist_pdf %}<iframe src="{% url 'posteingang:datei' ls.dokument.pk %}#view=FitH" title="Lieferschein"></iframe>{% else %}<div class="empty">Keine Vorschau.</div>{% endif %}</div>
+        {% if ls.dokument.ist_pdf %}<a class="pe-pdf-hinweis" href="{% url 'posteingang:datei' ls.dokument.pk %}" target="_blank" rel="noopener">{% icon "file-text" 18 %} <span class="grow">{{ ls.dokument.dateiname|default:"Lieferschein.pdf" }}</span> {% icon "external-link" 14 %}</a>{% endif %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card" x-data="{ edit: false }">
+      <div class="card-head"><h2>{% icon "info" %} Kopfdaten</h2>{% if darf_lieferscheine %}<button class="btn sm ghost" @click="edit = !edit" x-text="edit ? 'Abbrechen' : 'Bearbeiten'">Bearbeiten</button>{% endif %}</div>
+      <div class="card-body" x-show="!edit">
+        <dl class="dl" style="grid-template-columns: 120px 1fr">
+          <dt>Lieferant</dt><dd>{{ ls.lieferant_anzeige|default:"–" }}{% if not ls.lieferant and ls.lieferant_text %} <span class="badge warn">nicht in Stammdaten</span>{% endif %}</dd>
+          <dt>Nummer</dt><dd class="mono">{{ ls.nummer|default:"–" }}</dd>
+          <dt>Datum</dt><dd>{{ ls.datum|date:"d.m.Y"|default:"–" }}</dd>
+          <dt>Kommission</dt><dd>{{ ls.kommission|default:"–" }}</dd>
+          <dt>Bestellung</dt><dd>{% if ls.bestellung %}{{ ls.bestellung.nummer }} · {{ ls.bestellung.get_status_display }}{% else %}{{ ls.bestellnummer|default:"–" }}{% endif %}</dd>
+          {% if ls.mail %}<dt>Mail</dt><dd><a class="link" href="{{ ls.mail.get_absolute_url }}">{{ ls.mail.betreff|truncatechars:40 }}</a></dd>{% endif %}
+          {% if ls.bestaetigt_von %}<dt>Bestätigt</dt><dd>{{ ls.bestaetigt_von }} · {{ ls.bestaetigt_am|date:"d.m.Y H:i" }}</dd>{% endif %}
+          {% if ls.notiz %}<dt>Notiz</dt><dd>{{ ls.notiz }}</dd>{% endif %}
+          {% if ls.kosten_eur %}<dt>KI-Kosten</dt><dd class="num">{{ ls.kosten_eur|euro:3 }}</dd>{% endif %}
+        </dl>
+      </div>
+      {% if darf_lieferscheine %}
+      <form method="post" action="{% url 'posteingang:lieferschein_kopf' ls.pk %}" class="card-body form-grid" x-show="edit" x-cloak>{% csrf_token %}
+        <div class="field span-12"><label for="k-lieferant">Lieferant</label><select id="k-lieferant" name="lieferant"><option value="">– {{ ls.lieferant_text|default:"unbekannt" }} –</option>{% for l in lieferanten %}<option value="{{ l.pk }}" {% if ls.lieferant_id == l.pk %}selected{% endif %}>{{ l.name }}</option>{% endfor %}</select></div>
+        <div class="field span-6"><label for="k-nummer">Nummer</label><input id="k-nummer" type="text" name="nummer" value="{{ ls.nummer }}"></div>
+        <div class="field span-6"><label for="k-datum">Datum</label><input id="k-datum" type="date" name="datum" value="{{ ls.datum|date:'Y-m-d' }}"></div>
+        <div class="field span-12"><label for="k-komm">Kommission / Referenz</label><input id="k-komm" type="text" name="kommission" value="{{ ls.kommission }}"></div>
+        <div class="field span-12"><label for="k-best">Bestellnummer</label><input id="k-best" type="text" name="bestellnummer" value="{{ ls.bestellnummer }}" placeholder="z. B. BE-2026-0012"></div>
+        <div class="field span-12"><label for="k-notiz">Notiz</label><input id="k-notiz" type="text" name="notiz" value="{{ ls.notiz }}"></div>
+        <div class="span-12 row" style="justify-content:flex-end"><button class="btn primary">Speichern</button></div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+</div>
+{% endblock %}

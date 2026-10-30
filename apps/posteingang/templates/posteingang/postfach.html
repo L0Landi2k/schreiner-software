@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+{% block titel %}{% if postfach %}{{ postfach.name }}{% else %}Neues Postfach{% endif %}{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'posteingang:einstellungen' %}">{% icon "arrow-left" 14 %} Einstellungen</a></div>
+    <h1>{% if postfach %}{{ postfach.name }}{% else %}Neues Postfach{% endif %}</h1>
+    <div class="sub">Welches Outlook-Postfach wird gelesen, und wohin wird sortiert?</div>
+  </div>
+</div>
+
+<form method="post" class="stack">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="alert bad">{% icon "circle-alert" %}<div class="alert-text">{{ form.non_field_errors }}</div></div>{% endif %}
+  <div class="card">
+    <div class="card-head"><h2>{% icon "inbox" %} Postfach</h2></div>
+    <div class="card-body form-grid">
+      <div class="field span-4"><label for="id_name">Name</label><input type="text" name="name" id="id_name" value="{{ form.name.value|default:'' }}" placeholder="Info" required>{{ form.name.errors }}</div>
+      <div class="field span-8"><label for="id_adresse">Adresse</label><input type="email" name="adresse" id="id_adresse" value="{{ form.adresse.value|default:'' }}" placeholder="info@schreinerei.de" required>{{ form.adresse.errors }}</div>
+      <div class="field span-4"><label for="id_abruf_ab">Mails abrufen ab</label><input type="date" name="abruf_ab" id="id_abruf_ab" value="{% if form.abruf_ab.value %}{{ form.abruf_ab.value|date:'Y-m-d'|default:form.abruf_ab.value }}{% endif %}">{{ form.abruf_ab.errors }}<span class="help">Ältere Mails bleiben unberührt.</span></div>
+      <div class="span-8 stack sm" style="justify-content:center">
+        <label class="switch"><input type="checkbox" name="aktiv" {% if form.aktiv.value %}checked{% endif %}><span class="track"></span><span class="small">Aktiv – wird regelmäßig abgerufen</span></label>
+        <label class="switch"><input type="checkbox" name="verschieben" {% if form.verschieben.value %}checked{% endif %}><span class="track"></span><span class="small">In Outlook in Ordner sortieren</span></label>
+        <label class="switch"><input type="checkbox" name="gesendete_pruefen" {% if form.gesendete_pruefen.value %}checked{% endif %}><span class="track"></span><span class="small">Gesendete Preisanfragen an Lieferanten verfolgen</span></label>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-head"><h2>{% icon "folder-open" %} Ordner in Outlook</h2><span class="tiny muted">Unterordner von „Posteingang“</span></div>
+    <div class="card-body" style="padding-bottom:6px"><p class="small muted" style="margin:0">Fehlende Ordner werden beim ersten Abruf angelegt. Leer lassen = Mails dieser Kategorie bleiben im Posteingang.</p></div>
+    <div class="list">
+      {% for o in ordner %}
+      <div class="list-item">
+        <div class="icon-box">{% icon o.icon 16 %}</div>
+        <label class="grow strong small" for="o-{{ o.wert }}">{{ o.titel }}</label>
+        <input id="o-{{ o.wert }}" type="text" name="ordner_{{ o.wert }}" value="{{ o.name }}" placeholder="{% if o.standard %}{{ o.standard }}{% else %}nicht verschieben{% endif %}" style="max-width:260px">
+      </div>
+      {% endfor %}
+    </div>
+  </div>
+
+  <div class="row between">
+    {% if postfach and postfach.aktiv %}<button type="submit" name="loeschen" value="1" class="btn ghost danger" formnovalidate>{% icon "pause" 16 %} Pausieren</button>{% else %}<span></span>{% endif %}
+    <div class="row"><a class="btn ghost" href="{% url 'posteingang:einstellungen' %}">Abbrechen</a><button class="btn primary">{% icon "check" 16 %} Speichern</button></div>
+  </div>
+</form>
+{% endblock %}
