@@ -410,6 +410,8 @@ a.list-item:hover { background: var(--surface-2); }
 .toasts { position: fixed; right: 20px; bottom: 20px; z-index: 100; display: flex; flex-direction: column; gap: 8px; }
 .toast { display: flex; align-items: center; gap: 10px; background: var(--ink); color: var(--surface); padding: 11px 14px; border-radius: 10px; box-shadow: var(--shadow-lg); font-size: 13.5px; max-width: 420px; animation: toast-in .2s ease-out; }
 .toast.error { background: var(--bad); color: #fff; }
+.toast.warning { background: var(--warn); color: #fff; }
+.toast.info { background: var(--info); color: #fff; }
 @keyframes toast-in { from { transform: translateY(8px); opacity: 0; } }
 
 /* Dialoge */
@@ -482,7 +484,7 @@ a.list-item:hover { background: var(--surface-2); }
 .bottom-nav { display: none; }
 .mobile-only { display: none; }
 @media (max-width: 1100px) {
-  .grid.side { grid-template-columns: 1fr; }
+  .grid.side { grid-template-columns: minmax(0, 1fr); }
   .grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 @media (max-width: 860px) {
@@ -492,7 +494,7 @@ a.list-item:hover { background: var(--surface-2); }
   .sidebar.open { transform: none; }
   .topbar { padding: 0 14px; }
   .content { padding: 16px 14px 96px; }
-  .grid.g2, .grid.g3, .grid.side-l { grid-template-columns: 1fr; }
+  .grid.g2, .grid.g3, .grid.side-l { grid-template-columns: minmax(0, 1fr); }
   .grid.g4 { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
   .kpi { padding: 12px 14px; }
   .kpi .value { font-size: 21px; }
