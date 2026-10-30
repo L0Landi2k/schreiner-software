@@ -1,0 +1,8 @@
+<a class="m-eintrag" href="{% url 'mobil:projekt' p.pk %}">
+  <div class="icon-box {% if p.art == 'wartung' %}oak{% else %}accent{% endif %}">{% if p.art == "wartung" %}{% icon "wrench" %}{% else %}{% icon "hammer" %}{% endif %}</div>
+  <div class="grow" style="min-width:0">
+    <div class="t truncate">{{ p.titel }}</div>
+    <div class="u truncate">{{ p.nummer }} · {{ p.kunde }}{% if p.objekt_ort %} · {{ p.objekt_ort }}{% endif %}</div>
+  </div>
+  <span class="pfeil">{% icon "chevron-right" %}</span>
+</a>

@@ -1,0 +1,5 @@
+{% if begriff %}
+<div class="m-liste">
+  {% for p in projekte %}{% include "mobil/_projekt_zeile.html" %}{% empty %}<div class="m-leer">Kein Projekt zu „{{ begriff }}“ gefunden.</div>{% endfor %}
+</div>
+{% endif %}
