@@ -51,7 +51,7 @@
     {% for zeile in plan.zeilen %}
     <div class="person">
       <span class="avatar" style="background:{{ zeile.benutzer.farbe }}">{{ zeile.benutzer.initialen }}</span>
-      <div class="truncate"><div class="name truncate">{{ zeile.benutzer.anzeigename }}</div><div class="rolle">{{ zeile.benutzer.get_rolle_display }}</div></div>
+      <div class="truncate"><div class="name truncate" title="{{ zeile.benutzer.anzeigename }}">{% if zeile.benutzer.first_name %}{{ zeile.benutzer.first_name }}<span class="nachname"> {{ zeile.benutzer.last_name }}</span>{% else %}{{ zeile.benutzer.anzeigename }}{% endif %}</div><div class="rolle">{{ zeile.benutzer.get_rolle_display }}</div></div>
     </div>
     {% for z in zeile.zellen %}
     <div class="zelle{% if z.tag.weekday >= 5 %} we{% endif %}{% if z.tag == heute %} heute{% endif %}{% if z.ausgebucht %} ausgebucht{% endif %}{% if z.konflikt %} konflikt{% endif %}" {% if z.minuten %}title="{{ z.minuten|minuten_h }} verplant"{% endif %}>

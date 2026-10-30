@@ -165,6 +165,7 @@ def projekt(request, pk):
         "telefone": telefone,
         "bilder": bilder,
         "plaene": plaene,
+        "medien_anzahl": len(dokumente),
         "notizen": p.notizen.select_related("autor")[:8],
         "aufmasse": p.aufmasse.all()[:6],
         "termine": termine,
