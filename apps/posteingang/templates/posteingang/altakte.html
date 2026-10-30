@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+{% block titel %}Altakte prüfen{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div style="min-width:0">
+    <div class="eyebrow"><a href="{% url 'posteingang:altakten' %}">{% icon "arrow-left" 14 %} Altakten-Import</a><span>·</span><span class="truncate">{{ seite.import_lauf.name }}</span></div>
+    <h1>{{ seite.name_anzeige }} {% status_badge seite %}</h1>
+    <div class="pe-head-meta">{% icon "file-text" 14 %} {{ seite.dokument.dateiname }}{% if seite.status == 'pruefen' %}<span>·</span> Seite {{ position }} von {{ offen_anzahl }} offen{% endif %}{% if seite.konfidenz %}<span>·</span> Lesbarkeit {% widthratio seite.konfidenz 1 100 %} %{% endif %}</div>
+  </div>
+  <div class="actions">
+    {% if naechste %}<a class="btn ghost" href="{{ naechste.get_absolute_url }}">Überspringen {% icon "chevron-right" 16 %}</a>{% endif %}
+  </div>
+</div>
+
+{% include "posteingang/_subnav.html" %}
+
+{% if seite.hinweis %}<div class="alert warn mb">{% icon "info" %}<div class="alert-text">{{ seite.hinweis }}</div></div>{% endif %}
+
+<div class="grid pe-alt-grid">
+  <div class="pe-sticky">
+    <div class="card">
+      <div class="card-head"><h2>{% icon "scan-line" %} Scan</h2><a class="btn sm ghost" href="{% url 'posteingang:datei' seite.dokument.pk %}" target="_blank" rel="noopener">{% icon "external-link" 14 %} Groß</a></div>
+      <div class="card-body tight"><div class="pe-vorschau">{% if seite.dokument.ist_bild %}<img src="{% url 'posteingang:datei' seite.dokument.pk %}" alt="Scan">{% else %}<iframe src="{% url 'posteingang:datei' seite.dokument.pk %}#view=FitH" title="Scan"></iframe>{% endif %}</div></div>
+    </div>
+  </div>
+
+  <div class="stack">
+    {% if seite.status == 'uebernommen' %}
+    <div class="card"><div class="card-body row" style="gap:14px">
+      <div class="icon-box ok">{% icon "circle-check" %}</div>
+      <div class="grow"><div class="strong">Übernommen{% if seite.neu_angelegt %} als neuer Kunde{% endif %}</div><div class="small muted">{{ seite.kunde }} · {{ seite.bearbeitet_von }} am {{ seite.bearbeitet_am|date:"d.m.Y H:i" }}</div></div>
+      {% if seite.kunde %}<a class="btn" href="{{ seite.kunde.get_absolute_url }}">Zur Kundenakte</a>{% endif %}
+    </div></div>
+    {% elif seite.status == 'verworfen' %}
+    <div class="card"><div class="card-body row" style="gap:14px">
+      <div class="icon-box">{% icon "ban" %}</div>
+      <div class="grow"><div class="strong">Verworfen</div><div class="small muted">Der Scan bleibt gespeichert und kann wiederhergestellt werden.</div></div>
+      {% if darf_import %}<form method="post">{% csrf_token %}<input type="hidden" name="aktion" value="wiederherstellen"><button class="btn">{% icon "undo-2" 16 %} Wiederherstellen</button></form>{% endif %}
+    </div></div>
+    {% elif seite.status == 'wartet' %}
+    <div class="card"><div class="card-body row" style="gap:14px"><div class="icon-box accent"><span class="spinner"></span></div><div class="grow"><div class="strong">Wird ausgelesen …</div><div class="small muted">Die Seite aktualisiert sich gleich.</div></div></div></div>
+    {% include "posteingang/_fortschritt.html" with rest=1 gesamt=1 fertig=0 prozent=5 art="altakte" %}
+    {% endif %}
+
+    {% if seite.status == 'pruefen' and darf_import %}
+    <form method="post" class="stack" id="altakte-form">{% csrf_token %}
+      <div class="card">
+        <div class="card-head"><h2>{% icon "user" %} Kundendaten</h2><span class="tiny muted">{% if seite.daten %}aus dem Scan gelesen – bitte prüfen{% else %}bitte eintragen{% endif %}</span></div>
+        <div class="card-body">
+          <div class="form-grid" hx-get="{% url 'posteingang:dubletten' %}?modus=altakte" hx-trigger="change delay:150ms" hx-target="#dubletten" hx-swap="outerHTML" hx-include="#altakte-form">
+            <div class="field span-3"><label for="f-anrede">Anrede</label><select id="f-anrede" name="anrede"><option value="">–</option><option {% if daten.anrede == 'Herr' %}selected{% endif %}>Herr</option><option {% if daten.anrede == 'Frau' %}selected{% endif %}>Frau</option><option {% if daten.anrede == 'Familie' %}selected{% endif %}>Familie</option><option {% if daten.anrede == 'Firma' %}selected{% endif %}>Firma</option></select></div>
+            {% for label, feld, breite in kontakt_felder %}
+            <div class="field {{ breite }}"><label for="f-{{ feld }}">{{ label }}</label><input id="f-{{ feld }}" type="{% if feld == 'email' %}email{% elif feld == 'telefon' or feld == 'mobil' %}tel{% else %}text{% endif %}" name="{{ feld }}" value="{{ daten|get:feld|default:'' }}" autocomplete="off" {% if forloop.counter == 2 %}autofocus{% endif %}></div>
+            {% endfor %}
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>{% icon "users-round" %} Dublettenprüfung</h2></div>
+        <div class="card-body">{% include "posteingang/_dubletten.html" with mit_ergaenzen=True %}</div>
+      </div>
+
+      <div class="card">
+        <div class="card-head"><h2>{% icon "file-text" %} Beleg</h2></div>
+        <div class="card-body form-grid">
+          <div class="field span-4"><label for="f-belegart">Belegart</label><select id="f-belegart" name="belegart">{% for wert, text in belegarten %}<option value="{{ wert }}" {% if daten.belegart == wert %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+          <div class="field span-4"><label for="f-datum">Datum</label><input id="f-datum" type="date" name="datum" value="{{ daten.datum }}"></div>
+          <div class="field span-4"><label for="f-betrag">Betrag (brutto)</label><input id="f-betrag" type="text" inputmode="decimal" name="betrag" value="{{ daten.betrag }}" class="num-input"></div>
+          <div class="field span-12"><label for="f-projekt">Was wurde gebaut?</label><input id="f-projekt" type="text" name="projekt" value="{{ daten.projekt }}" placeholder="z. B. Einbauschrank Flur"></div>
+          <div class="field span-12"><label for="f-notiz">Notiz</label><input id="f-notiz" type="text" name="notiz" value="{{ daten.notiz }}"></div>
+        </div>
+        <div class="card-foot row between wrap" style="flex-direction:row-reverse">
+          <div class="row" style="gap:8px">
+            <span class="pe-kbd-hint desktop-only"><kbd>Strg</kbd> + <kbd>Enter</kbd></span>
+            <button type="submit" name="aktion" value="uebernehmen" class="btn primary" id="uebernehmen">{% icon "check" 16 %} Übernehmen{% if naechste %} &amp; weiter{% endif %}</button>
+          </div>
+          <button type="submit" name="aktion" value="verwerfen" class="btn ghost danger" formnovalidate>{% icon "ban" 16 %} Verwerfen</button>
+        </div>
+      </div>
+    </form>
+    {% elif seite.daten %}
+    <div class="card"><div class="card-head"><h2>Ausgelesene Daten</h2></div><div class="card-body"><dl class="dl">{% for label, feld, breite in kontakt_felder %}{% if daten|get:feld %}<dt>{{ label }}</dt><dd>{{ daten|get:feld }}</dd>{% endif %}{% endfor %}</dl></div></div>
+    {% endif %}
+  </div>
+</div>
+{% endblock %}
+{% block skripte %}
+<script>
+document.addEventListener("keydown", (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
+    const knopf = document.getElementById("uebernehmen");
+    if (knopf) { e.preventDefault(); knopf.click(); }
+  }
+});
+</script>
+{% endblock %}

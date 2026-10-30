@@ -1,0 +1,264 @@
+{% extends "base.html" %}
+{% block titel %}{{ m.betreff|default:"E-Mail"|truncatechars:60 }}{% endblock %}
+{% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div style="min-width:0">
+    <div class="eyebrow"><a href="{% url 'posteingang:start' %}">{% icon "arrow-left" 14 %} Posteingang</a><span>·</span><a href="{% url 'posteingang:start' %}?k={{ m.kategorie }}">{{ m.get_kategorie_display }}</a></div>
+    <h1 style="overflow-wrap:anywhere">{{ m.betreff|default:"(ohne Betreff)" }}</h1>
+    <div class="pe-head-meta">
+      {% if m.richtung == 'ausgang' %}{% icon "send" 14 %} An {{ m.empfaenger.0.name|default:m.empfaenger.0.adresse }}{% else %}{% icon "mail" 14 %} {{ m.absender_name|default:m.absender }}{% if m.absender_name %} &lt;{{ m.absender }}&gt;{% endif %}{% endif %}
+      <span>·</span> {{ m.empfangen|date:"l, d.m.Y H:i" }}
+    </div>
+  </div>
+  {% if darf_bearbeiten %}
+  <div class="actions">
+    <form method="post" action="{% url 'posteingang:mail_neu_einordnen' m.pk %}">{% csrf_token %}<button class="btn ghost" title="Regeln und KI erneut anwenden">{% icon "refresh-cw" 16 %} <span class="desktop-only">Neu einordnen</span></button></form>
+    <form method="post" action="{% url 'posteingang:mail_erledigt' m.pk %}">{% csrf_token %}
+      {% if m.status == 'erledigt' %}<input type="hidden" name="wieder" value="1"><button class="btn">{% icon "undo-2" 16 %} Wieder öffnen</button>
+      {% else %}<input type="hidden" name="weiter" value="{% url 'posteingang:start' %}"><button class="btn {% if m.status != 'pruefen' %}primary{% endif %}">{% icon "check" 16 %} Erledigt</button>{% endif %}
+    </form>
+  </div>
+  {% endif %}
+</div>
+
+{% include "posteingang/_subnav.html" %}
+
+{% if m.fehler %}<div class="alert bad mb">{% icon "circle-alert" %}<div class="alert-text">{{ m.fehler }}</div></div>{% endif %}
+
+<div class="grid side">
+  <div class="stack">
+    {% if m.status == 'pruefen' and darf_bearbeiten %}
+    <div class="card accent">
+      <div class="card-body">
+        <div class="row top" style="gap:14px">
+          <div class="icon-box warn">{% icon "circle-alert" %}</div>
+          <div class="grow">
+            <h3>Wohin gehört diese Mail?</h3>
+            <p class="small muted" style="margin:4px 0 12px">{{ m.begruendung|default:"Das System war sich nicht sicher." }} Ihre Entscheidung wird für diesen Absender gemerkt.</p>
+            <div class="row wrap" style="gap:8px">
+              {% if m.vorschlag %}
+              <form method="post" action="{% url 'posteingang:mail_kategorie' m.pk %}">{% csrf_token %}
+                <input type="hidden" name="kategorie" value="{{ m.vorschlag }}"><input type="hidden" name="lernen" value="absender"><input type="hidden" name="weiter" value="{% url 'posteingang:start' %}">
+                <button class="btn primary">{% icon "check" 16 %} Ja, {{ vorschlag_titel }}</button>
+              </form>
+              {% endif %}
+              <a class="btn" href="#einordnen">Andere Kategorie wählen</a>
+              <form method="post" action="{% url 'posteingang:mail_kategorie' m.pk %}">{% csrf_token %}
+                <input type="hidden" name="kategorie" value="werbung"><input type="hidden" name="lernen" value="absender"><input type="hidden" name="weiter" value="{% url 'posteingang:start' %}">
+                <button class="btn ghost">{% icon "ban" 16 %} Werbung</button>
+              </form>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card" x-data="{ offen: false }">
+      <div class="card-head">
+        <h2>{% icon "mail" %} Nachricht</h2>
+        <div class="row" style="gap:6px">
+          {% if m.empfaenger %}<span class="tiny muted desktop-only">an {% for e in m.empfaenger|slice:":2" %}{{ e.adresse }}{% if not forloop.last %}, {% endif %}{% endfor %}{% if m.empfaenger|length > 2 %} +{{ m.empfaenger|length|add:"-2" }}{% endif %}</span>{% endif %}
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="pe-text" :class="{ offen }">{{ m.text|default:"(kein Text)" }}</div>
+        {% if m.text|length > 2500 %}<button class="btn sm ghost mt-sm" @click="offen = !offen" x-text="offen ? 'Weniger anzeigen' : 'Ganze Mail anzeigen'"></button>{% endif %}
+      </div>
+    </div>
+
+    {% if anhaenge %}
+    <div class="card" x-data="{ vorschau: {{ anhaenge.0.pk }} }">
+      <div class="card-head"><h2>{% icon "paperclip" %} Anhänge <span class="badge plain">{{ anhaenge|length }}</span></h2>{% if m.daten.doppelte_anhaenge %}<span class="tiny muted">{{ m.daten.doppelte_anhaenge }} schon vorhanden (nicht doppelt gespeichert)</span>{% endif %}</div>
+      <div class="card-body stack">
+        <div class="pe-anhaenge">
+          {% for d in anhaenge %}
+          <button type="button" class="pe-anhang" @click="vorschau = {{ d.pk }}" :style="vorschau === {{ d.pk }} && 'border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent)'">
+            {% if d.ist_bild %}<img src="{% url 'posteingang:datei' d.pk %}" alt="" loading="lazy">{% else %}<div class="icon-box {% if d.ist_pdf %}bad{% endif %}">{% icon "file-text" 17 %}</div>{% endif %}
+            <div style="min-width:0"><div class="name">{{ d.dateiname }}</div><div class="info">{{ d.get_kategorie_display }} · {{ d.groesse|dateigroesse }}</div></div>
+          </button>
+          {% endfor %}
+        </div>
+        {% for d in anhaenge %}
+        <template x-if="vorschau === {{ d.pk }}">
+          <div class="stack sm">
+            <div class="pe-vorschau">{% if d.ist_bild %}<img src="{% url 'posteingang:datei' d.pk %}" alt="{{ d.dateiname }}">{% elif d.ist_pdf %}<iframe src="{% url 'posteingang:datei' d.pk %}" title="{{ d.dateiname }}"></iframe>{% else %}<div class="empty small">Keine Vorschau für diesen Dateityp.</div>{% endif %}</div>
+            <div class="row" style="gap:6px;justify-content:flex-end"><a class="btn sm ghost" href="{% url 'posteingang:datei' d.pk %}" target="_blank" rel="noopener">{% icon "external-link" 14 %} Öffnen</a><a class="btn sm ghost" href="{% url 'posteingang:datei' d.pk %}?download=1">{% icon "download" 14 %} Herunterladen</a></div>
+          </div>
+        </template>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if lieferscheine %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "truck" %} Lieferscheine aus dieser Mail</h2></div>
+      <div class="list">
+        {% for ls in lieferscheine %}
+        <a class="list-item" href="{{ ls.get_absolute_url }}">
+          <div class="icon-box info">{% icon "truck" %}</div>
+          <div class="grow"><div class="main-t">Lieferschein {{ ls.nummer|default:"ohne Nr." }}</div><div class="sub-t">{{ ls.lieferant_anzeige|default:"Lieferant unbekannt" }}{% if ls.datum %} · {{ ls.datum|date:"d.m.Y" }}{% endif %} · {{ ls.positionen.all|length }} Position{{ ls.positionen.all|length|pluralize:"en" }}</div></div>
+          {% status_badge ls %}
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    {% if m.daten.rechnung %}{% with r=m.daten.rechnung %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "receipt" %} {% if r.art == 'gutschrift' %}Gutschrift{% else %}Rechnung{% endif %} {{ r.nummer }}</h2>{% if r.format %}<span class="badge ok">{{ r.format }} – exakt gelesen</span>{% else %}<span class="badge info">per KI gelesen</span>{% endif %}</div>
+      <div class="card-body">
+        <dl class="dl">
+          <dt>Lieferant</dt><dd>{{ r.lieferant|default:"–" }}{% if r.ust_id %} <span class="muted">· {{ r.ust_id }}</span>{% endif %}</dd>
+          <dt>Datum</dt><dd>{{ r.datum|default:"–" }}{% if r.faellig %} <span class="muted">· fällig {{ r.faellig }}</span>{% endif %}</dd>
+          {% if r.bestellnummer or r.kaeufer_referenz %}<dt>Referenz</dt><dd>{{ r.bestellnummer }} {{ r.kaeufer_referenz }}</dd>{% endif %}
+          {% if r.netto %}<dt>Netto</dt><dd class="num">{{ r.netto|euro }}</dd>{% endif %}
+          {% if r.steuer %}<dt>USt</dt><dd class="num">{{ r.steuer|euro }}</dd>{% endif %}
+          {% if r.brutto %}<dt>Brutto</dt><dd class="num strong">{{ r.brutto|euro }}</dd>{% endif %}
+          <dt>Steuerberater</dt><dd>{% if m.weitergeleitet_an %}<span class="badge ok">weitergeleitet an {{ m.weitergeleitet_an }}</span>{% else %}<span class="muted">wie bisher (keine automatische Weiterleitung eingestellt)</span>{% endif %}</dd>
+        </dl>
+        {% if r.positionen %}
+        <div class="table-wrap mt"><table class="table compact"><thead><tr><th>Artikel</th><th>Bezeichnung</th><th class="num">Menge</th><th class="num">Betrag</th></tr></thead><tbody>
+          {% for p in r.positionen|slice:":30" %}<tr><td class="mono tiny">{{ p.artikelnummer }}</td><td>{{ p.bezeichnung }}</td><td class="num">{{ p.menge|zahl }} {{ p.einheit }}</td><td class="num">{{ p.betrag|euro }}</td></tr>{% endfor %}
+        </tbody></table></div>
+        {% endif %}
+      </div>
+    </div>
+    {% endwith %}{% endif %}
+
+    {% if m.daten.ab %}{% with ab=m.daten.ab %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "file-check" %} Auftragsbestätigung {{ ab.nummer }}</h2>{% if ab.uebernommen %}<span class="badge ok">Liefertermin übernommen</span>{% endif %}</div>
+      <div class="card-body"><dl class="dl">
+        <dt>Liefertermin</dt><dd class="strong">{{ ab.liefertermin|default:"nicht erkannt" }}</dd>
+        <dt>Bestellung</dt><dd>{% if m.bestellung %}{{ m.bestellung.nummer }} · {{ m.bestellung.get_status_display }}{% else %}{{ ab.bestellnummer|default:"nicht zugeordnet" }}{% endif %}</dd>
+        {% if ab.kommission %}<dt>Kommission</dt><dd>{{ ab.kommission }}</dd>{% endif %}
+      </dl></div>
+    </div>
+    {% endwith %}{% endif %}
+
+    {% if m.daten.angebot %}{% with a=m.daten.angebot %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "badge-euro" %} Angebot {{ a.nummer }}</h2>{% if a.vergleich %}<span class="badge info">{{ a.vergleich|length }} Preis{{ a.vergleich|length|pluralize:"e" }} vergleichbar</span>{% endif %}</div>
+      <div class="table-wrap"><table class="table compact"><thead><tr><th>Artikel</th><th>Bezeichnung</th><th class="num">Menge</th><th class="num">Preis je Einheit</th></tr></thead><tbody>
+        {% for p in a.positionen %}<tr><td class="mono tiny">{{ p.artikelnummer }}</td><td>{{ p.bezeichnung }}{% if p.dekor %} <span class="muted">· {{ p.dekor }}</span>{% endif %}</td><td class="num">{{ p.menge|zahl }} {{ p.einheit }}</td><td class="num">{{ p.einzelpreis|euro }}</td></tr>{% empty %}<tr><td colspan="4" class="muted">Keine Positionen erkannt.</td></tr>{% endfor %}
+      </tbody></table></div>
+      {% if a.vergleich %}
+      <div class="card-foot"><div class="strong small mb-sm">Händlervergleich</div>
+        {% for v in a.vergleich %}<div class="row between small"><span>{{ v.material }} <span class="muted">({{ v.artikelnummer }})</span></span><span class="num">{{ v.bisher|euro }} bei {{ v.bisher_lieferant }} → <strong>{{ v.neu|euro }}</strong></span></div>{% endfor %}
+      </div>
+      {% endif %}
+    </div>
+    {% endwith %}{% endif %}
+
+    {% if anfrage and darf_bearbeiten and request.user|darf:"projekte.bearbeiten" and request.user|darf:"kunden.sehen" %}
+    <div class="card" id="anfrage">
+      <div class="card-head"><h2>{% icon "file-plus" %} {% if m.kategorie == 'wartung' %}Wartungsauftrag anlegen{% else %}Kunde + Anfrage anlegen{% endif %}</h2><span class="tiny muted">Vorschlag aus der Mail – bitte prüfen</span></div>
+      <form method="post" action="{% url 'posteingang:mail_anfrage' m.pk %}" class="card-body stack">{% csrf_token %}
+        <div class="form-grid" hx-get="{% url 'posteingang:dubletten' %}" hx-trigger="change delay:150ms" hx-target="#dubletten" hx-swap="outerHTML" hx-include="closest form">
+          <div class="field span-3"><label>Anrede</label><select name="anrede"><option value="" {% if not anfrage.anrede %}selected{% endif %}>–</option><option {% if anfrage.anrede == 'Herr' %}selected{% endif %}>Herr</option><option {% if anfrage.anrede == 'Frau' %}selected{% endif %}>Frau</option><option {% if anfrage.anrede == 'Familie' %}selected{% endif %}>Familie</option><option {% if anfrage.anrede == 'Firma' %}selected{% endif %}>Firma</option></select></div>
+          {% for label, feld, breite in anfrage_kontakt_felder %}
+          <div class="field {{ breite }}"><label for="a-{{ feld }}">{{ label }}</label><input id="a-{{ feld }}" type="{% if feld == 'email' %}email{% elif feld == 'telefon' %}tel{% else %}text{% endif %}" name="{{ feld }}" value="{{ anfrage|get:feld|default:'' }}" autocomplete="off"></div>
+          {% endfor %}
+        </div>
+        <div>
+          <div class="label mb-sm">Dublettenprüfung</div>
+          {% include "posteingang/_dubletten.html" %}
+        </div>
+        <div class="pe-trenner">Projekt</div>
+        <div class="form-grid">
+          <div class="field span-8"><label for="a-titel">Bezeichnung</label><input id="a-titel" type="text" name="titel" value="{{ anfrage.titel }}" required></div>
+          <div class="field span-4"><label for="a-art">Art</label><select id="a-art" name="art">{% for wert, text in projekt_arten %}<option value="{{ wert }}" {% if anfrage.art == wert %}selected{% endif %}>{{ text }}</option>{% endfor %}</select></div>
+          {% if m.kategorie == 'wartung' %}<div class="field span-6"><label for="a-auftrag">Auftragsnr. des Auftraggebers</label><input id="a-auftrag" type="text" name="auftragsnummer" value="{{ anfrage.auftragsnummer }}"></div>{% endif %}
+          <div class="field"><label for="a-beschreibung">Beschreibung</label><textarea id="a-beschreibung" name="beschreibung" rows="4">{{ anfrage.beschreibung }}</textarea></div>
+        </div>
+        <div class="row between wrap">
+          <span class="tiny muted">Anhänge werden in die Projektakte übernommen.</span>
+          <button class="btn primary">{% icon "check" 16 %} {% if m.kategorie == 'wartung' %}Wartungsauftrag anlegen{% else %}Anfrage anlegen{% endif %}</button>
+        </div>
+      </form>
+    </div>
+    {% endif %}
+  </div>
+
+  <div class="stack">
+    <div class="card" id="einordnen">
+      <div class="card-head"><h2>{% icon "tag" %} Einordnung</h2>{% status_badge m %}</div>
+      <div class="card-body stack">
+        <div class="row" style="gap:12px">
+          <div class="icon-box {{ m.kategorie_farbe }}">{% icon m.kategorie_icon %}</div>
+          <div class="grow"><div class="strong">{{ m.get_kategorie_display }}{% if m.vorschlag %} <span class="muted" style="font-weight:500">· vermutlich {{ vorschlag_titel }}</span>{% endif %}</div>
+            <div class="tiny muted">{{ m.get_quelle_display }}{% if m.verschoben_in %} · Outlook-Ordner „{{ m.verschoben_in }}“{% endif %}</div></div>
+        </div>
+        {% if m.quelle != 'manuell' %}
+        <div class="pe-meter {% if m.konfidenz_prozent < 60 %}niedrig{% elif m.konfidenz_prozent < 80 %}mittel{% endif %}" title="Sicherheit der Einordnung"><span>Sicherheit</span><div class="bar"><span style="width: {{ m.konfidenz_prozent }}%"></span></div><span>{{ m.konfidenz_prozent }} %</span></div>
+        {% endif %}
+        {% if m.begruendung %}<div class="small muted">{{ m.begruendung }}</div>{% endif %}
+        {% if darf_bearbeiten %}
+        <form method="post" action="{% url 'posteingang:mail_kategorie' m.pk %}" class="stack sm" x-data="{ kat: '{{ m.kategorie }}' }">{% csrf_token %}
+          <div class="pe-trenner">Ändern</div>
+          <div class="pe-katwahl">
+            {% for k in kategorien %}{% if k.wert != 'pruefen' %}
+            <label title="{{ k.beschreibung }}"><input type="radio" name="kategorie" value="{{ k.wert }}" x-model="kat">{% icon k.icon 15 %} {{ k.titel }}</label>
+            {% endif %}{% endfor %}
+          </div>
+          <div class="pe-lernen" x-show="kat !== '{{ m.kategorie }}'" x-cloak>
+            <label><input type="radio" name="lernen" value="absender" checked> <span>Für <strong>{{ m.absender|default:"diesen Absender" }}</strong> merken</span></label>
+            {% if domain_lernbar %}<label><input type="radio" name="lernen" value="domain"> <span>Für alle von <strong>@{{ m.domain }}</strong> merken</span></label>{% endif %}
+            <label><input type="radio" name="lernen" value=""> <span>Nur diese Mail</span></label>
+          </div>
+          <button class="btn primary block" x-show="kat !== '{{ m.kategorie }}'" x-cloak>{% icon "check" 16 %} Übernehmen</button>
+        </form>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card" id="zuordnung">
+      <div class="card-head"><h2>{% icon "link" %} Zuordnung</h2></div>
+      <div class="card-body stack">
+        {% if m.projekt %}
+          <div class="row top">
+            <div class="icon-box accent">{% icon "folder-kanban" %}</div>
+            <div class="grow"><a class="strong link" href="{{ m.projekt.get_absolute_url }}">{{ m.projekt.nummer }} · {{ m.projekt.titel }}</a><div class="tiny muted">{{ m.projekt.kunde }} · {{ m.projekt.get_status_display }}</div></div>
+            {% if darf_bearbeiten %}<form method="post" action="{% url 'posteingang:mail_loesen' m.pk %}">{% csrf_token %}<button class="btn sm ghost icon-only" title="Zuordnung lösen" aria-label="Zuordnung lösen">{% icon "x" 15 %}</button></form>{% endif %}
+          </div>
+        {% endif %}
+        {% if m.kunde and not m.projekt %}<div class="row"><div class="icon-box">{% icon "user" %}</div><div class="grow"><a class="strong link" href="{{ m.kunde.get_absolute_url }}">{{ m.kunde }}</a><div class="tiny muted">Kunde {{ m.kunde.kundennummer }}</div></div></div>{% endif %}
+        {% if m.lieferant %}<div class="row"><div class="icon-box info">{% icon "building-2" %}</div><div class="grow"><div class="strong">{{ m.lieferant.name }}</div><div class="tiny muted">Lieferant{% if m.bestellung %} · Bestellung {{ m.bestellung.nummer }}{% endif %}</div></div></div>{% endif %}
+        {% if not m.projekt and not m.kunde and not m.lieferant %}<div class="small muted">Noch nichts zugeordnet.</div>{% endif %}
+        {% if kunde_projekte and darf_bearbeiten %}
+          <div class="pe-trenner">Offene Projekte von {{ m.kunde }}</div>
+          <div class="pe-treffer"><div class="list">
+          {% for p in kunde_projekte %}
+            <form method="post" action="{% url 'posteingang:mail_zuordnen' m.pk %}" class="list-item">{% csrf_token %}<input type="hidden" name="projekt" value="{{ p.pk }}">
+              <div class="grow"><div class="main-t small">{{ p.nummer }} · {{ p.titel }}</div><div class="sub-t">{{ p.get_status_display }}</div></div><button class="btn sm">Zuordnen</button>
+            </form>
+          {% endfor %}
+          </div></div>
+        {% endif %}
+        {% if darf_bearbeiten %}
+        <div class="stack sm">
+          <div class="search" style="max-width:none">{% icon "search" %}<input type="search" name="q" placeholder="{% if m.projekt %}Anderes Projekt suchen …{% else %}Projekt oder Kunde suchen …{% endif %}" style="padding-right:12px" hx-get="{% url 'posteingang:zuordnung_suche' %}?ziel=mail:{{ m.pk }}" hx-trigger="input changed delay:220ms" hx-target="#zuordnung-treffer" autocomplete="off" aria-label="Projekt oder Kunde suchen"></div>
+          <div id="zuordnung-treffer"></div>
+        </div>
+        {% endif %}
+      </div>
+    </div>
+
+    <div class="card soft">
+      <div class="card-body">
+        <dl class="dl" style="grid-template-columns: 110px 1fr">
+          <dt>Postfach</dt><dd>{{ m.postfach.name|default:"–" }}</dd>
+          {% if m.cc %}<dt>Kopie</dt><dd class="small">{% for e in m.cc %}{{ e.adresse }}{% if not forloop.last %}, {% endif %}{% endfor %}</dd>{% endif %}
+          {% if m.kosten_eur %}<dt>KI-Kosten</dt><dd class="num">{{ m.kosten_eur|euro:3 }}</dd>{% endif %}
+          {% if m.bearbeitet_von %}<dt>Bearbeitet</dt><dd>{{ m.bearbeitet_von }} · {{ m.bearbeitet_am|date:"d.m. H:i" }}</dd>{% endif %}
+          {% if m.richtung == 'ausgang' %}<dt>Antwort</dt><dd>{% if m.beantwortet_am %}<span class="badge ok">am {{ m.beantwortet_am|date:"d.m.Y" }}</span>{% if m.antwort %} <a class="link" href="{{ m.antwort.get_absolute_url }}">ansehen</a>{% endif %}{% else %}<span class="badge warn">ausstehend</span>{% endif %}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

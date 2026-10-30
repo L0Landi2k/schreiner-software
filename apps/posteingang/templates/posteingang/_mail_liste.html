@@ -1,0 +1,36 @@
+<div id="mail-liste">
+  <div class="pe-kats" role="tablist">
+    <a class="pe-kat {% if not kategorie %}aktiv{% endif %}" href="?{% if begriff %}q={{ begriff|urlencode }}{% endif %}" hx-get="?teil=liste{% if begriff %}&q={{ begriff|urlencode }}{% endif %}" hx-target="#mail-liste" hx-swap="outerHTML" hx-push-url="?{% if begriff %}q={{ begriff|urlencode }}{% endif %}">{% icon "inbox" 15 %} Alle</a>
+    {% for k in kategorien %}
+    <a class="pe-kat {% if kategorie == k.wert %}aktiv{% endif %}" href="?k={{ k.wert }}" hx-get="?teil=liste&k={{ k.wert }}{% if begriff %}&q={{ begriff|urlencode }}{% endif %}" hx-target="#mail-liste" hx-swap="outerHTML" hx-push-url="?k={{ k.wert }}{% if begriff %}&q={{ begriff|urlencode }}{% endif %}" title="{{ k.beschreibung }}">
+      {% icon k.icon 15 %} {{ k.titel }} <span class="n {% if k.offen %}hot{% endif %}">{% if k.offen %}{{ k.offen }} offen{% else %}{{ k.anzahl }}{% endif %}</span>
+    </a>
+    {% endfor %}
+  </div>
+
+  <div class="card">
+    <div class="card-head">
+      <h2>{{ kategorie_titel }}{% if begriff %} <span class="small muted" style="font-weight:500">· Suche „{{ begriff }}“</span>{% endif %}</h2>
+      <span class="small muted">{{ seite.paginator.count }} Mail{{ seite.paginator.count|pluralize:"s" }}</span>
+      <input type="hidden" id="aktuelle-k" name="k" value="{{ kategorie }}">
+    </div>
+    {% if seite.object_list %}
+      {% for m in seite.object_list %}{% include "posteingang/_mail_zeile.html" with mit_chips=False %}{% endfor %}
+      {% if seite.has_other_pages %}
+      <div class="card-foot row between">
+        <span class="small muted">Seite {{ seite.number }} von {{ seite.paginator.num_pages }} · {{ seite.paginator.count }} Mails</span>
+        <div class="row" style="gap:6px">
+          {% if seite.has_previous %}<a class="btn sm" href="?seite={{ seite.previous_page_number }}{% if kategorie %}&k={{ kategorie }}{% endif %}{% if begriff %}&q={{ begriff|urlencode }}{% endif %}">{% icon "chevron-left" 14 %} Zurück</a>{% endif %}
+          {% if seite.has_next %}<a class="btn sm" href="?seite={{ seite.next_page_number }}{% if kategorie %}&k={{ kategorie }}{% endif %}{% if begriff %}&q={{ begriff|urlencode }}{% endif %}">Weiter {% icon "chevron-right" 14 %}</a>{% endif %}
+        </div>
+      </div>
+      {% endif %}
+    {% else %}
+      <div class="empty">
+        <div class="icon-box">{% icon "inbox" %}</div>
+        <h3>{% if begriff %}Nichts gefunden{% else %}Keine Mails in diesem Bereich{% endif %}</h3>
+        <p>{% if begriff %}Für „{{ begriff }}“ gibt es keine Treffer.{% elif kategorie == 'werbung' %}Werbung wird hier gesammelt und nie gelöscht.{% else %}Sobald neue Mails eintreffen, werden sie hier einsortiert.{% endif %}</p>
+      </div>
+    {% endif %}
+  </div>
+</div>
