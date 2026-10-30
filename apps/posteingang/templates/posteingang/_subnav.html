@@ -1,0 +1,6 @@
+<nav class="tabs pe-tabs" aria-label="Posteingang">
+  <a href="{% url 'posteingang:start' %}" class="{% if bereich == 'mails' %}aktiv{% endif %}">{% icon "mail" 16 %} E-Mails{% if zaehler.mails %} <span class="count hot">{{ zaehler.mails }}</span>{% endif %}</a>
+  <a href="{% url 'posteingang:lieferscheine' %}" class="{% if bereich == 'lieferscheine' %}aktiv{% endif %}">{% icon "truck" 16 %} Lieferscheine{% if zaehler.lieferscheine %} <span class="count hot">{{ zaehler.lieferscheine }}</span>{% endif %}</a>
+  {% if request.user|darf:"kunden.sehen" %}<a href="{% url 'posteingang:altakten' %}" class="{% if bereich == 'altakten' %}aktiv{% endif %}">{% icon "archive" 16 %} Altakten{% if zaehler.altakten %} <span class="count hot">{{ zaehler.altakten }}</span>{% endif %}</a>{% endif %}
+  {% if darf_bearbeiten %}<a href="{% url 'posteingang:einstellungen' %}" class="{% if bereich == 'einstellungen' %}aktiv{% endif %}">{% icon "settings" 16 %} Einstellungen</a>{% endif %}
+</nav>

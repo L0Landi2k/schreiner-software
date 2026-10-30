@@ -1,0 +1,29 @@
+{# Upload-Feld mit Drag & Drop, Kamera und Fortschritt. Parameter: ziel, weiter, titel, text, icon, name_feld #}
+<form method="post" enctype="multipart/form-data" action="{{ ziel }}" x-data="hochladen('{{ ziel }}', '{{ weiter }}')" @submit.prevent="senden()">
+  {% csrf_token %}
+  {% if name_feld %}
+  <div class="field mb"><label for="import-name">Bezeichnung des Stapels</label><input id="import-name" type="text" name="name" placeholder="z. B. Ordner 2016 A–K" maxlength="200"><span class="help">Hilft später beim Wiederfinden. Leer = Datum von heute.</span></div>
+  {% endif %}
+  <div class="pe-drop" :class="{ over: ueber }" @dragover.prevent="ueber = true" @dragleave.prevent="ueber = false" @drop.prevent="fallen($event)">
+    <div class="icon-box accent">{% icon icon|default:"upload" 22 %}</div>
+    <h3>{{ titel }}</h3>
+    <div class="small muted">{{ text }}</div>
+    <div class="row wrap">
+      <label class="btn primary mobile-only">{% icon "camera" 16 %} Foto aufnehmen<input type="file" name="dateien" accept="image/*" capture="environment" class="sr-only" @change="waehlen($event)"></label>
+      <label class="btn">{% icon "paperclip" 16 %} Dateien wählen<input type="file" name="dateien" accept="application/pdf,image/*" multiple class="sr-only" @change="waehlen($event)"></label>
+    </div>
+    <div class="pe-dateien" x-show="dateien.length" x-cloak>
+      <template x-for="(d, i) in dateien" :key="i + d.name">
+        <span class="chip"><span class="truncate" style="max-width:180px" x-text="d.name"></span><button type="button" class="btn sm ghost icon-only" style="width:20px;height:20px" @click="entfernen(i)" aria-label="Entfernen" :disabled="laedt">{% icon "x" 12 %}</button></span>
+      </template>
+    </div>
+    <div class="stack sm mt" x-show="dateien.length" x-cloak style="max-width:420px;margin-left:auto;margin-right:auto">
+      <div class="pe-fortschritt" x-show="laedt"><span :style="`width: ${prozent}%`"></span></div>
+      <button type="submit" class="btn primary" :disabled="laedt">
+        <span x-show="!laedt">{% icon "upload" 16 %} <span x-text="`${dateien.length} Datei${dateien.length === 1 ? '' : 'en'} hochladen (${groesse()})`"></span></span>
+        <span x-show="laedt" x-cloak><span x-text="prozent < 100 ? `Lädt hoch … ${prozent} %` : 'Wird verarbeitet …'"></span></span>
+      </button>
+    </div>
+    <div class="small" style="color:var(--bad);margin-top:8px" x-show="fehler" x-text="fehler" x-cloak></div>
+  </div>
+</form>

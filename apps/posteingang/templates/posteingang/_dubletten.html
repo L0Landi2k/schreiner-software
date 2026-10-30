@@ -1,0 +1,31 @@
+<div id="dubletten" class="stack sm">
+  {% if dubletten %}
+    <div class="alert {% if sicher %}bad{% else %}warn{% endif %}">
+      {% icon "users-round" %}
+      <div class="alert-text">{% if sicher %}<strong style="color:var(--bad)">Diesen Kunden gibt es sehr wahrscheinlich schon.</strong> Bitte zuordnen statt doppelt anlegen.{% else %}<strong style="color:var(--warn)">Ähnliche Kunden gefunden.</strong> Bitte kurz prüfen.{% endif %}</div>
+    </div>
+    {% for t in dubletten %}
+    <label class="pe-dublette {% if t.punkte >= 70 %}sicher{% endif %}">
+      <input type="radio" name="kunde_auswahl" value="{{ t.kunde.pk }}" {% if vorauswahl == t.kunde.pk|stringformat:"s" %}checked{% endif %}>
+      <div class="grow">
+        <div class="row between top"><span class="strong">{{ t.kunde }}</span><span class="pe-punkte {% if t.punkte >= 70 %}hoch{% elif t.punkte >= 40 %}mittel{% endif %}">{{ t.punkte }} %</span></div>
+        <div class="tiny muted">Nr. {{ t.kunde.kundennummer }}{% if t.kunde.adresse_einzeilig %} · {{ t.kunde.adresse_einzeilig }}{% endif %}{% if t.kunde.email %} · {{ t.kunde.email }}{% endif %}</div>
+        <div class="chips" style="margin-top:6px">{% for g in t.gruende %}<span class="chip">{{ g }}</span>{% endfor %}</div>
+      </div>
+    </label>
+    {% endfor %}
+    <label class="pe-dublette">
+      <input type="radio" name="kunde_auswahl" value="neu" {% if vorauswahl == "neu" %}checked{% endif %}>
+      <div class="grow">
+        <div class="strong">Neuen Kunden anlegen</div>
+        {% if sicher %}<span class="check small" style="margin-top:6px;font-weight:500"><input type="checkbox" name="dublette_bestaetigt" value="1"> Geprüft: Es ist wirklich ein anderer Kunde</span>{% else %}<div class="tiny muted">Wenn keiner der Treffer passt.</div>{% endif %}
+      </div>
+    </label>
+    {% if mit_ergaenzen %}
+    <label class="check small" style="margin-top:4px"><input type="checkbox" name="ergaenzen" value="1" checked> Beim bestehenden Kunden leere Felder (Telefon, E-Mail, Adresse) ergänzen</label>
+    {% endif %}
+  {% else %}
+    <div class="alert ok">{% icon "circle-check" %}<div class="alert-text"><strong style="color:var(--ok)">Keine Dublette gefunden.</strong> Es wird ein neuer Kunde angelegt.</div></div>
+    <input type="hidden" name="kunde_auswahl" value="neu">
+  {% endif %}
+</div>

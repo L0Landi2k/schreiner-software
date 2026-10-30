@@ -1,0 +1,137 @@
+{% extends "base.html" %}
+{% block titel %}Posteingang · Einstellungen{% endblock %}
+{% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% icon "inbox" 14 %} Posteingang</div>
+    <h1>Einstellungen</h1>
+    <div class="sub">Verbindung zu Outlook, Postfächer, Sortierregeln.</div>
+  </div>
+</div>
+
+{% include "posteingang/_subnav.html" %}
+
+{% if test %}
+<div class="alert {% if test.ok %}ok{% else %}bad{% endif %} mb">{% if test.ok %}{% icon "circle-check" %}{% else %}{% icon "circle-alert" %}{% endif %}<div class="alert-text"><strong>{{ test.postfach }}:</strong> {{ test.text }}</div></div>
+{% endif %}
+
+<div class="grid side">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head">
+        <h2>{% icon "mail" %} Postfächer</h2>
+        {% if darf_admin %}<a class="btn sm" href="{% url 'posteingang:postfach_neu' %}">{% icon "plus" 14 %} Postfach</a>{% endif %}
+      </div>
+      {% if postfaecher %}
+      <div class="list">
+        {% for p in postfaecher %}
+        <div class="list-item" style="flex-wrap:wrap">
+          <div class="icon-box {% if p.status.0 == 'ok' %}ok{% elif p.status.0 == 'bad' %}bad{% else %}warn{% endif %}">{% icon "inbox" %}</div>
+          <div class="grow" style="min-width:180px">
+            <div class="main-t">{{ p.name }} <span class="badge {{ p.status.0 }}">{{ p.status.1 }}</span></div>
+            <div class="sub-t">{{ p.adresse }} · {{ p.anzahl }} Mail{{ p.anzahl|pluralize:"s" }}{% if p.letzter_erfolg %} · zuletzt vor {{ p.letzter_erfolg|timesince }}{% endif %}{% if not p.verschieben %} · ohne Outlook-Sortierung{% endif %}</div>
+            {% if p.letzter_fehler %}<div class="tiny" style="color:var(--bad);margin-top:2px">{{ p.letzter_fehler|truncatechars:180 }}</div>{% endif %}
+          </div>
+          <div class="row" style="gap:6px">
+            {% if verbunden %}
+            <form method="post" action="{% url 'posteingang:postfach_testen' p.pk %}">{% csrf_token %}<button class="btn sm ghost">{% icon "zap" 14 %} Testen</button></form>
+            <form method="post" action="{% url 'posteingang:postfach_abrufen' p.pk %}">{% csrf_token %}<input type="hidden" name="weiter" value="{% url 'posteingang:einstellungen' %}"><button class="btn sm" {% if not p.aktiv %}disabled{% endif %}>{% icon "refresh-cw" 14 %} Jetzt abrufen</button></form>
+            {% endif %}
+            {% if darf_admin %}<a class="btn sm ghost icon-only" href="{% url 'posteingang:postfach' p.pk %}" aria-label="Bearbeiten" title="Bearbeiten">{% icon "pencil" 14 %}</a>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><div class="icon-box">{% icon "inbox" %}</div><h3>Noch kein Postfach</h3><p>Legen Sie z. B. info@ und buero@ an. Mehrere Postfächer sind möglich.</p>{% if darf_admin %}<a class="btn primary mt-sm" href="{% url 'posteingang:postfach_neu' %}">{% icon "plus" 16 %} Postfach anlegen</a>{% endif %}</div>
+      {% endif %}
+    </div>
+
+    <div class="card" id="regeln">
+      <div class="card-head"><h2>{% icon "filter" %} Sortierregeln</h2><span class="small muted">{{ regeln|length }} Regel{{ regeln|length|pluralize:"n" }}</span></div>
+      <div class="card-body" style="padding-bottom:0"><p class="small muted">Regeln werden vor der KI angewendet. Wenn Sie eine Mail umsortieren, merkt sich das System die Korrektur hier automatisch. Spezifische Regeln (Absender) gewinnen vor allgemeinen (Domain, Betreff).</p></div>
+      <div class="table-wrap">
+        <table class="table compact table-mobile-cards">
+          <thead><tr><th>Bedingung</th><th>Kategorie</th><th>Herkunft</th><th class="num">Treffer</th><th class="right">Aktiv</th><th></th></tr></thead>
+          <tbody>
+          {% for r in regeln %}
+          <tr id="regel-{{ r.pk }}" {% if not r.aktiv %}style="opacity:.55"{% endif %}>
+            <td data-label="Bedingung"><div class="chips">{% for art, wert in r.bedingungen %}<span class="chip" title="{{ art }}"><span class="muted">{{ art }}</span> {{ wert|truncatechars:48 }}</span>{% endfor %}</div></td>
+            <td data-label="Kategorie" class="nowrap">{{ r.get_kategorie_display }}</td>
+            <td data-label="Herkunft" class="small muted nowrap">{{ r.get_quelle_display }}{% if r.angelegt_von %} · {{ r.angelegt_von.initialen }}{% endif %}</td>
+            <td data-label="Treffer" class="num">{{ r.treffer }}</td>
+            <td data-label="Aktiv" class="right">
+              <label class="switch" title="{% if r.aktiv %}Aktiv{% else %}Pausiert{% endif %}"><input type="checkbox" {% if r.aktiv %}checked{% endif %} hx-post="{% url 'posteingang:regel_aendern' r.pk %}" hx-vals='js:{aktiv: event.target.checked ? "1" : "0"}' hx-swap="none" aria-label="Regel aktiv"><span class="track"></span></label>
+            </td>
+            <td class="right">{% if r.quelle != 'fest' %}<button class="btn sm ghost icon-only" hx-post="{% url 'posteingang:regel_aendern' r.pk %}" hx-vals='{"loeschen": "1"}' hx-target="#regel-{{ r.pk }}" hx-swap="outerHTML" hx-confirm="Regel löschen?" aria-label="Löschen" title="Löschen">{% icon "trash-2" 14 %}</button>{% endif %}</td>
+          </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      <form method="post" action="{% url 'posteingang:regel_neu' %}" class="card-foot form-grid" x-data="{ offen: false }">{% csrf_token %}
+        <div class="span-12" x-show="!offen"><button type="button" class="btn sm ghost" @click="offen = true">{% icon "plus" 14 %} Regel hinzufügen</button></div>
+        <div class="field span-4" x-show="offen" x-cloak><label>Absender</label><input type="email" name="absender" placeholder="rechnung@lieferant.de"></div>
+        <div class="field span-3" x-show="offen" x-cloak><label>oder Domain</label><input type="text" name="domain" placeholder="lieferant.de"></div>
+        <div class="field span-5" x-show="offen" x-cloak><label>Betreff enthält</label><input type="text" name="betreff_muster" placeholder="Lieferschein|Lieferavis"></div>
+        <div class="field span-6" x-show="offen" x-cloak><label>Kategorie</label><select name="kategorie">{% for k in kategorien %}{% if k.wert != 'pruefen' %}<option value="{{ k.wert }}">{{ k.titel }}</option>{% endif %}{% endfor %}</select></div>
+        <div class="span-6 row" x-show="offen" x-cloak style="justify-content:flex-end;align-self:end"><button type="button" class="btn ghost" @click="offen = false">Abbrechen</button><button class="btn primary">Regel speichern</button></div>
+      </form>
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card {% if not verbunden %}accent{% endif %}" x-data="{ anleitung: {% if verbunden %}false{% else %}true{% endif %} }">
+      <div class="card-head">
+        <h2>{% icon "key-round" %} Microsoft 365</h2>
+        {% if verbunden %}<span class="badge ok">Zugangsdaten hinterlegt</span>{% else %}<span class="badge warn">Nicht verbunden</span>{% endif %}
+      </div>
+      <div class="card-body stack">
+        <p class="small muted" style="margin:0">Die Plattform liest die Postfächer über eine App-Registrierung in Entra ID (ehemals Azure AD) und sortiert direkt in Outlook-Ordner. Es wird nie etwas gelöscht.</p>
+        <button class="btn sm ghost" style="align-self:flex-start" @click="anleitung = !anleitung" x-text="anleitung ? 'Anleitung ausblenden' : 'Anleitung in 6 Schritten'">Anleitung</button>
+        <ol class="pe-schritte" x-show="anleitung" x-cloak>
+          <li><span>Im <strong>Entra Admin Center</strong> (entra.microsoft.com) › Anwendungen › App-Registrierungen › <strong>Neue Registrierung</strong>. Name „Schreiner-Plattform“, Kontotyp „Nur dieses Verzeichnis“.</span></li>
+          <li><span>Unter <strong>API-Berechtigungen</strong> › Microsoft Graph › <strong>Anwendungsberechtigungen</strong> hinzufügen: <code>Mail.ReadWrite</code>. Für die Weiterleitung an den Steuerberater zusätzlich <code>Mail.Send</code>.</span></li>
+          <li><span>Auf <strong>Administratorzustimmung erteilen</strong> klicken – die Berechtigungen zeigen danach einen grünen Haken.</span></li>
+          <li><span>Unter <strong>Zertifikate &amp; Geheimnisse</strong> einen neuen geheimen Clientschlüssel anlegen (24 Monate) und den <strong>Wert</strong> sofort kopieren.</span></li>
+          <li><span>Von der Übersichtsseite <strong>Verzeichnis-ID</strong> und <strong>Anwendungs-ID</strong> kopieren. Alle drei Werte in die <code>.env</code> des Servers eintragen: <code>M365_TENANT_ID</code>, <code>M365_CLIENT_ID</code>, <code>M365_CLIENT_SECRET</code> – dann Dienste neu starten.</span></li>
+          <li><span>Empfohlen: in Exchange Online den Zugriff der App auf die gewünschten Postfächer beschränken (<strong>RBAC für Anwendungen</strong>). Danach hier die Postfächer anlegen und <strong>Testen</strong>.</span></li>
+        </ol>
+        {% if verbunden %}<div class="tiny muted">Der Hintergrunddienst ruft alle 5 Minuten ab (<code class="pe-code">posteingang_abrufen --schleife</code>). Der Schlüssel läuft nach spätestens 24 Monaten ab – rechtzeitig erneuern.</div>{% endif %}
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{% icon "sparkles" %} Automatik</h2>{% if ki.aktiv %}<span class="badge ok">KI aktiv</span>{% else %}<span class="badge plain">KI aus</span>{% endif %}</div>
+      <form method="post" class="card-body stack">{% csrf_token %}
+        <div class="field">
+          <label for="id_konfidenz_schwelle">Automatisch sortieren ab Sicherheit</label>
+          <div class="input-unit"><input type="number" name="konfidenz_schwelle" id="id_konfidenz_schwelle" step="0.05" min="0.5" max="0.99" value="{{ form.konfidenz_schwelle.value|stringformat:'s' }}" {% if not darf_admin %}disabled{% endif %}><span class="unit">0–1</span></div>
+          <span class="help">Darunter landet die Mail unter „Prüfen“. Empfohlen: 0,80.</span>
+        </div>
+        <div class="field">
+          <label for="id_erinnerung_tage">Preisanfragen ohne Antwort erinnern nach</label>
+          <div class="input-unit"><input type="number" name="erinnerung_tage" id="id_erinnerung_tage" min="1" max="60" value="{{ form.erinnerung_tage.value }}" {% if not darf_admin %}disabled{% endif %}><span class="unit">Tagen</span></div>
+        </div>
+        <div class="field">
+          <label for="id_rechnungen_weiterleiten_an">Eingangsrechnungen weiterleiten an</label>
+          <input type="email" name="rechnungen_weiterleiten_an" id="id_rechnungen_weiterleiten_an" value="{{ form.rechnungen_weiterleiten_an.value|default:'' }}" placeholder="z. B. Belegtransfer-Adresse DATEV" {% if not darf_admin %}disabled{% endif %}>
+          <span class="help">Leer = wie bisher. Benötigt die Berechtigung Mail.Send.</span>
+        </div>
+        <div class="field">
+          <label for="id_anhang_max_mb">Anhänge übernehmen bis</label>
+          <div class="input-unit"><input type="number" name="anhang_max_mb" id="id_anhang_max_mb" min="1" max="150" value="{{ form.anhang_max_mb.value }}" {% if not darf_admin %}disabled{% endif %}><span class="unit">MB</span></div>
+        </div>
+        <label class="switch"><input type="checkbox" name="ki_klassifikation" {% if form.ki_klassifikation.value %}checked{% endif %} {% if not darf_admin %}disabled{% endif %}><span class="track"></span><span class="small">KI für unklare Mails</span></label>
+        <label class="switch"><input type="checkbox" name="ki_belege" {% if form.ki_belege.value %}checked{% endif %} {% if not darf_admin %}disabled{% endif %}><span class="track"></span><span class="small">KI liest Lieferscheine, Belege und Altakten</span></label>
+        {% if form.errors %}<div class="alert bad">{% icon "circle-alert" %}<div class="alert-text">{{ form.errors }}</div></div>{% endif %}
+        <div class="row between">
+          <span class="tiny muted">KI diesen Monat: {{ ki_kosten.s|default:0|euro }} · {{ ki_kosten.n }} Aufruf{{ ki_kosten.n|pluralize:"e" }}{% if not ki.schluessel %} · kein API-Schlüssel{% endif %}</span>
+          {% if darf_admin %}<button class="btn primary sm">Speichern</button>{% endif %}
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
