@@ -1,0 +1,14 @@
+{% if fehler %}
+<div class="alert warn mt-sm">{% icon "circle-alert" 16 %}<span class="alert-text">{{ fehler }}</span></div>
+{% else %}
+<div class="ki-vorschlag">
+  <div class="kopf">{% icon "sparkles" 14 %} {% if mit_ki %}Vorschlag der KI – bitte prüfen{% else %}Vorschlag aus Textbaustein bzw. Stichworten (KI nicht verfügbar){% endif %}</div>
+  <div class="t">{{ text }}</div>
+  <textarea data-vorschlag hidden>{{ text }}</textarea>
+  {% if fehlend %}<div class="alert warn mt-sm">{% icon "triangle-alert" 15 %}<span class="alert-text">Platzhalter fehlen im Vorschlag: {{ fehlend|join:", " }}</span></div>{% endif %}
+  <div class="row">
+    <button type="button" class="btn primary sm" onclick="Belege.uebernehmen('{{ ziel }}', '{{ vorschlag_id }}')">{% icon "check" 14 %} Übernehmen</button>
+    <button type="button" class="btn ghost sm" onclick="Belege.verwerfen('{{ vorschlag_id }}')">Verwerfen</button>
+  </div>
+</div>
+{% endif %}

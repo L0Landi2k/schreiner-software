@@ -1,0 +1,56 @@
+{% extends "base.html" %}{% load static %}
+{% block titel %}{% if baustein.pk %}Textbaustein bearbeiten{% else %}Neuer Textbaustein{% endif %}{% endblock %}
+{% block kopf %}<link rel="stylesheet" href="{% static 'belege/belege.css' %}">{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'belege:textbausteine' %}">Textbausteine</a></div>
+    <h1>{% if baustein.pk %}{{ baustein.titel }}{% else %}Neuer Textbaustein{% endif %}</h1>
+  </div>
+</div>
+
+<form method="post" class="card">{% csrf_token %}
+  <div class="card-body form-grid">
+    <div class="field" style="grid-column: span 6">
+      <label for="tb-kategorie">Kategorie</label>
+      <select id="tb-kategorie" name="kategorie">
+        {% for wert, titel in kategorien %}<option value="{{ wert }}" {% if baustein.kategorie == wert %}selected{% endif %}>{{ titel }}</option>{% endfor %}
+      </select>
+      {% if fehler.kategorie %}<div class="error">{{ fehler.kategorie }}</div>{% endif %}
+    </div>
+    <div class="field" style="grid-column: span 6">
+      <label for="tb-titel">Titel</label>
+      <input id="tb-titel" name="titel" value="{{ baustein.titel }}" maxlength="150" required placeholder="z. B. Einleitung Angebot – herzlich">
+      {% if fehler.titel %}<div class="error">{{ fehler.titel }}</div>{% endif %}
+    </div>
+    <div class="field">
+      <div class="row" style="justify-content:space-between">
+        <label for="feld-text">Text</label>
+        {% if request.user|darf:"ki.nutzen" %}
+        <button type="button" class="btn ghost sm" hx-post="{% url 'belege:textbaustein_ki' %}" hx-include="#feld-text" hx-target="#tb-ki" hx-swap="innerHTML">
+          <span class="htmx-indicator spinner"></span>{% icon "sparkles" 14 %} Neu formulieren
+        </button>
+        {% endif %}
+      </div>
+      <textarea id="feld-text" name="text" rows="8" class="wachsend" required>{{ baustein.text }}</textarea>
+      {% if fehler.text %}<div class="error">{{ fehler.text }}</div>{% endif %}
+      <div id="tb-ki"></div>
+      <div class="help">Platzhalter: {% for p in platzhalter %}<code class="ph" onclick="Belege.einfuegen('feld-text', this.textContent)" title="An der Cursorposition einfügen">{% templatetag openbrace %}{{ p }}{% templatetag closebrace %}</code> {% endfor %}</div>
+    </div>
+    <div class="field" style="grid-column: span 6">
+      <label class="switch"><input type="checkbox" name="standard" value="1" {% if baustein.standard %}checked{% endif %}><span class="track"></span><span>Standard für diese Kategorie</span></label>
+      <div class="help">Wird bei neuen Belegen automatisch eingesetzt.</div>
+    </div>
+    <div class="field" style="grid-column: span 6">
+      <label for="tb-sort">Reihenfolge</label>
+      <input id="tb-sort" name="sortierung" type="number" min="0" max="999" value="{{ baustein.sortierung|default:100 }}" style="max-width:120px">
+    </div>
+  </div>
+  <div class="card-foot">
+    <a class="btn ghost" href="{% url 'belege:textbausteine' %}">Abbrechen</a>
+    <button class="btn primary">{% icon "check" %} Speichern</button>
+  </div>
+</form>
+{% endblock %}
+{% block skripte %}<script src="{% static 'belege/editor.js' %}"></script>{% endblock %}

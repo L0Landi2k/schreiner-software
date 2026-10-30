@@ -1,0 +1,11 @@
+<div id="pruefung-box"{% if oob %} hx-swap-oob="true"{% endif %}>
+{% if beleg.ist_entwurf and fehler or beleg.ist_entwurf and hinweise %}
+<div class="card">
+  <div class="card-head"><h2>{% icon "list-checks" %} Vor dem Festschreiben</h2></div>
+  <div class="card-body pruef-liste">
+    {% for f in fehler %}<div class="alert bad">{% icon "circle-alert" 16 %}<span class="alert-text">{{ f }}</span></div>{% endfor %}
+    {% for h in hinweise %}<div class="alert warn">{% icon "info" 16 %}<span class="alert-text">{{ h }}</span></div>{% endfor %}
+  </div>
+</div>
+{% endif %}
+</div>

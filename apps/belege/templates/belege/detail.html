@@ -1,0 +1,256 @@
+{% extends "base.html" %}{% load static beleg_ui %}
+{% block titel %}{{ beleg.anzeige_titel }}{% endblock %}
+{% block kopf %}<link rel="stylesheet" href="{% static 'belege/belege.css' %}">{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block inhalt %}
+<div x-data="{ dlg: {{ start_dialog|default:'null' }} }" @keydown.escape.window="dlg = null">
+
+<div class="page-head">
+  <div class="grow">
+    <div class="eyebrow">
+      <a href="{% url 'belege:liste' %}">Belege</a>{% icon "chevron-right" "" 13 %}
+      <a href="{{ beleg.projekt.get_absolute_url }}">{{ beleg.projekt.nummer }} · {{ beleg.projekt.titel }}</a>
+    </div>
+    <h1>{{ beleg.get_typ_display }} {% if beleg.nummer %}<span class="muted" style="font-weight:500">{{ beleg.nummer }}</span>{% endif %}
+      {% with b=beleg %}{% include "belege/partials/_status.html" %}{% endwith %}</h1>
+    <div class="sub"><a class="link" href="{{ beleg.kunde.get_absolute_url }}">{{ beleg.kunde }}</a> · Kd.-Nr. {{ beleg.kunde.kundennummer }}{% if beleg.ist_festgeschrieben %} · {{ beleg.datum|date:"d.m.Y" }}{% endif %}</div>
+  </div>
+  <div class="actions">
+    {% if editierbar %}<span id="speicherstatus" class="speicherstatus desktop-only">Wird automatisch gespeichert</span>{% endif %}
+    {% if beleg.ist_festgeschrieben and beleg.pdf %}
+      <a class="btn" href="{% url 'belege:datei' beleg.pk 'pdf' %}" target="_blank">{% icon "eye" %}<span class="desktop-only">PDF ansehen</span></a>
+      <a class="btn" href="{% url 'belege:datei' beleg.pk 'pdf' %}?download=1">{% icon "download" %}<span class="desktop-only">PDF</span></a>
+      {% if beleg.e_rechnung_format %}<a class="btn" href="{% url 'belege:datei' beleg.pk 'xml' %}" title="{% if beleg.e_rechnung_format == 'xrechnung' %}XRechnung{% else %}ZUGFeRD-XML{% endif %}">{% icon "file-output" %}<span class="desktop-only">{% if beleg.e_rechnung_format == "xrechnung" %}XRechnung{% else %}XML{% endif %}</span></a>{% endif %}
+    {% else %}
+      <a class="btn" href="{% url 'belege:vorschau' beleg.pk %}" target="_blank">{% icon "eye" %} Vorschau</a>
+    {% endif %}
+    {% if darf_bearbeiten %}
+    <div class="rel" x-data="{ open: false }" @click.outside="open = false">
+      <button class="btn icon-only" @click="open = !open" aria-label="Weitere Aktionen">{% icon "ellipsis" %}</button>
+      <div class="menu" x-show="open" x-cloak style="right:0; top:44px">
+        {% if beleg.typ == "angebot" %}
+          <form method="post" action="{% url 'belege:neue_version' beleg.pk %}">{% csrf_token %}<button>{% icon "copy" %} {% if beleg.ist_festgeschrieben %}Überarbeiten (neue Version){% else %}Als Kopie anlegen{% endif %}</button></form>
+        {% endif %}
+        {% if kann_abschlag %}<button type="button" @click="dlg = 'abschlag'; open = false">{% icon "badge-euro" %} Abschlagsrechnung</button>{% endif %}
+        {% if beleg.typ == "angebot" and beleg.status == "offen" %}
+          <button type="button" @click="dlg = 'ablehnen'; open = false">{% icon "circle-x" %} Als abgelehnt markieren</button>
+        {% endif %}
+        {% if beleg.ist_festgeschrieben and beleg.status in "bezahlt angenommen abgelehnt" and beleg.typ != "storno" %}
+          <form method="post" action="{% url 'belege:status' beleg.pk 'zuruecksetzen' %}">{% csrf_token %}<button>{% icon "undo-2" %} Status auf „offen“ zurücksetzen</button></form>
+        {% endif %}
+        {% if beleg.ist_festgeschrieben and darf_finalisieren and beleg.status != "storniert" and beleg.typ != "storno" %}
+          <div class="sep"></div>
+          <button type="button" class="danger" style="color:var(--bad)" @click="dlg = 'storno'; open = false">{% icon "ban" %} Stornieren …</button>
+        {% endif %}
+        {% if beleg.ist_entwurf %}
+          <div class="sep"></div>
+          <form method="post" action="{% url 'belege:loeschen' beleg.pk %}" onsubmit="return confirm('Entwurf wirklich löschen?')">{% csrf_token %}<button style="color:var(--bad)">{% icon "trash-2" %} Entwurf löschen</button></form>
+        {% endif %}
+      </div>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if beleg.ist_festgeschrieben %}
+<div class="gesperrt-band">
+  <div class="icon-box {% if beleg.status == 'storniert' %}bad{% else %}accent{% endif %}">{% icon "lock" 16 %}</div>
+  <div class="grow">
+    {% if beleg.status == "storniert" %}<strong>Storniert.</strong> {{ beleg.storno_grund }}{% for n in beleg.nachfolger.all %}{% if n.typ == "storno" %} · <a class="link" href="{{ n.get_absolute_url }}">{{ n.anzeige_titel }}</a>{% endif %}{% endfor %}
+    {% else %}<strong>Festgeschrieben</strong> am {{ beleg.festgeschrieben|date:"d.m.Y \u\m H:i" }}{% if beleg.festgeschrieben_von %} von {{ beleg.festgeschrieben_von.anzeigename }}{% endif %} – unveränderbar nach GoBD. Korrekturen nur per Storno und neuem Beleg.{% endif %}
+  </div>
+  {% if pruefsumme_ok %}<span class="badge ok" title="SHA-256 {{ beleg.pruefsumme }}">Prüfsumme ok</span>{% elif pruefsumme_ok is False %}<span class="badge bad">Prüfsumme abweichend</span>{% endif %}
+</div>
+{% endif %}
+
+<div class="beleg-layout">
+  <div class="papier">
+    {# Kopf #}
+    <section class="papier-sektion">
+      <div class="kopf-grid">
+        <div>
+          <div class="sektion-titel"><h3>Empfänger</h3>
+            {% if editierbar %}<button type="button" class="btn ghost sm" title="Adresse aus den Kundendaten übernehmen"
+              @click="Belege.setzen('feld-empfaenger', {{ kunde_adresse_json }})">{% icon "refresh-cw" 14 %}</button>{% endif %}
+          </div>
+          {% if editierbar %}
+            <textarea id="feld-empfaenger" class="still wachsend empfaenger-text" name="empfaenger" rows="4" hx-post="{% url 'belege:kopf' beleg.pk %}" hx-trigger="change" hx-swap="none">{{ beleg.empfaenger|zeilen }}</textarea>
+          {% else %}
+            <div class="empfaenger-text">{{ beleg.empfaenger|zeilen }}</div>
+          {% endif %}
+        </div>
+        <div class="kopf-felder">
+          <div class="field voll">
+            <label for="feld-betreff">Betreff</label>
+            {% if editierbar %}<input id="feld-betreff" class="still betreff-feld" name="betreff" value="{{ beleg.betreff }}" placeholder="z. B. Einbauschrank Flur" hx-post="{% url 'belege:kopf' beleg.pk %}" hx-trigger="change" hx-swap="none">
+            {% else %}<div class="betreff-feld">{{ beleg.betreff|default:"–" }}</div>{% endif %}
+          </div>
+          <div class="field">
+            <label>Belegdatum</label>
+            <div style="padding-top:2px">{% if beleg.ist_festgeschrieben %}{{ beleg.datum|date:"d.m.Y" }}{% else %}<span class="muted small">beim Festschreiben</span>{% endif %}</div>
+          </div>
+          {% if beleg.typ == "angebot" %}
+          <div class="field">
+            <label for="feld-gueltig">Gültig bis</label>
+            {% if editierbar %}<input id="feld-gueltig" type="date" class="still" name="gueltig_bis" value="{{ beleg.gueltig_bis|date:'Y-m-d' }}" hx-post="{% url 'belege:kopf' beleg.pk %}" hx-trigger="change" hx-swap="none">
+            {% else %}<div>{{ beleg.gueltig_bis|date:"d.m.Y"|default:"–" }}</div>{% endif %}
+          </div>
+          {% endif %}
+          {% if beleg.ist_rechnung %}
+          <div class="field">
+            <label for="feld-ziel">Zahlungsziel</label>
+            {% if editierbar %}<div class="input-unit"><input id="feld-ziel" type="number" min="0" max="365" class="still" name="zahlungsziel_tage" value="{{ beleg.zahlungsziel_tage }}" hx-post="{% url 'belege:kopf' beleg.pk %}" hx-trigger="change" hx-swap="none"><span class="unit">Tage</span></div>
+            {% else %}<div>{{ beleg.zahlungsziel_tage }} Tage{% if beleg.faellig_am and beleg.brutto > 0 %} · fällig {{ beleg.faellig_am|date:"d.m.Y" }}{% endif %}</div>{% endif %}
+          </div>
+          {% if beleg.typ != "abschlagsrechnung" %}
+          <div class="field">
+            <label for="feld-lvon">Leistung von</label>
+            {% if editierbar %}<input id="feld-lvon" type="date" class="still" name="leistung_von" value="{{ beleg.leistung_von|date:'Y-m-d' }}" hx-post="{% url 'belege:kopf' beleg.pk %}" hx-trigger="change" hx-swap="none">
+            {% else %}<div>{{ beleg.leistung_von|date:"d.m.Y"|default:"–" }}</div>{% endif %}
+          </div>
+          <div class="field">
+            <label for="feld-lbis">{% if beleg.leistung_von or editierbar %}Leistung bis / am{% else %}Leistungsdatum{% endif %}</label>
+            {% if editierbar %}<input id="feld-lbis" type="date" class="still" name="leistung_bis" value="{{ beleg.leistung_bis|date:'Y-m-d' }}" hx-post="{% url 'belege:kopf' beleg.pk %}" hx-trigger="change" hx-swap="none">
+            {% else %}<div>{{ beleg.leistung_bis|date:"d.m.Y"|default:"–" }}</div>{% endif %}
+          </div>
+          {% endif %}
+          {% if privat and beleg.typ != "abschlagsrechnung" %}
+          <div class="field voll">
+            <label for="feld-35a">Arbeits- und Fahrtkosten netto (§ 35a EStG)</label>
+            {% if editierbar %}<div class="input-unit"><input id="feld-35a" class="still num-input" data-betrag="2" name="arbeitskosten_netto" value="{{ beleg.arbeitskosten_netto|betrag }}" placeholder="z. B. 1.250,00" inputmode="decimal" hx-post="{% url 'belege:kopf' beleg.pk %}" hx-trigger="change" hx-swap="none"><span class="unit">€</span></div>
+            {% else %}<div>{{ beleg.arbeitskosten_netto|geld|default:"–" }}</div>{% endif %}
+          </div>
+          {% endif %}
+          {% endif %}
+        </div>
+      </div>
+    </section>
+
+    {# Einleitung #}
+    {% include "belege/partials/_textsektion.html" with feld="einleitung" titel="Einleitung" wert=beleg.einleitung %}
+
+    {# Positionen #}
+    <section class="papier-sektion flush">
+      <div class="sektion-titel"><h3>Positionen</h3>
+        {% if editierbar %}<span class="tiny muted desktop-only">Ziehen am Griff sortiert · Beträge netto</span>{% endif %}
+      </div>
+      <div class="pos-kopf"><span></span><span>Pos.</span><span>Bezeichnung</span><span class="r">Menge</span><span>Einheit</span><span class="r">Einzelpreis</span><span class="r">Gesamt</span><span></span></div>
+      <div id="positionen" data-sort-url="{% url 'belege:positionen_sortieren' beleg.pk %}">
+        {% include "belege/partials/_positionen.html" %}
+      </div>
+      {% if editierbar %}
+      <div class="pos-plus">
+        <button class="btn sm" hx-post="{% url 'belege:position_neu' beleg.pk %}" hx-vals='{"art": "leistung"}' hx-target="#positionen" hx-swap="innerHTML">{% icon "plus" 14 %} Position</button>
+        <button class="btn sm ghost" hx-post="{% url 'belege:position_neu' beleg.pk %}" hx-vals='{"art": "titel"}' hx-target="#positionen" hx-swap="innerHTML">{% icon "tag" 14 %} Überschrift</button>
+        <button class="btn sm ghost" hx-post="{% url 'belege:position_neu' beleg.pk %}" hx-vals='{"art": "text"}' hx-target="#positionen" hx-swap="innerHTML">{% icon "sticky-note" 14 %} Textzeile</button>
+        {% if bausteine.position %}
+        <div class="rel" x-data="{ open: false }" @click.outside="open = false">
+          <button class="btn sm ghost" type="button" @click="open = !open">{% icon "notebook-pen" 14 %} Aus Baustein {% icon "chevron-down" 12 %}</button>
+          <div class="menu" x-show="open" x-cloak style="left:0; bottom:38px">
+            {% for b in bausteine.position %}<button type="button" hx-post="{% url 'belege:position_neu' beleg.pk %}" hx-vals='{"art": "leistung", "baustein": "{{ b.id }}"}' hx-target="#positionen" hx-swap="innerHTML" @click="open = false">{{ b.titel }}</button>{% endfor %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      {% endif %}
+    </section>
+
+    {# Schluss #}
+    {% include "belege/partials/_textsektion.html" with feld="schlusstext" titel="Schlusstext" wert=beleg.schlusstext %}
+
+    {% if darf_bearbeiten and editierbar or darf_bearbeiten and beleg.interne_notiz %}
+    <section class="papier-sektion" x-data="{ offen: {{ beleg.interne_notiz|yesno:'true,false' }} }">
+      <button type="button" class="btn ghost sm" @click="offen = !offen" style="margin-left:-10px">{% icon "lock" 14 %} Interne Notiz <span class="tiny muted">(erscheint nicht im Beleg)</span></button>
+      <div x-show="offen" x-cloak class="mt-sm">
+        <textarea class="wachsend" name="interne_notiz" rows="2" placeholder="Nur für das Team sichtbar" hx-post="{% url 'belege:kopf' beleg.pk %}" hx-trigger="change" hx-swap="none" {% if not editierbar %}disabled{% endif %}>{{ beleg.interne_notiz }}</textarea>
+      </div>
+    </section>
+    {% endif %}
+  </div>
+
+  <aside class="beleg-aside">
+    <div class="card summe-karte">
+      {% include "belege/partials/_summen.html" %}
+      {% if schritt %}
+      <div class="schritt">
+        <div id="schritt-box">{% include "belege/partials/_schritt_knopf.html" %}</div>
+        {% if schritt.text %}<p>{{ schritt.text }}</p>{% endif %}
+      </div>
+      {% elif beleg.ist_entwurf and not darf_finalisieren %}
+      <div class="schritt"><p>{% icon "info" 14 %} Festschreiben darf nur, wer das Recht „Belege festschreiben“ hat. Der Entwurf ist gespeichert.</p></div>
+      {% endif %}
+      {% if darf_bearbeiten and beleg.ist_festgeschrieben and beleg.status != "storniert" %}
+      <div class="aktionen-liste">
+        {% if beleg.typ == "angebot" and beleg.status == "offen" %}
+          <button class="btn ghost" type="button" hx-get="{% url 'belege:erinnerung' beleg.pk %}" hx-target="#dialog-inhalt" @click="dlg = 'erinnerung'">{% icon "send" %} Erinnerung schreiben{% if beleg.nachgefasst_am %} <span class="tiny muted">· zuletzt {{ beleg.nachgefasst_am|date:"d.m." }}</span>{% endif %}</button>
+          {% if not kette_hat_rechnung %}
+          <form method="post" action="{% url 'belege:folgebeleg' beleg.pk 'rechnung' %}">{% csrf_token %}<button class="btn ghost">{% icon "receipt" %} Direkt Rechnung stellen</button></form>
+          {% endif %}
+        {% endif %}
+        {% if kann_abschlag %}<button class="btn ghost" type="button" @click="dlg = 'abschlag'">{% icon "badge-euro" %} Abschlagsrechnung erstellen</button>{% endif %}
+        {% if beleg.ist_rechnung and beleg.typ != "storno" and beleg.typ != "gutschrift" and darf_finalisieren %}
+          <form method="post" action="{% url 'belege:folgebeleg' beleg.pk 'gutschrift' %}">{% csrf_token %}<button class="btn ghost">{% icon "undo-2" %} Gutschrift erstellen</button></form>
+        {% endif %}
+      </div>
+      {% endif %}
+    </div>
+
+    {% include "belege/partials/_pruefung.html" %}
+
+    {% if kette|length > 1 %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "link" %} Belegkette</h2></div>
+      <div class="kette-liste">
+        {% for k in kette %}
+        <a class="kette-item{% if k.pk == beleg.pk %} aktuell{% endif %}" href="{{ k.get_absolute_url }}">
+          <div class="icon-box {% if k.typ == 'storno' or k.status == 'storniert' %}bad{% elif k.typ == 'angebot' %}oak{% elif k.typ == 'auftragsbestaetigung' %}accent{% else %}info{% endif %}">{% if k.ist_rechnung %}{% icon "receipt" 15 %}{% elif k.typ == "auftragsbestaetigung" %}{% icon "file-check" 15 %}{% else %}{% icon "file-text" 15 %}{% endif %}</div>
+          <div class="grow"><div class="t">{{ k.get_typ_display }}</div><div class="u">{{ k.nummer|default:"Entwurf" }} · {% if k.ist_rechnung %}{{ k.brutto|geld }} brutto{% else %}{{ k.netto|geld }} netto{% endif %}</div></div>
+          {% with b=k %}{% include "belege/partials/_status.html" %}{% endwith %}
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head"><h2>{% icon "info" %} Details</h2></div>
+      <div class="card-body">
+        <dl class="dl">
+          <dt>Kunde</dt><dd><a class="link" href="{{ beleg.kunde.get_absolute_url }}">{{ beleg.kunde }}</a><br><span class="tiny muted">{{ beleg.kunde.get_typ_display }}</span></dd>
+          <dt>Projekt</dt><dd><a class="link" href="{{ beleg.projekt.get_absolute_url }}">{{ beleg.projekt.nummer }}</a> · {{ beleg.projekt.titel }}</dd>
+          {% if beleg.ist_rechnung %}
+          <dt>E-Rechnung</dt><dd>{% if beleg.kunde.leitweg_id %}XRechnung + ZUGFeRD<br><span class="tiny muted">Leitweg-ID {{ beleg.kunde.leitweg_id }}</span>{% else %}ZUGFeRD 2 (EN 16931){% endif %}</dd>
+          {% endif %}
+          {% if beleg.kalkulation %}<dt>Kalkulation</dt><dd><a class="link" href="{{ beleg.kalkulation.get_absolute_url }}">{{ beleg.kalkulation.nummer }}</a></dd>{% endif %}
+          {% if beleg.erstellt_von %}<dt>Erstellt</dt><dd>{{ beleg.erstellt_von.anzeigename }}, {{ beleg.angelegt|date:"d.m.Y" }}</dd>{% endif %}
+          {% if beleg.angenommen_am %}<dt>Angenommen</dt><dd>{{ beleg.angenommen_am|date:"d.m.Y" }}</dd>{% endif %}
+          {% if beleg.bezahlt_am %}<dt>Bezahlt</dt><dd>{{ beleg.bezahlt_am|date:"d.m.Y" }}</dd>{% endif %}
+          {% if beleg.datev_exportiert %}<dt>DATEV</dt><dd>exportiert {{ beleg.datev_exportiert|date:"d.m.Y" }}</dd>{% endif %}
+          {% if beleg.storno_grund and beleg.status == "abgelehnt" %}<dt>Grund</dt><dd>{{ beleg.storno_grund }}</dd>{% endif %}
+        </dl>
+      </div>
+    </div>
+
+    {% if protokoll %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "history" %} Verlauf</h2></div>
+      <div class="card-body verlauf">
+        {% for e in protokoll %}<div><span class="strong">{{ e.aktion|aktion_text }}</span> <span class="z">· {{ e.zeitpunkt|date:"d.m.Y H:i" }}{% if e.benutzer %} · {{ e.benutzer.anzeigename }}{% endif %}</span></div>{% endfor %}
+      </div>
+    </div>
+    {% endif %}
+  </aside>
+</div>
+
+{% if schritt %}
+<div class="mobil-aktion mobile-only">
+  <div class="grow"><div class="tiny muted">{% if beleg.ist_angebot %}Angebot{% else %}Betrag{% endif %} brutto</div><div class="strong" id="mobil-summe">{{ beleg.brutto|geld }}</div></div>
+  <div id="mobil-schritt">{% include "belege/partials/_schritt_knopf.html" %}</div>
+</div>
+<div class="mobil-aktion-platz mobile-only"></div>
+{% endif %}
+
+{% include "belege/partials/_dialoge.html" %}
+</div>
+{% endblock %}
+{% block skripte %}<script src="{% static 'belege/editor.js' %}"></script>{% endblock %}

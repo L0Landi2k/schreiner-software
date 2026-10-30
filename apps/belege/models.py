@@ -40,6 +40,7 @@ class Beleg(models.Model):
         ABGELEHNT = "abgelehnt", "Abgelehnt"
         BEZAHLT = "bezahlt", "Bezahlt"
         STORNIERT = "storniert", "Storniert"
+        ERLEDIGT = "erledigt", "Erledigt"
 
     RECHNUNGSTYPEN = [Typ.ABSCHLAGSRECHNUNG, Typ.RECHNUNG, Typ.SCHLUSSRECHNUNG, Typ.STORNO, Typ.GUTSCHRIFT]
     NUMMERNKREIS = {
@@ -54,7 +55,10 @@ class Beleg(models.Model):
     GESPERRTE_FELDER = [
         "typ", "nummer", "kunde_id", "projekt_id", "datum", "leistung_von", "leistung_bis", "empfaenger",
         "betreff", "einleitung", "schlusstext", "zahlungsziel_tage", "netto", "ust", "brutto",
+        "gueltig_bis", "bereits_berechnet", "arbeitskosten_netto",
     ]
+    #: Status, die als "offen" zählen (Liste, Startseite)
+    TYPEN_MIT_ZAHLUNG = [Typ.ABSCHLAGSRECHNUNG, Typ.RECHNUNG, Typ.SCHLUSSRECHNUNG, Typ.GUTSCHRIFT]
 
     typ = models.CharField(max_length=25, choices=Typ.choices)
     nummer = models.CharField(max_length=30, blank=True, db_index=True)
@@ -90,6 +94,16 @@ class Beleg(models.Model):
     bezahlt_am = models.DateField(null=True, blank=True)
     nachgefasst_am = models.DateField("Erinnerung gesendet", null=True, blank=True)
     datev_exportiert = models.DateTimeField(null=True, blank=True)
+    angenommen_am = models.DateField("Angenommen am", null=True, blank=True)
+    storno_grund = models.CharField("Grund für Storno / Ablehnung", max_length=300, blank=True)
+    arbeitskosten_netto = models.DecimalField(
+        "Arbeits- und Fahrtkosten netto (§ 35a EStG)", max_digits=12, decimal_places=2, null=True, blank=True,
+        help_text="Wird bei Privatkunden auf der Rechnung ausgewiesen (Steuerermäßigung für Handwerkerleistungen).",
+    )
+    abgezogene_abschlaege = models.ManyToManyField(
+        "self", symmetrical=False, blank=True, related_name="abgezogen_in",
+        help_text="Abschlagsrechnungen, die in dieser Schlussrechnung abgezogen werden",
+    )
     erstellt_von = models.ForeignKey(Benutzer, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     angelegt = models.DateTimeField(auto_now_add=True)
     geaendert = models.DateTimeField(auto_now=True)
@@ -122,7 +136,52 @@ class Beleg(models.Model):
 
     @property
     def ist_ueberfaellig(self):
-        return self.ist_rechnung and self.status == self.Status.OFFEN and self.faellig_am and self.faellig_am < timezone.localdate()
+        return (
+            self.ist_rechnung
+            and self.status == self.Status.OFFEN
+            and self.brutto > 0
+            and bool(self.faellig_am)
+            and self.faellig_am < timezone.localdate()
+        )
+
+    @property
+    def ueberfaellig_tage(self):
+        return (timezone.localdate() - self.faellig_am).days if self.ist_ueberfaellig else 0
+
+    @property
+    def ist_angebot(self):
+        return self.typ == self.Typ.ANGEBOT
+
+    @property
+    def ist_gutschrift_art(self):
+        """Storno und Gutschrift mindern den Umsatz (E-Rechnung Typ 381)."""
+        return self.typ in (self.Typ.STORNO, self.Typ.GUTSCHRIFT)
+
+    @property
+    def ist_entwurf(self):
+        return not self.ist_festgeschrieben
+
+    @property
+    def ist_abgelaufen(self):
+        return self.ist_angebot and self.status == self.Status.OFFEN and self.gueltig_bis and self.gueltig_bis < timezone.localdate()
+
+    @property
+    def wurzel(self):
+        beleg, gesehen = self, set()
+        while beleg.vorgaenger_id and beleg.pk not in gesehen:
+            gesehen.add(beleg.pk)
+            beleg = beleg.vorgaenger
+        return beleg
+
+    def kette(self):
+        """Alle Belege der Kette (Angebot → AB → Rechnungen), chronologisch."""
+        wurzel = self.wurzel
+        ergebnis, offen = [], [wurzel]
+        while offen:
+            b = offen.pop(0)
+            ergebnis.append(b)
+            offen.extend(b.nachfolger.order_by("angelegt"))
+        return ergebnis
 
     @property
     def zahlbetrag(self):
@@ -149,7 +208,7 @@ class Beleg(models.Model):
         netto -= self.bereits_berechnet
         if self.bereits_berechnet and ust_je_satz:
             # Abschläge werden vom Standardsatz abgezogen
-            satz = max(ust_je_satz, key=lambda s: ust_je_satz[s])
+            satz = max(ust_je_satz, key=lambda s: abs(ust_je_satz[s]))
             ust_je_satz[satz] -= self.bereits_berechnet
         ust = sum((runden(basis * satz / 100) for satz, basis in ust_je_satz.items()), D("0"))
         self.netto = runden(netto)
@@ -241,6 +300,9 @@ class Textbaustein(models.Model):
         SCHLUSS_AB = "schluss_ab", "Schlusstext Auftragsbestätigung"
         EINLEITUNG_RECHNUNG = "einleitung_rechnung", "Einleitung Rechnung"
         SCHLUSS_RECHNUNG = "schluss_rechnung", "Schlusstext Rechnung"
+        EINLEITUNG_ABSCHLAG = "einleitung_abschlag", "Einleitung Abschlagsrechnung"
+        EINLEITUNG_SCHLUSS = "einleitung_schluss", "Einleitung Schlussrechnung"
+        EINLEITUNG_STORNO = "einleitung_storno", "Einleitung Storno / Gutschrift"
         POSITION = "position", "Positionstext"
         ERINNERUNG = "erinnerung", "Erinnerung offenes Angebot"
         HINWEIS = "hinweis", "Rechtlicher Hinweis"
@@ -258,3 +320,30 @@ class Textbaustein(models.Model):
 
     def __str__(self):
         return self.titel
+
+
+def datev_pfad(instance, dateiname):
+    return f"datev/{timezone.localdate():%Y}/{dateiname}"
+
+
+class DatevExport(models.Model):
+    """Ein DATEV-Buchungsstapel (EXTF) für den Steuerberater, mit allen Beleg-PDFs als ZIP."""
+
+    von = models.DateField()
+    bis = models.DateField()
+    erstellt = models.DateTimeField(default=timezone.now)
+    erstellt_von = models.ForeignKey(Benutzer, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
+    anzahl = models.PositiveIntegerField(default=0)
+    summe_brutto = models.DecimalField(max_digits=14, decimal_places=2, default=D("0"))
+    csv = models.FileField(upload_to=datev_pfad, max_length=300)
+    zip = models.FileField(upload_to=datev_pfad, max_length=300, blank=True)
+    belege = models.ManyToManyField(Beleg, blank=True, related_name="datev_exporte")
+    hinweise = models.JSONField(default=list, blank=True)
+
+    class Meta:
+        ordering = ["-erstellt"]
+        verbose_name = "DATEV-Export"
+        verbose_name_plural = "DATEV-Exporte"
+
+    def __str__(self):
+        return f"DATEV {self.von:%d.%m.%Y}–{self.bis:%d.%m.%Y}"
