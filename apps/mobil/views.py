@@ -155,6 +155,9 @@ def projekt(request, pk):
     meine_zeit = Zeiteintrag.objects.filter(projekt=p, mitarbeiter=user, laeuft=False)
     k = p.kunde
     telefone = [(t, nr) for t, nr in [("Mobil", k.mobil), ("Telefon", k.telefon)] if nr]
+    for a in k.ansprechpartner.all()[:4]:
+        if a.telefon:
+            telefone.append((f"{a.name}{' · ' + a.funktion if a.funktion else ''}", a.telefon))
     ctx = {
         "titel": p.titel,
         "p": p,

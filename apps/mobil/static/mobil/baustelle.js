@@ -336,6 +336,64 @@
       },
     }));
 
+    /* Aufmaß: Positionen mit Breite/Höhe/Tiefe/Anzahl (mm), Entwurf bleibt lokal erhalten */
+    Alpine.data("aufmass", (cfg) => ({
+      projekt: cfg.projekt,
+      titel: "Aufmaß",
+      raum: "",
+      notizen: "",
+      zeilen: [],
+      beschaeftigt: false,
+      _schluessel: "mobil_aufmass_" + cfg.projekt,
+      init() {
+        try {
+          const e = JSON.parse(localStorage.getItem(this._schluessel) || "null");
+          if (e && e.zeilen && e.zeilen.length) Object.assign(this, { titel: e.titel, raum: e.raum, notizen: e.notizen, zeilen: e.zeilen });
+        } catch (e) { /* egal */ }
+        if (!this.zeilen.length) this.hinzufuegen(false);
+        this.$watch("zeilen", () => this.entwurf());
+        this.$watch("raum", () => this.entwurf());
+        this.$watch("notizen", () => this.entwurf());
+      },
+      entwurf() {
+        try { localStorage.setItem(this._schluessel, JSON.stringify({ titel: this.titel, raum: this.raum, notizen: this.notizen, zeilen: this.zeilen })); } catch (e) { /* privat */ }
+      },
+      neueZeile() { return { id: Math.random().toString(36).slice(2), bezeichnung: "", breite: "", hoehe: "", tiefe: "", anzahl: "1", notiz: "" }; },
+      hinzufuegen(fokus = true) {
+        this.zeilen.push(this.neueZeile());
+        if (fokus) this.$nextTick(() => { const f = this.$root.querySelectorAll(".mass-karte input.bez"); if (f.length) f[f.length - 1].focus(); });
+      },
+      entfernen(i) { this.zeilen.splice(i, 1); },
+      weiter(ev) {
+        const felder = [...this.$root.querySelectorAll(".mass-karte input")];
+        const i = felder.indexOf(ev.target);
+        if (i >= 0 && i < felder.length - 1) felder[i + 1].focus();
+        else this.hinzufuegen();
+      },
+      get gefuellt() { return this.zeilen.filter((z) => z.bezeichnung || z.breite || z.hoehe || z.tiefe).length; },
+      async speichern() {
+        if (this.beschaeftigt) return;
+        const masse = this.zeilen.filter((z) => z.bezeichnung || z.breite || z.hoehe || z.tiefe)
+          .map(({ bezeichnung, breite, hoehe, tiefe, anzahl, notiz }) => ({ bezeichnung, breite, hoehe, tiefe, anzahl, notiz }));
+        if (!masse.length) { toast("Bitte mindestens ein Maß eintragen.", true); return; }
+        this.beschaeftigt = true;
+        try {
+          const r = await erfassen({
+            url: "/m/api/aufmass/",
+            felder: [["projekt", this.projekt], ["titel", this.titel || "Aufmaß"], ["raum", this.raum], ["notizen", this.notizen], ["masse", JSON.stringify(masse)]],
+            art: "aufmass",
+            titel: "Aufmaß · " + (cfg.nummer || "") + (this.raum ? " · " + this.raum : ""),
+          });
+          if (r.status !== "fehler") {
+            try { localStorage.removeItem(this._schluessel); } catch (e) { /* egal */ }
+            setTimeout(() => { location.href = cfg.zurueck; }, 600);
+          }
+        } finally {
+          this.beschaeftigt = false;
+        }
+      },
+    }));
+
     /* Bottom-Sheets */
     Alpine.data("sheets", () => ({
       offen: "",

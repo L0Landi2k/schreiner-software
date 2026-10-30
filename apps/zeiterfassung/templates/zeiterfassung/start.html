@@ -13,11 +13,23 @@
       {% if not ist_aktuelle_woche %}<a class="btn" href="?">Heute</a>{% endif %}
       <a class="btn icon-only" href="?woche={{ naechste|date:'Y-m-d' }}" aria-label="Nächste Woche">{% icon "chevron-right" %}</a>
     </div>
-    <button class="btn primary" hx-get="{% url 'zeiterfassung:neu' %}" hx-target="#dialog">{% icon "plus" %} Zeit buchen</button>
+    <button class="btn primary" hx-get="{{ neu_url }}" hx-target="#dialog">{% icon "plus" %} Zeit buchen</button>
   </div>
 </div>
 
 {% include "zeiterfassung/_tabs.html" %}
+
+{% if vorwahl %}
+<div class="alert info mb">
+  {% icon "folder-kanban" %}
+  <div class="grow">Buchen auf <strong>{{ vorwahl.nummer }} · {{ vorwahl.titel }}</strong> <span class="muted">({{ vorwahl.kunde }})</span>{% if vorwahl_stunden %} · von dir bisher {{ vorwahl_stunden|zahl }} h{% endif %}</div>
+  <div class="row" style="gap:6px">
+    {% if request.user|darf:"stunden.alle" %}<a class="btn sm" href="{% url 'zeiterfassung:projekt' vorwahl.pk %}">Soll / Ist</a>{% endif %}
+    <a class="btn sm ghost" href="{% url 'zeiterfassung:start' %}">Aufheben</a>
+  </div>
+</div>
+<div hx-get="{{ neu_url }}" hx-trigger="load" hx-target="#dialog"></div>
+{% endif %}
 
 {% if uhr %}
 <div class="card uhr-karte laeuft mb" x-data="laufzeit('{{ uhr.gestartet|date:'c' }}')">
@@ -42,7 +54,7 @@
   <div class="icon-box accent" style="width:44px;height:44px">{% icon "timer" "" 22 %}</div>
   <form method="post" action="{% url 'zeiterfassung:stoppuhr_start' %}" class="uhr-form">
     {% csrf_token %}
-    <div class="field"><label>Projekt</label>{% include "zeiterfassung/_projektwahl.html" with name="projekt" platzhalter="Projekt für die Stoppuhr …" %}</div>
+    <div class="field"><label>Projekt</label>{% include "zeiterfassung/_projektwahl.html" with name="projekt" platzhalter="Projekt für die Stoppuhr …" projekt=vorwahl %}</div>
     <div class="field"><label for="uhr-bereich">Bereich</label>
       <select name="bereich" id="uhr-bereich">{% for wert, text in bereiche %}<option value="{{ wert }}">{{ text }}</option>{% endfor %}</select>
     </div>
