@@ -18,6 +18,7 @@ from apps.core.rechte import hat_recht, pruefe, recht_erforderlich
 
 from . import datev, ki_texte, services
 from .erechnung import steuergruppen
+from .templatetags.beleg_ui import geld
 from .models import Beleg, BelegGesperrt, BelegPosition, DatevExport, Textbaustein
 from .services import BelegFehler, dezimal
 
@@ -379,6 +380,10 @@ def _antwort_teile(request, beleg, *, positionen=False, zeile=None, gespeichert=
                      + render_to_string("belege/partials/_pos_gesamt.html", {"p": zeile}, request) + "</span>")
     teile.append(render_to_string("belege/partials/_summen.html", {**ctx, "oob": True}, request))
     teile.append(render_to_string("belege/partials/_pruefung.html", {**ctx, "oob": True}, request))
+    teile.append(f'<div id="mobil-summe" hx-swap-oob="true" class="strong">{geld(beleg.brutto)}</div>')
+    if ctx["schritt"]:
+        knopf = render_to_string("belege/partials/_schritt_knopf.html", ctx, request)
+        teile.append(f'<div id="schritt-box" hx-swap-oob="true">{knopf}</div><div id="mobil-schritt" hx-swap-oob="true">{knopf}</div>')
     if gespeichert:
         teile.append(f'<span id="speicherstatus" hx-swap-oob="true" class="speicherstatus ok">Gespeichert {timezone.localtime():%H:%M}</span>')
     return HttpResponse("".join(teile))

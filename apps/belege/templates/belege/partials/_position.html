@@ -8,11 +8,11 @@
     {% if p.art == "text" %}
       <textarea id="pos-{{ p.pk }}-langtext" class="still wachsend pos-lang" name="langtext" rows="2" placeholder="Hinweis- oder Beschreibungstext …">{{ p.langtext }}</textarea>
     {% else %}
-      <input class="still pos-bez" name="bezeichnung" value="{{ p.bezeichnung }}" placeholder="{% if p.art == 'titel' %}Überschrift, z. B. Küche{% else %}Bezeichnung{% endif %}" autocomplete="off">
+      <textarea class="still wachsend pos-bez" name="bezeichnung" rows="1" maxlength="300" data-einzeilig placeholder="{% if p.art == 'titel' %}Überschrift, z. B. Küche{% else %}Bezeichnung{% endif %}" aria-label="Bezeichnung">{{ p.bezeichnung }}</textarea>
       {% if p.art != "titel" %}
       <textarea id="pos-{{ p.pk }}-langtext" class="still wachsend pos-lang" name="langtext" rows="1" placeholder="Beschreibung: Ausführung, Material, Oberfläche, Maße …">{{ p.langtext }}</textarea>
       <div class="pos-marken">{% if p.optional %}<span class="badge oak">Optional · nicht in der Summe</span>{% endif %}{% if p.rabatt_prozent %}<span class="badge plain">{{ p.rabatt_prozent|prozent_kurz }} Rabatt</span>{% endif %}</div>
-      <div id="pos-{{ p.pk }}-ki"></div>
+      <div id="pos-{{ p.pk }}-ki" class="pos-ki"></div>
       {% endif %}
     {% endif %}
   </div>
@@ -41,10 +41,10 @@
 <div class="pos-row {{ p.art }}{% if p.optional %} optional{% endif %}">
   <div class="pos-griff"></div>
   <div class="pos-nr">{{ p.pos_nr }}</div>
-  <div class="pos-bez-zelle pos-statisch">
+  <div class="pos-bez-zelle">
     {% if p.bezeichnung %}<div class="t{% if p.art == 'titel' %} pos-bez{% endif %}">{{ p.bezeichnung }}</div>{% endif %}
     {% if p.langtext %}<div class="l">{{ p.langtext }}</div>{% endif %}
-    {% if p.optional %}<div class="pos-marken" style="margin-left:0"><span class="badge oak">Optional · nicht in der Summe</span></div>{% endif %}
+    {% if p.optional %}<div class="pos-marken"><span class="badge oak">Optional · nicht in der Summe</span></div>{% endif %}
   </div>
   {% if p.art == "leistung" or p.art == "artikel" %}
   <div class="pos-menge pos-statisch r"><span class="m-label">Menge</span>{{ p.menge|menge }}</div>
