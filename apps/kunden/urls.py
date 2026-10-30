@@ -8,6 +8,7 @@ urlpatterns = [
     path("neu/", views.bearbeiten, name="neu"),
     path("auswertung/", views.auswertung, name="auswertung"),
     path("export.csv", views.export_csv, name="export"),
+    path("import/", views.importieren, name="import"),
     path("dubletten/", views.dubletten_pruefen, name="dubletten"),
     path("auswahl/", views.auswahl, name="auswahl"),
     path("<int:pk>/", views.detail, name="detail"),
