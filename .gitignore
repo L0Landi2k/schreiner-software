@@ -7,3 +7,5 @@ staticfiles/
 .pytest_cache/
 *.sqlite3
 /backups/
+
+.claude/worktrees/
