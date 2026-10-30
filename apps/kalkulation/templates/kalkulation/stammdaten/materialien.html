@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titel %}Materialien{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'kalkulation:stammdaten' %}">Stammdaten</a></div><h1>Materialien &amp; Preise</h1><div class="sub">Die Kalkulation nimmt den bevorzugten bzw. günstigsten Lieferantenpreis. Preise älter als {{ grenze|timesince }} sind markiert.</div></div>
+  {% if request.user|darf:"stammdaten.pflegen" %}<a class="btn primary" href="{% url 'kalkulation:material_neu' %}{% if art %}?art={{ art }}{% endif %}">{% icon "plus" %} Material</a>{% endif %}</div>
+<form class="card mb" hx-get="{% url 'kalkulation:materialien' %}" hx-target="#mat-tabelle" hx-trigger="input changed delay:250ms from:input, change" hx-vals='{"teil": "1"}' hx-push-url="true">
+  <div class="card-body row wrap"><input type="search" name="q" value="{{ q }}" placeholder="Bezeichnung, Dekor, Dekornummer, Artikelnummer …" class="grow" autofocus>
+    <select name="art" style="width:auto"><option value="">Alle Materialarten</option>{% for a in arten %}<option value="{{ a.pk }}" {% if art == a.pk|stringformat:"s" %}selected{% endif %}>{{ a.name }}</option>{% endfor %}</select></div>
+</form>
+<div id="mat-tabelle">{% include "kalkulation/stammdaten/_materialien_tabelle.html" %}</div>
+{% endblock %}

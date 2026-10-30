@@ -1,0 +1,112 @@
+{% extends "base.html" %}
+{% block titel %}Schnellkalkulation{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% if kalkulation %}<a href="{{ kalkulation.get_absolute_url }}">{{ kalkulation.nummer }} · {{ kalkulation.titel }}</a>{% elif projekt %}<a href="{{ projekt.get_absolute_url }}">{{ projekt.nummer }} · {{ projekt.titel }}</a>{% else %}<a href="{% url 'kalkulation:liste' %}">Kalkulation</a>{% endif %}</div>
+    <h1>{% if pos %}Position bearbeiten{% else %}Schnellkalkulation{% endif %}</h1>
+    <div class="sub">Maße, Material, Ausstattung – der Preis rechnet live mit Verschnitt, Beschlägen, Zeitwerten und Vollkostenschema.</div>
+  </div>
+</div>
+
+<form method="post" id="schnell-form" class="grid side" style="align-items:start"
+      hx-post="{% url 'kalkulation:vorschau' %}" hx-trigger="load, change, input delay:350ms" hx-target="#vorschau" hx-swap="innerHTML"
+      x-data="{ art: '{{ aktive_art }}', mitKanten: {{ form.mit_kanten.value|yesno:'true,false' }}, typ: '{{ form.moebeltyp.value|default:"" }}' }">
+  {% csrf_token %}
+  {% if kalkulation %}<input type="hidden" name="kalkulation" value="{{ kalkulation.pk }}">{% endif %}
+  {% if pos %}<input type="hidden" name="pos" value="{{ pos.pk }}">{% endif %}
+  <div class="stack">
+    {% if form.errors %}<div class="alert bad">{% icon "circle-alert" %}<span class="alert-text">Bitte Breite und Höhe angeben{% for f in form %}{% if f.errors and f.name != "breite_mm" and f.name != "hoehe_mm" %} · {{ f.label }}: {{ f.errors.0 }}{% endif %}{% endfor %}.</span></div>{% endif %}
+
+    {% if not projekt %}
+    <div class="card">
+      <div class="card-body row wrap">
+        <div class="grow"><div class="strong">{% icon "folder-open" 15 %} Für welches Projekt?</div><div class="small muted">Für eine schnelle Preisauskunft am Telefon kannst du auch ohne Projekt rechnen.</div></div>
+        <select name="projekt" style="max-width:360px"><option value="">– nur Preisauskunft –</option>{% for p in offene_projekte %}<option value="{{ p.pk }}">{{ p.nummer }} · {{ p.titel }} ({{ p.kunde.anzeigename }})</option>{% endfor %}</select>
+        <a class="btn sm" href="{% url 'projekte:neu' %}">{% icon "plus" 14 %} Neue Anfrage</a>
+      </div>
+    </div>
+    {% else %}<input type="hidden" name="projekt" value="{{ projekt.pk }}">{% endif %}
+
+    <div class="card">
+      <div class="card-head"><h2>{% icon "armchair" %} Was wird gebaut?</h2></div>
+      <div class="card-body stack">
+        <div class="tiles">
+          <label class="tile"><input type="radio" name="moebeltyp" value="" x-model="typ" {% if not form.moebeltyp.value %}checked{% endif %}><span class="t">Frei</span><span class="u">eigene Maße</span></label>
+          {% for t in moebeltypen %}
+          <label class="tile"><input type="radio" name="moebeltyp" value="{{ t.pk }}" x-model="typ" {% if form.moebeltyp.value|stringformat:"s" == t.pk|stringformat:"s" %}checked{% endif %} @change="if (!$refs.tiefe.value) $refs.tiefe.value = {{ t.standard_tiefe_mm }}"><span class="t">{{ t.name }}</span><span class="u">T {{ t.standard_tiefe_mm }} mm{% if not t.mit_fronten %} · offen{% endif %}</span></label>
+          {% endfor %}
+        </div>
+        <div class="form-grid">
+          <div class="field span-9"><label for="id_bezeichnung">Bezeichnung</label>{{ form.bezeichnung }}</div>
+          <div class="field span-3"><label for="id_menge">Stück</label>{{ form.menge }}</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{% icon "ruler" %} Maße der Ansicht</h2><span class="small muted">in mm</span></div>
+      <div class="card-body form-grid">
+        <div class="field span-4"><label for="id_breite_mm">Breite *</label><div class="input-unit">{{ form.breite_mm }}<span class="unit">mm</span></div></div>
+        <div class="field span-4"><label for="id_hoehe_mm">Höhe *</label><div class="input-unit">{{ form.hoehe_mm }}<span class="unit">mm</span></div></div>
+        <div class="field span-4"><label for="id_tiefe_mm">Tiefe</label><div class="input-unit"><input type="number" name="tiefe_mm" id="id_tiefe_mm" x-ref="tiefe" value="{{ form.tiefe_mm.value|default:'' }}" inputmode="numeric" placeholder="aus Möbeltyp"><span class="unit">mm</span></div></div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{% icon "layers" %} Material</h2></div>
+      <div class="card-body stack">
+        <div class="segmented">
+          {% for a, mats in materialarten %}<label><input type="radio" name="materialart" value="{{ a.pk }}" x-model="art" {% if a.pk|stringformat:"s" == aktive_art %}checked{% endif %}>{{ a.name }} <span class="tiny muted">+{{ a.verschnitt_prozent|floatformat:0 }} %</span></label>{% endfor %}
+        </div>
+        <div class="form-grid">
+          <div class="field span-6"><label>Korpus</label>
+            {% for a, mats in materialarten %}
+            <select name="material" x-show="art == '{{ a.pk }}'" :disabled="art != '{{ a.pk }}'" {% if a.pk|stringformat:"s" != aktive_art %}disabled style="display:none"{% endif %}>
+              {% for m in mats %}<option value="{{ m.pk }}" {% if form.material.value|stringformat:"s" == m.pk|stringformat:"s" %}selected{% endif %}>{{ m.bezeichnung }}{% if m.dekornummer %} · {{ m.dekornummer }}{% endif %}</option>{% empty %}<option value="">Noch kein Material angelegt</option>{% endfor %}
+            </select>
+            {% endfor %}
+          </div>
+          <div class="field span-6"><label for="id_front_material">Fronten</label>{{ form.front_material }}</div>
+          <div class="field span-6"><label class="switch"><input type="checkbox" name="mit_kanten" x-model="mitKanten" {% if form.mit_kanten.value %}checked{% endif %}><span class="track"></span> Kanten anfahren</label></div>
+          <div class="field span-6" x-show="mitKanten">{{ form.kante }}</div>
+          <div class="field span-6"><label for="id_oberflaeche">Oberfläche</label>{{ form.oberflaeche }}</div>
+          <div class="field span-6"><label>Umfang</label>
+            <div class="segmented block">{% for v, n in form.oberflaeche_umfang.field.choices %}<label><input type="radio" name="oberflaeche_umfang" value="{{ v }}" {% if form.oberflaeche_umfang.value == v %}checked{% endif %}>{{ n }}</label>{% endfor %}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{% icon "door-open" %} Ausstattung</h2></div>
+      <div class="card-body form-grid">
+        <div class="field span-4"><label for="id_anzahl_tueren">Türen</label>{{ form.anzahl_tueren }}<span class="help">leer = automatisch</span></div>
+        <div class="field span-4"><label for="id_anzahl_schubkaesten">Schubkästen</label>{{ form.anzahl_schubkaesten }}</div>
+        <div class="field span-4"><label for="id_anzahl_fachboeden">Fachböden</label>{{ form.anzahl_fachboeden }}<span class="help">leer = automatisch</span></div>
+        <div class="field span-12"><label for="id_stichworte">Stichworte für den Angebotstext</label>{{ form.stichworte }}<span class="help">„grifflos“ oder „Push-to-open“ setzt automatisch Tip-On statt Griffen.</span></div>
+      </div>
+    </div>
+
+    <details class="card" {% if pos.montage_stunden is not None or pos.festpreis is not None or pos.zuschlag_prozent %}open{% endif %}>
+      <summary class="card-head" style="cursor:pointer"><h2>{% icon "sliders-horizontal" %} Montage &amp; Preis anpassen</h2>{% icon "chevron-down" 16 "faint" %}</summary>
+      <div class="card-body form-grid">
+        <div class="field span-4"><label for="id_montage_stunden">Montagestunden</label>{{ form.montage_stunden }}<span class="help">leer = 1 h je Korpus</span></div>
+        <div class="field span-4"><label for="id_zuschlag_prozent">Auf-/Abschlag %</label>{{ form.zuschlag_prozent }}</div>
+        <div class="field span-4"><label for="id_festpreis">Festpreis je Stück</label>{{ form.festpreis }}</div>
+        <div class="field span-12"><label class="check">{{ form.optional }} Optionale Position (Alternative, nicht in der Summe)</label></div>
+      </div>
+    </details>
+  </div>
+
+  <div style="position:sticky;top:76px" class="stack">
+    <div class="card" id="vorschau"><div class="card-body center muted" style="padding:40px">Maße eingeben – der Preis erscheint hier.</div></div>
+    <div class="stack sm">
+      <button class="btn primary lg" name="weiter" value="fertig">{% icon "check" %} {% if pos %}Speichern{% else %}In Kalkulation übernehmen{% endif %}</button>
+      {% if not pos %}<button class="btn" name="weiter" value="neu">{% icon "plus" %} Übernehmen und nächstes Möbel</button>{% endif %}
+      {% if kalkulation %}<a class="btn ghost" href="{{ kalkulation.get_absolute_url }}">Zur Kalkulation</a>{% endif %}
+    </div>
+  </div>
+</form>
+{% endblock %}

@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block breite %}narrow{% endblock %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'kalkulation:stamm_liste' bereich %}">{{ titel }}</a></div><h1>{% if obj.pk %}{{ obj }}{% else %}Neu{% endif %}</h1><div class="sub">{{ hilfe }}</div></div></div>
+<form method="post" class="card">{% csrf_token %}
+  <div class="card-body form-grid">{% formular_felder form %}</div>
+  <div class="card-foot row between">
+    {% if obj.pk %}<button class="btn ghost danger" name="loeschen" value="1" onclick="return confirm('Wirklich löschen?')">{% icon "trash-2" %} Löschen</button>{% else %}<span></span>{% endif %}
+    <div class="row"><a class="btn ghost" href="{% url 'kalkulation:stamm_liste' bereich %}">Abbrechen</a><button class="btn primary">Speichern</button></div>
+  </div>
+</form>
+{% endblock %}

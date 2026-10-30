@@ -1,0 +1,29 @@
+<div class="card bauteil" x-data="{ typ: '{{ f.typ.value|default:"" }}', weg: false }" x-show="!weg" :class="'bt-' + typ">
+  {% for h in f.hidden_fields %}{{ h }}{% endfor %}
+  <div class="card-body">
+    {% if f.errors %}<div class="alert bad mb-sm small">{% for feld, fehler in f.errors.items %}{{ feld }}: {{ fehler.0 }} {% endfor %}</div>{% endif %}
+    <div class="bt-grid">
+      <div class="field bt-typ"><label>Typ</label><select name="{{ f.typ.html_name }}" x-model="typ">{% for v, n in f.typ.field.choices %}<option value="{{ v }}" {% if f.typ.value == v %}selected{% endif %}>{{ n|default:"– wählen –" }}</option>{% endfor %}</select></div>
+      <div class="field bt-bez"><label>Bezeichnung</label>{{ f.bezeichnung }}</div>
+      <div class="field bt-n"><label>Anzahl</label>{{ f.anzahl }}</div>
+      <template x-if="['korpus','front','schubkasten','platte','massivholz'].includes(typ)"><div class="field bt-m"><label x-text="['korpus','front','schubkasten'].includes(typ) ? 'Höhe' : 'Länge'"></label>{{ f.laenge_mm }}</div></template>
+      <template x-if="['korpus','front','schubkasten','platte','massivholz'].includes(typ)"><div class="field bt-m"><label>Breite</label>{{ f.breite_mm }}</div></template>
+      <template x-if="['korpus','massivholz','schubkasten'].includes(typ)"><div class="field bt-m"><label x-text="typ == 'massivholz' ? 'Dicke' : 'Tiefe'"></label>{{ f.tiefe_mm }}</div></template>
+      <template x-if="!['arbeit','fremd','sonder'].includes(typ)"><div class="field bt-mat"><label>Material</label>{{ f.material }}</div></template>
+      <template x-if="typ == 'korpus'"><div class="field bt-mat"><label>Rückwand</label>{{ f.rueckwand_material }}</div></template>
+      <template x-if="typ == 'korpus'"><div class="field bt-n"><label>Fachböden</label>{{ f.fachboeden }}</div></template>
+      <template x-if="['korpus','front','schubkasten','platte'].includes(typ)"><div class="field bt-mat"><label>Kante</label>{{ f.kante }}</div></template>
+      <template x-if="['korpus','platte'].includes(typ)"><div class="field bt-m"><label>Kante lfm</label>{{ f.kanten_lfm }}</div></template>
+      <template x-if="['korpus','front','schubkasten','platte','massivholz'].includes(typ)"><div class="field bt-mat"><label>Oberfläche</label>{{ f.oberflaeche }}</div></template>
+      <template x-if="['korpus','front','schubkasten','platte','massivholz'].includes(typ)"><div class="field bt-chk"><label class="check small">{{ f.oberflaeche_beidseitig }} beidseitig</label></div></template>
+      <template x-if="typ == 'front'"><div class="field bt-mat"><label>Art</label>{{ f.front_art }}</div></template>
+      <template x-if="['front','schubkasten'].includes(typ)"><div class="field bt-mat"><label>Beschlag-Variante</label>{{ f.beschlag_variante }}</div></template>
+      <template x-if="typ == 'arbeit'"><div class="field bt-mat"><label>Arbeitsgang</label>{{ f.arbeitsgang }}</div></template>
+      <template x-if="typ == 'arbeit'"><div class="field bt-m"><label>Stunden</label>{{ f.stunden }}</div></template>
+      <template x-if="typ == 'artikel'"><div class="field bt-m"><label>Menge</label>{{ f.menge }}</div></template>
+      <template x-if="['artikel','fremd','sonder'].includes(typ)"><div class="field bt-m"><label>Preis netto</label>{{ f.einzelpreis }}</div></template>
+      <template x-if="['korpus','front','schubkasten'].includes(typ)"><div class="field bt-chk"><label class="check small">{{ f.ohne_automatik }} ohne Automatik</label></div></template>
+      <div class="field bt-del"><label>&nbsp;</label><label class="btn sm ghost icon-only" title="Bauteil entfernen">{{ f.DELETE }}{% icon "trash-2" 14 %}</label></div>
+    </div>
+  </div>
+</div>

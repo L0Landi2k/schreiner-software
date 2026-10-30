@@ -551,6 +551,10 @@ class Materialbedarf(models.Model):
         return f"{self.bezeichnung} {self.menge} {self.einheit}"
 
     @property
+    def ek_summe(self):
+        return (self.ek_preis or D("0")) * (self.menge or D("0"))
+
+    @property
     def bestellmenge_text(self):
         if self.plattenanzahl:
             return f"{self.plattenanzahl} Platte{'n' if self.plattenanzahl != 1 else ''}"

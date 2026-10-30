@@ -1,0 +1,33 @@
+<div id="projekt-material" class="stack">
+  {% if bedarf %}
+  <div class="card">
+    <div class="card-head"><h2>{% icon "package" %} Materialliste</h2>
+      <div class="row">{% if darf_einkauf %}<span class="small muted">Einkauf ca. {{ summe|euro_rund }}</span>{% endif %}{% if darf_bestellen and offen %}<a class="btn sm primary" href="{% url 'kalkulation:bestellungen' %}">{% icon "shopping-cart" 14 %} Bestellen ({{ offen|length }})</a>{% endif %}</div>
+    </div>
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Material</th><th class="right">Menge</th><th>Lieferant</th><th>Status</th></tr></thead>
+      <tbody>{% for b in bedarf %}
+        <tr>
+          <td><div class="strong">{{ b.bezeichnung }}</div><div class="tiny muted">{% if b.dekor %}{{ b.dekor }} · {% endif %}{% if b.artikelnummer %}Art. {{ b.artikelnummer }} · {% endif %}{{ b.get_gruppe_display|default:b.gruppe }}{% if b.bestellung %} · <a class="link" href="{% url 'kalkulation:bestellung' b.bestellung.pk %}">{{ b.bestellung.nummer }}</a>{% endif %}</div></td>
+          <td class="num right nowrap">{{ b.bestellmenge_text }}{% if b.plattenanzahl %}<div class="tiny muted">{{ b.menge|zahl }} m²</div>{% endif %}</td>
+          <td class="small">{% if darf_bestellen and b.status == "offen" %}
+            <form hx-post="{% url 'kalkulation:projekt_material' projekt.pk %}" hx-target="#projekt-material" hx-swap="outerHTML" hx-trigger="change">{% csrf_token %}<input type="hidden" name="bedarf" value="{{ b.pk }}">
+              <select name="lieferant" class="kompakt"><option value="">– wählen –</option>{% for l in lieferanten %}<option value="{{ l.pk }}" {% if l.pk == b.lieferant_id %}selected{% endif %}>{{ l }}</option>{% endfor %}</select></form>
+            {% else %}{{ b.lieferant|default:"–" }}{% endif %}</td>
+          <td>{% if darf_bestellen and not b.bestellung %}
+            <form hx-post="{% url 'kalkulation:projekt_material' projekt.pk %}" hx-target="#projekt-material" hx-swap="outerHTML" class="segmented" style="padding:2px">{% csrf_token %}<input type="hidden" name="bedarf" value="{{ b.pk }}">
+              <button name="status" value="offen" class="{% if b.status == 'offen' %}aktiv{% endif %}" style="padding:4px 9px;font-size:12px">bestellen</button>
+              <button name="status" value="vorraetig" class="{% if b.status == 'vorraetig' %}aktiv{% endif %}" style="padding:4px 9px;font-size:12px">{% icon "check" 12 %} vorrätig</button>
+              <button name="status" value="lager" class="{% if b.status == 'lager' %}aktiv{% endif %}" style="padding:4px 9px;font-size:12px">Rest</button>
+            </form>
+            {% else %}{% status_badge b %}{% endif %}</td>
+        </tr>{% endfor %}
+      </tbody>
+    </table></div>
+  </div>
+  {% else %}
+  <div class="card"><div class="empty"><div class="icon-box">{% icon "package" %}</div><h3>Noch keine Materialliste</h3><p>Die Liste entsteht mit einem Klick aus der Kalkulation: Platten auf ganze Platten gerundet, Kanten, Beschläge, Schubkästen.</p>
+    {% for k in kalkulationen %}{% if darf_bestellen %}<form method="post" action="{% url 'kalkulation:material_uebernehmen' k.pk %}" class="mt">{% csrf_token %}<button class="btn primary">{% icon "shopping-cart" %} Aus {{ k.nummer }} übernehmen</button></form>{% endif %}{% endfor %}
+  </div></div>
+  {% endif %}
+</div>

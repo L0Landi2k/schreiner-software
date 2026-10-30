@@ -1,0 +1,147 @@
+{% extends "base.html" %}
+{% block titel %}{{ k.nummer }} {{ k.titel }}{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{{ k.projekt.get_absolute_url }}?tab=kalkulation">{{ k.projekt.nummer }} · {{ k.projekt.titel }}</a> {% icon "chevron-right" 12 %} <span class="mono">{{ k.nummer }}</span></div>
+    <h1>{{ k.titel }} {% status_badge k %}</h1>
+    <div class="sub">{{ k.projekt.kunde.anzeigename }} · berechnet {{ k.geaendert|date:"d.m.Y H:i" }}{% if k.exakte_plattenkosten %} · exakte Plattenkosten{% endif %}</div>
+  </div>
+  {% if request.user|darf:"kalkulation.bearbeiten" %}
+  <div class="actions">
+    <a class="btn" href="{% url 'kalkulation:schnell' %}?kalkulation={{ k.pk }}">{% icon "zap" %} Schnellposition</a>
+    <a class="btn" href="{% url 'kalkulation:detail_position_neu' k.pk %}">{% icon "list-tree" %} Detailposition</a>
+  </div>
+  {% endif %}
+</div>
+
+{% if saetze_alt and request.user|darf:"kalkulation.bearbeiten" %}
+<form class="alert mb" method="post" action="{% url 'kalkulation:einstellungen' k.pk %}">{% csrf_token %}
+  {% for f in form %}{% if f.name != "notiz" %}{{ f.as_hidden }}{% endif %}{% endfor %}<input type="hidden" name="notiz" value="{{ k.notiz }}">
+  {% icon "info" %}<span class="alert-text grow">Diese Kalkulation rechnet mit den Sätzen vom {{ k.angelegt|date:"d.m.Y" }}. Seitdem wurden {{ saetze_alt|length }} Sätze geändert (z. B. Stundensatz oder Zuschläge).</span>
+  <button class="btn sm" name="saetze_aktualisieren" value="1">Aktuelle Sätze übernehmen</button>
+</form>
+{% endif %}
+
+<div class="grid side" style="align-items:start">
+  <div class="stack">
+    {% for p in positionen %}
+    <div class="card {% if p.optional %}optional-pos{% endif %}">
+      <div class="card-body">
+        <div class="row top" style="gap:14px">
+          <div class="icon-box {% if p.ist_detail %}oak{% else %}accent{% endif %}">{% if p.ist_detail %}{% icon "list-tree" %}{% elif p.festpreis is not None and not p.breite_mm %}{% icon "badge-euro" %}{% else %}{% icon "zap" %}{% endif %}</div>
+          <div class="grow" style="min-width:0">
+            <div class="row between top">
+              <div>
+                <div class="strong" style="font-size:15.5px">{{ forloop.counter }}. {{ p.bezeichnung }} {% if p.optional %}<span class="badge plain">optional</span>{% endif %}{% if p.ist_detail %}<span class="badge oak">Detail</span>{% endif %}</div>
+                <div class="small muted">
+                  {% if p.masse_text %}{{ p.masse_text }}{% endif %}{% if p.moebeltyp %} · {{ p.moebeltyp }}{% endif %}{% if p.material %} · {{ p.material.dekor|default:p.material.bezeichnung }}{% endif %}{% if p.front_material and p.front_material != p.material %} / Front {{ p.front_material.dekor|default:p.front_material.bezeichnung }}{% endif %}{% if p.oberflaeche %} · {{ p.oberflaeche }}{% endif %}
+                  {% if p.ist_detail %}{{ p.bauteile.all|length }} Bauteile{% endif %}
+                </div>
+                {% if p.stichworte %}<div class="tiny muted mt-sm">{% icon "tag" 11 %} {{ p.stichworte }}</div>{% endif %}
+              </div>
+              <div class="right nowrap">
+                <div class="strong num" style="font-size:17px">{{ p.zeile.gp|euro }}</div>
+                <div class="tiny muted num">{% if p.menge != 1 %}{{ p.menge|zahl }} × {{ p.zeile.ep|euro }}{% else %}{{ p.zeile.stunden_werkstatt|zahl }} h Werkstatt{% if p.zeile.stunden_montage and p.zeile.stunden_montage != "0.00" %} · {{ p.zeile.stunden_montage|zahl }} h Montage{% endif %}{% endif %}</div>
+              </div>
+            </div>
+            {% if p.zeile.hinweise %}<div class="mt-sm">{% for h in p.zeile.hinweise %}<div class="tiny warn-t">{% icon "triangle-alert" 11 %} {{ h }}</div>{% endfor %}</div>{% endif %}
+            {% if darf_einkauf and p.zeile.selbstkosten %}
+            <div class="meter mt" title="Material · Lohn · Gemeinkosten/Auftrag · Gewinn" style="height:6px">
+              {% with gp=p.zeile.preis_roh|default:p.zeile.ep %}
+              <span style="width:{% widthratio p.zeile.material gp 100 %}%;background:var(--oak)"></span>
+              <span style="width:{% widthratio p.zeile.lohn_werkstatt gp 100 %}%;background:var(--accent)"></span>
+              <span style="width:{% widthratio p.zeile.lohn_montage gp 100 %}%;background:var(--info)"></span>
+              <span style="width:{% widthratio p.zeile.gewinn gp 100 %}%;background:var(--ok)"></span>
+              {% endwith %}
+            </div>
+            {% endif %}
+          </div>
+        </div>
+      </div>
+      {% if request.user|darf:"kalkulation.bearbeiten" %}
+      <div class="card-foot row between" style="padding:8px 12px">
+        <div class="row" style="gap:4px">
+          {% if p.ist_detail %}<a class="btn sm ghost" href="{% url 'kalkulation:bauteile' p.pk %}">{% icon "pencil" 14 %} Bauteile</a>
+          {% else %}<a class="btn sm ghost" href="{% url 'kalkulation:schnell_bearbeiten' p.pk %}">{% icon "pencil" 14 %} Bearbeiten</a>{% endif %}
+          <form method="post" action="{% url 'kalkulation:position_aktion' p.pk %}" class="row" style="gap:4px">{% csrf_token %}
+            {% if not p.ist_detail and p.breite_mm %}<button class="btn sm ghost" name="aktion" value="detail" title="Bauteile einzeln bearbeiten">{% icon "list-tree" 14 %} In Detail übernehmen</button>{% endif %}
+            <button class="btn sm ghost" name="aktion" value="kopieren" title="Kopieren">{% icon "copy" 14 %}</button>
+            {% if not forloop.first %}<button class="btn sm ghost" name="aktion" value="hoch" title="Nach oben">{% icon "arrow-up-right" 14 %}</button>{% endif %}
+          </form>
+        </div>
+        <form method="post" action="{% url 'kalkulation:position_aktion' p.pk %}">{% csrf_token %}<button class="btn sm ghost" name="aktion" value="loeschen" onclick="return confirm('Position löschen?')" title="Löschen">{% icon "trash-2" 14 %}</button></form>
+      </div>
+      {% endif %}
+    </div>
+    {% empty %}
+    <div class="card"><div class="empty"><div class="icon-box">{% icon "calculator" %}</div><h3>Noch keine Position</h3><p>Füge ein Möbel per Schnellkalkulation hinzu oder baue es Bauteil für Bauteil auf.</p>
+      <div class="row mt" style="justify-content:center"><a class="btn primary" href="{% url 'kalkulation:schnell' %}?kalkulation={{ k.pk }}">{% icon "zap" %} Schnellposition</a><a class="btn" href="{% url 'kalkulation:detail_position_neu' k.pk %}">{% icon "list-tree" %} Detailposition</a></div></div></div>
+    {% endfor %}
+
+    {% for z in auftragszeilen %}
+    <div class="card"><div class="card-body row between"><div><div class="strong">{{ z.bezeichnung }}</div><div class="small muted">eigene Position, weil Auftragskosten nicht verteilt werden</div></div><div class="strong num">{{ z.gp|euro }}</div></div></div>
+    {% endfor %}
+
+    {% if darf_einkauf and e.material %}
+    <details class="card">
+      <summary class="card-head" style="cursor:pointer"><h2>{% icon "package" %} Material gesamt</h2><span class="small muted">{{ e.material|length }} Positionen · Platten auf ganze Platten gerundet</span></summary>
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Material</th><th class="right">Bedarf</th><th class="right">Platten</th><th class="right">EK</th><th class="right">Kosten</th></tr></thead>
+        <tbody>{% for m in e.material %}<tr><td>{{ m.bezeichnung }}<div class="tiny muted">{{ m.gruppe }}</div></td><td class="num right nowrap">{{ m.menge|zahl }} {{ m.einheit }}</td><td class="num right">{% if m.platten %}{{ m.platten }}{% if m.verschnitt_m2 %}<div class="tiny muted">Rest {{ m.verschnitt_m2|zahl }} m²</div>{% endif %}{% else %}–{% endif %}</td><td class="num right">{{ m.ek_preis|euro }}</td><td class="num right">{{ m.kosten|euro }}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </details>
+    {% endif %}
+    {% if restplatten %}
+    <div class="alert">{% icon "warehouse" %}<div class="alert-text"><span class="strong">Passende Reste im Lager:</span> {% for r in restplatten %}{{ r.bezeichnung }} {{ r.flaeche_m2|zahl }} m²{% if r.lagerort %} ({{ r.lagerort }}){% endif %}{% if not forloop.last %}, {% endif %}{% endfor %}</div></div>
+    {% endif %}
+  </div>
+
+  <div class="stack" style="position:sticky;top:76px">
+    <div class="card">
+      <div class="card-body stack">
+        <div class="price-hero"><span class="label">Angebotssumme netto</span><span class="value">{{ s.netto|euro }}</span><span class="sub">{{ s.brutto|euro }} brutto · {{ e.parameter.mwst_prozent|floatformat:0 }} % USt{% if s.optional_netto %} · optional {{ s.optional_netto|euro }}{% endif %}</span></div>
+        {% if darf_einkauf %}
+        <div class="breakdown">
+          <span class="t">Material</span><span class="v">{{ s.material|euro }}</span>
+          <span class="t">Materialgemeinkosten</span><span class="v">{{ s.mgk|euro }}</span>
+          <span class="t">Lohn · {{ s.stunden_werkstatt|zahl }} h W · {{ s.stunden_montage|zahl }} h M</span><span class="v">{{ s.lohn|euro }}</span>
+          {% if s.fremd and s.fremd != "0.00" %}<span class="t">Fremdleistungen</span><span class="v">{{ s.fremd|euro }}</span>{% endif %}
+          {% if s.anfahrt and s.anfahrt != "0.00" %}<span class="t">Anfahrten ({{ k.anzahl_fahrten }}×)</span><span class="v">{{ s.anfahrt|euro }}</span>{% endif %}
+          <span class="t sum">Selbstkosten</span><span class="v sum">{{ s.selbstkosten|euro }}</span>
+          <span class="t">Wagnis &amp; Gewinn</span><span class="v ok-t">{{ s.gewinn|euro }} <span class="tiny">({{ s.marge_prozent|floatformat:1 }} %)</span></span>
+        </div>
+        <div class="legend"><span><i style="background:var(--oak)"></i>Material</span><span><i style="background:var(--accent)"></i>Werkstatt</span><span><i style="background:var(--info)"></i>Montage</span><span><i style="background:var(--ok)"></i>Gewinn</span></div>
+        {% endif %}
+        {% if s.montage_tage and s.montage_tage != "0.00" %}<div class="small muted">{% icon "truck" 14 %} Montage ca. {{ s.montage_tage|zahl }} Tag{{ s.montage_tage|pluralize:"e" }} mit {{ e.parameter.montage_personen }} Monteuren</div>{% endif %}
+      </div>
+      {% if request.user|darf:"belege.bearbeiten" and positionen %}
+      <form class="card-foot stack sm" method="post" action="{% url 'kalkulation:angebot' k.pk %}">{% csrf_token %}
+        {% if ki_verfuegbar %}<label class="check small"><input type="checkbox" name="ki" value="1" checked> {% icon "sparkles" 14 %} Positionstexte von der KI formulieren lassen</label>{% endif %}
+        <button class="btn primary lg" style="width:100%">{% icon "file-text" %} Angebot erstellen</button>
+      </form>
+      {% endif %}
+    </div>
+    {% if angebote %}
+    <div class="card"><div class="card-head"><h3>Angebote aus dieser Kalkulation</h3></div><div class="list">{% for b in angebote %}<a class="list-item" href="{{ b.get_absolute_url }}"><div class="grow"><div class="main-t">{{ b.nummer|default:"Entwurf" }}</div><div class="sub-t">{{ b.datum|date:"d.m.Y" }}</div></div>{% status_badge b %}<span class="num">{{ b.netto|euro }}</span></a>{% endfor %}</div></div>
+    {% endif %}
+    {% if request.user|darf:"bestellung.bearbeiten" and positionen %}
+    <form method="post" action="{% url 'kalkulation:material_uebernehmen' k.pk %}" class="card"><div class="card-body row between">{% csrf_token %}<div><div class="strong">{% icon "shopping-cart" 15 %} Materialliste</div><div class="small muted">Für Werkstatt und Bestellung übernehmen</div></div><button class="btn sm">Übernehmen</button></div></form>
+    {% endif %}
+    {% if request.user|darf:"kalkulation.bearbeiten" %}
+    <form class="card" method="post" action="{% url 'kalkulation:einstellungen' k.pk %}" x-data @change="$el.requestSubmit()">{% csrf_token %}
+      <div class="card-head"><h3>{% icon "settings-2" 15 %} Rechenweg</h3></div>
+      <div class="card-body stack sm">
+        <div class="field">{{ form.titel }}</div>
+        <label class="switch"><input type="checkbox" name="exakte_plattenkosten" {% if k.exakte_plattenkosten %}checked{% endif %}><span class="track"></span> Exakte Plattenkosten (ganze Platten)</label>
+        <label class="switch"><input type="checkbox" name="mit_montage" {% if k.mit_montage %}checked{% endif %}><span class="track"></span> Mit Montage und Anfahrt</label>
+        <div class="row"><div class="field grow"><label>Anfahrten</label><input type="number" name="anzahl_fahrten" value="{{ k.anzahl_fahrten }}" min="0"></div><div class="field grow"><label>Planung h</label><input type="number" step="0.25" name="planung_stunden" value="{{ k.planung_stunden|default_if_none:'' }}" placeholder="{{ e.auftrag.zeilen.0.stunden|default:'3' }}"></div></div>
+        <div class="field"><label>Interne Notiz</label><textarea name="notiz" rows="2">{{ k.notiz }}</textarea></div>
+      </div>
+    </form>
+    {% endif %}
+    {% for h in e.hinweise %}<div class="alert warn">{% icon "triangle-alert" 15 %}<span class="alert-text small">{{ h }}</span></div>{% endfor %}
+  </div>
+</div>
+{% endblock %}

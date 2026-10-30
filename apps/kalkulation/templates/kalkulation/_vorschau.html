@@ -1,0 +1,37 @@
+{% if zeile %}
+<div class="card-body stack">
+  <div class="price-hero">
+    <span class="label">{% if pos.menge > 1 %}Einzelpreis netto{% else %}Preis netto{% endif %}</span>
+    <span class="value">{{ zeile.ep|euro }}</span>
+    <span class="sub">{% if pos.menge > 1 %}{{ pos.menge|zahl }} Stück · {{ zeile.gp|euro }} gesamt · {% endif %}{{ e.summen.brutto|euro }} brutto{% if pos.festpreis %} · Festpreis{% endif %}</span>
+  </div>
+  <div class="breakdown">
+    <span class="t">Material inkl. Verschnitt</span><span class="v">{{ zeile.material|euro }}</span>
+    <span class="t">Materialgemeinkosten</span><span class="v">{{ zeile.mgk|euro }}</span>
+    <span class="t">Werkstatt · {{ zeile.stunden_werkstatt|zahl }} h</span><span class="v">{{ zeile.lohn_werkstatt|euro }}</span>
+    {% if zeile.lohn_montage != "0.00" %}<span class="t">Montage · {{ zeile.stunden_montage|zahl }} h</span><span class="v">{{ zeile.lohn_montage|euro }}</span>{% endif %}
+    {% if zeile.fremd != "0.00" %}<span class="t">Fremdleistung</span><span class="v">{{ zeile.fremd|euro }}</span>{% endif %}
+    {% if zeile.auftragsanteil != "0.00" %}<span class="t">Planung &amp; Anfahrt (anteilig)</span><span class="v">{{ zeile.auftragsanteil|euro }}</span>{% endif %}
+    <span class="t sum">Selbstkosten</span><span class="v sum">{{ zeile.selbstkosten|euro }}</span>
+    <span class="t">Wagnis &amp; Gewinn</span><span class="v">{{ zeile.gewinn|euro }}</span>
+  </div>
+  {% with t=zeile.teile %}
+  {% if t %}
+  <div class="chips">
+    {% for x in t %}<span class="chip">{% if x.typ == "korpus" %}{% icon "box" 12 %} {{ x.bezeichnung }} {{ x.breite }} × {{ x.laenge }}{% if x.fachboeden %} · {{ x.fachboeden }} FB{% endif %}{% elif x.typ == "front" %}{% icon "door-open" 12 %} {{ x.anzahl|floatformat:0 }} Türen {{ x.breite }} × {{ x.laenge }}{% else %}{% icon "package" 12 %} {{ x.anzahl|floatformat:0 }} Schubkästen{% endif %}</span>{% endfor %}
+  </div>
+  {% endif %}
+  {% endwith %}
+  {% if darf_einkauf and zeile.material_zeilen %}
+  <details><summary class="small strong" style="cursor:pointer">Material im Detail</summary>
+    <table class="table mt-sm" style="font-size:12.5px"><tbody>{% for m in zeile.material_zeilen %}<tr><td>{{ m.bezeichnung }}{% if m.verschnitt != "0.0" %} <span class="tiny muted">+{{ m.verschnitt|floatformat:0 }} %</span>{% endif %}</td><td class="num right nowrap">{{ m.menge|zahl }} {{ m.einheit }}</td><td class="num right">{{ m.kosten|euro }}</td></tr>{% endfor %}</tbody></table>
+  </details>
+  <details><summary class="small strong" style="cursor:pointer">Arbeitszeit im Detail</summary>
+    <table class="table mt-sm" style="font-size:12.5px"><tbody>{% for a in zeile.arbeit %}<tr><td>{{ a.name }}{% if a.menge %} <span class="tiny muted">{{ a.menge|zahl }} {{ a.bezug }}</span>{% endif %}</td><td class="num right">{{ a.stunden|zahl }} h</td></tr>{% endfor %}</tbody></table>
+  </details>
+  {% endif %}
+  {% for h in zeile.hinweise %}<div class="alert warn">{% icon "triangle-alert" 15 %}<span class="alert-text small">{{ h }}</span></div>{% endfor %}
+</div>
+{% else %}
+<div class="card-body center muted" style="padding:40px">{% icon "ruler" 22 "faint" %}<div class="mt-sm">Breite und Höhe eingeben – der Preis erscheint hier.</div></div>
+{% endif %}

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{% block titel %}{{ titel }}{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'kalkulation:stammdaten' %}">Stammdaten</a></div><h1>{{ titel }}</h1><div class="sub">{{ hilfe }}</div></div>
+  {% if request.user|darf:"stammdaten.pflegen" %}<a class="btn primary" href="{% url 'kalkulation:stamm_neu' bereich %}">{% icon "plus" %} Neu</a>{% endif %}</div>
+<div class="card"><div class="table-wrap"><table class="table">
+  <thead><tr>{% for s, n in spalten %}<th>{{ n }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for o, werte in zeilen %}<tr class="click {% if o.aktiv is False or o.verbraucht %}muted{% endif %}" {% if request.user|darf:"stammdaten.pflegen" %}onclick="location='{% url 'kalkulation:stamm_bearbeiten' bereich o.pk %}'"{% endif %}>
+    {% for w in werte %}<td class="{% if forloop.first %}strong{% else %}small{% endif %}">{% if w is True %}{% icon "check" 15 %}{% elif w is False %}<span class="faint">–</span>{% elif w is None %}<span class="faint">–</span>{% else %}{{ w }}{% endif %}</td>{% endfor %}
+  </tr>{% empty %}<tr><td colspan="{{ spalten|length }}"><div class="empty">Noch keine Einträge.</div></td></tr>{% endfor %}</tbody>
+</table></div></div>
+{% endblock %}

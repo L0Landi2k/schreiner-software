@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+{% block titel %}Bestellungen{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><h1>Bestellungen</h1><div class="sub">Offenes Material aller Projekte, gesammelt nach Lieferant – eine Bestellung je Lieferant spart Fracht.</div></div></div>
+
+{% for lieferant, zeilen in gruppen %}
+<form class="card mb" method="post" action="{% url 'kalkulation:bestellung_anlegen' %}" x-data="{ alle: true }">{% csrf_token %}
+  <div class="card-head">
+    <h2>{% icon "truck" %} {{ lieferant|default:"Ohne Lieferant" }}</h2>
+    <div class="row">
+      {% if not lieferant %}<select name="lieferant" class="kompakt" required><option value="">Lieferant wählen …</option>{% for l in lieferanten %}<option value="{{ l.pk }}">{{ l }}</option>{% endfor %}</select>{% endif %}
+      <button class="btn sm primary">{% icon "shopping-cart" 14 %} Bestellung vorbereiten</button>
+    </div>
+  </div>
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th style="width:32px"><input type="checkbox" checked @change="alle = $el.checked; $root.querySelectorAll('input[name=bedarf]').forEach(c => c.checked = alle)"></th><th>Material</th><th>Kommission</th><th class="right">Menge</th>{% if darf_einkauf %}<th class="right">EK ca.</th>{% endif %}</tr></thead>
+    <tbody>{% for b in zeilen %}<tr>
+      <td><input type="checkbox" name="bedarf" value="{{ b.pk }}" checked></td>
+      <td><div class="strong">{{ b.bezeichnung }}</div><div class="tiny muted">{% if b.artikelnummer %}Art. {{ b.artikelnummer }}{% endif %} {{ b.dekor }}</div></td>
+      <td class="small"><a class="link" href="{{ b.projekt.get_absolute_url }}?tab=material">{{ b.projekt.nummer }}</a> {{ b.projekt.titel|truncatechars:30 }}</td>
+      <td class="num right nowrap">{{ b.bestellmenge_text }}</td>
+      {% if darf_einkauf %}<td class="num right">{% if b.ek_preis %}{{ b.ek_summe|euro }}{% endif %}</td>{% endif %}
+    </tr>{% endfor %}</tbody>
+  </table></div>
+</form>
+{% empty %}
+<div class="card mb"><div class="empty"><div class="icon-box">{% icon "check-check" %}</div><h3>Alles bestellt</h3><p>Offenes Material erscheint hier, sobald eine Materialliste aus einer Kalkulation übernommen wurde.</p></div></div>
+{% endfor %}
+
+<div class="grid g2">
+  <div class="card"><div class="card-head"><h2>{% icon "clock" %} Unterwegs</h2></div>
+    <div class="list">{% for b in laufend %}<a class="list-item" href="{% url 'kalkulation:bestellung' b.pk %}"><div class="grow"><div class="main-t">{{ b.nummer }} · {{ b.lieferant }}</div><div class="sub-t">{{ b.n }} Position{{ b.n|pluralize:"en" }}{% if b.projekt %} · {{ b.projekt.nummer }}{% endif %}{% if b.liefertermin %} · Liefertermin {{ b.liefertermin|date:"d.m." }}{% endif %}</div></div>{% status_badge b %}</a>{% empty %}<div class="card-body small muted">Keine offenen Bestellungen.</div>{% endfor %}</div>
+  </div>
+  <div class="card"><div class="card-head"><h2>{% icon "check-check" %} Zuletzt erledigt</h2></div>
+    <div class="list">{% for b in erledigt %}<a class="list-item" href="{% url 'kalkulation:bestellung' b.pk %}"><div class="grow"><div class="main-t">{{ b.nummer }} · {{ b.lieferant }}</div><div class="sub-t">{{ b.angelegt|date:"d.m.Y" }}</div></div>{% status_badge b %}</a>{% empty %}<div class="card-body small muted">Noch nichts.</div>{% endfor %}</div>
+  </div>
+</div>
+{% endblock %}
