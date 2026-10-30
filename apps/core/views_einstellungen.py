@@ -6,9 +6,32 @@ from .models import Benutzer, Firma, KIEinstellungen, Nummernkreis, RolleRecht, 
 from .rechte import RECHTE, STANDARD_RECHTE, Rolle, matrix_zuruecksetzen, recht_erforderlich, rechte_matrix
 
 
+# Einstellungsseiten der Fachmodule: (URL-Name, Symbol, Titel, Text, Recht)
+WEITERE_SEITEN = [
+    ("belege:textbausteine", "quote", "Textbausteine", "Einleitungen, Schlusstexte, Zahlungsbedingungen", "einstellungen.bearbeiten"),
+    ("belege:datev", "landmark", "DATEV-Export", "Rechnungen für den Steuerberater", "belege.sehen"),
+]
+
+
+def _weitere(benutzer):
+    from django.urls import NoReverseMatch, reverse
+
+    from .rechte import hat_recht
+
+    eintraege = []
+    for name, icon, titel, text, recht in WEITERE_SEITEN:
+        if not hat_recht(benutzer, recht):
+            continue
+        try:
+            eintraege.append({"url": reverse(name), "icon": icon, "titel": titel, "text": text})
+        except NoReverseMatch:
+            continue
+    return eintraege
+
+
 @recht_erforderlich("einstellungen.bearbeiten")
 def uebersicht(request):
-    return render(request, "core/einstellungen/uebersicht.html", {"ki_monat": _ki_monat()})
+    return render(request, "core/einstellungen/uebersicht.html", {"ki_monat": _ki_monat(), "weitere": _weitere(request.user)})
 
 
 def _ki_monat():
