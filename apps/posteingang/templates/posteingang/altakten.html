@@ -13,7 +13,7 @@
 
 {% include "posteingang/_subnav.html" %}
 
-{% if wartet %}{% include "posteingang/_fortschritt.html" with rest=wartet gesamt=gesamt_lauf fertig=0 prozent=3 art="altakte" %}{% endif %}
+{% if wartet %}{% include "posteingang/_fortschritt.html" with rest=wartet gesamt=wartet fertig=0 prozent=3 art="altakte" %}{% endif %}
 
 {% if not ki_aktiv %}<div class="alert warn mb">{% icon "triangle-alert" %}<div class="alert-text">Automatisches Auslesen ist ausgeschaltet – Daten werden von Hand eingetragen.</div></div>{% endif %}
 

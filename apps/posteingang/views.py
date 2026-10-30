@@ -667,10 +667,9 @@ def altakten_start(request):
         neu_kunden=Count("seiten", filter=Q(seiten__neu_angelegt=True)),
     ).order_by("-angelegt")[:12]
     wartet = AltaktenSeite.objects.filter(status=AltaktenSeite.Status.WARTET).count()
-    gesamt_lauf = AltaktenSeite.objects.filter(status__in=["wartet", "pruefen"]).count()
     zuletzt = AltaktenSeite.objects.filter(status__in=["uebernommen", "verworfen"]).select_related("kunde", "dokument").order_by("-bearbeitet_am")[:8]
     ctx = _ctx(
-        request, "altakten", seiten=alle_pruefen, importe=importe, wartet=wartet, gesamt_lauf=gesamt_lauf, filter=filter_, zuletzt=zuletzt,
+        request, "altakten", seiten=alle_pruefen, importe=importe, wartet=wartet, filter=filter_, zuletzt=zuletzt,
         darf_import=hat_recht(request.user, "kunden.bearbeiten") and hat_recht(request.user, "posteingang.bearbeiten"),
         mit_dubletten=sum(1 for s in pruefen if s.dubletten), kosten=AltaktenSeite.objects.aggregate(s=Sum("kosten_eur"))["s"] or 0,
         ki_aktiv=Einstellungen.aktuell().ki_belege,
