@@ -256,7 +256,7 @@ def _kandidaten(mail, k):
             # Stichwort-Regeln über Kontext schärfen
             if regel.kategorie in LIEFERANTEN_KATEGORIEN:
                 if k.lieferant:
-                    konf, grund = min(konf + D("0.10"), D("0.97")), f"{grund} · Absender ist Lieferant {k.lieferant}"
+                    konf, grund = min(konf + D("0.15"), D("0.97")), f"{grund} · Absender ist Lieferant {k.lieferant}"
                 elif k.kunde:
                     konf -= D("0.35")
             if regel.kategorie == Kategorie.WERBUNG and (k.kunde or k.projekt):

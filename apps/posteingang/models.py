@@ -414,6 +414,7 @@ class LieferscheinZuordnung(models.Model):
         max_digits=10, decimal_places=3, default=D("0"),
         help_text="Beim Bestätigen auf Materialbedarf.geliefert_menge gebuchte Menge (in Einheit des Bedarfs)",
     )
+    bedarf_status_vorher = models.CharField(max_length=12, blank=True, help_text="Status des Bedarfs vor dem Buchen (für Zurücknehmen)")
     bestaetigt_von = models.ForeignKey(Benutzer, null=True, blank=True, on_delete=models.SET_NULL, related_name="+")
     bestaetigt_am = models.DateTimeField(null=True, blank=True)
 

@@ -236,6 +236,7 @@ def bestaetigen(lieferschein, benutzer=None):
         if z.materialbedarf_id:
             bedarf = Materialbedarf.objects.select_for_update().get(pk=z.materialbedarf_id)
             gebucht = _in_bedarfseinheit(bedarf, z.menge, einheit_norm(z.position.einheit))
+            z.bedarf_status_vorher = bedarf.status
             bedarf.geliefert_menge = (bedarf.geliefert_menge or D("0")) + gebucht
             if bedarf.geliefert_menge >= bedarf.menge - D("0.001"):
                 bedarf.status = Materialbedarf.Status.GELIEFERT
@@ -279,10 +280,12 @@ def zuruecknehmen(lieferschein, benutzer=None):
             bedarf = Materialbedarf.objects.select_for_update().get(pk=z.materialbedarf_id)
             bedarf.geliefert_menge = max((bedarf.geliefert_menge or D("0")) - z.gebucht_menge, D("0"))
             if bedarf.status == Materialbedarf.Status.GELIEFERT and bedarf.geliefert_menge < bedarf.menge:
-                bedarf.status = Materialbedarf.Status.BESTELLT if bedarf.bestellung_id else Materialbedarf.Status.OFFEN
+                vorher = z.bedarf_status_vorher if z.bedarf_status_vorher and z.bedarf_status_vorher != Materialbedarf.Status.GELIEFERT else ""
+                bedarf.status = vorher or (Materialbedarf.Status.BESTELLT if bedarf.bestellung_id else Materialbedarf.Status.OFFEN)
             bedarf.save(update_fields=["geliefert_menge", "status"])
         z.status = LieferscheinZuordnung.Status.VORGESCHLAGEN
         z.gebucht_menge = D("0")
+        z.bedarf_status_vorher = ""
         z.bestaetigt_von = None
         z.bestaetigt_am = None
         z.save()
