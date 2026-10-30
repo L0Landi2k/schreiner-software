@@ -1,0 +1,211 @@
+{% load beleg_ui %}<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<title>{{ titel }} {{ nummer }} – {{ firma.name }}</title>
+<meta name="author" content="{{ firma.name }}">
+<meta name="description" content="{{ titel }} {{ nummer }} · {{ projekt.titel }}">
+<style>
+{% include "belege/pdf/beleg.css" %}
+</style>
+</head>
+<body>
+{% if entwurf %}<div class="wasserzeichen">ENTWURF</div>{% endif %}
+
+<div class="laufkopf">{{ firma.name }} · {{ titel }} {{ nummer }}</div>
+
+<footer class="fuss">
+  <div class="fuss-spalten">
+    <div>
+      <strong>{{ firma.name }}</strong><br>
+      {% if firma.inhaber %}Inh. {{ firma.inhaber }}<br>{% endif %}
+      {{ firma.strasse }} · {{ firma.plz }} {{ firma.ort }}
+    </div>
+    <div>
+      {% if firma.telefon %}Tel. {{ firma.telefon }}<br>{% endif %}
+      {% if firma.email %}{{ firma.email }}<br>{% endif %}
+      {% if firma.website %}{{ firma.website }}{% endif %}
+    </div>
+    <div>
+      {% if firma.bank_name %}{{ firma.bank_name }}<br>{% endif %}
+      {% if firma.iban %}IBAN {{ firma.iban|iban }}<br>{% endif %}
+      {% if firma.bic %}BIC {{ firma.bic }}{% endif %}
+    </div>
+    <div>
+      {% if firma.ust_id %}USt-IdNr. {{ firma.ust_id }}<br>{% endif %}
+      {% if firma.steuernummer %}St.-Nr. {{ firma.steuernummer }}<br>{% endif %}
+      {% if firma.handelsregister %}{{ firma.handelsregister }}<br>{% endif %}
+      {% if firma.handwerkskammer %}{{ firma.handwerkskammer }}{% endif %}
+    </div>
+  </div>
+</footer>
+
+<section class="briefkopf">
+  <div class="falz falz-1"></div><div class="falz falz-2"></div><div class="falz loch"></div>
+
+  <div class="marke">
+    {% if logo %}
+      <img class="logo" src="{{ logo }}" alt="{{ firma.name }}">
+    {% else %}
+      <div class="firmenname">{{ firma.name }}</div>
+      {% if firma.rechtsform_zusatz %}<div class="zusatz">{{ firma.rechtsform_zusatz }}</div>{% endif %}
+    {% endif %}
+  </div>
+  <div class="kontakt">
+    {{ firma.strasse }}<br>{{ firma.plz }} {{ firma.ort }}<br>
+    {% if firma.telefon %}<span class="k">Tel.</span> {{ firma.telefon }}<br>{% endif %}
+    {% if firma.email %}{{ firma.email }}<br>{% endif %}
+    {% if firma.website %}{{ firma.website }}{% endif %}
+  </div>
+
+  <div class="anschrift">
+    <div class="ruecksende">{{ firma.adresse_einzeilig }}</div>
+    <div class="empfaenger">{% for z in beleg.empfaenger %}{{ z }}<br>{% endfor %}</div>
+  </div>
+
+  <table class="infoblock">
+    {% for label, wert in info %}<tr><th>{{ label }}</th><td>{{ wert }}</td></tr>{% endfor %}
+    {% if ansprechpartner %}
+    <tr class="abstand"><th>Ansprechpartner</th><td>{{ ansprechpartner.anzeigename }}</td></tr>
+    {% if ansprechpartner_telefon %}<tr><th>Telefon</th><td>{{ ansprechpartner_telefon }}</td></tr>{% endif %}
+    {% if ansprechpartner_email %}<tr><th>E-Mail</th><td>{{ ansprechpartner_email }}</td></tr>{% endif %}
+    {% endif %}
+  </table>
+</section>
+
+<main>
+  <h1><span class="dok">{{ titel }}</span> <span class="nr">{{ nummer }}</span></h1>
+  {% if beleg.betreff %}<div class="betreff">{{ beleg.betreff }}</div>{% endif %}
+
+  {% if einleitung %}<div class="text einleitung">{{ einleitung|linebreaksbr }}</div>{% endif %}
+
+  <table class="positionen">
+    <colgroup><col class="c-pos"><col class="c-menge"><col class="c-einheit"><col class="c-text"><col class="c-ep"><col class="c-gp"></colgroup>
+    <thead>
+      <tr><th>Pos.</th><th class="r">Menge</th><th>Einheit</th><th>Bezeichnung</th><th class="r">Einzelpreis</th><th class="r">Gesamt</th></tr>
+    </thead>
+    <tbody>
+    {% for z in zeilen %}
+      {% if z.art == "titel" %}
+        <tr class="titel"><td class="pos">{{ z.p.pos_nr }}</td><td colspan="5">{{ z.p.bezeichnung }}{% if z.p.langtext %}<div class="lang">{{ z.p.langtext|linebreaksbr }}</div>{% endif %}</td></tr>
+      {% elif z.art == "text" %}
+        <tr class="textzeile"><td></td><td></td><td></td><td colspan="3">{% if z.p.bezeichnung %}<strong>{{ z.p.bezeichnung }}</strong><br>{% endif %}{{ z.p.langtext|linebreaksbr }}</td></tr>
+      {% elif z.art == "zwischensumme" %}
+        <tr class="zwischensumme"><td></td><td colspan="4">Summe {{ z.titel.pos_nr }} · {{ z.titel.bezeichnung }}</td><td class="r">{{ z.summe|geld }}</td></tr>
+      {% else %}
+        <tr class="position{% if z.p.optional %} optional{% endif %}">
+          <td class="pos">{{ z.p.pos_nr }}</td>
+          <td class="r">{{ z.p.menge|menge }}</td>
+          <td>{{ z.p.einheit }}</td>
+          <td class="bez">
+            {% if z.p.optional %}<span class="opt">{% if beleg.ist_angebot %}<span class="kaestchen"></span>{% endif %}Optional</span>{% endif %}
+            <strong>{{ z.p.bezeichnung }}</strong>
+            {% if z.p.langtext %}<div class="lang">{{ z.p.langtext|linebreaksbr }}</div>{% endif %}
+            {% if z.p.rabatt_prozent %}<div class="lang">abzüglich {{ z.p.rabatt_prozent|prozent_kurz }} Rabatt</div>{% endif %}
+          </td>
+          <td class="r">{{ z.p.einzelpreis|geld }}</td>
+          <td class="r gp">{% if z.p.optional %}({{ z.p.gesamt|geld }}){% else %}{{ z.p.gesamt|geld }}{% endif %}</td>
+        </tr>
+      {% endif %}
+    {% endfor %}
+    </tbody>
+  </table>
+
+  <div class="summenblock">
+    <table class="summen">
+      {% if abschlaege or beleg.bereits_berechnet %}
+        <tr><th>Summe der Leistungen netto</th><td>{{ gesamt_leistung|geld }}</td></tr>
+        {% for a in abschlaege %}
+        <tr class="abzug"><th>abzüglich {{ a.beleg.get_typ_display }} {{ a.beleg.nummer }} vom {{ a.beleg.datum|date:"d.m.Y" }}</th><td>{{ a.netto|negativ|geld }}</td></tr>
+        {% empty %}
+        <tr class="abzug"><th>abzüglich Abschlagsrechnungen</th><td>{{ beleg.bereits_berechnet|negativ|geld }}</td></tr>
+        {% endfor %}
+        <tr class="trenn"><th>Restbetrag netto</th><td>{{ beleg.netto|geld }}</td></tr>
+      {% else %}
+        <tr><th>{% if beleg.ist_angebot %}Angebotssumme netto{% else %}Nettobetrag{% endif %}</th><td>{{ beleg.netto|geld }}</td></tr>
+      {% endif %}
+      {% if firma.kleinunternehmer %}
+        <tr><th>Umsatzsteuer</th><td>entfällt</td></tr>
+      {% else %}
+        {% for satz, basis, steuer in steuergruppen %}
+        <tr><th>zzgl. {{ satz|prozent_kurz }} USt{% if steuergruppen|length > 1 or abschlaege %} auf {{ basis|geld }}{% endif %}</th><td>{{ steuer|geld }}</td></tr>
+        {% endfor %}
+      {% endif %}
+      <tr class="gesamt"><th>{% if beleg.ist_angebot %}Angebotssumme brutto{% elif beleg.typ == "storno" %}Stornobetrag{% elif beleg.typ == "gutschrift" %}Gutschriftsbetrag{% elif beleg.ist_rechnung %}Rechnungsbetrag{% else %}Gesamtbetrag{% endif %}</th><td>{{ beleg.brutto|geld }}</td></tr>
+    </table>
+    {% if hat_optionale %}
+      <div class="fussnote">Optionale Positionen sind in der Summe nicht enthalten{% if optional_summe %} (zusammen {{ optional_summe|geld }} netto){% endif %}.</div>
+    {% endif %}
+    {% if abschlaege %}
+      <div class="fussnote">In den abgezogenen Abschlagsrechnungen enthaltene Umsatzsteuer:
+        {% for a in abschlaege %}{{ a.beleg.nummer }}: {{ a.ust|geld }} (brutto {{ a.brutto|geld }}){% if not forloop.last %}; {% endif %}{% endfor %}.
+      </div>
+    {% endif %}
+  </div>
+
+  <div class="hinweise">
+    {% if beleg.ist_angebot %}
+      <div class="kasten">
+        <div class="kasten-titel">Gültigkeit und Beauftragung</div>
+        Dieses Angebot gilt bis zum <strong>{{ beleg.gueltig_bis|date:"d.m.Y" }}</strong>. Zur Beauftragung senden Sie uns das
+        Angebot bitte unterschrieben zurück oder bestätigen es kurz per E-Mail{% if hat_optionale %} – gewünschte optionale Positionen bitte ankreuzen{% endif %}.
+        Sie erhalten anschließend unsere Auftragsbestätigung.
+      </div>
+    {% elif beleg.typ == "storno" %}
+      <div class="kasten">
+        <div class="kasten-titel">Storno</div>
+        Diese Stornorechnung hebt {{ beleg.vorgaenger.get_typ_display }} {{ beleg.vorgaenger.nummer }} vom {{ beleg.vorgaenger.datum|date:"d.m.Y" }} vollständig auf.
+        {% if beleg.vorgaenger.status == "bezahlt" %}Den bereits gezahlten Betrag erstatten wir Ihnen.{% endif %}
+      </div>
+    {% elif beleg.typ == "gutschrift" %}
+      <div class="kasten">
+        <div class="kasten-titel">Gutschrift</div>
+        Den Betrag erstatten wir Ihnen bzw. verrechnen ihn mit offenen Forderungen.
+      </div>
+    {% elif beleg.ist_rechnung %}
+      <div class="kasten">
+        <div class="kasten-titel">Zahlung</div>
+        {% if beleg.typ == "abschlagsrechnung" %}Abschlagsrechnung für noch zu erbringende Leistungen. {% endif %}
+        Bitte überweisen Sie <strong>{{ beleg.brutto|geld }}</strong> ohne Abzug bis zum <strong>{{ faellig_am|date:"d.m.Y" }}</strong>{% if firma.iban %}
+        auf das Konto <span class="nowrap">{{ firma.iban|iban }}</span>{% if firma.bic %} (BIC {{ firma.bic }}{% if firma.bank_name %}, {{ firma.bank_name }}{% endif %}){% endif %}{% endif %}.
+        Verwendungszweck: <strong>{{ beleg.nummer|default:nummer }}</strong>
+      </div>
+    {% endif %}
+
+    {% if beleg.arbeitskosten_netto and privat and beleg.ist_rechnung %}
+      <p class="klein">Im Rechnungsbetrag enthaltene Arbeits- und Fahrtkosten nach § 35a EStG:
+        {{ beleg.arbeitskosten_netto|geld }} netto{% if arbeitskosten_ust %} zzgl. {{ arbeitskosten_ust|geld }} USt{% endif %}.</p>
+    {% endif %}
+    {% if firma.kleinunternehmer %}
+      <p class="klein">Gemäß § 19 UStG wird keine Umsatzsteuer berechnet.</p>
+    {% endif %}
+    {% if aufbewahrungshinweis %}
+      <p class="klein">Bitte bewahren Sie diese Rechnung zwei Jahre auf (§ 14b Abs. 1 Satz 5 UStG).</p>
+    {% endif %}
+  </div>
+
+  {% if schlusstext %}<div class="text schluss">{{ schlusstext|linebreaksbr }}</div>{% endif %}
+
+  <div class="gruss">
+    Mit freundlichen Grüßen<br>
+    <span class="gruss-firma">{{ firma.name }}</span>
+    {% if ansprechpartner %}<br><span class="gruss-name">{{ ansprechpartner.anzeigename }}</span>{% endif %}
+  </div>
+
+  {% if beleg.ist_angebot %}
+  <div class="annahme">
+    <div class="annahme-titel">Auftragserteilung</div>
+    <p>Hiermit beauftrage ich {{ firma.name }} mit den oben aufgeführten Leistungen zu den genannten Preisen und Bedingungen.</p>
+    <div class="unterschriften">
+      <div><div class="linie"></div>Ort, Datum</div>
+      <div><div class="linie"></div>Unterschrift Auftraggeber</div>
+    </div>
+  </div>
+  {% endif %}
+
+  {% if e_rechnung %}
+    <p class="e-hinweis">{% if beleg.e_rechnung_format == "xrechnung" %}Diese Rechnung liegt zusätzlich als XRechnung (EN 16931) vor.{% else %}Diese Rechnung enthält eine maschinenlesbare E-Rechnung nach ZUGFeRD 2 / EN 16931.{% endif %}</p>
+  {% endif %}
+</main>
+</body>
+</html>
