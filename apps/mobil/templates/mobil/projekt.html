@@ -115,7 +115,7 @@
 
 {% if bilder or plaene %}
 <section class="m-abschnitt">
-  <h2>Pläne &amp; Fotos <span class="tiny muted">{{ bilder|length|add:plaene|length }}</span></h2>
+  <h2>Pläne &amp; Fotos <span>{{ medien_anzahl }}</span></h2>
   {% if plaene %}
   <div class="m-liste mb-sm">
     {% for d in plaene %}
