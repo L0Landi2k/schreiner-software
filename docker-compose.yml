@@ -51,6 +51,10 @@ services:
     command: ["python", "manage.py", "posteingang_abrufen", "--schleife"]
     healthcheck:
       disable: true
+    depends_on:
+      # erst starten, wenn web die Migrationen durch hat
+      web:
+        condition: service_healthy
 
   backup:
     image: postgres:16-alpine
