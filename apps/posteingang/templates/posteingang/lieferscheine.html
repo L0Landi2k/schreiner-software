@@ -1,0 +1,108 @@
+{% extends "base.html" %}
+{% block titel %}Lieferscheine{% endblock %}
+{% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% icon "inbox" 14 %} Posteingang</div>
+    <h1>Lieferscheine</h1>
+    <div class="sub">Digital per Mail oder als Scan – ausgelesen, nach Monat abgelegt und mit dem Materialbedarf der Projekte abgeglichen.</div>
+  </div>
+</div>
+
+{% include "posteingang/_subnav.html" %}
+
+{% if wartet %}{% include "posteingang/_fortschritt.html" with rest=wartet gesamt=wartet fertig=0 prozent=3 art="lieferschein" %}{% endif %}
+
+<div class="grid side">
+  <div class="stack">
+    {% if offen %}
+    <div class="card pe-todo">
+      <div class="card-head"><h2>{% icon "list-checks" %} Zu prüfen</h2><span class="small muted">{{ offen|length }} Lieferschein{{ offen|length|pluralize:"e" }}</span></div>
+      <div class="list">
+        {% for ls in offen %}
+        <a class="list-item" href="{{ ls.get_absolute_url }}">
+          <div class="icon-box {% if ls.status == 'vorgeschlagen' %}info{% else %}warn{% endif %}">{% icon "truck" %}</div>
+          <div class="grow" style="min-width:0">
+            <div class="main-t truncate">{{ ls.lieferant_anzeige|default:"Lieferant unbekannt" }} · {{ ls.nummer|default:"ohne Nr." }}</div>
+            <div class="sub-t truncate">{% if ls.datum %}{{ ls.datum|date:"d.m.Y" }} · {% endif %}{% if ls.status == 'vorgeschlagen' %}Aufteilung vorgeschlagen – bitte bestätigen{% else %}{{ ls.hinweis|default:"Bitte prüfen" }}{% endif %}</div>
+          </div>
+          {% if ls.status == 'vorgeschlagen' %}<span class="btn sm primary desktop-only">Prüfen</span>{% else %}<span class="badge {{ ls.status_klasse }}">{{ ls.get_status_display }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+    </div>
+    {% endif %}
+
+    <div class="card">
+      <div class="card-head" style="flex-wrap:wrap">
+        <div class="segmented">
+          {% for wert, text in statusliste %}<a href="?status={{ wert }}{% if lieferant %}&lieferant={{ lieferant }}{% endif %}{% if q %}&q={{ q|urlencode }}{% endif %}" class="{% if status == wert %}aktiv{% endif %}">{{ text }}</a>{% endfor %}
+        </div>
+        <form method="get" class="row" style="gap:6px;flex-wrap:wrap">
+          <input type="hidden" name="status" value="{{ status }}">
+          <select name="lieferant" onchange="this.form.submit()" style="min-height:34px;padding-top:5px;padding-bottom:5px;width:auto" aria-label="Lieferant">
+            <option value="">Alle Lieferanten</option>
+            {% for l in lieferanten %}<option value="{{ l.pk }}" {% if lieferant == l.pk|stringformat:"s" %}selected{% endif %}>{{ l }}</option>{% endfor %}
+          </select>
+          <input type="search" name="q" value="{{ q }}" placeholder="Nr., Artikel, Dekor, Projekt …" style="min-height:34px;padding:5px 10px;width:220px" aria-label="Lieferscheine durchsuchen">
+        </form>
+      </div>
+      {% if monate %}
+      <div class="card-body" style="padding-top:14px">
+        {% for gruppe in monate %}
+        <div class="pe-monat"><h2>{{ gruppe.monat|date:"F Y" }}</h2><span class="small muted">{{ gruppe.eintraege|length }} Lieferschein{{ gruppe.eintraege|length|pluralize:"e" }}</span></div>
+        <div class="table-wrap" style="border:1px solid var(--line);border-radius:var(--r)">
+          <table class="table table-mobile-cards">
+            <thead><tr><th>Datum</th><th>Lieferant</th><th>Nummer</th><th>Projekte</th><th class="num">Pos.</th><th>Status</th></tr></thead>
+            <tbody>
+              {% for ls in gruppe.eintraege %}
+              <tr class="click" onclick="location.href='{{ ls.get_absolute_url }}'">
+                <td data-label="Datum" class="nowrap">{{ ls.datum|date:"d.m.Y"|default:"–" }}</td>
+                <td data-label="Lieferant"><a href="{{ ls.get_absolute_url }}" class="strong">{{ ls.lieferant_anzeige|default:"unbekannt" }}</a>{% if ls.quelle == 'scan' %}<div class="tiny muted">Scan</div>{% endif %}</td>
+                <td data-label="Nummer" class="mono small nowrap">{{ ls.nummer|default:"–" }}</td>
+                <td data-label="Projekte"><div class="chips">{% for p in ls.projekt_liste %}<span class="chip" title="{{ p.titel }}">{{ p.nummer }}</span>{% empty %}{% if ls.kommission %}<span class="small muted truncate" style="max-width:200px;display:inline-block">{{ ls.kommission }}</span>{% else %}<span class="muted">–</span>{% endif %}{% endfor %}</div></td>
+                <td data-label="Positionen" class="num">{{ ls.positionen.all|length }}</td>
+                <td data-label="Status"><span class="badge {{ ls.status_klasse }}">{{ ls.get_status_display }}</span></td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+        {% endfor %}
+        {% if seite.has_other_pages %}
+        <div class="row between mt">
+          <span class="small muted">Seite {{ seite.number }} von {{ seite.paginator.num_pages }}</span>
+          <div class="row" style="gap:6px">
+            {% if seite.has_previous %}<a class="btn sm" href="?seite={{ seite.previous_page_number }}&status={{ status }}&lieferant={{ lieferant }}&q={{ q|urlencode }}">{% icon "chevron-left" 14 %} Neuere</a>{% endif %}
+            {% if seite.has_next %}<a class="btn sm" href="?seite={{ seite.next_page_number }}&status={{ status }}&lieferant={{ lieferant }}&q={{ q|urlencode }}">Ältere {% icon "chevron-right" 14 %}</a>{% endif %}
+          </div>
+        </div>
+        {% endif %}
+      </div>
+      {% else %}
+      <div class="empty"><div class="icon-box">{% icon "truck" %}</div><h3>{% if q or status or lieferant %}Keine Lieferscheine gefunden{% else %}Noch keine Lieferscheine{% endif %}</h3><p>{% if q or status or lieferant %}Filter anpassen oder zurücksetzen.{% else %}Lieferscheine aus Mails erscheinen automatisch. Papier-Lieferscheine einfach scannen oder fotografieren.{% endif %}</p></div>
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    {% if darf_lieferscheine %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "scan-line" %} Papier-Lieferschein erfassen</h2></div>
+      <div class="card-body">
+        {% url 'posteingang:lieferscheine_hochladen' as ziel %}{% url 'posteingang:lieferscheine' as weiter %}
+        {% include "posteingang/_upload.html" with ziel=ziel weiter=weiter titel="Scan oder Foto hochladen" text="PDF oder Bild, auch mehrere auf einmal. Wird automatisch ausgelesen." icon="scan-line" %}
+      </div>
+    </div>
+    {% endif %}
+    <div class="card soft">
+      <div class="card-body stack sm small">
+        <div class="strong">So funktioniert der Abgleich</div>
+        <div class="muted">Jede Position wird mit dem offenen und bestellten Materialbedarf aller laufenden Projekte verglichen – nach Artikelnummer, Dekor, Bezeichnung, Kommission und Bestellnummer.</div>
+        <div class="muted">Bei Sammellieferscheinen wird die Menge aufgeteilt, z. B. 5 Platten → 3 für Projekt A, 2 für Projekt B. Erst nach Ihrer Bestätigung werden die Mengen gebucht und der Lieferschein erscheint in der Akte der Projekte.</div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
