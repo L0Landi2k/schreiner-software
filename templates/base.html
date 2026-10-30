@@ -86,7 +86,7 @@
   <a href="#" @click.prevent="nav = true">{% icon "menu" 20 %}Mehr</a>
 </nav>
 <div class="toasts" id="toasts">
-  {% for m in messages %}<div class="toast {% if m.tags == 'error' %}error{% endif %}" x-data x-init="setTimeout(() => $el.remove(), 5000)">{% if m.tags == 'error' %}{% icon "circle-alert" %}{% else %}{% icon "circle-check" %}{% endif %}<span>{{ m }}</span></div>{% endfor %}
+  {% for m in messages %}<div class="toast {% if m.level_tag == 'error' or m.level_tag == 'warning' or m.level_tag == 'info' %}{{ m.level_tag }}{% endif %}" role="status" x-data x-init="setTimeout(() => $el.remove(), {% if m.level_tag == 'error' or m.level_tag == 'warning' %}8000{% else %}5000{% endif %})" @click="$el.remove()">{% if m.level_tag == 'error' or m.level_tag == 'warning' %}{% icon "circle-alert" %}{% elif m.level_tag == 'info' %}{% icon "info" %}{% else %}{% icon "circle-check" %}{% endif %}<span>{{ m }}</span></div>{% endfor %}
 </div>
 {% block skripte %}{% endblock %}
 </body>

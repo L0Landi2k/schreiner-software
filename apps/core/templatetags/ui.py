@@ -97,10 +97,10 @@ def dateigroesse(byte):
 
 STATUS_FARBEN = {
     "ok": {"auftrag", "fertigung", "montage", "angenommen", "bezahlt", "geliefert", "freigegeben", "vorraetig", "zugeordnet", "erledigt", "sortiert", "aktiv"},
-    "info": {"angebot", "offen", "bestellt", "bestaetigt", "teilgeliefert", "abrechnung", "lager"},
+    "info": {"angebot", "offen", "bestellt", "bestaetigt", "teilgeliefert", "abrechnung", "lager", "vorgeschlagen"},
     "oak": {"anfrage", "neu", "entwurf", "pruefen"},
     "bad": {"verloren", "abgelehnt", "storniert", "fehler"},
-    "plain": {"abgeschlossen", "archiv"},
+    "plain": {"abgeschlossen", "archiv", "wartet"},
 }
 
 
