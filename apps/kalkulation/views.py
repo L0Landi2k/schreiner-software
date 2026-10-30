@@ -3,7 +3,7 @@ from decimal import Decimal
 from django.contrib import messages
 from django.db import transaction
 from django.db.models import Count, Q
-from django.http import Http404, HttpResponse
+from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
@@ -290,37 +290,14 @@ def bauteile(request, pos_pk):
 def angebot_erstellen(request, pk):
     from apps.belege import services as beleg_services
 
-    from .ki_texte import texte_fuer
+    from .angebot import angebot_positionen
 
     k = _kalkulation(pk)
     engine.speichern(k)
-    positionen = list(k.positionen.select_related("moebeltyp", "material", "front_material", "oberflaeche"))
-    if not positionen:
+    if not k.positionen.exists():
         messages.error(request, "Die Kalkulation hat noch keine Positionen.")
         return redirect(k)
-    mit_ki = request.POST.get("ki") == "1"
-    if mit_ki:
-        texte, ki_benutzt = texte_fuer(k, positionen, benutzer=request.user)
-    else:
-        from .ki_texte import vorlage_text
-
-        zeilen = {z.get("id"): z for z in k.ergebnis.get("positionen", [])}
-        texte, ki_benutzt = {p.pk: (p.bezeichnung, p.langtext or vorlage_text(p, zeilen.get(p.pk))[1]) for p in positionen}, False
-    zeilen = {z.get("id"): z for z in k.ergebnis.get("positionen", [])}
-    daten = []
-    for p in positionen:
-        kurz, lang = texte[p.pk]
-        if p.langtext and not mit_ki:
-            lang = p.langtext
-        daten.append({
-            "bezeichnung": kurz, "langtext": lang, "menge": p.menge, "einheit": "Stk", "einzelpreis": D(zeilen.get(p.pk, {}).get("ep", "0")),
-            "optional": p.optional, "kalk_position": p, "quelle": "kalkulation",
-        })
-        if mit_ki and ki_benutzt and not p.langtext:
-            KalkPosition.objects.filter(pk=p.pk).update(langtext=lang)
-    for z in k.ergebnis.get("positionen", []):
-        if z.get("auftragskosten"):
-            daten.append({"bezeichnung": z["bezeichnung"], "menge": D("1"), "einheit": "psch", "einzelpreis": D(z["ep"]), "quelle": "kalkulation"})
+    daten, ki_benutzt = angebot_positionen(k, mit_ki=request.POST.get("ki") == "1", benutzer=request.user)
     beleg = beleg_services.beleg_anlegen(k.projekt, "angebot", daten, kalkulation=k, user=request.user, betreff=f"Angebot {k.projekt.titel}")
     k.status = Kalkulation.Status.FREIGEGEBEN
     k.save(update_fields=["status"])
@@ -457,7 +434,7 @@ def bestellung(request, pk):
 
 
 def _bestelltext(best, positionen, firma):
-    zeilen = [f"Guten Tag,", "", f"wir bestellen{f' (Kundennr. {best.lieferant.kundennummer})' if best.lieferant.kundennummer else ''}:", ""]
+    zeilen = ["Guten Tag,", "", f"wir bestellen{f' (Kundennr. {best.lieferant.kundennummer})' if best.lieferant.kundennummer else ''}:", ""]
     for b in positionen:
         art = f" – Art.-Nr. {b.artikelnummer}" if b.artikelnummer else ""
         kommission = f" – Kommission {b.projekt.nummer}" if b.projekt_id else ""
