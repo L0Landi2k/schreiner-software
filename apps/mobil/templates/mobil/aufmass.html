@@ -1,0 +1,42 @@
+{% extends "mobil/_layout.html" %}
+{% block titel %}Aufmaß · {{ p.nummer }}{% endblock %}
+{% block mobil %}
+<form x-data="aufmass({ projekt: '{{ p.pk }}', zurueck: '{% url 'mobil:projekt' p.pk %}', nummer: '{{ p.nummer|escapejs }}' })" @submit.prevent="speichern()" novalidate>
+  {% csrf_token %}
+  <a class="m-zurueck" href="{% url 'mobil:projekt' p.pk %}">{% icon "chevron-left" "" 16 %} {{ p.nummer }} · {{ p.titel }}</a>
+  <div class="m-kopf">
+    <div><div class="eyebrow">{% icon "ruler" "" 14 %} Aufmaß</div><h1>Maße erfassen</h1><div class="sub">Alle Maße in Millimetern</div></div>
+  </div>
+
+  <div class="m-zeile mb">
+    <div class="field"><label>Titel</label><input type="text" x-model="titel" placeholder="Aufmaß"></div>
+    <div class="field"><label>Raum</label><input type="text" x-model="raum" placeholder="z. B. Flur OG" list="raeume"></div>
+  </div>
+  <datalist id="raeume"><option value="Küche"><option value="Flur"><option value="Wohnzimmer"><option value="Schlafzimmer"><option value="Bad"><option value="Kinderzimmer"><option value="Büro"><option value="Treppenhaus"></datalist>
+
+  <template x-for="(z, i) in zeilen" :key="z.id">
+    <div class="mass-karte">
+      <div class="kopf">
+        <span class="nr" x-text="i + 1"></span>
+        <input type="text" class="bez grow" x-model="z.bezeichnung" placeholder="Bezeichnung, z. B. Nische links" :aria-label="'Bezeichnung Position ' + (i + 1)">
+        <button type="button" class="btn ghost icon-only" @click="entfernen(i)" x-show="zeilen.length > 1" aria-label="Position entfernen">{% icon "trash-2" "" 16 %}</button>
+      </div>
+      <div class="mass-felder">
+        <label>Breite<input type="text" inputmode="decimal" x-model="z.breite" placeholder="mm" @keydown.enter.prevent="weiter($event)"></label>
+        <label>Höhe<input type="text" inputmode="decimal" x-model="z.hoehe" placeholder="mm" @keydown.enter.prevent="weiter($event)"></label>
+        <label>Tiefe<input type="text" inputmode="decimal" x-model="z.tiefe" placeholder="mm" @keydown.enter.prevent="weiter($event)"></label>
+        <label>Anzahl<input type="text" inputmode="numeric" x-model="z.anzahl" placeholder="1" @keydown.enter.prevent="weiter($event)"></label>
+      </div>
+      <input type="text" class="mass-notiz" x-model="z.notiz" placeholder="Hinweis (optional), z. B. Wand 8 mm schief" :aria-label="'Hinweis Position ' + (i + 1)">
+    </div>
+  </template>
+
+  <button type="button" class="m-btn ghost klein" @click="hinzufuegen()">{% icon "plus" %} Weitere Position</button>
+
+  <div class="field mt"><label>Notizen</label><textarea x-model="notizen" rows="3" placeholder="Besonderheiten vor Ort, Zugang, Anschlüsse …"></textarea></div>
+
+  <div class="m-fuss">
+    <button class="m-btn primary" :disabled="beschaeftigt">{% icon "check" %} <span x-text="gefuellt ? 'Aufmaß speichern · ' + gefuellt + (gefuellt === 1 ? ' Position' : ' Positionen') : 'Aufmaß speichern'">Aufmaß speichern</span></button>
+  </div>
+</form>
+{% endblock %}
