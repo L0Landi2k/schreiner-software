@@ -8,7 +8,10 @@ def plattform(request):
         return {"firma_name": Firma.aktuell().name}
     from .navigation import navigation_fuer
 
+    from django.utils import timezone
+
     return {
+        "heute": timezone.localdate(),
         "firma_name": Firma.aktuell().name,
         "navigation": navigation_fuer(request),
         "ki_verfuegbar": bool(settings.ANTHROPIC_API_KEY),

@@ -1,0 +1,34 @@
+<div class="grid side">
+  <div class="card">
+    <div class="card-head"><h2>{% icon "clock" %} {% if alle_stunden %}Stunden auf dieser Kommission{% else %}Meine Stunden{% endif %}</h2><span class="strong num">{{ stunden_summe|zahl }} h</span></div>
+    {% if zeiten %}
+    <div class="table-wrap"><table class="table">
+      <thead><tr><th>Datum</th>{% if alle_stunden %}<th>Mitarbeiter</th>{% endif %}<th>Tätigkeit</th><th>Bereich</th><th class="right">Stunden</th></tr></thead>
+      <tbody>{% for z in zeiten %}<tr>
+        <td class="small nowrap">{{ z.datum|date:"D d.m." }}{% if z.beginn %}<div class="tiny muted">{{ z.beginn|time:"H:i" }}–{{ z.ende|time:"H:i"|default:"läuft" }}</div>{% endif %}</td>
+        {% if alle_stunden %}<td class="small"><span class="avatar xs" style="background:{{ z.mitarbeiter.farbe }}">{{ z.mitarbeiter.initialen }}</span> {{ z.mitarbeiter.anzeigename }}</td>{% endif %}
+        <td class="small">{{ z.taetigkeit|default:"–" }}{% if z.erfasst_mobil %} <span class="tiny muted">{% icon "smartphone" 11 %}</span>{% endif %}</td>
+        <td><span class="badge plain">{{ z.get_bereich_display }}</span>{% if z.abgerechnet_in_id %} <span class="badge ok">abgerechnet</span>{% endif %}</td>
+        <td class="num right">{% if z.laeuft %}<span class="badge warn">läuft</span>{% else %}{{ z.stunden|zahl }}{% endif %}</td>
+      </tr>{% endfor %}</tbody>
+    </table></div>
+    {% else %}
+    <div class="empty"><div class="icon-box">{% icon "clock" %}</div><h3>Noch keine Stunden</h3><p>Stunden werden in der Zeiterfassung oder mobil per Stoppuhr auf die Kommission gebucht.</p><a class="btn mt" href="{% url 'zeiterfassung:start' %}?projekt={{ projekt.pk }}">{% icon "timer" %} Zur Zeiterfassung</a></div>
+    {% endif %}
+  </div>
+  <div class="stack">
+    {% if je_person %}
+    <div class="card"><div class="card-head"><h3>Verteilung</h3></div>
+      <div class="card-body breakdown">{% for p in je_person %}<span class="t">{{ p.mitarbeiter__first_name|default:p.mitarbeiter__username }} <span class="tiny muted">{{ p.bereich }}</span></span><span class="v">{{ p.s|zahl }} h</span>{% endfor %}<span class="t sum">Gesamt</span><span class="v sum">{{ stunden_summe|zahl }} h</span></div>
+    </div>
+    {% endif %}
+    {% if materialbelege %}
+    <div class="card"><div class="card-head"><h3>Material vom Monteur</h3></div>
+      <div class="list">{% for m in materialbelege %}<div class="list-item"><div class="grow"><div class="main-t">{{ m.beschreibung }}</div><div class="sub-t">{{ m.haendler }} · {{ m.datum|date:"d.m.Y" }}</div></div><span class="num">{{ m.betrag_netto|euro }}</span></div>{% endfor %}</div>
+    </div>
+    {% endif %}
+    {% if projekt.abrechnung_nach_stunden and request.user|darf:"stunden.abrechnen" %}
+    <div class="card"><div class="card-body stack sm"><div class="strong">{% icon "receipt" 15 %} Abrechnung nach Aufwand</div><p class="small muted">Diese Kommission wird nach Stunden und Material abgerechnet.</p><a class="btn primary" href="{% url 'zeiterfassung:start' %}?abrechnen={{ projekt.pk }}">Stunden abrechnen</a></div></div>
+    {% endif %}
+  </div>
+</div>

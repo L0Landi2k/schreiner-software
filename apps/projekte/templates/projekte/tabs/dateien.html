@@ -1,0 +1,36 @@
+<div class="grid side">
+  <div class="card">
+    <div class="card-head"><h2>{% icon "images" %} Dateien &amp; Fotos</h2><span class="small muted">{{ dokumente|length }} Datei{{ dokumente|length|pluralize:"en" }}</span></div>
+    <div class="card-body">
+      {% if kategorien %}<div class="akte-filter"><a href="?tab=dateien" class="{% if not kategorie %}aktiv{% endif %}">Alle</a>{% for k, n, z in kategorien %}<a href="?tab=dateien&kategorie={{ k }}" class="{% if kategorie == k %}aktiv{% endif %}">{{ n }} · {{ z }}</a>{% endfor %}</div>{% endif %}
+      {% if dokumente %}
+      <div class="gallery">
+        {% for d in dokumente %}
+        <a class="thumb" href="{% url 'projekte:dokument' d.pk %}" title="{{ d.titel }}">
+          {% if d.ist_bild %}<img src="{{ d.datei.url }}" alt="{{ d.titel }}" loading="lazy">{% else %}<div class="center">{% if d.ist_pdf %}{% icon "file-text" 30 "faint" %}{% else %}{% icon "file" 30 "faint" %}{% endif %}<div class="tiny muted mt-sm">{{ d.dateiname|default:""|slice:"-4:"|upper }}</div></div>{% endif %}
+          <span class="cap"><span class="truncate" style="display:block">{{ d.titel }}</span><span style="opacity:.8">{{ d.get_kategorie_display }} · {{ d.datum|date:"d.m.y" }}</span></span>
+          {% if d.unveraenderbar %}<span style="position:absolute;top:6px;right:6px" class="badge plain">{% icon "lock" 11 %}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}
+      <div class="empty"><div class="icon-box">{% icon "images" %}</div><h3>Noch keine Dateien</h3><p>Fotos von der Baustelle, Skizzen, Pläne und Lieferscheine landen hier.</p></div>
+      {% endif %}
+    </div>
+  </div>
+  {% if request.user|darf:"dateien.hochladen" %}
+  <form class="card" method="post" enctype="multipart/form-data" action="{% url 'projekte:hochladen' projekt.pk %}" x-data="{ ueber: false, namen: [] }">{% csrf_token %}
+    <div class="card-head"><h3>Hochladen</h3></div>
+    <div class="card-body stack">
+      <label class="dropzone" :class="ueber && 'over'" @dragover.prevent="ueber = true" @dragleave="ueber = false" @drop.prevent="ueber = false; $refs.datei.files = $event.dataTransfer.files; namen = [...$event.dataTransfer.files].map(f => f.name)">
+        {% icon "upload" 24 %}<div class="strong mt-sm">Dateien wählen oder hierher ziehen</div><div class="tiny">mehrere gleichzeitig möglich</div>
+        <input type="file" name="dateien" multiple x-ref="datei" class="sr-only" @change="namen = [...$event.target.files].map(f => f.name)">
+      </label>
+      <template x-if="namen.length"><div class="chips"><template x-for="n in namen"><span class="chip" x-text="n"></span></template></div></template>
+      <div class="field"><label>Kategorie</label>{{ upload_form.kategorie }}</div>
+      <div class="field"><label>Notiz (optional)</label>{{ upload_form.notiz }}</div>
+      <button class="btn primary" :disabled="!namen.length">{% icon "upload" %} Ablegen</button>
+    </div>
+  </form>
+  {% endif %}
+</div>

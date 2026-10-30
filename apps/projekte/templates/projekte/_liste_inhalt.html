@@ -1,0 +1,72 @@
+{% if ansicht == "board" %}
+<div class="board" x-data="tafel()">
+  {% for schluessel, name, karten in spalten %}
+  <div class="board-col" data-status="{{ schluessel }}" @dragover.prevent="ueber = '{{ schluessel }}'" @dragleave="ueber = null" @drop.prevent="ablegen($event, '{{ schluessel }}')" :class="ueber === '{{ schluessel }}' && 'over'">
+    <h3><span>{{ name }}</span><span class="count">{{ karten|length }}</span></h3>
+    {% for p in karten %}
+    <a class="board-card" href="{{ p.get_absolute_url }}" draggable="{% if request.user|darf:'projekte.bearbeiten' %}true{% else %}false{% endif %}" data-pk="{{ p.pk }}" @dragstart="ziehen($event, {{ p.pk }})">
+      <div class="row between"><span class="tiny muted mono">{{ p.nummer }}</span>{% if p.wunschtermin %}<span class="tiny {% if p.wunschtermin < heute %}bad-t{% else %}muted{% endif %}">{% icon "flag" 11 %} {{ p.wunschtermin|date:"d.m." }}</span>{% endif %}</div>
+      <div class="strong" style="margin:3px 0 2px">{{ p.titel }}</div>
+      <div class="small muted truncate">{{ p.kunde.anzeigename }}{% if p.objekt_ort %} · {{ p.objekt_ort }}{% endif %}</div>
+      {% if p.montage_von or p.monteure.all %}
+      <div class="row between mt-sm">
+        <span class="tiny muted">{% if p.montage_von %}{% icon "truck" 11 %} {{ p.montage_von|date:"d.m." }}{% if p.montage_bis and p.montage_bis != p.montage_von %}–{{ p.montage_bis|date:"d.m." }}{% endif %}{% endif %}</span>
+        <span class="row" style="gap:2px">{% for u in p.monteure.all %}<span class="avatar xs" style="background:{{ u.farbe }}" title="{{ u }}">{{ u.initialen }}</span>{% endfor %}</span>
+      </div>
+      {% endif %}
+    </a>
+    {% empty %}
+    <div class="tiny faint center" style="padding:18px 0">Leer</div>
+    {% endfor %}
+  </div>
+  {% endfor %}
+</div>
+<script>
+function tafel() {
+  return {
+    ueber: null, gezogen: null,
+    ziehen(e, pk) { this.gezogen = pk; e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', pk); },
+    ablegen(e, status) {
+      this.ueber = null;
+      const pk = this.gezogen || e.dataTransfer.getData('text/plain');
+      if (!pk) return;
+      const karte = document.querySelector(`.board-card[data-pk="${pk}"]`);
+      const spalte = e.currentTarget;
+      if (karte && karte.parentElement !== spalte) {
+        spalte.appendChild(karte);
+        htmx.ajax('POST', `/projekte/${pk}/status/`, { values: { status, quelle: 'board' }, swap: 'none' });
+        document.querySelectorAll('.board-col').forEach(c => { const z = c.querySelector('.count'); if (z) z.textContent = c.querySelectorAll('.board-card').length; });
+      }
+      this.gezogen = null;
+    },
+  };
+}
+</script>
+{% else %}
+<div class="card">
+  {% if seite.object_list %}
+  <div class="table-wrap">
+  <table class="table">
+    <thead><tr><th>Projekt</th><th>Kunde</th><th>Objekt</th><th>Termin</th><th>Status</th></tr></thead>
+    <tbody>
+    {% for p in seite %}
+      <tr class="click" onclick="location='{{ p.get_absolute_url }}'">
+        <td><a href="{{ p.get_absolute_url }}" class="strong">{{ p.titel }}</a><div class="tiny muted"><span class="mono">{{ p.nummer }}</span> · {{ p.get_art_display }}{% if p.externe_referenz %} · Ref. {{ p.externe_referenz }}{% endif %}</div></td>
+        <td>{{ p.kunde.anzeigename }}<div class="tiny muted">{{ p.kunde.kundennummer }}</div></td>
+        <td class="small">{% if p.objekt_strasse %}{{ p.objekt_strasse }}<div class="tiny muted">{{ p.objekt_plz }} {{ p.objekt_ort }}</div>{% else %}<span class="faint">–</span>{% endif %}</td>
+        <td class="small nowrap">{% if p.montage_von %}{% icon "truck" 13 %} {{ p.montage_von|date:"d.m.Y" }}{% elif p.wunschtermin %}{% icon "flag" 13 %} {{ p.wunschtermin|date:"d.m.Y" }}{% else %}<span class="tiny muted">Anfrage {{ p.anfrage_datum|date:"d.m.Y" }}</span>{% endif %}</td>
+        <td>{% status_badge p %}</td>
+      </tr>
+    {% endfor %}
+    </tbody>
+  </table>
+  </div>
+  {% if seite.has_other_pages %}
+  <div class="card-foot row between"><span class="small muted">{{ anzahl }} Projekte · Seite {{ seite.number }} von {{ seite.paginator.num_pages }}</span>
+    <div class="row">{% if seite.has_previous %}<a class="btn sm" href="?seite={{ seite.previous_page_number }}&q={{ q|urlencode }}&status={{ status }}&art={{ art }}">Zurück</a>{% endif %}{% if seite.has_next %}<a class="btn sm" href="?seite={{ seite.next_page_number }}&q={{ q|urlencode }}&status={{ status }}&art={{ art }}">Weiter</a>{% endif %}</div></div>
+  {% endif %}
+  {% else %}
+  <div class="empty"><div class="icon-box">{% icon "folder-kanban" %}</div><h3>{% if q %}Nichts gefunden für „{{ q }}“{% else %}Keine Projekte in dieser Auswahl{% endif %}</h3><p>Neue Anfragen legst du mit einem Klick an – Kunde suchen oder direkt neu erfassen.</p>{% if request.user|darf:"projekte.bearbeiten" %}<a class="btn primary mt" href="{% url 'projekte:neu' %}">{% icon "plus" %} Anfrage anlegen</a>{% endif %}</div>
+  {% endif %}
+</div>
+{% endif %}

@@ -1,0 +1,19 @@
+<div id="akte-liste" class="timeline">
+  {% regroup eintraege by zeit.date as tage %}
+  {% for tag in tage %}
+    <div class="tl-day">{% if tag.grouper == heute %}Heute{% else %}{{ tag.grouper|date:"l, j. F Y" }}{% endif %}</div>
+    {% for e in tag.list %}
+    <div class="tl-item">
+      <div class="icon-box {{ e.farbe }}">{% icon e.icon 16 %}</div>
+      <div class="tl-body">
+        <div class="tl-title">{% if e.url %}<a href="{{ e.url }}">{{ e.titel }}</a>{% else %}{{ e.titel }}{% endif %}{% if e.badge %}<span class="badge {{ e.badge.0 }}">{{ e.badge.1 }}</span>{% endif %}<span class="tiny faint">{{ e.zeit|time:"H:i" }}</span></div>
+        {% if e.text %}<div class="tl-text">{{ e.text|truncatechars:400 }}</div>{% endif %}
+        {% if e.datei and e.datei.ist_bild %}<a class="tl-vorschau" href="{{ e.datei.datei.url }}" target="_blank"><img src="{{ e.datei.datei.url }}" alt="{{ e.datei.titel }}" loading="lazy"></a>
+        {% elif e.datei %}<a class="chip mt-sm" href="{{ e.datei.datei.url }}" target="_blank">{% icon "paperclip" 12 %} {{ e.datei.dateiname|default:e.datei.titel|truncatechars:40 }} · {{ e.datei.groesse|dateigroesse }}</a>{% endif %}
+      </div>
+    </div>
+    {% endfor %}
+  {% empty %}
+    <div class="empty"><div class="icon-box">{% icon "history" %}</div><h3>Die Akte ist noch leer</h3><p>Notizen, Dateien, Mails, Angebote und Stunden zu diesem Projekt erscheinen hier automatisch – neueste zuerst.</p></div>
+  {% endfor %}
+</div>

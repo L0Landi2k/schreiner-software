@@ -1,0 +1,35 @@
+{% extends "base.html" %}
+{% block titel %}{{ dok.titel }}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% if dok.projekt %}<a href="{{ dok.projekt.get_absolute_url }}?tab=dateien">{{ dok.projekt.nummer }} · {{ dok.projekt.titel }}</a>{% elif dok.kunde %}<a href="{{ dok.kunde.get_absolute_url }}">{{ dok.kunde }}</a>{% endif %}</div>
+    <h1>{{ dok.titel }} {% if dok.unveraenderbar %}<span class="badge plain">{% icon "lock" 12 %} archiviert</span>{% endif %}</h1>
+    <div class="sub">{{ dok.get_kategorie_display }} · {{ dok.dateiname }} · {{ dok.groesse|dateigroesse }} · {{ dok.get_quelle_display }}{% if dok.hochgeladen_von %} von {{ dok.hochgeladen_von.anzeigename }}{% endif %} · {{ dok.angelegt|date:"d.m.Y H:i" }}</div>
+  </div>
+  <div class="actions"><a class="btn" href="{{ dok.datei.url }}" download="{{ dok.dateiname }}">{% icon "download" %} Herunterladen</a><a class="btn primary" href="{{ dok.datei.url }}" target="_blank">{% icon "external-link" %} Öffnen</a></div>
+</div>
+<div class="grid side">
+  <div class="card" style="overflow:hidden">
+    {% if dok.ist_bild %}<img src="{{ dok.datei.url }}" alt="{{ dok.titel }}" style="width:100%;display:block">
+    {% elif dok.ist_pdf %}<iframe src="{{ dok.datei.url }}" style="width:100%;height:78vh;border:0;display:block" title="{{ dok.titel }}"></iframe>
+    {% else %}<div class="empty"><div class="icon-box">{% icon "file" %}</div><h3>Keine Vorschau</h3><p>Diese Datei kann im Browser nicht angezeigt werden.</p></div>{% endif %}
+  </div>
+  <div class="stack">
+    {% if form %}
+    <form method="post" class="card">{% csrf_token %}
+      <div class="card-head"><h3>Einordnen</h3></div>
+      <div class="card-body form-grid">{% formular_felder form "titel:span-12,kategorie:span-12,datum:span-12,projekt:span-12,notiz:span-12" %}</div>
+      <div class="card-foot row between">
+        {% if not dok.unveraenderbar %}<button class="btn ghost danger" name="loeschen" value="1" onclick="return confirm('Datei endgültig löschen?')">{% icon "trash-2" %}</button>{% else %}<span class="tiny muted">GoBD: nicht löschbar</span>{% endif %}
+        <button class="btn primary">Speichern</button>
+      </div>
+    </form>
+    {% endif %}
+    {% if dok.text_inhalt %}
+    <details class="card"><summary class="card-head" style="cursor:pointer"><h3>Erkannter Text</h3></summary><div class="card-body small" style="white-space:pre-line;max-height:400px;overflow:auto">{{ dok.text_inhalt }}</div></details>
+    {% endif %}
+    <div class="card"><div class="card-body dl small"><dt>Prüfsumme</dt><dd class="mono tiny" style="word-break:break-all">{{ dok.sha256 }}</dd><dt>Typ</dt><dd>{{ dok.mime_typ }}</dd></div></div>
+  </div>
+</div>
+{% endblock %}

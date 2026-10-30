@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% block titel %}{{ projekt.nummer }} {{ projekt.titel }}{% endblock %}
+{% block inhalt %}
+<div class="page-head" style="margin-bottom:14px">
+  <div>
+    <div class="eyebrow"><a href="{% url 'projekte:liste' %}">Projekte</a> {% icon "chevron-right" 12 %} <span class="mono">{{ projekt.nummer }}</span></div>
+    <h1>{{ projekt.titel }} {% status_badge projekt %}</h1>
+    <div class="kopf-fakten">
+      <span>{% icon "user" 14 %} <a class="link" href="{{ projekt.kunde.get_absolute_url }}">{{ projekt.kunde.anzeigename }}</a>{% if projekt.kunde.bewertung == "schwierig" %} <span class="badge bad">Schwierig</span>{% endif %}</span>
+      {% if projekt.kunde.telefon or projekt.kunde.mobil %}<span>{% icon "phone" 14 %} <a href="tel:{{ projekt.kunde.mobil|default:projekt.kunde.telefon }}">{{ projekt.kunde.mobil|default:projekt.kunde.telefon }}</a></span>{% endif %}
+      {% if projekt.objekt_adresse %}<span>{% icon "map-pin" 14 %} <a target="_blank" href="https://maps.google.com/?q={{ projekt.objekt_adresse|urlencode }}">{{ projekt.objekt_adresse }}</a></span>{% endif %}
+      <span>{% icon "tag" 14 %} {{ projekt.get_art_display }}</span>
+      {% if projekt.verantwortlich %}<span>{% icon "user-check" 14 %} {{ projekt.verantwortlich.anzeigename }}</span>{% endif %}
+      {% if projekt.montage_von %}<span>{% icon "truck" 14 %} Montage {{ projekt.montage_von|date:"d.m.Y" }}{% if projekt.montage_bis and projekt.montage_bis != projekt.montage_von %} – {{ projekt.montage_bis|date:"d.m.Y" }}{% endif %}</span>{% elif projekt.wunschtermin %}<span>{% icon "flag" 14 %} Wunsch {{ projekt.wunschtermin|date:"d.m.Y" }}</span>{% endif %}
+      {% if projekt.externe_referenz %}<span>{% icon "hash" 14 %} Ref. {{ projekt.externe_referenz }}</span>{% endif %}
+      {% if projekt.wartungsvertrag %}<span>{% icon "wrench" 14 %} {{ projekt.wartungsvertrag.bezeichnung }}</span>{% endif %}
+      {% if projekt.monteure.all %}<span class="row" style="gap:3px">{% for u in projekt.monteure.all %}<span class="avatar xs" style="background:{{ u.farbe }}" title="{{ u }}">{{ u.initialen }}</span>{% endfor %}</span>{% endif %}
+    </div>
+  </div>
+  <div class="actions">
+    {% if request.user|darf:"kalkulation.bearbeiten" %}
+      {% if kopfzahlen.kalkulation %}<a class="btn" href="{{ kopfzahlen.kalkulation.get_absolute_url }}">{% icon "calculator" %} Kalkulation</a>
+      {% else %}<a class="btn primary" href="{% url 'kalkulation:schnell' %}?projekt={{ projekt.pk }}">{% icon "calculator" %} Kalkulieren</a>{% endif %}
+    {% endif %}
+    {% if request.user|darf:"projekte.bearbeiten" %}
+    <a class="btn" href="{% url 'projekte:bearbeiten' projekt.pk %}">{% icon "pencil" %} Bearbeiten</a>
+    <div class="rel" x-data="{ o: false, verloren: false }" @click.outside="o = false">
+      <button class="btn icon-only" @click="o = !o" aria-label="Mehr">{% icon "ellipsis" %}</button>
+      <div class="menu" x-show="o" x-cloak style="right:0;top:42px">
+        <a href="{% url 'projekte:liste' %}?ansicht=board">{% icon "columns-3" %} Auf der Tafel zeigen</a>
+        {% if projekt.status != "verloren" %}<a href="#" @click.prevent="verloren = true; o = false">{% icon "circle-x" %} Als verloren markieren</a>{% endif %}
+      </div>
+      <template x-if="verloren">
+        <div class="overlay" @keydown.escape.window="verloren = false">
+          <div class="scrim" @click="verloren = false"></div>
+          <form class="dialog" method="post" action="{% url 'projekte:status' projekt.pk %}">{% csrf_token %}<input type="hidden" name="status" value="verloren">
+            <div class="dialog-head"><h3>Auftrag nicht bekommen?</h3></div>
+            <div class="dialog-body stack sm"><p class="small muted">Der Grund hilft später bei der Auswertung. Offene Angebote werden als abgelehnt markiert.</p>
+              <select name="grund"><option>Preis zu hoch</option><option>Termin passt nicht</option><option>Kunde hat sich anders entschieden</option><option>Keine Rückmeldung</option><option>Wir haben abgesagt</option><option>Sonstiges</option></select></div>
+            <div class="dialog-foot"><button type="button" class="btn ghost" @click="verloren = false">Abbrechen</button><button class="btn danger">Als verloren markieren</button></div>
+          </form>
+        </div>
+      </template>
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+<div class="card mb">
+  <div class="card-body" style="padding:12px">
+    {% if pipeline.verloren %}
+    <div class="row between"><span class="badge bad">Verloren</span><span class="small muted grow">{{ projekt.verloren_grund|default:"ohne Grund" }}</span>{% if request.user|darf:"projekte.bearbeiten" %}<form method="post" action="{% url 'projekte:status' projekt.pk %}">{% csrf_token %}<button class="btn sm" name="status" value="anfrage">{% icon "rotate-ccw" 14 %} Wieder öffnen</button></form>{% endif %}</div>
+    {% else %}
+    <div class="pipeline">
+      {% for s, name, zustand in pipeline.schritte %}
+        {% if request.user|darf:"projekte.bearbeiten" and zustand != "current" %}
+        <form method="post" action="{% url 'projekte:status' projekt.pk %}">{% csrf_token %}<button class="step {{ zustand }}" name="status" value="{{ s }}" title="Status auf {{ name }} setzen">{% if zustand == "done" %}{% icon "check" 12 %} {% endif %}{{ name }}</button></form>
+        {% else %}
+        <div class="step {{ zustand }}">{% if zustand == "done" %}{% icon "check" 12 %} {% endif %}{{ name }}</div>
+        {% endif %}
+      {% endfor %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+
+{% if kopfzahlen.angebot or kopfzahlen.kalkulation or kopfzahlen.stunden %}
+<div class="grid g4 mb">
+  {% if kopfzahlen.kalkulation %}<a class="card kpi" href="{{ kopfzahlen.kalkulation.get_absolute_url }}"><span class="label">{% icon "calculator" 14 %} Kalkuliert</span><span class="value">{{ kopfzahlen.kalkulation.netto|euro_rund }}</span><span class="hint">netto · {{ kopfzahlen.kalkulation.nummer }}</span></a>{% endif %}
+  {% if kopfzahlen.angebot %}<a class="card kpi" href="{{ kopfzahlen.angebot.get_absolute_url }}"><span class="label">{% icon "file-text" 14 %} Angebot</span><span class="value">{{ kopfzahlen.angebot.netto|euro_rund }}</span><span class="hint">{{ kopfzahlen.angebot.nummer }} · {{ kopfzahlen.angebot.get_status_display }}</span></a>{% endif %}
+  {% if kopfzahlen.stunden is not None %}<a class="card kpi" href="?tab=stunden"><span class="label">{% icon "clock" 14 %} Stunden</span><span class="value">{{ kopfzahlen.stunden|zahl }} h</span><span class="hint">{% if kopfzahlen.stunden_kalkuliert %}{% with soll=kopfzahlen.stunden_kalkuliert %}von {{ soll|zahl }} h kalkuliert{% endwith %}{% else %}erfasst{% endif %}</span>
+    {% if kopfzahlen.stunden_kalkuliert %}<div class="meter mt-sm"><span style="width:{% widthratio kopfzahlen.stunden kopfzahlen.stunden_kalkuliert 100 %}%;max-width:100%;background:{% if kopfzahlen.stunden > kopfzahlen.stunden_kalkuliert %}var(--bad){% else %}var(--accent){% endif %}"></span></div>{% endif %}</a>{% endif %}
+  {% if kopfzahlen.berechnet is not None %}<div class="card kpi"><span class="label">{% icon "receipt" 14 %} Berechnet</span><span class="value">{{ kopfzahlen.berechnet|euro_rund }}</span><span class="hint">netto, festgeschrieben</span></div>{% endif %}
+</div>
+{% endif %}
+
+<nav class="tabs" id="projekt-tabs">
+  {% for k, n, i in tabs %}<a href="?tab={{ k }}" class="{% if tab == k %}aktiv{% endif %}" hx-get="?tab={{ k }}&teil=tab" hx-target="#tab-inhalt" hx-push-url="?tab={{ k }}" @click="document.querySelectorAll('#projekt-tabs a').forEach(a => a.classList.remove('aktiv')); $el.classList.add('aktiv')">{% icon i 15 %} {{ n }}</a>{% endfor %}
+</nav>
+<div id="tab-inhalt">{% include "projekte/tabs/"|add:tab|add:".html" %}</div>
+{% endblock %}

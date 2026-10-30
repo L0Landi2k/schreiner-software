@@ -10,6 +10,9 @@ register = template.Library()
 
 @register.simple_tag
 def icon(name, klasse="", groesse=18):
+    """``{% icon "name" %}``, ``{% icon "name" 14 %}``, ``{% icon "name" "faint" %}`` oder ``{% icon "name" 14 "faint" %}``."""
+    if isinstance(klasse, int) or (isinstance(klasse, str) and klasse.isdigit()):
+        klasse, groesse = (groesse if isinstance(groesse, str) else ""), int(klasse)
     return format_html(
         '<svg class="icon {}" width="{}" height="{}" aria-hidden="true"><use href="#i-{}"></use></svg>',
         klasse, groesse, groesse, name,
@@ -126,13 +129,30 @@ def feld(bound_field, breite="", **attrs):
 
 
 @register.inclusion_tag("partials/formular_felder.html")
-def formular_felder(form, breiten=None):
-    """Alle sichtbaren Felder eines Formulars im 12er-Raster rendern."""
+def formular_felder(form, breiten=None, nur=None):
+    """Sichtbare Felder eines Formulars im 12er-Raster rendern.
+
+    ``nur`` (kommagetrennt) rendert nur diese Felder in dieser Reihenfolge – versteckte Felder
+    und Formularfehler werden dann nicht mit ausgegeben (das übernimmt das Template).
+    """
     breiten = breiten or {}
     if isinstance(breiten, str):
         breiten = dict(teil.split(":") for teil in breiten.split(",") if ":" in teil)
     felder = []
-    for bf in form.visible_fields():
+    if nur:
+        namen = [n.strip() for n in nur.split(",") if n.strip() in form.fields]
+        sichtbar = [form[n] for n in namen if not form[n].is_hidden]
+    else:
+        sichtbar = form.visible_fields()
+    for bf in sichtbar:
         typ = getattr(bf.field.widget, "input_type", "")
         felder.append({"f": bf, "breite": breiten.get(bf.name, "span-6" if typ != "textarea" else ""), "ist_check": typ == "checkbox"})
-    return {"form": form, "felder": felder}
+    return {"form": form, "felder": felder, "teilweise": bool(nur)}
+
+
+@register.filter(name="json")
+def als_json(wert):
+    """JSON für Alpine-Attribute (x-data="…"); wird vom Autoescape korrekt maskiert."""
+    import json as _json
+
+    return _json.dumps(wert if wert is not None else None, default=str, ensure_ascii=False)

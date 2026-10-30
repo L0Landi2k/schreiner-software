@@ -1,5 +1,5 @@
-{% if form.non_field_errors %}<div class="alert bad mb" style="grid-column: span 12">{% for e in form.non_field_errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
-{% for h in form.hidden_fields %}{{ h }}{% endfor %}
+{% if not teilweise %}{% if form.non_field_errors %}<div class="alert bad mb" style="grid-column: span 12">{% for e in form.non_field_errors %}<span>{{ e }}</span>{% endfor %}</div>{% endif %}
+{% for h in form.hidden_fields %}{{ h }}{% endfor %}{% endif %}
 {% for x in felder %}
 <div class="field {{ x.breite }}">
   {% if x.ist_check %}
