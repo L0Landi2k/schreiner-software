@@ -217,3 +217,9 @@ code.ph:hover { background: var(--accent-soft); color: var(--accent); }
   textarea.pos-bez { line-height: 1.35; }
 }
 textarea.pos-bez { resize: none; overflow: hidden; line-height: 1.4; }
+.belege-raster > * { min-width: 0; }
+.konten-zelle { font-variant-numeric: tabular-nums; }
+@media (max-width: 860px) {
+  .pos-row input.r { text-align: left; }
+  .pos-statisch.r { text-align: left; }
+}
