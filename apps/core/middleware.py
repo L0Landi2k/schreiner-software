@@ -1,0 +1,45 @@
+import threading
+
+from django.conf import settings
+from django.shortcuts import redirect
+from django.urls import reverse
+
+_lokal = threading.local()
+
+
+def aktueller_benutzer():
+    return getattr(_lokal, "benutzer", None)
+
+
+class AktuellerBenutzerMiddleware:
+    """Merkt sich den angemeldeten Benutzer für das Änderungsprotokoll."""
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        _lokal.benutzer = request.user if getattr(request, "user", None) and request.user.is_authenticated else None
+        try:
+            return self.get_response(request)
+        finally:
+            _lokal.benutzer = None
+
+
+class LoginErforderlichMiddleware:
+    """Alle Seiten außer Login, statische Dateien und PWA-Manifest erfordern eine Anmeldung."""
+
+    OFFEN = ("/login", "/static/", "/manifest.webmanifest", "/sw.js", "/offline", "/system/login", "/gesund")
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if not request.user.is_authenticated and not request.path.startswith(self.OFFEN):
+            if request.headers.get("HX-Request"):
+                from django.http import HttpResponse
+
+                antwort = HttpResponse(status=204)
+                antwort["HX-Redirect"] = reverse(settings.LOGIN_URL)
+                return antwort
+            return redirect(f"{reverse(settings.LOGIN_URL)}?next={request.get_full_path()}")
+        return self.get_response(request)

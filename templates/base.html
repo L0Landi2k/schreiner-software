@@ -1,0 +1,93 @@
+{% load static %}<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>{% block titel %}{{ titel|default:"Schreiner-Plattform" }}{% endblock %} · {{ firma_name }}</title>
+  <meta name="theme-color" content="#2f4a3f">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="{% static 'img/icon.svg' %}" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="{% static 'img/icon-192.png' %}">
+  <link rel="stylesheet" href="{% static 'css/app.css' %}">
+  {% block kopf %}{% endblock %}
+  <script defer src="{% static 'vendor/htmx.min.js' %}"></script>
+  <script defer src="{% static 'js/app.js' %}"></script>
+  <script defer src="{% static 'vendor/alpine.min.js' %}"></script>
+</head>
+<body hx-headers='{"X-CSRFToken": "{{ csrf_token }}"}' x-data="{ nav: false }">
+{% include "partials/icons.svg" %}
+<div class="app">
+  <aside class="sidebar" :class="{ open: nav }">
+    <a href="{% url 'core:start' %}" class="brand">
+      <span class="brand-mark">{{ firma_name|slice:":1" }}</span>
+      <span><span class="brand-name">{{ firma_name }}</span><br><span class="brand-sub">Werkstatt-Plattform</span></span>
+    </a>
+    <nav class="nav">
+      {% for e in navigation.haupt %}
+        <a href="{{ e.url }}" class="{% if e.aktiv %}aktiv{% endif %}">{% icon e.icon %}<span>{{ e.titel }}</span></a>
+      {% endfor %}
+      {% if navigation.verwaltung %}
+        <div class="nav-label">Verwaltung</div>
+        {% for e in navigation.verwaltung %}
+          <a href="{{ e.url }}" class="{% if e.aktiv %}aktiv{% endif %}">{% icon e.icon %}<span>{{ e.titel }}</span></a>
+        {% endfor %}
+      {% endif %}
+    </nav>
+    <div class="sidebar-foot">
+      <div class="rel" x-data="{ open: false }" @click.outside="open = false">
+        <button class="user-chip btn ghost block" style="justify-content:flex-start;height:auto" @click="open = !open">
+          <span class="avatar" style="background: {{ request.user.farbe }}">{{ request.user.initialen }}</span>
+          <span class="truncate" style="text-align:left"><span class="strong">{{ request.user.anzeigename }}</span><br><span class="tiny muted">{{ request.user.get_rolle_display }}</span></span>
+        </button>
+        <div class="menu" x-show="open" x-cloak style="bottom: 56px; left: 0; right: 0;">
+          <a href="{% url 'mobil:start' %}">{% icon "smartphone" %} Baustellen-Ansicht</a>
+          <button type="button" onclick="App.themaWechseln()">{% icon "moon" %} Hell / Dunkel</button>
+          <div class="sep"></div>
+          <a href="{% url 'core:logout' %}">{% icon "log-out" %} Abmelden</a>
+        </div>
+      </div>
+    </div>
+  </aside>
+  <div class="scrim" x-show="nav" x-cloak @click="nav = false"></div>
+  <div class="main">
+    <header class="topbar" id="topbar">
+      <button class="btn ghost icon-only mobile-only" @click="nav = true" aria-label="Menü">{% icon "menu" %}</button>
+      <form class="search" action="{% url 'core:suche' %}" method="get" x-data="{ open: false }" @click.outside="open = false" @keydown.escape="open = false">
+        {% icon "search" %}
+        <input id="globale-suche" type="search" name="q" value="{{ begriff|default:'' }}" placeholder="Suchen: Kunde, Projekt, Straße, Dekor, Rechnungsnummer …" autocomplete="off"
+               hx-get="{% url 'core:suche' %}?dropdown=1" hx-trigger="input changed delay:180ms, focus" hx-target="#such-ergebnis" hx-sync="this:replace"
+               @focus="open = true" @input="open = true" @keydown.down.prevent="App.sucheNavigieren(1)" @keydown.up.prevent="App.sucheNavigieren(-1)" @keydown.enter="App.sucheEnter($event)">
+        <kbd>Strg K</kbd>
+        <div id="such-ergebnis" class="search-results" x-show="open" x-cloak></div>
+      </form>
+      <div class="grow"></div>
+      {% if request.user|darf:"projekte.bearbeiten" %}
+      <div class="rel" x-data="{ open: false }" @click.outside="open = false">
+        <button class="btn primary" @click="open = !open">{% icon "plus" %}<span class="desktop-only">Neu</span></button>
+        <div class="menu" x-show="open" x-cloak style="right: 0; top: 44px;">
+          <a href="{% url 'projekte:neu' %}">{% icon "folder-kanban" %} Projekt / Anfrage</a>
+          {% if request.user|darf:"kunden.bearbeiten" %}<a href="{% url 'kunden:neu' %}">{% icon "user" %} Kunde</a>{% endif %}
+          {% if request.user|darf:"kalkulation.bearbeiten" %}<a href="{% url 'kalkulation:schnell' %}">{% icon "zap" %} Schnellkalkulation</a>{% endif %}
+          {% if request.user|darf:"kalender.bearbeiten" %}<a href="{% url 'kalender:start' %}?neu=1">{% icon "calendar" %} Termin</a>{% endif %}
+        </div>
+      </div>
+      {% endif %}
+    </header>
+    <main class="content {% block breite %}{% endblock %}">
+      {% block inhalt %}{% endblock %}
+    </main>
+  </div>
+</div>
+<nav class="bottom-nav">
+  <a href="{% url 'core:start' %}" class="{% if request.path == '/start/' %}aktiv{% endif %}">{% icon "house" 20 %}Start</a>
+  <a href="{% url 'projekte:liste' %}" class="{% if request.path|slice:':10' == '/projekte/' %}aktiv{% endif %}">{% icon "folder-kanban" 20 %}Projekte</a>
+  <a href="{% url 'mobil:start' %}">{% icon "camera" 20 %}Baustelle</a>
+  <a href="{% url 'zeiterfassung:start' %}" class="{% if request.path|slice:':7' == '/zeiten' %}aktiv{% endif %}">{% icon "clock" 20 %}Zeiten</a>
+  <a href="#" @click.prevent="nav = true">{% icon "menu" 20 %}Mehr</a>
+</nav>
+<div class="toasts" id="toasts">
+  {% for m in messages %}<div class="toast {% if m.tags == 'error' %}error{% endif %}" x-data x-init="setTimeout(() => $el.remove(), 5000)">{% if m.tags == 'error' %}{% icon "circle-alert" %}{% else %}{% icon "circle-check" %}{% endif %}<span>{{ m }}</span></div>{% endfor %}
+</div>
+{% block skripte %}{% endblock %}
+</body>
+</html>

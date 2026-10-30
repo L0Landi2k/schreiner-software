@@ -1,0 +1,14 @@
+Django>=5.2,<5.3
+psycopg[binary]>=3.2
+gunicorn>=23
+whitenoise>=6.8
+python-dotenv>=1.0
+Pillow>=11
+weasyprint>=63
+drafthorse>=2025.1
+factur-x>=3.1
+pypdf>=5
+anthropic>=2.3
+msal>=1.31
+requests>=2.32
+openpyxl>=3.1

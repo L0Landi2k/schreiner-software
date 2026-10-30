@@ -1,0 +1,160 @@
+import mimetypes
+from datetime import timedelta
+from pathlib import Path
+
+from django.conf import settings
+from django.contrib import messages
+from django.contrib.auth import views as auth_views
+from django.core.exceptions import PermissionDenied
+from django.db.models import Count, Q, Sum
+from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.shortcuts import redirect, render
+from django.utils import timezone
+from django.views.decorators.http import require_POST
+
+from . import suche as suchmodul
+from .rechte import hat_recht
+
+
+class AnmeldenView(auth_views.LoginView):
+    template_name = "core/login.html"
+    redirect_authenticated_user = True
+
+
+def abmelden(request):
+    from django.contrib.auth import logout
+
+    logout(request)
+    return redirect("core:login")
+
+
+def gesund(request):
+    return HttpResponse("ok", content_type="text/plain")
+
+
+def platzhalter(request, *args, **kwargs):
+    return render(request, "core/platzhalter.html", {"titel": "In Arbeit"})
+
+
+def start(request):
+    """Startseite: was heute wichtig ist."""
+    from apps.belege.models import Beleg
+    from apps.kalender.models import Termin
+    from apps.projekte.models import Projekt
+
+    user = request.user
+    heute = timezone.localdate()
+    stunde = timezone.localtime().hour
+    ctx = {"heute": heute, "gruss": "Guten Morgen" if stunde < 11 else "Guten Tag" if stunde < 18 else "Guten Abend"}
+
+    if hat_recht(user, "projekte.sehen"):
+        projekte = Projekt.objects.select_related("kunde")
+        if user.rolle == "monteur" and not hat_recht(user, "stunden.alle"):
+            projekte = projekte.filter(Q(monteure=user) | Q(verantwortlich=user)).distinct()
+        ctx["anfragen"] = projekte.filter(status=Projekt.Status.ANFRAGE).order_by("-angelegt")[:6]
+        ctx["anzahl_anfragen"] = projekte.filter(status=Projekt.Status.ANFRAGE).count()
+        ctx["laufend"] = projekte.filter(status__in=Projekt.LAUFENDE_STATUS).order_by("montage_von", "-geaendert")[:8]
+        ctx["anzahl_laufend"] = projekte.filter(status__in=Projekt.LAUFENDE_STATUS).count()
+        ctx["zuletzt"] = projekte.order_by("-geaendert")[:5]
+
+    if hat_recht(user, "belege.sehen"):
+        offene_angebote = Beleg.objects.filter(typ=Beleg.Typ.ANGEBOT, status=Beleg.Status.OFFEN)
+        ctx["angebote_summe"] = offene_angebote.aggregate(s=Sum("netto"))["s"] or 0
+        ctx["anzahl_angebote"] = offene_angebote.count()
+        ctx["nachfassen"] = (
+            offene_angebote.filter(datum__lte=heute - timedelta(days=14))
+            .filter(Q(nachgefasst_am__isnull=True) | Q(nachgefasst_am__lte=heute - timedelta(days=14)))
+            .select_related("kunde", "projekt")
+            .order_by("datum")[:6]
+        )
+        offene_rechnungen = Beleg.objects.filter(typ__in=Beleg.RECHNUNGSTYPEN, status=Beleg.Status.OFFEN)
+        ctx["rechnungen_summe"] = offene_rechnungen.aggregate(s=Sum("brutto"))["s"] or 0
+        ctx["anzahl_rechnungen"] = offene_rechnungen.count()
+        ctx["ueberfaellig"] = [r for r in offene_rechnungen.select_related("kunde") if r.ist_ueberfaellig][:6]
+
+    if hat_recht(user, "kalender.sehen"):
+        termine = Termin.objects.filter(beginn__date__gte=heute, beginn__date__lte=heute + timedelta(days=7)).prefetch_related("teilnehmer").select_related("projekt")
+        ctx["termine"] = termine[:8]
+        ctx["meine_termine_heute"] = [t for t in termine if t.beginn.date() == heute and user in t.teilnehmer.all()]
+
+    if hat_recht(user, "posteingang.sehen"):
+        try:
+            from apps.posteingang.services import zu_pruefen_anzahl
+
+            ctx["posteingang_pruefen"] = zu_pruefen_anzahl()
+        except Exception:  # Posteingang optional
+            ctx["posteingang_pruefen"] = None
+
+    if hat_recht(user, "stunden.eigene"):
+        from apps.zeiterfassung.models import Zeiteintrag
+
+        woche_start = heute - timedelta(days=heute.weekday())
+        ctx["stunden_woche"] = Zeiteintrag.objects.filter(mitarbeiter=user, datum__gte=woche_start).aggregate(s=Sum("stunden"))["s"] or 0
+        ctx["laufende_uhr"] = Zeiteintrag.objects.filter(mitarbeiter=user, laeuft=True).select_related("projekt").first()
+
+    return render(request, "core/start.html", ctx)
+
+
+def suche(request):
+    begriff = request.GET.get("q", "").strip()
+    treffer = suchmodul.suchen(begriff, limit=60) if begriff else []
+    # Ohne Rechte keine Belege/Kalkulationen anzeigen
+    erlaubt = []
+    for t in treffer:
+        if t.typ in ("beleg",) and not hat_recht(request.user, "belege.sehen"):
+            continue
+        if t.typ == "kalkulation" and not hat_recht(request.user, "kalkulation.sehen"):
+            continue
+        if t.typ in ("mail", "lieferschein") and not hat_recht(request.user, "posteingang.sehen"):
+            continue
+        if t.typ == "material" and not hat_recht(request.user, "stammdaten.pflegen"):
+            continue
+        erlaubt.append(t)
+    gruppen = suchmodul.gruppiert(erlaubt)
+    vorlage = "core/_suche_dropdown.html" if request.headers.get("HX-Request") and request.GET.get("dropdown") else "core/suche.html"
+    return render(request, vorlage, {"begriff": begriff, "gruppen": gruppen, "anzahl": len(erlaubt)})
+
+
+VERTRAULICHE_KATEGORIEN = {"angebot", "auftragsbestaetigung", "rechnung", "eingangsrechnung", "lieferantenangebot", "bestellung"}
+
+
+def datei_ausliefern(request, pfad):
+    """Dateien nur für angemeldete Benutzer mit passendem Recht ausliefern."""
+    from apps.projekte.models import Dokument
+
+    pfad = pfad.lstrip("/")
+    ziel = (Path(settings.MEDIA_ROOT) / pfad).resolve()
+    if not str(ziel).startswith(str(Path(settings.MEDIA_ROOT).resolve())) or not ziel.exists():
+        raise Http404
+    dok = Dokument.objects.filter(datei=pfad).first()
+    if dok:
+        if dok.kategorie in VERTRAULICHE_KATEGORIEN and not hat_recht(request.user, "belege.sehen"):
+            raise PermissionDenied
+        if not (hat_recht(request.user, "projekte.sehen") or hat_recht(request.user, "posteingang.sehen")):
+            raise PermissionDenied
+    elif not pfad.startswith("firma/") and not hat_recht(request.user, "projekte.sehen"):
+        raise PermissionDenied
+    typ = mimetypes.guess_type(str(ziel))[0] or "application/octet-stream"
+    antwort = FileResponse(open(ziel, "rb"), content_type=typ)
+    if request.GET.get("download"):
+        antwort["Content-Disposition"] = f'attachment; filename="{ziel.name}"'
+    else:
+        antwort["Content-Disposition"] = f'inline; filename="{ziel.name}"'
+    return antwort
+
+
+@require_POST
+def suchindex_neu(request):
+    if not hat_recht(request.user, "einstellungen.bearbeiten"):
+        raise PermissionDenied
+    anzahl = suchmodul.alles_neu_indexieren()
+    messages.success(request, f"Suchindex neu aufgebaut: {anzahl} Einträge.")
+    return redirect("core:einstellungen")
+
+
+def schlagworte_json(request):
+    from .models import Schlagwort
+
+    q = request.GET.get("q", "")
+    qs = Schlagwort.objects.filter(name__icontains=q).annotate(n=Count("kunde") + Count("projekt")).order_by("-n")[:15]
+    return JsonResponse({"ergebnisse": [s.name for s in qs]})

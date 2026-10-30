@@ -1,0 +1,32 @@
+# Schreiner-Plattform – Hinweise für die Entwicklung
+
+Branchensoftware für eine Schreinerei (Innenausbau): Kunden, Projektakte, Kalkulation,
+Angebote/Rechnungen mit E-Rechnung, Posteingang, Zeiten/Wartung, Teamkalender, Mobil-Ansicht.
+Oberfläche und Code-Bezeichner sind **deutsch**.
+
+## Stack
+- Django 5.2, PostgreSQL 16 (Volltext + pg_trgm), Server-gerendert mit HTMX 2 und Alpine.js 3 (in `static/vendor`, kein Build-Schritt).
+- Eigenes Designsystem in `static/css/app.css` (Tokens in `:root`, Dark Mode). Icons: Lucide-Sprite `templates/partials/icons.svg`, im Template `{% icon "name" %}`.
+- PDFs mit WeasyPrint, E-Rechnung mit drafthorse (CII) + factur-x, KI über `apps/core/ki.py` (Anthropic SDK, Budget-Protokoll).
+- Betrieb: `docker compose up -d` (siehe `docker/` und `docs/BETRIEB.md`).
+
+## Konventionen
+- Apps unter `apps/`: core, kunden, projekte, kalkulation, belege, posteingang, zeiterfassung, kalender, mobil.
+- Rechte **immer** über `apps.core.rechte`: `@recht_erforderlich("kalkulation.sehen")`, im Template `request.user|darf:"preise.einkauf"`.
+  Monteure dürfen keine Kalkulation/Preise sehen, Werkstatt keine fremden Stunden.
+- Templates erweitern `base.html`, Blöcke `titel`, `inhalt`, optional `breite` (narrow/wide), `skripte`.
+  Seitenkopf: `<div class="page-head">…</div>`, Inhalte in `.card` mit `.card-head`/`.card-body`.
+- Geldbeträge: `Decimal`, Anzeige mit Filter `|euro`, Zahlen `|zahl`. Nie float für Geld.
+- Suche: Modelle melden sich in `apps.py ready()` über `apps.core.suche.registrieren(Model, typ, funktion)` an.
+- Projektakte: Apps liefern Einträge für die Zeitleiste über `apps.projekte.akte.registrieren(funktion)`.
+- Festgeschriebene Belege (GoBD) sind unveränderbar – nur Storno.
+- Alle fachlichen Werte (Stundensatz, Zuschläge, Preise) sind Platzhalter und in der App pflegbar.
+
+## Entwickeln
+```bash
+python -m venv .venv && . .venv/bin/activate && pip install -r requirements-dev.txt
+cp .env.example .env   # DJANGO_DEBUG=1, POSTGRES_* setzen
+python manage.py migrate && python manage.py plattform_einrichten --demo
+python manage.py runserver
+pytest
+```
