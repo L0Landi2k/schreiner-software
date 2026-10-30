@@ -100,6 +100,12 @@ window.Belege = {
   },
 };
 
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Enter" && e.target.matches("textarea[data-einzeilig]")) {
+    e.preventDefault();
+    e.target.blur();
+  }
+});
 document.addEventListener("input", (e) => {
   if (e.target.matches("textarea.wachsend")) Belege.wachsen(e.target);
 });

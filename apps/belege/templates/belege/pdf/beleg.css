@@ -25,9 +25,9 @@ strong, b { font-weight: 600; }
 .laufkopf { position: running(laufkopf); font-size: 7.5pt; color: var(--grau); letter-spacing: .01em; }
 
 .fuss { position: running(fuss); font-size: 6.6pt; line-height: 1.5; color: var(--grau); }
-.fuss-spalten { display: flex; gap: 4mm; border-top: .5pt solid var(--linie); padding-top: 2.6mm; }
+.fuss-spalten { display: flex; gap: 3mm; border-top: .5pt solid var(--linie); padding-top: 2.6mm; }
 .fuss-spalten > div { flex: none; }
-.fuss-spalten > div:nth-child(1) { width: 34mm; } .fuss-spalten > div:nth-child(2) { width: 35mm; } .fuss-spalten > div:nth-child(3) { width: 40mm; } .fuss-spalten > div:nth-child(4) { flex: 1; }
+.fuss-spalten > div:nth-child(1) { width: 30mm; } .fuss-spalten > div:nth-child(2) { width: 35mm; } .fuss-spalten > div:nth-child(3) { width: 46mm; white-space: nowrap; } .fuss-spalten > div:nth-child(4) { flex: 1; min-width: 0; }
 .fuss strong { color: var(--tinte-2); font-weight: 600; }
 .fuss .seite { text-align: right; margin-top: 2mm; }
 

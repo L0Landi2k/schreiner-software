@@ -1,0 +1,9 @@
+{% if schritt.aktion == "festschreiben" %}
+          <button class="btn primary lg" type="button" @click="dlg = 'festschreiben'" {% if fehler %}disabled title="Bitte zuerst die Hinweise unten erledigen"{% endif %}>{% icon schritt.icon %} {{ schritt.titel }}</button>
+        {% elif schritt.aktion == "folgebeleg" %}
+          <form method="post" action="{% url 'belege:folgebeleg' beleg.pk schritt.typ %}">{% csrf_token %}<button class="btn primary lg">{% icon schritt.icon %} {{ schritt.titel }}</button></form>
+        {% elif schritt.aktion == "bezahlt" %}
+          <button class="btn primary lg" type="button" @click="dlg = 'bezahlt'">{% icon schritt.icon %} {{ schritt.titel }}</button>
+        {% elif schritt.aktion == "link" %}
+          <a class="btn primary lg" href="{{ schritt.url }}">{% icon schritt.icon %} {{ schritt.titel }}</a>
+        {% endif %}
