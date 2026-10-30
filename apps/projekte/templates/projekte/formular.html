@@ -1,0 +1,69 @@
+{% extends "base.html" %}
+{% block titel %}{% if projekt %}{{ projekt.nummer }} bearbeiten{% else %}Neue Anfrage{% endif %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'projekte:liste' %}">Projekte</a>{% if projekt %} {% icon "chevron-right" 12 %} <a href="{{ projekt.get_absolute_url }}">{{ projekt.nummer }}</a>{% endif %}</div>
+    <h1>{% if projekt %}Projekt bearbeiten{% else %}Neue Anfrage{% endif %}</h1>
+    {% if not projekt %}<div class="sub">Die Kommissionsnummer wird beim Speichern vergeben. Alles Weitere landet danach automatisch in der Akte.</div>{% endif %}
+  </div>
+</div>
+<form method="post" class="stack" x-data="projektFormular({{ kunde.pk|default:'null' }}, {{ kunde_json|default:'null' }})">{% csrf_token %}
+  {{ form.kunde }}
+  {% if form.non_field_errors %}<div class="alert bad">{% for e in form.non_field_errors %}{{ e }}{% endfor %}</div>{% endif %}
+  <div class="card">
+    <div class="card-head"><h2>{% icon "user" %} Kunde</h2></div>
+    <div class="card-body">
+      {% if form.kunde.errors %}<div class="alert bad mb">{{ form.kunde.errors.0 }}</div>{% endif %}
+      <div x-show="kundeId" x-cloak class="row between">
+        <div class="row"><span class="avatar">{% icon "user" 16 %}</span><div><div class="strong" x-text="kundeName">{{ kunde.anzeigename }}</div><div class="small muted" x-text="kundeInfo">{{ kunde.kundennummer }} · {{ kunde.adresse_einzeilig }}</div></div></div>
+        {% if not projekt %}<button type="button" class="btn sm ghost" @click="kundeId = null; $nextTick(() => $refs.suche.focus())">Anderen wählen</button>{% endif %}
+      </div>
+      <div x-show="!kundeId">
+        <div class="rel">
+          <input type="search" x-ref="suche" placeholder="Kunde suchen: Name, Ort, Telefon, E-Mail, Nummer …" autocomplete="off"
+                 hx-get="{% url 'kunden:auswahl' %}" hx-trigger="input changed delay:200ms, focus once" hx-target="#kunden-treffer" name="q">
+          <div id="kunden-treffer" class="mt-sm"></div>
+        </div>
+        <div class="row mt"><span class="small muted">Neuer Kunde?</span><a class="btn sm" href="{% url 'kunden:neu' %}?weiter=projekt">{% icon "user-plus" 14 %} Kunde anlegen und weiter</a></div>
+      </div>
+    </div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>{% icon "folder-open" %} Projekt</h2></div>
+    <div class="card-body form-grid">{% formular_felder form "titel:span-8,art:span-4,status:span-4,beschreibung:span-12,anfrage_datum:span-4,wunschtermin:span-4,verantwortlich:span-4,monteure:span-12,schlagworte_text:span-12" nur="titel,art,status,beschreibung,anfrage_datum,wunschtermin,verantwortlich,monteure,schlagworte_text" %}</div>
+  </div>
+  <div class="card">
+    <div class="card-head"><h2>{% icon "map-pin" %} Objekt / Baustelle</h2><button type="button" class="btn sm ghost" @click="adresseUebernehmen()" x-show="kundeId">{% icon "copy" 14 %} Kundenadresse übernehmen</button></div>
+    <div class="card-body form-grid">{% formular_felder form "objekt_bezeichnung:span-12,objekt_strasse:span-6,objekt_plz:span-2,objekt_ort:span-4,objekt_hinweis:span-12" nur="objekt_bezeichnung,objekt_strasse,objekt_plz,objekt_ort,objekt_hinweis" %}
+      <div class="field span-12"><span class="help">Leer lassen, wenn beim Kunden gebaut wird – dann gilt die Kundenadresse.</span></div></div>
+  </div>
+  <details class="card" {% if projekt.montage_von or projekt.externe_referenz or projekt.wartungsvertrag %}open{% endif %}>
+    <summary class="card-head" style="cursor:pointer"><h2>{% icon "wrench" %} Montage, Wartung &amp; Abrechnung</h2>{% icon "chevron-down" 16 "faint" %}</summary>
+    <div class="card-body form-grid">{% formular_felder form "montage_von:span-4,montage_bis:span-4,externe_referenz:span-4,wartungsvertrag:span-8,abrechnung_nach_stunden:span-4" nur="montage_von,montage_bis,externe_referenz,wartungsvertrag,abrechnung_nach_stunden" %}</div>
+  </details>
+  <div class="row between">
+    <a class="btn ghost" href="{% if projekt %}{{ projekt.get_absolute_url }}{% else %}{% url 'projekte:liste' %}{% endif %}">Abbrechen</a>
+    <button class="btn primary lg">{% icon "check" %} {% if projekt %}Speichern{% else %}Anfrage anlegen{% endif %}</button>
+  </div>
+</form>
+<script>
+function projektFormular(id, daten) {
+  return {
+    kundeId: id, kundeName: daten?.name || '', kundeInfo: daten?.info || '', adresse: daten?.adresse || null,
+    init() {
+      window.addEventListener('kunde-gewaehlt', (e) => {
+        const k = e.detail; this.kundeId = k.id; this.kundeName = k.name; this.kundeInfo = k.info; this.adresse = k.adresse || null;
+        document.getElementById('id_kunde').value = k.id;
+        const t = document.getElementById('id_titel'); if (t && !t.value) t.focus();
+      });
+    },
+    adresseUebernehmen() {
+      if (!this.adresse) return;
+      const s = (n, v) => { const f = document.getElementById('id_' + n); if (f) f.value = v || ''; };
+      s('objekt_strasse', this.adresse.strasse); s('objekt_plz', this.adresse.plz); s('objekt_ort', this.adresse.ort);
+    },
+  };
+}
+</script>
+{% endblock %}

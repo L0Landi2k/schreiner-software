@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block titel %}Projekte{% endblock %}
+{% block breite %}{% if ansicht == "board" %}wide{% endif %}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div><h1>Projekte</h1><div class="sub">{{ anzahl_offen }} offen · Kommissionen mit Kunde, Akte, Kalkulation und Belegen</div></div>
+  <div class="actions">
+    <div class="segmented">
+      <a href="?ansicht=liste" class="{% if ansicht != 'board' %}aktiv{% endif %}">{% icon "list" 15 %} Liste</a>
+      <a href="?ansicht=board" class="{% if ansicht == 'board' %}aktiv{% endif %}">{% icon "columns-3" 15 %} Tafel</a>
+    </div>
+    {% if request.user|darf:"projekte.bearbeiten" %}<a class="btn primary" href="{% url 'projekte:neu' %}">{% icon "plus" %} Anfrage / Projekt</a>{% endif %}
+  </div>
+</div>
+
+<form class="card mb" hx-get="{% url 'projekte:liste' %}" hx-target="#projekt-inhalt" hx-trigger="input changed delay:250ms from:input[name=q], change" hx-push-url="true" hx-vals='{"teil": "1"}'>
+  <div class="card-body row wrap" style="gap:10px">
+    <input type="hidden" name="ansicht" value="{{ ansicht }}">
+    <input type="search" name="q" value="{{ q }}" placeholder="Kommission, Titel, Kunde, Straße, Schlagwort …" class="grow" style="min-width:220px" autofocus>
+    {% if ansicht != "board" %}
+    <select name="status" style="width:auto">
+      <option value="offen" {% if status == "offen" %}selected{% endif %}>Alle offenen ({{ anzahl_offen }})</option>
+      <option value="laufend" {% if status == "laufend" %}selected{% endif %}>Laufende Aufträge</option>
+      <option value="" {% if not status %}selected{% endif %}>Alle Projekte</option>
+      {% for k, n in status_auswahl %}<option value="{{ k }}" {% if status == k %}selected{% endif %}>{{ n }}{% with z=zaehler|get:k %}{% if z %} ({{ z }}){% endif %}{% endwith %}</option>{% endfor %}
+    </select>
+    {% endif %}
+    <select name="art" style="width:auto"><option value="">Alle Arten</option>{% for k, n in arten %}<option value="{{ k }}" {% if art == k %}selected{% endif %}>{{ n }}</option>{% endfor %}</select>
+    <label class="check small"><input type="checkbox" name="wer" value="ich" {% if wer == "ich" %}checked{% endif %}> nur meine</label>
+  </div>
+</form>
+
+<div id="projekt-inhalt">{% include "projekte/_liste_inhalt.html" %}</div>
+{% endblock %}

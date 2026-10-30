@@ -1,0 +1,49 @@
+<div class="grid side">
+  <div class="stack">
+    <form class="card" hx-post="{% url 'projekte:notiz' projekt.pk %}" hx-target="#akte-liste" hx-swap="outerHTML" hx-on::after-request="if(event.detail.successful) this.reset()">{% csrf_token %}
+      <div class="card-body notiz-eingabe">
+        <span class="avatar" style="background:{{ request.user.farbe }}">{{ request.user.initialen }}</span>
+        <textarea name="text" rows="1" placeholder="Notiz zur Akte, z. B. Telefonat mit Kunde, Absprache …" required class="grow"></textarea>
+        <label class="check small nowrap" title="Wichtig markieren"><input type="checkbox" name="wichtig"> {% icon "star" 14 %}</label>
+        <button class="btn primary">Ablegen</button>
+      </div>
+    </form>
+    <div class="card">
+      <div class="card-body">
+        <div class="akte-filter">{% for k, n in akte_typen %}<a href="?tab=akte&typ={{ k }}" hx-get="{% url 'projekte:akte' projekt.pk %}?typ={{ k }}" hx-target="#akte-liste" hx-swap="outerHTML" class="{% if akte_typ == k %}aktiv{% endif %}" @click="$el.parentElement.querySelectorAll('a').forEach(a => a.classList.remove('aktiv')); $el.classList.add('aktiv')">{{ n }}</a>{% endfor %}</div>
+        {% include "projekte/_akte_liste.html" %}
+      </div>
+    </div>
+  </div>
+  <div class="stack">
+    {% if wichtige_notizen %}
+    <div class="card" style="border-color:var(--warn)"><div class="card-head"><h3>{% icon "star" 15 %} Wichtig</h3></div>
+      <div class="card-body stack sm">{% for n in wichtige_notizen %}<div class="small" style="white-space:pre-line">{{ n.text }}<div class="tiny muted">{{ n.autor.anzeigename }} · {{ n.angelegt|date:"d.m.Y" }}</div></div>{% endfor %}</div></div>
+    {% endif %}
+    <div class="card">
+      <div class="card-head"><h3>Beschreibung</h3>{% if request.user|darf:"projekte.bearbeiten" %}<a class="btn sm ghost" href="{% url 'projekte:bearbeiten' projekt.pk %}">{% icon "pencil" 14 %}</a>{% endif %}</div>
+      <div class="card-body small" style="white-space:pre-line">{{ projekt.beschreibung|default:"Noch keine Beschreibung." }}
+        {% if projekt.objekt_hinweis %}<div class="alert mt"><span class="alert-text">{% icon "key-round" 14 %} {{ projekt.objekt_hinweis }}</span></div>{% endif %}
+        {% if projekt.schlagworte.all %}<div class="chips mt">{% for s in projekt.schlagworte.all %}<span class="chip">{{ s }}</span>{% endfor %}</div>{% endif %}
+      </div>
+    </div>
+    {% if request.user|darf:"dateien.hochladen" %}
+    <form class="card" method="post" enctype="multipart/form-data" action="{% url 'projekte:hochladen' projekt.pk %}" x-data="{ ueber: false }">{% csrf_token %}
+      <input type="hidden" name="weiter" value="{{ projekt.get_absolute_url }}?tab=akte">
+      <label class="dropzone" :class="ueber && 'over'" @dragover.prevent="ueber = true" @dragleave="ueber = false" @drop.prevent="ueber = false; $refs.datei.files = $event.dataTransfer.files; $el.closest('form').submit()" style="margin:14px;display:block">
+        {% icon "upload" 22 %}<div class="strong mt-sm">Dateien hierher ziehen</div><div class="tiny">Fotos, PDFs, Skizzen, Pläne – Kategorie wird erkannt</div>
+        <input type="file" name="dateien" multiple x-ref="datei" class="sr-only" @change="$el.closest('form').submit()">
+      </label>
+    </form>
+    {% endif %}
+    <div class="card">
+      <div class="card-head"><h3>Kunde</h3><a class="btn sm ghost" href="{{ projekt.kunde.get_absolute_url }}">{% icon "arrow-right" 14 %}</a></div>
+      <div class="card-body small">
+        <div class="strong">{{ projekt.kunde.anzeigename }}</div>
+        {% for z in projekt.kunde.adresszeilen %}{% if not forloop.first %}<div>{{ z }}</div>{% endif %}{% endfor %}
+        {% if projekt.kunde.email %}<div class="mt-sm"><a class="link" href="mailto:{{ projekt.kunde.email }}">{{ projekt.kunde.email }}</a></div>{% endif %}
+        {% if projekt.kunde.bewertung_notiz %}<div class="tiny muted mt-sm">{{ projekt.kunde.bewertung_notiz }}</div>{% endif %}
+      </div>
+    </div>
+  </div>
+</div>

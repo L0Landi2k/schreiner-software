@@ -1,0 +1,17 @@
+<div class="card">
+  <div class="card-head"><h2>{% icon "ruler" %} Aufmaß</h2><a class="btn sm primary" href="{% url 'projekte:aufmass_neu' projekt.pk %}">{% icon "plus" 14 %} Aufmaß erfassen</a></div>
+  {% if aufmasse %}
+  <div class="list">{% for a in aufmasse %}
+    <a class="list-item" href="{% url 'projekte:aufmass' projekt.pk a.pk %}">
+      <div class="icon-box oak">{% icon "ruler" %}</div>
+      <div class="grow"><div class="main-t">{{ a.titel }}{% if a.raum %} · {{ a.raum }}{% endif %}</div>
+        <div class="sub-t">{{ a.datum|date:"d.m.Y" }} · {{ a.masse|length }} Maß{{ a.masse|length|pluralize:"e" }}{% if a.erstellt_von %} · {{ a.erstellt_von.anzeigename }}{% endif %}{% if a.skizze %} · mit Skizze{% endif %}</div>
+        {% if a.masse %}<div class="tiny muted mt-sm">{% for m in a.masse|slice:":4" %}{{ m.bezeichnung|default:"Maß" }} {{ m.breite }}{% if m.hoehe %} × {{ m.hoehe }}{% endif %}{% if m.tiefe %} × {{ m.tiefe }}{% endif %} mm{% if not forloop.last %} · {% endif %}{% endfor %}</div>{% endif %}
+      </div>
+      {% icon "chevron-right" 16 "faint" %}
+    </a>{% endfor %}
+  </div>
+  {% else %}
+  <div class="empty"><div class="icon-box">{% icon "ruler" %}</div><h3>Noch kein Aufmaß</h3><p>Maße vor Ort direkt auf dem Handy erfassen – sie stehen dann der Kalkulation zur Verfügung.</p></div>
+  {% endif %}
+</div>

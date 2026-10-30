@@ -1,7 +1,11 @@
+<div class="search-results" style="position:static;box-shadow:none;border:1px solid var(--line);max-height:340px">
 {% for k in kunden %}
-<button type="button" class="search-hit" style="width:100%;text-align:left;border:0;background:none;cursor:pointer;font:inherit" @click="$dispatch('kunde-gewaehlt', { id: {{ k.pk }}, name: '{{ k.anzeigename|escapejs }}', adresse: '{{ k.adresse_einzeilig|escapejs }}' })">
-  <span class="t">{{ k.anzeigename }}</span><span class="u">{{ k.kundennummer }} · {{ k.adresse_einzeilig|default:"keine Adresse" }}</span>
+<button type="button" class="search-hit" style="width:100%;text-align:left;border:0;background:none;cursor:pointer;font:inherit"
+  @click="$dispatch('kunde-gewaehlt', { id: {{ k.pk }}, name: '{{ k.anzeigename|escapejs }}', info: '{{ k.kundennummer }} · {{ k.adresse_einzeilig|escapejs }}', adresse: { strasse: '{{ k.strasse|escapejs }}', plz: '{{ k.plz|escapejs }}', ort: '{{ k.ort|escapejs }}' } })">
+  <span class="icon-box">{% icon "user" 15 %}</span>
+  <span class="grow"><span class="t" style="display:block">{{ k.anzeigename }}{% if k.bewertung == "schwierig" %} <span class="badge bad">Schwierig</span>{% endif %}</span><span class="u">{{ k.kundennummer }} · {{ k.adresse_einzeilig|default:"keine Adresse" }}{% if k.telefon %} · {{ k.telefon }}{% endif %}</span></span>
 </button>
 {% empty %}
-<div class="muted small" style="padding:10px">{% if q %}Kein Kunde „{{ q }}“ gefunden.{% else %}Tippen zum Suchen …{% endif %}</div>
+<div class="muted small" style="padding:12px">{% if q %}Kein Kunde „{{ q }}“ gefunden – unten neu anlegen.{% else %}Tippen zum Suchen …{% endif %}</div>
 {% endfor %}
+</div>

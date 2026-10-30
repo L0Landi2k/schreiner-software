@@ -1,0 +1,18 @@
+<div class="card">
+  <div class="card-head"><h2>{% icon "calculator" %} Kalkulationen</h2>
+    {% if request.user|darf:"kalkulation.bearbeiten" %}<div class="row"><a class="btn sm" href="{% url 'kalkulation:schnell' %}?projekt={{ projekt.pk }}">{% icon "zap" 14 %} Schnellkalkulation</a><a class="btn sm primary" href="{% url 'kalkulation:neu' %}?projekt={{ projekt.pk }}&art=detail">{% icon "list-tree" 14 %} Detailkalkulation</a></div>{% endif %}
+  </div>
+  {% if kalkulationen %}
+  <div class="list">{% for k in kalkulationen %}
+    <a class="list-item" href="{{ k.get_absolute_url }}">
+      <div class="icon-box {% if k.status == 'angebot' %}accent{% endif %}">{% icon "calculator" %}</div>
+      <div class="grow"><div class="main-t">{{ k.titel }}</div><div class="sub-t"><span class="mono">{{ k.nummer }}</span> · {{ k.positionen.count }} Position{{ k.positionen.count|pluralize:"en" }} · geändert {{ k.geaendert|date:"d.m.Y H:i" }}</div></div>
+      {% status_badge k %}
+      <span class="num strong" style="min-width:110px;text-align:right">{{ k.netto|euro }}</span>
+    </a>{% endfor %}
+  </div>
+  {% else %}
+  <div class="empty"><div class="icon-box">{% icon "calculator" %}</div><h3>Noch nicht kalkuliert</h3><p>Mit der Schnellkalkulation hast du in zwei Minuten einen belastbaren Preis – Maße, Material, Fronten, fertig.</p>
+    {% if request.user|darf:"kalkulation.bearbeiten" %}<a class="btn primary mt" href="{% url 'kalkulation:schnell' %}?projekt={{ projekt.pk }}">{% icon "zap" %} Schnellkalkulation starten</a>{% endif %}</div>
+  {% endif %}
+</div>

@@ -115,7 +115,7 @@ def suche(request):
     return render(request, vorlage, {"begriff": begriff, "gruppen": gruppen, "anzahl": len(erlaubt)})
 
 
-VERTRAULICHE_KATEGORIEN = {"angebot", "auftragsbestaetigung", "rechnung", "eingangsrechnung", "lieferantenangebot", "bestellung"}
+VERTRAULICHE_KATEGORIEN = {"angebot", "auftragsbestaetigung", "rechnung", "eingangsrechnung", "lieferantenangebot", "lieferanten_ab", "bestellung"}
 
 
 def datei_ausliefern(request, pfad):

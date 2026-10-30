@@ -531,3 +531,36 @@ a.list-item:hover { background: var(--surface-2); }
 .htmx-request .htmx-indicator, .htmx-request.htmx-indicator { opacity: 1; }
 .flash { animation: flash 1s ease-out; }
 @keyframes flash { from { background: var(--oak-soft); } }
+
+/* ---------- Ergänzungen Projekte ---------- */
+.avatar.xs { width: 20px; height: 20px; font-size: 9px; }
+.bad-t { color: var(--bad); font-weight: 600; }
+.ok-t { color: var(--ok); font-weight: 600; }
+.warn-t { color: var(--warn); font-weight: 600; }
+.board-col.over { border-color: var(--accent); background: var(--accent-soft); }
+.board-col .count { font-size: 11px; background: var(--surface); border: 1px solid var(--line); border-radius: 99px; padding: 0 7px; }
+.board-card[draggable="true"] { cursor: grab; }
+.board-card[draggable="true"]:active { cursor: grabbing; }
+.pipeline .step { position: relative; }
+.pipeline form { flex: 1; min-width: 84px; display: flex; }
+.pipeline form .step { width: 100%; cursor: pointer; font-family: inherit; }
+.pipeline form .step:hover:not(.current) { border-color: var(--accent); color: var(--accent); }
+.projekt-kopf { display: grid; grid-template-columns: 1fr auto; gap: 18px; align-items: start; }
+.kopf-fakten { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--muted); margin-top: 6px; }
+.kopf-fakten span { display: inline-flex; align-items: center; gap: 5px; }
+.kopf-fakten a { color: var(--ink-2); }
+.akte-filter { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 14px; }
+.akte-filter a { padding: 5px 11px; border-radius: 99px; border: 1px solid var(--line); font-size: 12.5px; font-weight: 550; color: var(--ink-2); background: var(--surface); }
+.akte-filter a.aktiv { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+.tl-item .tl-text { font-size: 13.5px; color: var(--ink-2); white-space: pre-line; margin-top: 2px; }
+.tl-vorschau { margin-top: 8px; max-width: 260px; border-radius: 8px; overflow: hidden; border: 1px solid var(--line); display: block; }
+.tl-vorschau img { display: block; width: 100%; max-height: 180px; object-fit: cover; }
+.notiz-eingabe { display: flex; gap: 10px; align-items: flex-start; }
+.notiz-eingabe textarea { min-height: 42px; resize: vertical; }
+.masse-tabelle input { padding: 6px 8px; font-size: 13px; }
+.masse-tabelle td { padding: 4px 6px; }
+@media (max-width: 760px) { .projekt-kopf { grid-template-columns: 1fr; } .pipeline .step { min-width: 70px; font-size: 11.5px; padding: 7px 6px; } }
+/* Mehrfachauswahl (CheckboxSelectMultiple) als Chips */
+.field > div[id^="id_"]:has(input[type="checkbox"]) { display: flex; flex-wrap: wrap; gap: 8px; }
+.field > div[id^="id_"] > div > label { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 99px; cursor: pointer; font-weight: 500; font-size: 13.5px; background: var(--surface); }
+.field > div[id^="id_"] > div > label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
