@@ -77,6 +77,7 @@ class Command(BaseCommand):
                 u.save()
             benutzer[username] = u
         if Kunde.objects.filter(importiert_aus="Demo").exists():
+            self._demo_betrieb(benutzer)
             self.stdout.write("Demodaten sind schon vorhanden.")
             return
         kunden = [
@@ -110,6 +111,7 @@ class Command(BaseCommand):
                 p.monteure.add(benutzer["monteur"])
             Notiz.objects.create(projekt=p, kunde=kunde, text="Erstes Telefonat: Termin für Aufmaß vereinbart.", autor=benutzer["meister"])
         self._demo_kalkulation(Projekt.objects.get(titel="Einbauschrank Dachschräge Flur"), benutzer["meister"])
+        self._demo_betrieb(benutzer)
         self.stdout.write(self.style.SUCCESS(f"Demo: {len(objs)} Kunden, {len(projekte)} Projekte, Benutzer meister/werkstatt/monteur (Passwort demo-passwort)."))
 
     def _demo_kalkulation(self, projekt, user):
@@ -125,3 +127,73 @@ class Command(BaseCommand):
         )
         KalkPosition.objects.create(kalkulation=k, sortierung=20, bezeichnung="Blende zur Dachschräge, angepasst", menge=D("1"), festpreis=D("180.00"), stichworte="Passblende lackiert")
         engine.speichern(k)
+
+    def _demo_betrieb(self, benutzer):
+        """Termine, Stunden und Belege, damit Startseite, Kalender und Auswertungen etwas zeigen."""
+        from datetime import datetime, time
+
+        from apps.belege import services as belege
+        from apps.belege.models import Beleg
+        from apps.kalender.models import Termin
+        from apps.kalkulation.models import Kalkulation
+        from apps.projekte.models import Projekt
+        from apps.zeiterfassung.models import Zeiteintrag
+
+        if Termin.objects.filter(notiz="Demo").exists():
+            return
+        heute = timezone.localdate()
+        tz = timezone.get_current_timezone()
+
+        def zeitpunkt(tag, stunde, minute=0):
+            return datetime.combine(tag, time(stunde, minute), tzinfo=tz)
+
+        def projekt(titel):
+            return Projekt.objects.filter(titel=titel, kunde__importiert_aus="Demo").first()
+
+        def werktag(abstand):
+            tag = heute + timedelta(days=abstand)
+            while tag.weekday() >= 5:
+                tag += timedelta(days=1)
+            return tag
+
+        termine = [
+            ("Aufmaß Sideboard", "aufmass", projekt("Sideboard Wohnzimmer"), werktag(1), (9, 0), (10, 0), ["meister"]),
+            ("Montage Küche Brenner", "montage", projekt("Küche Neubau"), werktag(2), (7, 30), (16, 0), ["monteur", "monteur2"]),
+            ("Montage Küche Brenner, Tag 2", "montage", projekt("Küche Neubau"), werktag(3), (7, 30), (12, 0), ["monteur"]),
+            ("Türen einstellen Seestraße", "wartung", projekt("Wohnungsübergabe Seestraße – Türen einstellen"), werktag(1), (13, 0), (16, 0), ["monteur2"]),
+            ("Abstimmung Empfangstheke", "kunde", projekt("Empfangstheke Praxis"), werktag(4), (17, 0), (18, 0), ["meister"]),
+        ]
+        for titel, art, p, tag, (h1, m1), (h2, m2), teilnehmer in termine:
+            if not p:
+                continue
+            t = Termin.objects.create(titel=titel, art=art, projekt=p, beginn=zeitpunkt(tag, h1, m1), ende=zeitpunkt(tag, h2, m2), ort=p.objekt_adresse, notiz="Demo", erstellt_von=benutzer["meister"])
+            t.teilnehmer.set([benutzer[n] for n in teilnehmer])
+
+        kueche, theke, wartung = projekt("Küche Neubau"), projekt("Empfangstheke Praxis"), projekt("Auftrag 2026-4711: Küchenfront tauschen")
+        for abstand, wer, p, bereich, von, bis, text in [
+            (-6, "werkstatt", kueche, "werkstatt", (7, 0), (16, 0), "Korpusse zuschneiden und bekanten"),
+            (-5, "werkstatt", kueche, "werkstatt", (7, 0), (15, 30), "Fronten Eiche, Arbeitsplatte Ausschnitte"),
+            (-4, "monteur", kueche, "werkstatt", (7, 0), (12, 0), "Korpusse vormontieren"),
+            (-3, "werkstatt", theke, "werkstatt", (7, 0), (16, 0), "Theke Unterbau"),
+            (-2, "monteur", wartung, "wartung", (8, 0), (10, 15), "Front getauscht, Bänder nachgestellt"),
+        ]:
+            if not p:
+                continue
+            tag = heute + timedelta(days=abstand)
+            stunden = D(str(round(((bis[0] * 60 + bis[1]) - (von[0] * 60 + von[1]) - (30 if bis[0] - von[0] >= 6 else 0)) / 60, 2)))
+            Zeiteintrag.objects.create(mitarbeiter=benutzer[wer], projekt=p, datum=tag, beginn=time(*von), ende=time(*bis), pause_minuten=30 if bis[0] - von[0] >= 6 else 0, stunden=stunden, bereich=bereich, taetigkeit=text)
+
+        kalk = Kalkulation.objects.filter(projekt__titel="Einbauschrank Dachschräge Flur", projekt__kunde__importiert_aus="Demo").first()
+        if kalk and not Beleg.objects.filter(projekt=kalk.projekt).exists():
+            from apps.kalkulation import engine
+            from apps.kalkulation.angebot import angebot_positionen
+
+            engine.speichern(kalk)
+            positionen, _ = angebot_positionen(kalk)
+            try:
+                angebot = belege.beleg_anlegen(kalk.projekt, "angebot", positionen, kalkulation=kalk, user=benutzer["meister"], betreff="Einbauschrank Dachschräge Flur")
+                belege.festschreiben(angebot, benutzer["meister"])
+                Beleg.objects.filter(pk=angebot.pk).update(datum=heute - timedelta(days=18))
+            except Exception as fehler:  # Demo soll nie am Belegmodul scheitern
+                self.stdout.write(f"Demo-Angebot übersprungen: {fehler}")
+        self.stdout.write("Demo: Termine, Stunden und ein Angebot angelegt.")
