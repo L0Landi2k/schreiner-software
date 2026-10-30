@@ -1,0 +1,67 @@
+{% extends "base.html" %}{% load static %}
+{% block titel %}Textbausteine{% endblock %}
+{% block kopf %}<link rel="stylesheet" href="{% static 'belege/belege.css' %}">{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div class="grow">
+    <div class="eyebrow"><a href="{% url 'belege:liste' %}">Belege</a></div>
+    <h1>Textbausteine</h1>
+    <div class="sub">Einleitungen, Schlusstexte und Hinweise für Angebote, Auftragsbestätigungen und Rechnungen.</div>
+  </div>
+  <div class="actions">
+    {% if darf %}<a class="btn primary" href="{% url 'belege:textbaustein_neu' %}{% if kategorie %}?kategorie={{ kategorie }}{% endif %}">{% icon "plus" %} Neuer Baustein</a>{% endif %}
+  </div>
+</div>
+
+<div class="grid side">
+  <div class="stack">
+    <div class="filterleiste">
+      <select aria-label="Kategorie" onchange="location.href='?kategorie=' + this.value">
+        <option value="">Alle Kategorien</option>
+        {% for wert, titel in kategorien %}<option value="{{ wert }}" {% if kategorie == wert %}selected{% endif %}>{{ titel }}</option>{% endfor %}
+      </select>
+    </div>
+    {% for g in gruppen %}
+    <div class="card">
+      <div class="card-head"><h2>{{ g.titel }}</h2><span class="small muted">{{ g.eintraege|length }}</span></div>
+      {% for b in g.eintraege %}
+      <div class="baustein" id="tb-{{ b.pk }}">
+        <div class="t">{{ b.titel }}{% if b.standard %}<span class="badge accent">Standard</span>{% endif %}</div>
+        <div class="row" style="gap:4px">
+          {% if darf %}
+          <a class="btn ghost sm" href="{% url 'belege:textbaustein_bearbeiten' b.pk %}">{% icon "pencil" 14 %}<span class="desktop-only">Bearbeiten</span></a>
+          <form method="post" action="{% url 'belege:textbaustein_loeschen' b.pk %}" onsubmit="return confirm('Textbaustein „{{ b.titel|escapejs }}“ löschen?')">{% csrf_token %}
+            <button class="btn ghost sm icon-only" aria-label="Löschen" title="Löschen">{% icon "trash-2" 14 %}</button>
+          </form>
+          {% endif %}
+        </div>
+        <div class="x">{{ b.text }}</div>
+      </div>
+      {% empty %}
+      <div class="card-body muted small">Noch kein Baustein in dieser Kategorie.{% if darf %} <a class="link" href="{% url 'belege:textbaustein_neu' %}?kategorie={{ g.schluessel }}">Jetzt anlegen</a>{% endif %}</div>
+      {% endfor %}
+    </div>
+    {% empty %}
+    <div class="card"><div class="empty"><div class="icon-box">{% icon "notebook-pen" %}</div><h3>Noch keine Textbausteine</h3>{% if darf %}<a class="btn primary sm" href="{% url 'belege:textbaustein_neu' %}">{% icon "plus" 14 %} Ersten Baustein anlegen</a>{% endif %}</div></div>
+    {% endfor %}
+  </div>
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{% icon "braces" %} Platzhalter</h2></div>
+      <div class="card-body stack sm">
+        <p class="small muted">Werden im Beleg automatisch ersetzt. Datumswerte erst beim Festschreiben.</p>
+        <dl class="dl platzhalter-liste">
+          <dt><code>{anrede}</code></dt><dd>Briefanrede des Kunden</dd>
+          <dt><code>{projekt}</code></dt><dd>Projekttitel</dd>
+          <dt><code>{kommission}</code></dt><dd>Kommissions-/Projektnummer</dd>
+          <dt><code>{gueltig_bis}</code></dt><dd>Angebot gültig bis</dd>
+          <dt><code>{zahlungsziel}</code></dt><dd>Zahlungsziel in Tagen</dd>
+          <dt><code>{faellig_am}</code></dt><dd>Fälligkeitsdatum</dd>
+          <dt><code>{firma}</code></dt><dd>Ihr Firmenname</dd>
+        </dl>
+      </div>
+    </div>
+    {% if not darf %}<div class="alert">{% icon "lock" 16 %}<span class="alert-text">Bausteine ändern darf, wer Einstellungen bearbeiten darf.</span></div>{% endif %}
+  </div>
+</div>
+{% endblock %}

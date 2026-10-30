@@ -31,6 +31,15 @@ window.Belege = {
     if (quelle) Belege.setzen(zielId, quelle.value);
     Belege.verwerfen(vorschlagId);
   },
+  einfuegen(zielId, text) {
+    const el = document.getElementById(zielId);
+    if (!el) return;
+    const a = el.selectionStart ?? el.value.length, b = el.selectionEnd ?? el.value.length;
+    el.value = el.value.slice(0, a) + text + el.value.slice(b);
+    el.focus();
+    el.selectionStart = el.selectionEnd = a + text.length;
+    Belege.wachsen(el);
+  },
   verwerfen(vorschlagId) {
     const box = document.getElementById(vorschlagId);
     if (box) box.innerHTML = "";
