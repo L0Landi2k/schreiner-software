@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block titel %}{{ obj.bezeichnung|default:"Neues Material" }}{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'kalkulation:materialien' %}">Materialien</a></div><h1>{{ obj.bezeichnung|default:"Neues Material" }}</h1></div></div>
+<form method="post" class="stack">{% csrf_token %}
+  <div class="card"><div class="card-body form-grid">{% formular_felder form "bezeichnung:span-8,materialart:span-4,hersteller:span-4,dekor:span-4,dekornummer:span-4,staerke_mm:span-3,format_laenge_mm:span-3,format_breite_mm:span-3,einheit:span-3,preis:span-4,preis_stand:span-4,verpackungseinheit:span-4,notizen:span-12" %}</div></div>
+  <div class="card">
+    <div class="card-head"><h2>{% icon "truck" %} Lieferantenpreise</h2><span class="small muted">Bevorzugter oder günstigster aktiver Preis wird kalkuliert</span></div>
+    {{ formset.management_form }}
+    <div class="table-wrap"><table class="table masse-tabelle">
+      <thead><tr><th>Lieferant</th><th>Art.-Nr.</th><th>Preis</th><th>Rabatt %</th><th>Stand</th><th>Bevorzugt</th><th>Aktiv</th><th>Löschen</th></tr></thead>
+      <tbody>{% for f in formset %}<tr>{% for h in f.hidden_fields %}{{ h }}{% endfor %}<td>{{ f.lieferant }}</td><td>{{ f.artikelnummer }}</td><td>{{ f.preis_je_einheit }}</td><td>{{ f.rabatt_prozent }}</td><td>{{ f.stand }}</td><td class="center">{{ f.bevorzugt }}</td><td class="center">{{ f.aktiv }}</td><td class="center">{% if f.instance.pk %}{{ f.DELETE }}{% endif %}</td></tr>{% if f.errors %}<tr><td colspan="8" class="small bad-t">{{ f.errors }}</td></tr>{% endif %}{% endfor %}</tbody>
+    </table></div>
+  </div>
+  <div class="row between">
+    {% if obj.pk %}<button class="btn ghost danger" name="loeschen" value="1" onclick="return confirm('Material deaktivieren?')">{% icon "trash-2" %} Deaktivieren</button>{% else %}<span></span>{% endif %}
+    <div class="row"><a class="btn ghost" href="{% url 'kalkulation:materialien' %}">Abbrechen</a><button class="btn primary">Speichern</button></div>
+  </div>
+</form>
+{% endblock %}

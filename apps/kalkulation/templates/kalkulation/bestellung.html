@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block titel %}Bestellung {{ b.nummer }}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div><div class="eyebrow"><a href="{% url 'kalkulation:bestellungen' %}">Bestellungen</a></div><h1>{{ b.nummer }} · {{ b.lieferant }} {% status_badge b %}</h1>
+    <div class="sub">{% if b.projekt %}<a class="link" href="{{ b.projekt.get_absolute_url }}?tab=material">{{ b.projekt.nummer }} {{ b.projekt.titel }}</a> · {% endif %}{% if b.bestellt_am %}bestellt am {{ b.bestellt_am|date:"d.m.Y" }}{% else %}noch nicht abgeschickt{% endif %}</div></div>
+  {% if request.user|darf:"bestellung.bearbeiten" %}
+  <form method="post" class="actions">{% csrf_token %}
+    {% if b.status == "entwurf" %}<button class="btn primary" name="aktion" value="bestellt">{% icon "send" %} Als bestellt markieren</button>{% endif %}
+    {% if b.status != "geliefert" and b.status != "storniert" and b.status != "entwurf" %}<button class="btn primary" name="aktion" value="geliefert">{% icon "check-check" %} Geliefert</button>{% endif %}
+    {% if b.status == "entwurf" %}<button class="btn ghost" name="aktion" value="storniert" onclick="return confirm('Bestellung auflösen? Positionen werden wieder offen.')">Auflösen</button>{% endif %}
+  </form>
+  {% endif %}
+</div>
+<div class="grid side">
+  <div class="stack">
+    <div class="card">
+      <div class="table-wrap"><table class="table">
+        <thead><tr><th>Material</th><th>Art.-Nr.</th><th>Kommission</th><th class="right">Menge</th>{% if darf_einkauf %}<th class="right">EK</th>{% endif %}<th>Status</th></tr></thead>
+        <tbody>{% for p in positionen %}<tr><td class="strong">{{ p.bezeichnung }}<div class="tiny muted">{{ p.dekor }}</div></td><td class="small mono">{{ p.artikelnummer|default:"–" }}</td><td class="small">{{ p.projekt.nummer }}</td><td class="num right">{{ p.bestellmenge_text }}</td>{% if darf_einkauf %}<td class="num right">{{ p.ek_preis|euro }}</td>{% endif %}<td>{% status_badge p %}</td></tr>{% endfor %}</tbody>
+      </table></div>
+    </div>
+    <div class="card" x-data="{ kopiert: false }">
+      <div class="card-head"><h2>{% icon "mail" %} Bestelltext</h2>
+        <div class="row">
+          <button type="button" class="btn sm" @click="navigator.clipboard.writeText($refs.text.value); kopiert = true; setTimeout(() => kopiert = false, 1800)"><span x-show="!kopiert">{% icon "copy" 14 %} Kopieren</span><span x-show="kopiert" x-cloak>{% icon "check" 14 %} Kopiert</span></button>
+          {% if b.lieferant.email_bestellung %}<a class="btn sm primary" href="mailto:{{ b.lieferant.email_bestellung }}?subject={{ 'Bestellung '|add:b.nummer|urlencode }}&body={{ text|urlencode }}">{% icon "send" 14 %} Per Mail senden</a>{% endif %}
+          {% if b.lieferant.shop_url %}<a class="btn sm" target="_blank" href="{{ b.lieferant.shop_url }}">{% icon "external-link" 14 %} Shop</a>{% endif %}
+        </div>
+      </div>
+      <div class="card-body"><textarea x-ref="text" rows="14" class="mono" style="font-size:12.5px">{{ text }}</textarea>
+        {% if not b.lieferant.email_bestellung %}<p class="help mt-sm">Für den Mailversand die Bestell-Adresse beim <a class="link" href="{% url 'kalkulation:stamm_bearbeiten' 'lieferanten' b.lieferant.pk %}">Lieferanten</a> hinterlegen.</p>{% endif %}</div>
+    </div>
+  </div>
+  {% if request.user|darf:"bestellung.bearbeiten" %}
+  <form method="post" class="card">{% csrf_token %}<input type="hidden" name="aktion" value="speichern">
+    <div class="card-head"><h3>Lieferung</h3></div>
+    <div class="card-body stack sm">
+      <div class="field"><label>Liefertermin</label><input type="date" name="liefertermin" value="{{ b.liefertermin|date:'Y-m-d' }}"></div>
+      <div class="field"><label>Lieferadresse</label><input name="lieferadresse" value="{{ b.lieferadresse }}"></div>
+      <div class="field"><label>Notiz</label><textarea name="notiz" rows="3">{{ b.notiz }}</textarea></div>
+      <button class="btn">Speichern</button>
+    </div>
+  </form>
+  {% endif %}
+</div>
+{% endblock %}

@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block titel %}Stammdaten{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><h1>Stammdaten</h1><div class="sub">Alles, womit die Kalkulation rechnet – Platzhalterwerte, jederzeit anpassbar.</div></div>
+  {% if request.user|darf:"einstellungen.bearbeiten" %}<a class="btn" href="{% url 'core:einstellungen_kalkulation' %}">{% icon "settings-2" %} Stundensätze &amp; Zuschläge</a>{% endif %}</div>
+<div class="grid g3 mb">
+  <div class="card kpi"><span class="label">Stundensatz Werkstatt</span><span class="value">{{ einst.stundensatz_werkstatt|euro }}</span><span class="hint">Montage {{ einst.stundensatz_montage|euro }}</span></div>
+  <div class="card kpi"><span class="label">Zuschläge</span><span class="value">{{ einst.wagnis_gewinn_prozent|prozent }}</span><span class="hint">Wagnis/Gewinn{% if not einst.gewinn_auf_lohn %} (ohne Lohn){% endif %} · MGK {{ einst.materialgemeinkosten_prozent|prozent }}</span></div>
+  {% if request.user|darf:"preise.einkauf" %}<a class="card kpi" href="{% url 'kalkulation:materialien' %}"><span class="label">Materialien</span><span class="value">{{ materialien }}</span><span class="hint">{% if veraltet %}<span class="warn-t">{{ veraltet }} Preise veraltet</span>{% else %}Preise aktuell{% endif %}</span></a>{% endif %}
+</div>
+<div class="grid g3">
+  {% if request.user|darf:"preise.einkauf" %}<a class="card" href="{% url 'kalkulation:materialien' %}"><div class="card-body row top"><div class="icon-box accent">{% icon "package" %}</div><div><div class="strong">Materialien &amp; Preise</div><div class="small muted">Platten, Kanten, Beschläge – mit Händlervergleich</div></div></div></a>{% endif %}
+  {% for s, t, i, n, h in bereiche %}
+  <a class="card" href="{% url 'kalkulation:stamm_liste' s %}"><div class="card-body row top"><div class="icon-box">{% icon i %}</div><div class="grow"><div class="strong">{{ t }} <span class="badge plain">{{ n }}</span></div><div class="small muted">{{ h }}</div></div></div></a>
+  {% endfor %}
+</div>
+{% endblock %}

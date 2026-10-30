@@ -1,0 +1,79 @@
+{% extends "base.html" %}
+{% block titel %}Bauteile {{ pos.bezeichnung }}{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{{ k.get_absolute_url }}">{{ k.nummer }} · {{ k.titel }}</a></div>
+    <h1>Detailkalkulation</h1>
+    <div class="sub">Jedes Bauteil einzeln: Korpusse, Fronten, Platten, Massivholz, Artikel, Arbeitsgänge, Fremdleistungen. Beschläge und Zeitwerte werden automatisch ergänzt.</div>
+  </div>
+</div>
+<form method="post" class="grid side" style="align-items:start" x-data="bauteilEditor({{ formset.total_form_count }})">{% csrf_token %}
+  {{ formset.management_form }}
+  <div class="stack">
+    <div class="card">
+      <div class="card-body form-grid">
+        <div class="field span-8"><label>Bezeichnung der Position</label>{{ kopf.bezeichnung }}</div>
+        <div class="field span-2"><label>Stück</label>{{ kopf.menge }}</div>
+        <div class="field span-2"><label>Auf-/Abschlag %</label>{{ kopf.zuschlag_prozent }}</div>
+        <div class="field span-8"><label>Stichworte für den Angebotstext</label>{{ kopf.stichworte }}</div>
+        <div class="field span-4"><label>Festpreis je Stück</label>{{ kopf.festpreis }}</div>
+        <div class="field span-12"><label>Angebotstext (optional, sonst aus Stichworten)</label>{{ kopf.langtext }}</div>
+        <div class="field span-12"><label class="check">{{ kopf.optional }} Optionale Position</label></div>
+      </div>
+    </div>
+
+    <div id="bauteile" class="stack sm">
+      {% for f in formset %}{% include "kalkulation/_bauteil.html" with f=f %}{% endfor %}
+    </div>
+    <template x-ref="vorlage">{% with f=formset.empty_form %}{% include "kalkulation/_bauteil.html" with f=f neu=True %}{% endwith %}</template>
+
+    <div class="card"><div class="card-body row wrap" style="gap:6px">
+      <span class="small muted" style="margin-right:6px">Bauteil hinzufügen:</span>
+      {% for wert, name in formset.empty_form.typ.field.choices %}{% if wert %}<button type="button" class="btn sm" @click="neu('{{ wert }}')">{% icon "plus" 13 %} {{ name }}</button>{% endif %}{% endfor %}
+    </div></div>
+  </div>
+
+  <div class="stack" style="position:sticky;top:76px">
+    <div class="card"><div class="card-body stack">
+      {% if zeile %}
+      <div class="price-hero"><span class="label">Einzelpreis netto</span><span class="value">{{ zeile.ep|euro }}</span><span class="sub">{% if pos.menge != 1 %}{{ pos.menge|zahl }} Stück · {{ zeile.gp|euro }}{% else %}Stand der letzten Speicherung{% endif %}</span></div>
+      {% if darf_einkauf %}
+      <div class="breakdown">
+        <span class="t">Material</span><span class="v">{{ zeile.material|euro }}</span>
+        <span class="t">Werkstatt · {{ zeile.stunden_werkstatt|zahl }} h</span><span class="v">{{ zeile.lohn_werkstatt|euro }}</span>
+        <span class="t">Montage · {{ zeile.stunden_montage|zahl }} h</span><span class="v">{{ zeile.lohn_montage|euro }}</span>
+        <span class="t">Fremd/Sonder</span><span class="v">{{ zeile.fremd|euro }}</span>
+        <span class="t sum">Selbstkosten</span><span class="v sum">{{ zeile.selbstkosten|euro }}</span>
+        <span class="t">Gewinn</span><span class="v">{{ zeile.gewinn|euro }}</span>
+      </div>
+      <details><summary class="small strong" style="cursor:pointer">Arbeitszeit</summary><div class="breakdown mt-sm small">{% for a in zeile.arbeit %}<span class="t">{{ a.name }}</span><span class="v">{{ a.stunden|zahl }} h</span>{% endfor %}</div></details>
+      <details><summary class="small strong" style="cursor:pointer">Material</summary><div class="breakdown mt-sm small">{% for m in zeile.material_zeilen %}<span class="t">{{ m.bezeichnung }}</span><span class="v">{{ m.menge|zahl }} {{ m.einheit }}</span>{% endfor %}</div></details>
+      {% endif %}
+      {% for h in zeile.hinweise %}<div class="alert warn">{% icon "triangle-alert" 14 %}<span class="alert-text small">{{ h }}</span></div>{% endfor %}
+      {% else %}<div class="muted small">Noch nicht berechnet – Bauteile anlegen und speichern.</div>{% endif %}
+    </div></div>
+    <button class="btn primary lg">{% icon "refresh-cw" %} Speichern und rechnen</button>
+    <button class="btn" name="fertig" value="1">{% icon "check" %} Speichern und zurück</button>
+  </div>
+</form>
+<script>
+function bauteilEditor(start) {
+  return {
+    anzahl: start,
+    neu(typ) {
+      const html = this.$refs.vorlage.innerHTML.replace(/__prefix__/g, this.anzahl);
+      const box = document.getElementById('bauteile');
+      box.insertAdjacentHTML('beforeend', html);
+      const zeile = box.lastElementChild;
+      zeile.querySelector('select[name$="-typ"]').value = typ;
+      zeile.querySelector('select[name$="-typ"]').dispatchEvent(new Event('change'));
+      this.anzahl++;
+      document.getElementById('id_teile-TOTAL_FORMS').value = this.anzahl;
+      zeile.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    },
+  };
+}
+</script>
+{% endblock %}

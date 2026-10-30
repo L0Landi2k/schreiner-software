@@ -1,0 +1,31 @@
+{% extends "base.html" %}
+{% block titel %}Kalkulation{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div><h1>Kalkulation</h1><div class="sub">Alle Kalkulationen – Preise nach Vollkostenschema mit hinterlegten Zeitwerten und Zuschlägen.</div></div>
+  <div class="actions">
+    <a class="btn" href="{% url 'kalkulation:stammdaten' %}">{% icon "layers" %} Stammdaten</a>
+    {% if request.user|darf:"kalkulation.bearbeiten" %}<a class="btn primary" href="{% url 'kalkulation:schnell' %}">{% icon "zap" %} Schnellkalkulation</a>{% endif %}
+  </div>
+</div>
+<form class="card mb" method="get"><div class="card-body"><input type="search" name="q" value="{{ q }}" placeholder="Kalkulation, Projekt oder Kunde suchen …" autofocus></div></form>
+<div class="card">
+  {% if kalkulationen %}
+  <div class="table-wrap"><table class="table">
+    <thead><tr><th>Kalkulation</th><th>Projekt</th><th>Positionen</th><th>Stand</th><th>Status</th><th class="right">Netto</th></tr></thead>
+    <tbody>{% for k in kalkulationen %}
+      <tr class="click" onclick="location='{{ k.get_absolute_url }}'">
+        <td><a class="strong" href="{{ k.get_absolute_url }}">{{ k.titel }}</a><div class="tiny muted mono">{{ k.nummer }}</div></td>
+        <td class="small">{{ k.projekt.nummer }} · {{ k.projekt.titel }}<div class="tiny muted">{{ k.projekt.kunde.anzeigename }}</div></td>
+        <td class="small">{{ k.anzahl }}</td>
+        <td class="small">{{ k.geaendert|date:"d.m.Y" }}</td>
+        <td>{% status_badge k %}</td>
+        <td class="num right strong">{{ k.netto|euro }}</td>
+      </tr>{% endfor %}
+    </tbody>
+  </table></div>
+  {% else %}
+  <div class="empty"><div class="icon-box">{% icon "calculator" %}</div><h3>Noch keine Kalkulation</h3><p>Starte mit der Schnellkalkulation – Maße, Material, fertig.</p><a class="btn primary mt" href="{% url 'kalkulation:schnell' %}">{% icon "zap" %} Schnellkalkulation</a></div>
+  {% endif %}
+</div>
+{% endblock %}

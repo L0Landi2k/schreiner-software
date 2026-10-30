@@ -564,3 +564,17 @@ a.list-item:hover { background: var(--surface-2); }
 .field > div[id^="id_"]:has(input[type="checkbox"]) { display: flex; flex-wrap: wrap; gap: 8px; }
 .field > div[id^="id_"] > div > label { display: inline-flex; align-items: center; gap: 8px; padding: 7px 12px; border: 1px solid var(--line-strong); border-radius: 99px; cursor: pointer; font-weight: 500; font-size: 13.5px; background: var(--surface); }
 .field > div[id^="id_"] > div > label:has(input:checked) { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+/* Detailkalkulation */
+.bt-grid { display: flex; flex-wrap: wrap; gap: 10px 12px; align-items: flex-end; }
+.bt-grid .field { margin: 0; }
+.bt-grid .field label { font-size: 11.5px; }
+.bt-grid input, .bt-grid select { padding: 7px 9px; font-size: 13px; }
+.bt-typ { width: 150px; } .bt-bez { flex: 1; min-width: 180px; } .bt-n { width: 80px; } .bt-m { width: 96px; } .bt-mat { width: 220px; } .bt-chk { padding-bottom: 8px; } .bt-del { margin-left: auto; }
+.bt-del input[type="checkbox"] { position: absolute; opacity: 0; width: 0; }
+.bt-del label.btn:has(input:checked) { background: var(--bad-soft, #fde8e8); color: var(--bad); }
+.bauteil:has(.bt-del input:checked) { opacity: .5; }
+.bauteil { border-left: 3px solid var(--line-strong); }
+.bauteil.bt-korpus { border-left-color: var(--accent); } .bauteil.bt-front, .bauteil.bt-schubkasten { border-left-color: var(--oak); }
+.bauteil.bt-arbeit { border-left-color: var(--info); } .bauteil.bt-fremd, .bauteil.bt-sonder { border-left-color: var(--warn); }
+.optional-pos { border-style: dashed; }
+.tile .t { overflow-wrap: anywhere; hyphens: auto; }
