@@ -36,7 +36,7 @@
   <div class="field mt"><label>Notizen</label><textarea x-model="notizen" rows="3" placeholder="Besonderheiten vor Ort, Zugang, Anschlüsse …"></textarea></div>
 
   <div class="m-fuss">
-    <button class="m-btn primary" :disabled="beschaeftigt">{% icon "check" %} <span x-text="'Aufmaß speichern (' + gefuellt + ' Pos.)'">Aufmaß speichern</span></button>
+    <button class="m-btn primary" :disabled="beschaeftigt">{% icon "check" %} <span x-text="gefuellt ? 'Aufmaß speichern · ' + gefuellt + (gefuellt === 1 ? ' Position' : ' Positionen') : 'Aufmaß speichern'">Aufmaß speichern</span></button>
   </div>
 </form>
 {% endblock %}

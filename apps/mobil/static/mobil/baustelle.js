@@ -194,6 +194,7 @@
       async verwerfen(id) { await K.entfernen(id); await this.zaehlen(); this.liste = await K.alle(); },
       async nochmal(id) { await K.wiederholen(id); await jetztSenden(); this.liste = await K.alle(); },
       senden() { jetztSenden(); },
+      icon(art) { return { notiz: "sticky-note", foto: "camera", skizze: "pen-tool", aufmass: "ruler", bon: "receipt", zeit: "clock", stoppuhr: "timer" }[art] || "upload"; },
       zeit(ts) { const d = new Date(ts); return d.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit" }) + " " + d.toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }); },
     }));
 
@@ -312,8 +313,8 @@
         const dateien = [...(ev.target.files || [])];
         ev.target.value = "";
         for (const datei of dateien) {
-          const eintrag = { id: Math.random().toString(36).slice(2), url: "", status: "verkleinert" };
-          this.bilder.unshift(eintrag);
+          this.bilder.unshift({ id: Math.random().toString(36).slice(2), url: "", status: "verkleinert" });
+          const eintrag = this.bilder[0]; // reaktiver Proxy
           const klein = await verkleinern(datei);
           eintrag.url = URL.createObjectURL(klein);
           eintrag.status = "sendet";
@@ -325,7 +326,6 @@
             still: true,
           });
           eintrag.status = r.status;
-          this.bilder = [...this.bilder];
         }
         const ok = this.bilder.filter((b) => b.status === "gesendet").length;
         const wartet = this.bilder.filter((b) => b.status === "wartet").length;

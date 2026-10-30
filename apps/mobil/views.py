@@ -103,7 +103,7 @@ def start(request):
     ctx = {
         "titel": "Baustelle",
         "heute": heute,
-        "gruss": "Guten Morgen" if stunde < 11 else "Guten Tag" if stunde < 18 else "Guten Abend",
+        "gruss": "Hallo" if stunde < 5 else "Guten Morgen" if stunde < 11 else "Guten Tag" if stunde < 18 else "Guten Abend",
         "heute_termine": heute_termine,
         "morgen_termine": morgen_termine,
         "zuletzt": zuletzt,

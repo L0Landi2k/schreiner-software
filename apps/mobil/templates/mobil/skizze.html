@@ -9,20 +9,23 @@
   </div>
 
   <div class="skizze-werkzeug" role="toolbar" aria-label="Werkzeuge">
-    <template x-for="f in farben" :key="f">
-      <button type="button" class="farbe" :class="{ aktiv: farbe === f && !radierer }" :style="'background:' + f" @click="farbe = f; radierer = false" :aria-label="'Farbe ' + f"></button>
-    </template>
-    <span class="sep"></span>
-    <template x-for="s in staerken" :key="s">
-      <button type="button" class="wz" :class="{ aktiv: staerke === s && !radierer }" @click="staerke = s; radierer = false" :aria-label="'Strichstärke ' + s">
-        <span class="strich" :style="'width:' + (s + 6) + 'px;height:' + s + 'px'"></span>
-      </button>
-    </template>
-    <span class="sep"></span>
-    <button type="button" class="wz" :class="{ aktiv: radierer }" @click="radierer = !radierer" aria-label="Radierer" title="Radierer"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg></button>
-    <button type="button" class="wz" @click="rueckgaengig()" :disabled="!striche.length" aria-label="Rückgängig" title="Rückgängig">{% icon "undo-2" %}</button>
-    <button type="button" class="wz" @click="raster = !raster" :class="{ aktiv: raster }" aria-label="Raster" title="Raster">{% icon "layers" %}</button>
-    <button type="button" class="wz" @click="leeren()" :disabled="!striche.length" aria-label="Alles löschen" title="Alles löschen">{% icon "trash-2" %}</button>
+    <div class="wz-zeile">
+      <template x-for="f in farben" :key="f">
+        <button type="button" class="farbe" :class="{ aktiv: farbe === f && !radierer }" :style="'background:' + f" @click="farbe = f; radierer = false" :aria-label="'Farbe ' + f"></button>
+      </template>
+      <span class="grow"></span>
+      <template x-for="s in staerken" :key="s">
+        <button type="button" class="wz" :class="{ aktiv: staerke === s && !radierer }" @click="staerke = s; radierer = false" :aria-label="'Strichstärke ' + s">
+          <span class="strich" :style="'width:' + (s + 8) + 'px;height:' + s + 'px'"></span>
+        </button>
+      </template>
+    </div>
+    <div class="wz-zeile werkzeuge">
+      <button type="button" class="wz mit-text" :class="{ aktiv: radierer }" @click="radierer = !radierer" aria-label="Radierer"><svg class="icon" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></svg><span>Radierer</span></button>
+      <button type="button" class="wz mit-text" @click="rueckgaengig()" :disabled="!striche.length" aria-label="Rückgängig">{% icon "undo-2" %}<span>Zurück</span></button>
+      <button type="button" class="wz mit-text" @click="raster = !raster" :class="{ aktiv: raster }" aria-label="Raster">{% icon "layers" %}<span>Raster</span></button>
+      <button type="button" class="wz mit-text" @click="leeren()" :disabled="!striche.length" aria-label="Alles löschen">{% icon "trash-2" %}<span>Löschen</span></button>
+    </div>
   </div>
 
   <div class="leinwand-rahmen" :class="{ raster }" x-ref="rahmen">
