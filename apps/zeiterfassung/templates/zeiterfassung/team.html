@@ -1,0 +1,103 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}Stunden Team{% endblock %}
+{% block breite %}wide{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow">{% icon "clock" "" 14 %} Zeiterfassung</div>
+    <h1>Stunden im Team</h1>
+    <div class="sub">{{ f.von|date:"d.m.Y" }} – {{ f.bis|date:"d.m.Y" }} · {{ gesamt|zahl }} h gesamt</div>
+  </div>
+  <div class="actions">
+    {% if f.vorige %}
+    <a class="btn icon-only" href="?zeitraum={{ f.zeitraum }}&datum={{ f.vorige|date:'Y-m-d' }}&mitarbeiter={{ f.f_mitarbeiter }}&projekt={{ f.f_projekt }}&bereich={{ f.f_bereich }}" aria-label="Zurück">{% icon "chevron-left" %}</a>
+    <a class="btn" href="?zeitraum={{ f.zeitraum }}&mitarbeiter={{ f.f_mitarbeiter }}&projekt={{ f.f_projekt }}&bereich={{ f.f_bereich }}">Aktuell</a>
+    <a class="btn icon-only" href="?zeitraum={{ f.zeitraum }}&datum={{ f.naechste|date:'Y-m-d' }}&mitarbeiter={{ f.f_mitarbeiter }}&projekt={{ f.f_projekt }}&bereich={{ f.f_bereich }}" aria-label="Weiter">{% icon "chevron-right" %}</a>
+    {% endif %}
+    <a class="btn" href="{% url 'zeiterfassung:team_csv' %}?{{ csv_query }}">{% icon "download" "" 16 %} CSV</a>
+    <button class="btn primary" hx-get="{% url 'zeiterfassung:neu' %}?next={{ request.get_full_path|urlencode }}" hx-target="#dialog">{% icon "plus" %} Zeit buchen</button>
+  </div>
+</div>
+
+{% include "zeiterfassung/_tabs.html" %}
+
+<form class="card mb" method="get">
+  <div class="card-body">
+    <div class="form-grid" style="align-items:end">
+      <div class="field span-3"><label>Zeitraum</label>
+        <div class="segmented block">
+          <label><input type="radio" name="zeitraum" value="woche" {% if f.zeitraum == "woche" %}checked{% endif %} onchange="this.form.submit()"> Woche</label>
+          <label><input type="radio" name="zeitraum" value="monat" {% if f.zeitraum == "monat" %}checked{% endif %} onchange="this.form.submit()"> Monat</label>
+          <label><input type="radio" name="zeitraum" value="frei" {% if f.zeitraum == "frei" %}checked{% endif %} onchange="this.form.submit()"> Frei</label>
+        </div>
+      </div>
+      {% if f.zeitraum == "frei" %}
+      <div class="field span-2"><label>von</label><input type="date" name="von" value="{{ f.von|date:'Y-m-d' }}"></div>
+      <div class="field span-2"><label>bis</label><input type="date" name="bis" value="{{ f.bis|date:'Y-m-d' }}"></div>
+      {% else %}<input type="hidden" name="datum" value="{{ f.von|date:'Y-m-d' }}">{% endif %}
+      <div class="field span-2"><label for="f-ma">Mitarbeiter</label>
+        <select name="mitarbeiter" id="f-ma" onchange="this.form.submit()"><option value="">Alle</option>{% for m in mitarbeiter %}<option value="{{ m.pk }}" {% if f.f_mitarbeiter == m.pk|stringformat:"s" %}selected{% endif %}>{{ m }}</option>{% endfor %}</select></div>
+      <div class="field span-2"><label for="f-b">Bereich</label>
+        <select name="bereich" id="f-b" onchange="this.form.submit()"><option value="">Alle</option>{% for w, t in bereiche %}<option value="{{ w }}" {% if f.f_bereich == w %}selected{% endif %}>{{ t }}</option>{% endfor %}</select></div>
+      <div class="field {% if f.zeitraum == 'frei' %}span-12{% else %}span-3{% endif %}"><label>Projekt</label>
+        <div x-data @projekt-gewaehlt="$nextTick(() => $el.closest('form').submit())">{% include "zeiterfassung/_projektwahl.html" with name="projekt" projekt=projekt_wahl platzhalter="Alle Projekte" %}</div></div>
+      {% if f.zeitraum == "frei" %}<div class="span-12"><button class="btn primary">{% icon "filter" "" 16 %} Anzeigen</button></div>{% endif %}
+    </div>
+  </div>
+</form>
+
+{% if laufend %}
+<div class="alert oak mb">{% icon "timer" %}<div class="alert-text"><strong>Laufende Stoppuhren:</strong> {% for u in laufend %}{{ u.mitarbeiter }} ({{ u.projekt.nummer|default:"ohne Projekt" }}, seit {{ u.gestartet|date:"H:i" }}){% if not forloop.last %} · {% endif %}{% endfor %}</div></div>
+{% endif %}
+
+{% if zeilen %}
+<div class="card mb">
+  <div class="card-head"><h2>{% icon "users" %} Je Mitarbeiter</h2><span class="small muted">{{ zeilen|length }} Person{{ zeilen|length|pluralize:"en" }}</span></div>
+  <div class="table-wrap">
+    <table class="table matrix">
+      <thead><tr><th>Mitarbeiter</th>{% if matrix %}{% for t in tage %}<th class="num{% if t.weekday >= 5 %} we{% endif %}">{{ t|date:"D d.m." }}</th>{% endfor %}{% endif %}<th class="num">Tage</th><th class="num">Summe</th></tr></thead>
+      <tbody>
+        {% for p in zeilen %}
+        <tr>
+          <td><div class="row" style="gap:8px"><span class="avatar sm" style="background:{{ p.benutzer.farbe }}">{{ p.benutzer.initialen }}</span><a class="link" href="?zeitraum={{ f.zeitraum }}&datum={{ f.von|date:'Y-m-d' }}&mitarbeiter={{ p.benutzer.pk }}">{{ p.benutzer }}</a>{% if p.laeuft %}<span class="badge oak">Uhr läuft</span>{% endif %}</div></td>
+          {% if matrix %}{% for z in p.zellen %}<td class="num{% if not z %} leer{% endif %}{% if forloop.counter0 >= 5 %} we{% endif %}">{% if z %}{{ z|zahl }}{% else %}–{% endif %}</td>{% endfor %}{% endif %}
+          <td class="num">{{ p.anzahl_tage }}</td>
+          <td class="num strong">{{ p.summe|zahl }} h</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+      <tfoot><tr><td>Gesamt</td>{% if matrix %}{% for t in tage %}<td></td>{% endfor %}{% endif %}<td></td><td class="num">{{ gesamt|zahl }} h</td></tr></tfoot>
+    </table>
+  </div>
+</div>
+{% endif %}
+
+<div class="card">
+  <div class="card-head"><h2>{% icon "list-checks" %} Einträge</h2><span class="small muted">{{ eintraege|length }}</span></div>
+  {% if eintraege %}
+  <div class="table-wrap">
+    <table class="table compact table-mobile-cards">
+      <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th class="num">Pause</th><th class="num">Stunden</th><th>Bereich</th><th>Projekt</th><th>Tätigkeit</th><th></th></tr></thead>
+      <tbody>
+        {% for e in eintraege %}
+        <tr class="click" hx-get="{% url 'zeiterfassung:bearbeiten' e.pk %}?next={{ request.get_full_path|urlencode }}" hx-target="#dialog">
+          <td data-label="Datum" class="nowrap">{{ e.datum|date:"D d.m." }}</td>
+          <td data-label="Mitarbeiter">{{ e.mitarbeiter }}</td>
+          <td data-label="Zeit" class="nowrap tabular">{% if e.laeuft %}ab {{ e.beginn|time:"H:i" }}{% elif e.beginn %}{{ e.beginn|time:"H:i" }}–{{ e.ende|time:"H:i" }}{% else %}–{% endif %}</td>
+          <td data-label="Pause" class="num">{% if e.pause_minuten %}{{ e.pause_minuten }} min{% endif %}</td>
+          <td data-label="Stunden" class="num strong">{% if e.laeuft %}<span class="badge oak">läuft</span>{% else %}{{ e.stunden|zahl }}{% endif %}</td>
+          <td data-label="Bereich"><span class="row" style="gap:6px"><span class="bereich-dot b-{{ e.bereich }}"></span>{{ e.get_bereich_display }}</span></td>
+          <td data-label="Projekt">{% if e.projekt %}<a class="link" href="{% url 'zeiterfassung:projekt' e.projekt.pk %}" onclick="event.stopPropagation()">{{ e.projekt.nummer }}</a> <span class="muted small">{{ e.projekt.titel|truncatechars:32 }}</span>{% else %}<span class="faint">–</span>{% endif %}</td>
+          <td data-label="Tätigkeit" class="small">{{ e.taetigkeit|truncatechars:60 }}</td>
+          <td>{% if e.abgerechnet_in_id %}<span class="badge ok">abgerechnet</span>{% endif %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% else %}
+  <div class="empty"><div class="icon-box">{% icon "clock" %}</div><h3>Keine Einträge</h3><p>Für diesen Zeitraum und Filter wurden keine Stunden gebucht.</p></div>
+  {% endif %}
+</div>
+<div id="dialog"></div>
+{% endblock %}

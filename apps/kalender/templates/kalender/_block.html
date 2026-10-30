@@ -1,0 +1,5 @@
+{% load kalender_tags %}<button class="kb{% if b.fortsetzung %} fort{% endif %}{% if b.weiter %} weiter{% endif %}{% if b.termin.art == 'abwesend' %} abwesend{% endif %}" style="--c: {{ b.farbe }}" hx-get="{% url 'kalender:termin_bearbeiten' b.termin.pk %}" hx-target="#dialog" title="{{ b.termin.get_art_display }}: {{ b.termin.titel }}{% if b.termin.ort %} – {{ b.termin.ort }}{% endif %}">
+  <span class="z">{% icon b.termin.art|art_icon "" 12 %}{{ b.zeit }}</span>
+  <span class="t">{{ b.termin.titel }}</span>
+  {% if b.termin.projekt %}<span class="p">{{ b.termin.projekt.nummer }}{% if b.termin.ort %} · {{ b.termin.ort }}{% endif %}</span>{% elif b.termin.ort %}<span class="p">{{ b.termin.ort }}</span>{% endif %}
+</button>

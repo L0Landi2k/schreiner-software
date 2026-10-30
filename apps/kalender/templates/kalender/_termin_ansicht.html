@@ -1,0 +1,20 @@
+{% load kalender_tags %}
+<div class="overlay" @click.self="$el.remove()" x-data>
+  <div class="dialog" role="dialog" aria-modal="true" aria-labelledby="ta-titel">
+    <div class="dialog-head">
+      <h2 id="ta-titel">{% icon t.art|art_icon %} {{ t.titel }}</h2>
+      <button type="button" class="btn ghost icon-only" @click="$el.closest('.overlay').remove()" aria-label="Schließen">{% icon "x" %}</button>
+    </div>
+    <div class="dialog-body">
+      <dl class="dl">
+        <dt>Art</dt><dd>{{ t.get_art_display }}</dd>
+        <dt>Wann</dt><dd>{{ t.beginn|date:"l, d.m.Y" }} · {{ t.dauer_text }}</dd>
+        {% if t.ort %}<dt>Ort</dt><dd><a class="link" href="https://maps.google.com/?q={{ t.ort|urlencode }}" target="_blank" rel="noopener">{{ t.ort }}</a></dd>{% endif %}
+        {% if t.projekt %}<dt>Projekt</dt><dd><a class="link" href="{% url 'mobil:projekt' t.projekt.pk %}">{{ t.projekt.nummer }} · {{ t.projekt.titel }}</a></dd>{% endif %}
+        <dt>Teilnehmer</dt><dd>{% for u in t.teilnehmer.all %}<span class="chip" style="margin:0 4px 4px 0"><span class="avatar sm" style="background:{{ u.farbe }};width:18px;height:18px;font-size:8.5px">{{ u.initialen }}</span>{{ u }}</span>{% empty %}–{% endfor %}</dd>
+        {% if t.notiz %}<dt>Notiz</dt><dd style="white-space:pre-line">{{ t.notiz }}</dd>{% endif %}
+      </dl>
+    </div>
+    <div class="dialog-foot"><button type="button" class="btn" @click="$el.closest('.overlay').remove()">Schließen</button></div>
+  </div>
+</div>

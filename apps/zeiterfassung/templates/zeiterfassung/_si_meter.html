@@ -1,0 +1,1 @@
+{% if z.soll %}<div class="si-meter{% if z.ueber %} ueber{% elif z.prozent >= 85 %} warn{% endif %}" title="{{ z.prozent }} % vom Soll"><span style="width: {% if z.prozent > 100 %}100{% else %}{{ z.prozent }}{% endif %}%"></span></div>{% else %}<span class="tiny faint">kein Soll</span>{% endif %}

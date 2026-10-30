@@ -1,0 +1,87 @@
+{% extends "zeiterfassung/_layout.html" %}
+{% block titel %}Stunden {{ p.nummer }}{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{% url 'zeiterfassung:projekte' %}">Soll / Ist</a> {% icon "chevron-right" "" 14 %} <a href="{{ p.get_absolute_url }}">Projektakte</a></div>
+    <h1>{{ p.nummer }} · {{ p.titel }} {% status_badge p %}</h1>
+    <div class="sub">{{ p.kunde }} · {{ p.objekt_adresse }}{% if p.externe_referenz %} · Auftragsnr. {{ p.externe_referenz }}{% endif %}</div>
+  </div>
+  <div class="actions">
+    {% if request.user|darf:"dateien.hochladen" %}<a class="btn" href="{% url 'zeiterfassung:material_neu' p.pk %}?next={{ request.path|urlencode }}">{% icon "receipt" "" 16 %} Materialbeleg</a>{% endif %}
+    {% if request.user|darf:"stunden.abrechnen" and p.abrechnung_nach_stunden or request.user|darf:"stunden.abrechnen" and p.wartungsvertrag_id %}<a class="btn oak" href="{% url 'zeiterfassung:abrechnen' p.pk %}">{% icon "receipt" "" 16 %} Stundenrechnung</a>{% endif %}
+    <button class="btn primary" hx-get="{% url 'zeiterfassung:neu' %}?projekt={{ p.pk }}&next={{ request.path|urlencode }}" hx-target="#dialog">{% icon "plus" %} Zeit buchen</button>
+  </div>
+</div>
+{% include "zeiterfassung/_tabs.html" %}
+
+<div class="grid side">
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{% icon "chart-column" %} Soll / Ist</h2>{% if si.kalkulation %}<span class="small muted">Soll aus {{ si.kalkulation.nummer }}</span>{% endif %}</div>
+      <div class="table-wrap">
+        <table class="table">
+          <thead><tr><th>Bereich</th><th class="num">Ist</th><th class="num">Soll</th><th style="width:200px">Verbrauch</th><th class="num">Rest</th></tr></thead>
+          <tbody>
+            {% for z in si.zeilen %}
+            <tr><td>{{ z.titel }}</td><td class="num strong">{{ z.ist|zahl }} h</td><td class="num">{% if z.soll is not None %}{{ z.soll|zahl }} h{% else %}<span class="faint">–</span>{% endif %}</td><td>{% include "zeiterfassung/_si_meter.html" %}</td><td class="num">{% if z.rest is not None %}<span style="{% if z.ueber %}color:var(--bad){% endif %}">{{ z.rest|zahl }} h</span>{% endif %}</td></tr>
+            {% endfor %}
+          </tbody>
+          <tfoot><tr><td>Gesamt</td><td class="num">{{ si.ist|zahl }} h</td><td class="num">{% if si.hat_soll %}{{ si.soll|zahl }} h{% endif %}</td><td>{% include "zeiterfassung/_si_meter.html" with z=si.gesamt %}</td><td class="num">{% if si.hat_soll %}{{ si.gesamt.rest|zahl }} h{% endif %}</td></tr></tfoot>
+        </table>
+      </div>
+      {% if not si.hat_soll %}<div class="card-foot small muted">{% icon "info" "" 15 %} Für dieses Projekt gibt es keine Kalkulation mit Soll-Stunden – angezeigt werden nur die Ist-Stunden.</div>{% endif %}
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>{% icon "list-checks" %} Einträge</h2><span class="small muted">{{ eintraege|length }} · offen {{ offen_stunden|zahl }} h</span></div>
+      {% if eintraege %}
+      <div class="table-wrap">
+        <table class="table compact table-mobile-cards">
+          <thead><tr><th>Datum</th><th>Mitarbeiter</th><th>Zeit</th><th class="num">Stunden</th><th>Bereich</th><th>Tätigkeit</th><th></th></tr></thead>
+          <tbody>
+            {% for e in eintraege %}
+            <tr class="click" hx-get="{% url 'zeiterfassung:bearbeiten' e.pk %}?next={{ request.path|urlencode }}" hx-target="#dialog">
+              <td data-label="Datum" class="nowrap">{{ e.datum|date:"D d.m.Y" }}</td>
+              <td data-label="Mitarbeiter">{{ e.mitarbeiter }}</td>
+              <td data-label="Zeit" class="nowrap tabular">{% if e.laeuft %}ab {{ e.beginn|time:"H:i" }}{% elif e.beginn %}{{ e.beginn|time:"H:i" }}–{{ e.ende|time:"H:i" }}{% else %}–{% endif %}</td>
+              <td data-label="Stunden" class="num strong">{% if e.laeuft %}<span class="badge oak">läuft</span>{% else %}{{ e.stunden|zahl }}{% endif %}</td>
+              <td data-label="Bereich">{{ e.get_bereich_display }}</td>
+              <td data-label="Tätigkeit" class="small">{{ e.taetigkeit|truncatechars:60 }}</td>
+              <td>{% if e.abgerechnet_in %}<span class="badge ok">{{ e.abgerechnet_in.nummer|default:"abgerechnet" }}</span>{% endif %}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+      {% else %}<div class="empty"><div class="icon-box">{% icon "clock" %}</div><h3>Noch keine Stunden</h3><p>Auf dieses Projekt wurde noch nichts gebucht.</p></div>{% endif %}
+    </div>
+  </div>
+
+  <div class="stack">
+    <div class="card">
+      <div class="card-head"><h2>{% icon "users" %} Je Mitarbeiter</h2></div>
+      {% if je_person %}
+      <div class="list">{% for u, s in je_person %}<div class="list-item"><span class="avatar sm" style="background:{{ u.farbe }}">{{ u.initialen }}</span><div class="grow">{{ u }}</div><span class="strong tabular">{{ s|zahl }} h</span></div>{% endfor %}</div>
+      {% else %}<div class="empty small">–</div>{% endif %}
+    </div>
+    {% if materialbelege is not None %}
+    <div class="card">
+      <div class="card-head"><h2>{% icon "receipt" %} Materialbelege</h2></div>
+      {% if materialbelege %}
+      <div class="list">
+        {% for m in materialbelege %}
+        <a class="list-item" href="{% if not m.abgerechnet_in_id %}{% url 'zeiterfassung:material_bearbeiten' m.pk %}?next={{ request.path|urlencode }}{% else %}#{% endif %}">
+          {% if m.foto and m.foto.ist_bild %}<img src="{{ m.foto.datei.url }}" alt="" style="width:40px;height:40px;object-fit:cover;border-radius:8px">{% else %}<div class="icon-box oak">{% icon "receipt" %}</div>{% endif %}
+          <div class="grow"><div class="main-t truncate">{{ m.beschreibung }}</div><div class="sub-t">{{ m.datum|date:"d.m.Y" }}{% if m.haendler %} · {{ m.haendler }}{% endif %}{% if m.mitarbeiter %} · {{ m.mitarbeiter }}{% endif %}</div></div>
+          {% if m.abgerechnet_in_id %}<span class="badge ok">abgerechnet</span>{% elif not m.betrag_netto %}<span class="badge warn">Betrag fehlt</span>{% else %}<span class="tabular">{{ m.betrag_netto|euro }}</span>{% endif %}
+        </a>
+        {% endfor %}
+      </div>
+      {% else %}<div class="empty small">Keine Belege.</div>{% endif %}
+    </div>
+    {% endif %}
+  </div>
+</div>
+<div id="dialog"></div>
+{% endblock %}

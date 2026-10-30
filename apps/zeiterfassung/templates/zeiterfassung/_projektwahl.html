@@ -1,0 +1,23 @@
+<div class="pw" x-data="projektwahl({url: '{% url 'zeiterfassung:projekt_suche' %}', id: '{{ projekt.pk|default:'' }}', text: '{% if projekt %}{{ projekt.nummer|escapejs }} · {{ projekt.titel|escapejs }}{% endif %}'})" @click.outside="offen = false">
+  <input type="hidden" name="{{ name|default:'projekt' }}" :value="id" value="{{ projekt.pk|default:'' }}">
+  <template x-if="id">
+    <div class="pw-gewaehlt">
+      {% icon "folder-kanban" "" 16 %}
+      <div class="grow"><div class="t truncate" x-text="text"></div></div>
+      <button type="button" class="btn sm ghost icon-only" @click="leeren()" aria-label="Projekt entfernen">{% icon "x" "" 16 %}</button>
+    </div>
+  </template>
+  <template x-if="!id">
+    <div class="pw-feld">{% icon "search" "" 16 %}<input type="text" x-ref="suche" x-model="q" @focus="oeffnen()" @input="offen = true; eingabe()" @keydown="taste($event)" placeholder="{{ platzhalter|default:'Projekt suchen: Nummer, Kunde, Straße …' }}" autocomplete="off" aria-label="Projekt suchen"></div>
+  </template>
+  <div class="pw-liste" x-show="offen && !id" x-cloak>
+    <template x-for="(t, i) in treffer" :key="t.id">
+      <button type="button" class="pw-treffer" :class="{ aktiv: i === aktiv }" @click="waehlen(t)" @mouseenter="aktiv = i">
+        <span class="t" x-text="t.label"></span>
+        <span class="u" x-text="t.kunde + (t.adresse ? ' · ' + t.adresse : '') + ' · ' + t.status"></span>
+      </button>
+    </template>
+    <div class="pw-leer" x-show="laedt && !treffer.length">Suche …</div>
+    <div class="pw-leer" x-show="!laedt && !treffer.length">Kein passendes Projekt gefunden</div>
+  </div>
+</div>
