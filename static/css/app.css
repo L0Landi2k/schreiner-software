@@ -436,6 +436,20 @@ a.list-item:hover { background: var(--surface-2); }
 .meter { height: 8px; border-radius: 99px; background: var(--surface-3); overflow: hidden; display: flex; }
 .meter > span { display: block; height: 100%; }
 
+/* Firmendaten in Abschnitten */
+.firma-formular > section + section { border-top: 1px solid var(--line); }
+.firma-formular h3 { display: flex; align-items: center; gap: 8px; margin: 0 0 14px; font-size: 14px; font-weight: 600; color: var(--ink-2); }
+.firma-formular h3 .icon { color: var(--muted); }
+.logo-vorschau { max-height: 56px; max-width: 100%; object-fit: contain; align-self: flex-start; padding: 6px; border: 1px solid var(--line); border-radius: var(--r-sm); background: #fff; }
+
+/* Datei-Felder im Stil der Knöpfe */
+input[type="file"] { font: 13.5px var(--font); color: var(--muted); max-width: 100%; }
+input[type="file"]::file-selector-button {
+  height: 36px; padding: 0 14px; margin-right: 12px; border-radius: var(--r-sm); border: 1px solid var(--line-strong);
+  background: var(--surface); color: var(--ink); font: 550 13.5px var(--font); cursor: pointer; box-shadow: var(--shadow-sm);
+}
+input[type="file"]::file-selector-button:hover { background: var(--surface-2); }
+
 /* Erste Schritte auf der Startseite */
 .erste-schritte .card-body { padding-top: 0; }
 .erste-schritte .schritte { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-top: 1px solid var(--line); }

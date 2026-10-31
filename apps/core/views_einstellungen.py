@@ -66,7 +66,7 @@ def firma(request):
         form.save()
         messages.success(request, "Firmendaten gespeichert.")
         return redirect("core:einstellungen_firma")
-    return render(request, "core/einstellungen/formular.html", {"form": form, "titel": "Firmendaten", "untertitel": "Erscheinen auf Angeboten, Rechnungen und in der E-Rechnung."})
+    return render(request, "core/einstellungen/firma.html", {"form": form})
 
 
 @recht_erforderlich("einstellungen.bearbeiten")
