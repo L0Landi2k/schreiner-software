@@ -248,6 +248,15 @@ def leere_titel_entfernen(beleg):
 # ---------------------------------------------------------------------------
 
 
+def _betreff_folgebeleg(vorgaenger, typ):
+    """Betreff des Vorgängers mit dem neuen Belegtyp vorn: „Angebot Küche“ → „Rechnung Küche“."""
+    betreff = vorgaenger.betreff or ""
+    for name in sorted(T.labels, key=len, reverse=True):
+        if betreff.startswith(name + " "):
+            return f"{T(typ).label} {betreff[len(name) + 1:]}"
+    return betreff
+
+
 def _neuer_beleg(projekt, typ, user=None, kalkulation=None, betreff=None, vorgaenger=None):
     from apps.kalkulation.models import KalkulationsEinstellungen
 
@@ -262,7 +271,7 @@ def _neuer_beleg(projekt, typ, user=None, kalkulation=None, betreff=None, vorgae
         datum=heute,
         zahlungsziel_tage=kunde.zahlungsziel_tage or 14,
         empfaenger=list(vorgaenger.empfaenger) if vorgaenger and vorgaenger.empfaenger else list(kunde.adresszeilen),
-        betreff=(betreff or (vorgaenger.betreff if vorgaenger else "") or projekt.titel)[:300],
+        betreff=(betreff or (_betreff_folgebeleg(vorgaenger, typ) if vorgaenger else "") or projekt.titel)[:300],
         erstellt_von=_benutzer(user),
     )
     if typ == T.ANGEBOT:

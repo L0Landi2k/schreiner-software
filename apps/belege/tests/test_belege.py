@@ -218,6 +218,8 @@ def test_kette_mit_abschlag_und_schlussrechnung(firma, projekt, admin):
     ab = services.folgebeleg_erstellen(angebot, T.AUFTRAGSBESTAETIGUNG, user=admin)
     angebot.refresh_from_db()
     projekt.refresh_from_db()
+    if angebot.betreff.startswith("Angebot "):
+        assert ab.betreff == "Auftragsbestätigung " + angebot.betreff[len("Angebot "):]
     assert angebot.status == S.ANGENOMMEN and projekt.status == Projekt.Status.AUFTRAG
     assert ab.vorgaenger == angebot and ab.positionen.count() == 3
     assert services.folgebeleg_erstellen(angebot, T.AUFTRAGSBESTAETIGUNG, user=admin) == ab  # kein Doppel
@@ -451,3 +453,10 @@ def test_kennzahl_offene_forderungen_mindert_gutschriften(firma, projekt, admin,
     assert k["rechnungen_anzahl"] == 1 and k["gutschriften_anzahl"] == 1
     seite = r.content.decode()
     assert "Offene Angebote (netto)" in seite and "Offene Forderungen (brutto)" in seite
+
+
+def test_folgebeleg_betreff_nennt_den_neuen_belegtyp():
+    vorgaenger = Beleg(typ=T.ANGEBOT, betreff="Angebot Garderobe Flur")
+    assert services._betreff_folgebeleg(vorgaenger, T.RECHNUNG) == "Rechnung Garderobe Flur"
+    assert services._betreff_folgebeleg(Beleg(typ=T.AUFTRAGSBESTAETIGUNG, betreff="Auftragsbestätigung Küche"), T.SCHLUSSRECHNUNG) == "Schlussrechnung Küche"
+    assert services._betreff_folgebeleg(Beleg(typ=T.ANGEBOT, betreff="Küche Familie Berger"), T.RECHNUNG) == "Küche Familie Berger"
