@@ -457,7 +457,9 @@ def projekte(request):
 
 @recht_erforderlich("stunden.alle")
 def projekt(request, pk):
-    p = get_object_or_404(Projekt.objects.select_related("kunde", "wartungsvertrag"), pk=pk)
+    from apps.projekte.zugriff import projekt_oder_404
+
+    p = projekt_oder_404(request.user, pk, Projekt.objects.select_related("kunde", "wartungsvertrag"))
     si = services.soll_ist(p)
     eintraege = list(p.zeiteintraege.select_related("mitarbeiter", "abgerechnet_in").order_by("-datum", "-beginn"))
     je_person = {}
@@ -555,7 +557,16 @@ def wartung_neu(request):
             messages.success(request, f"Wartungsauftrag {projekt.nummer} angelegt.")
             return redirect(reverse("zeiterfassung:wartung") + f"?neu={projekt.pk}")
     else:
-        form = WartungsauftragForm(initial={"vertrag": request.GET.get("vertrag")} if request.GET.get("vertrag") else None)
+        initial = {}
+        if request.GET.get("vertrag"):
+            initial["vertrag"] = request.GET.get("vertrag")
+        vorlage = _projekt_aus_parameter(request.GET.get("von"))
+        if vorlage is not None and vorlage.wartungsvertrag_id:
+            # „Neuer Wartungsauftrag für diesen Vertrag“: Objekt vom bisherigen Einsatz übernehmen
+            initial.setdefault("vertrag", vorlage.wartungsvertrag_id)
+            for feld in ("objekt_bezeichnung", "objekt_strasse", "objekt_plz", "objekt_ort", "objekt_hinweis"):
+                initial[feld] = getattr(vorlage, feld, "") or ""
+        form = WartungsauftragForm(initial=initial or None)
     ctx = {"titel": "Neuer Wartungsauftrag", "reiter": _reiter(request, "wartung"), "form": form, "warnungen": warnungen,
            "monteure_gewaehlt": [str(x) for x in (form["monteure"].value() or [])],
            "vertraege": Wartungsvertrag.objects.filter(aktiv=True).select_related("kunde")}
@@ -564,7 +575,9 @@ def wartung_neu(request):
 
 @recht_erforderlich("stunden.abrechnen")
 def abrechnen(request, pk):
-    projekt_obj = get_object_or_404(Projekt.objects.select_related("kunde", "wartungsvertrag"), pk=pk)
+    from apps.projekte.zugriff import projekt_oder_404
+
+    projekt_obj = projekt_oder_404(request.user, pk, Projekt.objects.select_related("kunde", "wartungsvertrag"))
     if not (projekt_obj.abrechnung_nach_stunden or projekt_obj.wartungsvertrag_id):
         messages.error(request, "Dieses Projekt wird nicht nach Stunden abgerechnet.")
         return redirect("zeiterfassung:projekt", pk=pk)
@@ -598,7 +611,10 @@ def abrechnen(request, pk):
             except services.AbrechnungsFehler as e:
                 fehler = str(e)
             else:
-                messages.success(request, f"Stundenrechnung für {projekt_obj.nummer} erstellt.")
+                if getattr(beleg, "angehaengt", False):
+                    messages.success(request, f"Die Positionen wurden an den Rechnungsentwurf für {projekt_obj.nummer} angehängt.")
+                else:
+                    messages.success(request, f"Stundenrechnung für {projekt_obj.nummer} erstellt.")
                 return redirect(beleg.get_absolute_url())
     vorschau = services.stundenrechnung_vorschau(projekt_obj, zeit_ids=zeit_ids, anfahrten=anfahrten, material_ids=material_ids)
     alle_zeiten = list(services.offene_zeiten(projekt_obj))
@@ -606,6 +622,9 @@ def abrechnen(request, pk):
     gewaehlt_z = {z["eintrag"].pk for z in vorschau["zeiten"]}
     gewaehlt_m = {m["beleg"].pk for m in vorschau["materialien"]}
     satz, takt, pauschale, zuschlag = services.satz_und_takt(projekt_obj)
+    rechnung = services.vorhandene_rechnung(projekt_obj)
+    if rechnung is not None and rechnung.ist_festgeschrieben and not fehler:
+        fehler = str(services.RechnungBereitsGestellt(rechnung))
     zeilen_z = [{"e": z, "an": z.pk in gewaehlt_z, "gerundet": services.runden_takt(z.stunden, takt)} for z in alle_zeiten]
     zeilen_m = []
     for m in alle_material:
@@ -621,16 +640,11 @@ def abrechnen(request, pk):
         "fehler": fehler,
         "betreff": request.POST.get("betreff") or services.betreff_fuer(projekt_obj),
         "abgerechnet": Zeiteintrag.objects.filter(projekt=projekt_obj, abgerechnet_in__isnull=False).select_related("abgerechnet_in").order_by("-datum"),
-        "belege_bisher": _belege_bisher(projekt_obj),
+        "rechnung": rechnung,
+        "rechnung_gestellt": rechnung is not None and rechnung.ist_festgeschrieben,
+        "darf_wartungsauftrag": hat_recht(request.user, "projekte.bearbeiten"),
     }
     return render(request, "zeiterfassung/abrechnen.html", ctx)
-
-
-def _belege_bisher(projekt_obj):
-    try:
-        return list(projekt_obj.belege.filter(typ__in=["rechnung", "schlussrechnung"]).order_by("-datum"))
-    except Exception:
-        return []
 
 
 @recht_erforderlich("stunden.abrechnen")

@@ -4,6 +4,7 @@ from unittest import mock
 
 import pytest
 from django.core.files.uploadedfile import SimpleUploadedFile
+from django.urls import reverse
 
 from apps.posteingang import abgleich, altakten, belege, services
 from apps.posteingang.models import AltaktenSeite, EingangsMail, Kategorie, Lieferschein, LieferscheinPosition, LieferscheinZuordnung
@@ -167,3 +168,19 @@ def test_altakte_neuer_kunde_nur_mit_bestaetigung(client, kunden, admin):
     assert seite.status == AltaktenSeite.Status.PRUEFEN
     client.post(f"/posteingang/altakten/seite/{seite.pk}/", {**daten, "dublette_bestaetigt": "1"})
     assert Kunde.objects.count() == anzahl + 1
+
+
+def test_ohne_ki_schluessel_fachlicher_hinweis(lieferanten, admin, client):
+    """Ohne API-Schlüssel: verständlicher Hinweis, keine technischen Details (Variablennamen) in der Oberfläche."""
+    ergebnis = services.scans_anlegen([SimpleUploadedFile("scan.jpg", bild_jpeg("LS-10"), content_type="image/jpeg")])
+    ls = ergebnis["neu"][0]
+    services.naechste_verarbeiten(limit=5, art="lieferschein")
+    ls.refresh_from_db()
+    assert ls.hinweis == "Automatisches Auslesen ist nicht eingerichtet – bitte Positionen von Hand erfassen."
+    # Alt-Daten mit technischem Text werden fachlich angezeigt
+    Lieferschein.objects.filter(pk=ls.pk).update(hinweis="Kein API-Schlüssel hinterlegt (ANTHROPIC_API_KEY). Bitte Positionen von Hand eintragen.")
+    client.force_login(admin)
+    for url in (reverse("posteingang:lieferschein", args=[ls.pk]), reverse("posteingang:lieferscheine")):
+        seite = client.get(url).content.decode()
+        assert "ANTHROPIC_API_KEY" not in seite and "API-Schlüssel" not in seite
+    assert "Automatisches Auslesen ist nicht eingerichtet" in client.get(reverse("posteingang:lieferschein", args=[ls.pk])).content.decode()

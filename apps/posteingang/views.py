@@ -3,6 +3,7 @@ import json
 import mimetypes
 from datetime import timedelta
 from decimal import Decimal, InvalidOperation
+from functools import wraps
 
 from django import forms
 from django.contrib import messages
@@ -44,7 +45,26 @@ D = Decimal
 
 
 def _darf_lieferscheine(user):
+    """Wareneingang buchen: Büro (Posteingang) oder Werkstatt (Bestellungen/Lager)."""
     return hat_recht(user, "posteingang.bearbeiten") or hat_recht(user, "bestellung.bearbeiten")
+
+
+def _lieferschein_recht(view):
+    """View-Decorator für das Bearbeiten von Lieferscheinen (Rechte wie ``_darf_lieferscheine``)."""
+
+    @wraps(view)
+    def wrapper(request, *args, **kwargs):
+        if not _darf_lieferscheine(request.user):
+            raise PermissionDenied("Fehlendes Recht: posteingang.bearbeiten oder bestellung.bearbeiten")
+        return view(request, *args, **kwargs)
+
+    return wrapper
+
+
+def _pk(wert):
+    """Ganzzahlige ID aus einem Formularwert oder ``None`` (statt 500 bei Unsinn)."""
+    wert = (wert or "").strip()
+    return int(wert) if wert.isdigit() else None
 
 
 def _mails_fuer(user):
@@ -239,16 +259,38 @@ def mail_zuordnen(request, pk):
     from apps.kunden.models import Kunde
     from apps.projekte.models import Projekt
 
+    from apps.projekte.zugriff import projekt_oder_404
+
     m = _mail_holen(request, pk)
-    if request.POST.get("projekt"):
-        projekt = get_object_or_404(Projekt, pk=request.POST["projekt"])
+    projekt_pk, kunde_pk = _pk(request.POST.get("projekt")), _pk(request.POST.get("kunde"))
+    if projekt_pk:
+        projekt = projekt_oder_404(request.user, projekt_pk, Projekt.objects.select_related("kunde"))
         services.zuordnen(m, projekt=projekt, benutzer=request.user)
         messages.success(request, f"Beim Projekt {projekt.nummer} abgelegt.")
-    elif request.POST.get("kunde"):
-        kunde = get_object_or_404(Kunde, pk=request.POST["kunde"])
+    elif kunde_pk:
+        kunde = get_object_or_404(Kunde, pk=kunde_pk)
         services.zuordnen(m, kunde=kunde, benutzer=request.user)
         messages.success(request, f"Dem Kunden {kunde} zugeordnet.")
+    else:
+        messages.error(request, "Bitte ein Projekt oder einen Kunden auswählen.")
     return _zurueck(request, m)
+
+
+@require_POST
+@recht_erforderlich("posteingang.bearbeiten")
+def mail_vorschlag(request, pk):
+    """KI-Vorschlag bestätigen („Übernehmen“) oder verwerfen."""
+    m = _mail_holen(request, pk)
+    art = request.POST.get("art", "")
+    if art == "ab":
+        pruefe(request.user, "bestellung.bearbeiten")
+    try:
+        meldung = services.vorschlag_uebernehmen(m, art, benutzer=request.user, verwerfen=request.POST.get("aktion") == "verwerfen")
+    except services.VorschlagFehler as fehler:
+        messages.error(request, str(fehler))
+    else:
+        messages.success(request, meldung)
+    return redirect(m)
 
 
 @require_POST
@@ -296,7 +338,9 @@ def mail_anfrage(request, pk):
     kunde = None
     auswahl = request.POST.get("kunde_auswahl", "neu")
     if auswahl != "neu":
-        kunde = get_object_or_404(Kunde, pk=auswahl)
+        if not _pk(auswahl):
+            raise Http404
+        kunde = get_object_or_404(Kunde, pk=_pk(auswahl))
     else:
         pruefe(request.user, "kunden.bearbeiten")
         if any(t["punkte"] >= 70 for t in altakten.dubletten_suchen(daten)) and request.POST.get("dublette_bestaetigt") != "1":
@@ -433,9 +477,8 @@ def lieferscheine(request):
 
 
 @require_POST
+@_lieferschein_recht
 def lieferscheine_hochladen(request):
-    if not _darf_lieferscheine(request.user):
-        raise PermissionDenied
     dateien = request.FILES.getlist("dateien")
     erlaubt = [d for d in dateien if (d.content_type or "").startswith("image/") or d.content_type == "application/pdf" or d.name.lower().endswith(".pdf")]
     if not erlaubt:
@@ -472,9 +515,6 @@ def lieferschein(request, pk):
     from apps.kalkulation.models import Lieferant
 
     ls = get_object_or_404(Lieferschein.objects.select_related("lieferant", "dokument", "mail", "bestellung", "bestaetigt_von"), pk=pk)
-    if ls.status == Lieferschein.Status.WARTET and _darf_lieferscheine(request.user) and request.GET.get("jetzt"):
-        services.naechste_verarbeiten(limit=1, art="lieferschein")
-        return redirect(ls)
     ctx = _ctx(request, "lieferscheine", lieferanten=Lieferant.objects.filter(aktiv=True), **_lieferschein_ctx(request, ls))
     if _hx(request) and request.GET.get("teil") == "positionen":
         return render(request, "posteingang/_ls_positionen.html", ctx)
@@ -482,8 +522,7 @@ def lieferschein(request, pk):
 
 
 def _ls_bearbeiten(request, pk):
-    if not _darf_lieferscheine(request.user):
-        raise PermissionDenied
+    """Rechte prüft der Decorator ``@_lieferschein_recht`` der aufrufenden View."""
     return get_object_or_404(Lieferschein, pk=pk)
 
 
@@ -500,6 +539,7 @@ def _positionen_antwort(request, ls, meldung=""):
 
 
 @require_POST
+@_lieferschein_recht
 def lieferschein_kopf(request, pk):
     from apps.kalkulation.models import Lieferant
 
@@ -535,6 +575,7 @@ def _position_werte(request):
 
 
 @require_POST
+@_lieferschein_recht
 def position_neu(request, pk):
     ls = _ls_bearbeiten(request, pk)
     werte = _position_werte(request)
@@ -553,6 +594,7 @@ def position_neu(request, pk):
 
 
 @require_POST
+@_lieferschein_recht
 def position_bearbeiten(request, pk):
     pos = get_object_or_404(LieferscheinPosition.objects.select_related("lieferschein"), pk=pk)
     ls = _ls_bearbeiten(request, pos.lieferschein_id)
@@ -570,26 +612,32 @@ def position_bearbeiten(request, pk):
 
 
 @require_POST
+@_lieferschein_recht
 def position_zuordnen(request, pk):
     from apps.kalkulation.models import Materialbedarf
-    from apps.projekte.models import Projekt
 
     pos = get_object_or_404(LieferscheinPosition.objects.select_related("lieferschein"), pk=pk)
     ls = _ls_bearbeiten(request, pos.lieferschein_id)
     if ls.status == Lieferschein.Status.ZUGEORDNET:
         return _positionen_antwort(request, ls, "Bereits bestätigt – bitte erst zurücknehmen.")
+    from apps.projekte.zugriff import projekt_oder_404
+
     bedarf = None
-    if request.POST.get("bedarf"):
-        bedarf = get_object_or_404(Materialbedarf.objects.select_related("projekt"), pk=request.POST["bedarf"])
-        projekt = bedarf.projekt
+    bedarf_pk, projekt_pk = _pk(request.POST.get("bedarf")), _pk(request.POST.get("projekt"))
+    if bedarf_pk:
+        bedarf = get_object_or_404(Materialbedarf.objects.select_related("projekt"), pk=bedarf_pk)
+        projekt = projekt_oder_404(request.user, bedarf.projekt_id)
+    elif projekt_pk:
+        projekt = projekt_oder_404(request.user, projekt_pk)
     else:
-        projekt = get_object_or_404(Projekt, pk=request.POST.get("projekt"))
+        return _positionen_antwort(request, ls, "Bitte ein Projekt auswählen.")
     menge = _dezimal(request.POST.get("menge"))
     abgleich.zuordnung_hinzufuegen(pos, projekt, menge=menge, materialbedarf=bedarf)
     return _positionen_antwort(request, ls, f"{projekt.nummer} zugeordnet.")
 
 
 @require_POST
+@_lieferschein_recht
 def zuordnung_aendern(request, pk):
     z = get_object_or_404(LieferscheinZuordnung.objects.select_related("position__lieferschein"), pk=pk)
     ls = _ls_bearbeiten(request, z.position.lieferschein_id)
@@ -606,6 +654,7 @@ def zuordnung_aendern(request, pk):
 
 
 @require_POST
+@_lieferschein_recht
 def lieferschein_aktion(request, pk, aktion):
     ls = _ls_bearbeiten(request, pk)
     if aktion == "abgleichen":
@@ -638,9 +687,10 @@ def lieferschein_aktion(request, pk, aktion):
         if ls.status == Lieferschein.Status.ZUGEORDNET:
             messages.error(request, "Bereits bestätigt – bitte erst zurücknehmen.")
             return redirect(ls)
+        war_wartend = ls.status == Lieferschein.Status.WARTET
         LieferscheinZuordnung.objects.filter(position__lieferschein=ls).delete()
         services.lieferschein_auslesen(ls)
-        messages.success(request, "Neu ausgelesen.")
+        messages.success(request, "Ausgelesen." if war_wartend else "Neu ausgelesen.")
         return redirect(ls)
     raise Http404
 

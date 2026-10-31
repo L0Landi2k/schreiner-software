@@ -151,7 +151,9 @@ def kopfzeile(von, bis, firma, user=None, erzeugt=None):
         firma.datev_beraternummer or "", firma.datev_mandantennummer or "",
         f"{von.year}0101", str(sachkontenlaenge), von.strftime("%Y%m%d"), bis.strftime("%Y%m%d"),
         _text(f"Ausgangsrechnungen {von:%d.%m.%Y}–{bis:%d.%m.%Y}"[:30]), _text(kuerzel),
-        "1", "0", "0", _text("EUR"), "", _text(""), "", "", _text(firma.datev_kontenrahmen.replace("SKR", "")),
+        # Buchungstyp 1 = Finanzbuchführung, Rechnungslegungszweck 0, Festschreibung 1: die Belege
+        # sind bei uns festgeschrieben (GoBD) und sollen auch in DATEV festgeschrieben übernommen werden.
+        "1", "0", "1", _text("EUR"), "", _text(""), "", "", _text(firma.datev_kontenrahmen.replace("SKR", "")),
         "", "", _text(""), _text(""),
     ]
     return ";".join(felder)

@@ -9,8 +9,14 @@
   </div>
 </div>
 
+{% if rechnung_gestellt %}
+<div class="alert bad mb">{% icon "lock" %}<div class="alert-text">{{ fehler }} <a class="link" href="{{ rechnung.get_absolute_url }}">Rechnung {{ rechnung.nummer }} öffnen</a></div>
+  {% if darf_wartungsauftrag and p.wartungsvertrag_id %}<a class="btn sm" href="{% url 'zeiterfassung:wartung_neu' %}?vertrag={{ p.wartungsvertrag_id }}&amp;von={{ p.pk }}">{% icon "plus" "" 14 %} Neuer Wartungsauftrag für diesen Vertrag</a>{% endif %}
+</div>
+{% else %}
 {% if fehler %}<div class="alert bad mb">{% icon "circle-alert" %}<div class="alert-text">{{ fehler }}</div></div>{% endif %}
-{% if belege_bisher %}<div class="alert info mb">{% icon "info" %}<div class="alert-text">Für diesen Auftrag gibt es bereits {{ belege_bisher|length }} Rechnung{{ belege_bisher|length|pluralize:"en" }} ({% for b in belege_bisher %}<a class="link" href="{{ b.get_absolute_url }}">{{ b.nummer|default:"Entwurf" }}</a>{% if not forloop.last %}, {% endif %}{% endfor %}). Bereits berechnete Stunden erscheinen hier nicht mehr.</div></div>{% endif %}
+{% if rechnung %}<div class="alert info mb">{% icon "info" %}<div class="alert-text">Für diesen Auftrag gibt es bereits einen <a class="link" href="{{ rechnung.get_absolute_url }}">Rechnungsentwurf</a>. Die ausgewählten Stunden und Belege werden dort als weitere Positionen angehängt. Bereits berechnete Stunden erscheinen hier nicht mehr.</div></div>{% endif %}
+{% endif %}
 
 <form method="post" x-data="{ zeiten: {}, material: {} }">
   {% csrf_token %}
@@ -70,7 +76,11 @@
       <div class="card">
         <div class="card-head"><h2>{% icon "file-text" %} Rechnung</h2></div>
         <div class="card-body stack sm">
+          {% if rechnung %}
+          <div class="small muted">{% icon "file-text" "" 14 %} <a class="link" href="{{ rechnung.get_absolute_url }}">{{ rechnung.betreff|default:"Rechnungsentwurf"|truncatechars:80 }}</a></div>
+          {% else %}
           <div class="field"><label for="betreff">Betreff</label><textarea id="betreff" name="betreff" rows="2" style="min-height:64px">{{ betreff }}</textarea></div>
+          {% endif %}
           {% if v.pauschale %}
           <div class="field"><label for="anfahrten">Anfahrten à {{ v.pauschale|euro }}</label><input id="anfahrten" type="number" min="0" name="anfahrten" value="{{ v.anfahrten }}" inputmode="numeric"><span class="help">Vorschlag: eine Anfahrt je Einsatztag</span></div>
           {% endif %}
@@ -84,8 +94,15 @@
         </div>
         <div class="card-foot stack sm">
           <button class="btn block" name="aktion" value="vorschau">{% icon "refresh-cw" "" 16 %} Neu berechnen</button>
+          {% if rechnung_gestellt %}
+          <span class="tiny muted center">Dieser Einsatz ist abgerechnet. Weitere Arbeiten bitte über einen neuen Wartungsauftrag erfassen.</span>
+          {% elif rechnung %}
+          <button class="btn primary lg block" name="aktion" value="erstellen" {% if not v.positionen %}disabled{% endif %}>{% icon "receipt" %} An Rechnungsentwurf anhängen</button>
+          <span class="tiny muted center">Hängt {{ v.positionen|length }} Position{{ v.positionen|length|pluralize:"en" }} an den vorhandenen Rechnungsentwurf an. Die Stunden werden danach als abgerechnet markiert.</span>
+          {% else %}
           <button class="btn primary lg block" name="aktion" value="erstellen" {% if not v.positionen %}disabled{% endif %}>{% icon "receipt" %} Rechnung erstellen</button>
           <span class="tiny muted center">Erstellt einen Rechnungsentwurf mit {{ v.positionen|length }} Position{{ v.positionen|length|pluralize:"en" }}. Die Stunden werden danach als abgerechnet markiert.</span>
+          {% endif %}
         </div>
       </div>
       {% if abgerechnet %}

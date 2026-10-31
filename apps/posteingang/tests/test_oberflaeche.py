@@ -127,3 +127,44 @@ def test_kunde_und_anfrage_aus_mail(client, admin, kunden, mail_anlegen):
     client.post(f"/posteingang/mail/{zweite.pk}/anfrage/", {**formular, "titel": "Regal", "kunde_auswahl": str(projekt.kunde_id)})
     zweite.refresh_from_db()
     assert zweite.projekt.kunde_id == projekt.kunde_id and Kunde.objects.count() == anzahl + 1
+
+
+def test_zuordnen_mit_unsinnigen_werten_kein_serverfehler(client, admin, daten):
+    client.force_login(admin)
+    m = daten["pruefen"]
+    for werte in ({}, {"projekt": "abc"}, {"projekt": ""}, {"kunde": "x1"}):
+        r = client.post(f"/posteingang/mail/{m.pk}/zuordnen/", werte)
+        assert r.status_code in (302, 404), werte
+    assert client.post(f"/posteingang/mail/{m.pk}/zuordnen/", {"projekt": "999999"}).status_code == 404
+    pos = daten["ls"].positionen.first()
+    for werte in ({}, {"projekt": "abc"}, {"bedarf": "x"}):
+        r = client.post(f"/posteingang/lieferscheine/position/{pos.pk}/zuordnen/", werte)
+        assert r.status_code in (200, 302), werte
+    m.refresh_from_db()
+    assert m.projekt_id is None
+
+
+def test_jetzt_auslesen_nur_per_post(client, admin, daten):
+    client.force_login(admin)
+    ls = daten["ls"]
+    Lieferschein.objects.filter(pk=ls.pk).update(status=Lieferschein.Status.WARTET)
+    r = client.get(f"/posteingang/lieferscheine/{ls.pk}/?jetzt=1")
+    assert r.status_code == 200
+    ls.refresh_from_db()
+    assert ls.status == Lieferschein.Status.WARTET  # GET verarbeitet nichts
+    assert "?jetzt" not in r.content.decode()
+    r = client.post(f"/posteingang/lieferscheine/{ls.pk}/auslesen/")
+    assert r.status_code == 302
+    ls.refresh_from_db()
+    assert ls.status != Lieferschein.Status.WARTET
+
+
+def test_werkstatt_bucht_wareneingang_monteur_nicht(client, werkstatt, monteur, daten):
+    """Lieferscheine bearbeiten darf, wer Posteingang ODER Bestellungen/Lager bearbeiten darf (Werkstatt)."""
+    ls = daten["ls"]
+    client.force_login(monteur)
+    assert client.post(f"/posteingang/lieferscheine/{ls.pk}/kopf/", {"nummer": "X"}).status_code == 403
+    client.force_login(werkstatt)
+    assert client.post(f"/posteingang/lieferscheine/{ls.pk}/kopf/", {"nummer": "LS-2"}).status_code in (200, 302)
+    ls.refresh_from_db()
+    assert ls.nummer == "LS-2"

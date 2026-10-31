@@ -34,6 +34,28 @@ def test_ueberschneidung_je_teilnehmer():
     assert services.ueberschneidungen(lokal(HEUTE, 9), lokal(HEUTE, 10), [anna.pk], ausser_pk=t.pk) == []
 
 
+def test_nur_blockierende_arten_sind_konflikte():
+    anna = benutzer("anna", "monteur")
+    termin("Teambesprechung", lokal(HEUTE, 8), lokal(HEUTE, 9), anna, art=Termin.Art.INTERN)
+    termin("Plattenlieferung", lokal(HEUTE, 10), lokal(HEUTE, 11), anna, art=Termin.Art.LIEFERUNG)
+    montage = termin("Montage Bad", lokal(HEUTE, 12), lokal(HEUTE, 14), anna, art=Termin.Art.MONTAGE)
+    # Intern und Lieferung blockieren niemanden
+    assert services.ueberschneidungen(lokal(HEUTE, 8), lokal(HEUTE, 11), [anna.pk]) == []
+    assert [k["termin"] for k in services.ueberschneidungen(lokal(HEUTE, 8), lokal(HEUTE, 13), [anna.pk])] == [montage]
+    # Ein neuer interner Termin kollidiert nicht mit einer Montage …
+    assert services.ueberschneidungen(lokal(HEUTE, 12), lokal(HEUTE, 13), [anna.pk], art=Termin.Art.INTERN) == []
+    # … wohl aber mit Urlaub
+    morgen = HEUTE + timedelta(days=1)
+    urlaub = termin("Urlaub", lokal(morgen, 0), lokal(morgen, 23, 59), anna, art=Termin.Art.ABWESEND, ganztaegig=True)
+    assert [k["termin"] for k in services.ueberschneidungen(lokal(morgen, 9), lokal(morgen, 10), [anna.pk], art=Termin.Art.INTERN)] == [urlaub]
+    assert [k["termin"] for k in services.ueberschneidungen(lokal(morgen, 9), lokal(morgen, 10), [anna.pk], art=Termin.Art.MONTAGE)] == [urlaub]
+    # Wochenplan: interne Termine neben einer Montage sind kein Konflikt
+    termin("Rückruf", lokal(HEUTE, 12, 30), lokal(HEUTE, 13), anna, art=Termin.Art.INTERN)
+    plan = services.wochenplan(HEUTE - timedelta(days=HEUTE.weekday()))
+    zelle = next(z for zeile in plan["zeilen"] if zeile["benutzer"] == anna for z in zeile["zellen"] if z["tag"] == HEUTE)
+    assert zelle["konflikt"] is False
+
+
 def test_dialog_warnt_und_speichert_trotzdem(client):
     chef, anna = benutzer("chef", "inhaber"), benutzer("anna", "monteur")
     termin("Montage Bad", lokal(HEUTE, 8), lokal(HEUTE, 12), anna)

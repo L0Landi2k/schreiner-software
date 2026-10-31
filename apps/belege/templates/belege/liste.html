@@ -15,9 +15,9 @@
 </div>
 
 <div class="grid g4 mb">
-  <a class="card kpi" href="?typ=angebot&status=offen"><span class="label">{% icon "file-text" 15 %} Offene Angebote</span><span class="value">{{ k.angebote_summe|euro_rund }}</span><span class="hint">{{ k.angebote_anzahl }} Angebot{{ k.angebote_anzahl|pluralize:"e" }} · netto</span></a>
-  <a class="card kpi" href="?typ=rechnungen&status=offen"><span class="label">{% icon "receipt" 15 %} Offene Rechnungen</span><span class="value">{{ k.rechnungen_summe|euro_rund }}</span><span class="hint">{{ k.rechnungen_anzahl }} Rechnung{{ k.rechnungen_anzahl|pluralize:"en" }} · brutto</span></a>
-  <a class="card kpi{% if k.ueberfaellig_anzahl %} alarm{% endif %}" href="?typ=rechnungen&status=ueberfaellig"><span class="label">{% icon "triangle-alert" 15 %} Überfällig</span><span class="value">{{ k.ueberfaellig_summe|euro_rund }}</span><span class="hint">{% if k.ueberfaellig_anzahl %}{{ k.ueberfaellig_anzahl }} Rechnung{{ k.ueberfaellig_anzahl|pluralize:"en" }} über dem Zahlungsziel{% else %}alles im grünen Bereich{% endif %}</span></a>
+  <a class="card kpi" href="?typ=angebot&status=offen"><span class="label">{% icon "file-text" 15 %} Offene Angebote (netto)</span><span class="value">{{ k.angebote_summe|euro_rund }}</span><span class="hint">{{ k.angebote_anzahl }} Angebot{{ k.angebote_anzahl|pluralize:"e" }} · Summe netto</span></a>
+  <a class="card kpi" href="?typ=rechnungen&status=offen"><span class="label">{% icon "receipt" 15 %} Offene Forderungen (brutto)</span><span class="value">{{ k.rechnungen_summe|euro_rund }}</span><span class="hint">{{ k.rechnungen_anzahl }} Rechnung{{ k.rechnungen_anzahl|pluralize:"en" }}{% if k.gutschriften_anzahl %} abzgl. {{ k.gutschriften_anzahl }} Gutschrift{{ k.gutschriften_anzahl|pluralize:"en" }}{% endif %} · Summe brutto</span></a>
+  <a class="card kpi{% if k.ueberfaellig_anzahl %} alarm{% endif %}" href="?typ=rechnungen&status=ueberfaellig"><span class="label">{% icon "triangle-alert" 15 %} Überfällig (brutto)</span><span class="value">{{ k.ueberfaellig_summe|euro_rund }}</span><span class="hint">{% if k.ueberfaellig_anzahl %}{{ k.ueberfaellig_anzahl }} Rechnung{{ k.ueberfaellig_anzahl|pluralize:"en" }} über dem Zahlungsziel{% else %}alles im grünen Bereich{% endif %}</span></a>
   <a class="card kpi" href="?status=entwurf"><span class="label">{% icon "pencil" 15 %} Entwürfe</span><span class="value">{{ k.entwuerfe }}</span><span class="hint">noch nicht festgeschrieben</span></a>
 </div>
 

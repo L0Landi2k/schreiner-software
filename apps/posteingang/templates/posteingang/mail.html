@@ -132,12 +132,23 @@
 
     {% if m.daten.ab %}{% with ab=m.daten.ab %}
     <div class="card">
-      <div class="card-head"><h2>{% icon "file-check" %} Auftragsbestätigung {{ ab.nummer }}</h2>{% if ab.uebernommen %}<span class="badge ok">Liefertermin übernommen</span>{% endif %}</div>
-      <div class="card-body"><dl class="dl">
+      <div class="card-head"><h2>{% icon "file-check" %} Auftragsbestätigung {{ ab.nummer }}</h2>{% if ab.uebernommen %}<span class="badge ok">Liefertermin übernommen</span>{% elif ab.vorschlag %}<span class="badge warn">Vorschlag – bitte prüfen</span>{% endif %}</div>
+      <div class="card-body stack"><dl class="dl">
         <dt>Liefertermin</dt><dd class="strong">{{ ab.liefertermin|iso_datum|default:"nicht erkannt" }}</dd>
-        <dt>Bestellung</dt><dd>{% if m.bestellung %}{{ m.bestellung.nummer }} · {{ m.bestellung.get_status_display }}{% else %}{{ ab.bestellnummer|default:"nicht zugeordnet" }}{% endif %}</dd>
+        <dt>Bestellung</dt><dd>{% if ab.vorschlag %}{{ ab.vorschlag.bestellung }} · {{ ab.vorschlag.status }} <span class="muted">(vermutet)</span>{% elif m.bestellung %}{{ m.bestellung.nummer }} · {{ m.bestellung.get_status_display }}{% else %}{{ ab.bestellnummer|default:"nicht zugeordnet" }}{% endif %}</dd>
         {% if ab.kommission %}<dt>Kommission</dt><dd>{{ ab.kommission }}</dd>{% endif %}
-      </dl></div>
+      </dl>
+      {% if ab.automatisch %}<div class="tiny muted">Automatisch eingetragen: Absender ist der Lieferant und die Bestellnummer steht im Betreff.</div>{% endif %}
+      {% if ab.vorschlag %}
+        <div class="small muted">{% if ab.vorschlag.termin_aenderbar %}Beim Übernehmen wird bei Bestellung {{ ab.vorschlag.bestellung }} der Liefertermin {{ ab.vorschlag.liefertermin|iso_datum }} eingetragen{% if ab.vorschlag.bisher %} (bisher {{ ab.vorschlag.bisher|iso_datum }}){% endif %} und die Bestellung als bestätigt markiert.{% else %}Beim Übernehmen wird die Mail der Bestellung {{ ab.vorschlag.bestellung }} zugeordnet; der Liefertermin bleibt unverändert.{% endif %}</div>
+        {% if darf_bearbeiten and request.user|darf:"bestellung.bearbeiten" %}
+        <form method="post" action="{% url 'posteingang:mail_vorschlag' m.pk %}" class="row wrap" style="gap:8px">{% csrf_token %}<input type="hidden" name="art" value="ab">
+          <button class="btn sm primary" name="aktion" value="uebernehmen">{% icon "check" 14 %} Übernehmen</button>
+          <button class="btn sm ghost" name="aktion" value="verwerfen">Verwerfen</button>
+        </form>
+        {% endif %}
+      {% endif %}
+      </div>
     </div>
     {% endwith %}{% endif %}
 
@@ -230,6 +241,21 @@
         {% if m.kunde and not m.projekt %}<div class="row"><div class="icon-box">{% icon "user" %}</div><div class="grow"><a class="strong link" href="{{ m.kunde.get_absolute_url }}">{{ m.kunde }}</a><div class="tiny muted">Kunde {{ m.kunde.kundennummer }}</div></div></div>{% endif %}
         {% if m.lieferant %}<div class="row"><div class="icon-box info">{% icon "building-2" %}</div><div class="grow"><div class="strong">{{ m.lieferant.name }}</div><div class="tiny muted">Lieferant{% if m.bestellung %} · Bestellung {{ m.bestellung.nummer }}{% endif %}</div></div></div>{% endif %}
         {% if not m.projekt and not m.kunde and not m.lieferant %}<div class="small muted">Noch nichts zugeordnet.</div>{% endif %}
+        {% if m.daten.projekt_vorschlag and not m.projekt %}{% with v=m.daten.projekt_vorschlag %}
+          <div class="pe-vorschlag stack sm">
+            <div class="pe-trenner">Vorschlag – bitte bestätigen</div>
+            <div class="row top" style="gap:10px">
+              <div class="icon-box warn">{% icon "sparkles" %}</div>
+              <div class="grow"><div class="strong small">{{ v.nummer }} · {{ v.titel }}</div><div class="tiny muted">{{ v.grund }}</div></div>
+            </div>
+            {% if darf_bearbeiten %}
+            <form method="post" action="{% url 'posteingang:mail_vorschlag' m.pk %}" class="row wrap" style="gap:8px">{% csrf_token %}<input type="hidden" name="art" value="projekt">
+              <button class="btn sm primary" name="aktion" value="uebernehmen">{% icon "check" 14 %} Übernehmen</button>
+              <button class="btn sm ghost" name="aktion" value="verwerfen">Verwerfen</button>
+            </form>
+            {% endif %}
+          </div>
+        {% endwith %}{% endif %}
         {% if kunde_projekte and darf_bearbeiten %}
           <div class="pe-trenner">Offene Projekte von {{ m.kunde }}</div>
           <div class="pe-treffer"><div class="list">

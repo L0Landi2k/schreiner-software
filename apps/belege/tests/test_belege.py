@@ -12,7 +12,7 @@ from lxml import etree
 
 from apps.belege import datev, erechnung, ki_texte, services
 from apps.belege.models import Beleg, BelegGesperrt, BelegPosition, Textbaustein
-from apps.core.models import Benutzer, Firma, Nummernkreis
+from apps.core.models import Benutzer, Firma
 from apps.kunden.models import Kunde
 from apps.projekte.models import Dokument, Projekt
 
@@ -334,6 +334,8 @@ def test_datev_buchungsstapel(firma, projekt, admin):
     kopf = zeilen[0]
     assert kopf[0] == "EXTF" and kopf[1] == "700" and kopf[2] == "21" and kopf[3] == "Buchungsstapel"
     assert "1234567" in kopf and "12345" in kopf
+    assert kopf[18] == "1"  # Buchungstyp Finanzbuchführung
+    assert kopf[20] == "1"  # Festschreibung: Belege sind festgeschrieben
     spalten = zeilen[1]
     assert "Umsatz (ohne Soll/Haben-Kz)" in spalten and "Belegfeld 1" in spalten
     daten = dict(zip(spalten, zeilen[2]))
@@ -431,3 +433,21 @@ def test_oberflaeche_ablauf(client, firma, projekt, admin):
     client.get(reverse("belege:neu") + f"?projekt={projekt.pk}&typ=rechnung")
     rechnung = Beleg.objects.get(typ=T.RECHNUNG)
     assert rechnung.vorgaenger_id == ab.pk and rechnung.netto == D("2469.00")
+
+
+def test_kennzahl_offene_forderungen_mindert_gutschriften(firma, projekt, admin, client):
+    rechnung = services.festschreiben(services.beleg_anlegen(projekt, T.RECHNUNG, [dict(POSITIONEN[0])]), admin)
+    gutschrift = services.folgebeleg_erstellen(rechnung, T.GUTSCHRIFT, user=admin)
+    pos = gutschrift.positionen.get()
+    pos.einzelpreis = D("100.00")  # als positiver Betrag erfasst
+    pos.save()
+    services.summen_aktualisieren(gutschrift)
+    gutschrift = services.festschreiben(gutschrift, admin)
+    assert gutschrift.status == S.OFFEN
+    client.force_login(admin)
+    r = client.get(reverse("belege:liste"))
+    k = r.context["k"]
+    assert k["rechnungen_summe"] == rechnung.brutto - abs(gutschrift.brutto)
+    assert k["rechnungen_anzahl"] == 1 and k["gutschriften_anzahl"] == 1
+    seite = r.content.decode()
+    assert "Offene Angebote (netto)" in seite and "Offene Forderungen (brutto)" in seite

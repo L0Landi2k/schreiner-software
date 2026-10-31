@@ -22,3 +22,19 @@ def iso_datum(wert):
 @register.filter
 def einheit(wert):
     return EINHEITEN.get((wert or "").upper(), wert or "")
+
+
+#: Ältere, technische Hinweistexte (vor der fachlichen Formulierung gespeichert)
+_TECHNISCHE_HINWEISE = ("API-Schlüssel", "ANTHROPIC_API_KEY", "KI ist in den Einstellungen deaktiviert")
+
+
+@register.filter
+def fachlicher_hinweis(wert):
+    """Zeigt gespeicherte Hinweise ohne technische Details (z. B. Namen von Umgebungsvariablen)."""
+    text = wert or ""
+    if any(t in text for t in _TECHNISCHE_HINWEISE):
+        was = "Daten" if "Daten" in text else "Positionen"
+        return f"Automatisches Auslesen ist nicht eingerichtet – bitte {was} von Hand erfassen."
+    if text.startswith("Auslesen fehlgeschlagen:"):
+        return "Automatisches Auslesen ist fehlgeschlagen – bitte von Hand erfassen."
+    return text

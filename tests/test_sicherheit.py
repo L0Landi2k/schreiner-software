@@ -48,6 +48,7 @@ def test_monteur_sieht_fremde_anfrage_nicht(monteur_client, projekt):
     suche.alles_neu_indexieren()
     r = monteur_client.get("/suche/", {"q": projekt.titel.split()[0]})
     assert projekt.titel not in r.content.decode()
+    assert f'href="/projekte/{projekt.pk}/"' not in monteur_client.get(projekt.kunde.get_absolute_url()).content.decode()
     # laufender Auftrag ist sichtbar
     projekt.status = Projekt.Status.MONTAGE
     projekt.save()

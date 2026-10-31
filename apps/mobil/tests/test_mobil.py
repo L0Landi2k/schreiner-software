@@ -111,6 +111,38 @@ def test_foto_und_skizze(client, monteur):
     assert d.quelle == "mobil" and d.titel == "Nische"
 
 
+@pytest.mark.parametrize("name, inhalt, mime", [
+    ("foto.jpg", b"\xff\xd8\xff\xe0" + b"0" * 50, "image/jpeg"),
+    ("FOTO.JPEG", b"\xff\xd8\xff\xe1" + b"0" * 50, "image/jpeg"),
+    ("skizze.png", PNG, "image/png"),
+    ("bild.webp", b"RIFF\x10\x00\x00\x00WEBPVP8 " + b"0" * 40, "image/webp"),
+    ("IMG_0001.HEIC", b"\x00\x00\x00\x18ftypheic\x00\x00\x00\x00mif1heic" + b"0" * 40, "image/heif"),
+    ("plan.pdf", b"%PDF-1.7\n%\xe2\xe3\xcf\xd3\n" + b"0" * 40, "application/pdf"),
+])
+def test_upload_erlaubte_typen(client, monteur, name, inhalt, mime):
+    p = projekt()
+    r = client.post(reverse("mobil:api_foto"), {"projekt": p.pk, "client_uuid": str(uuid.uuid4()), "datei": SimpleUploadedFile(name, inhalt, content_type="application/octet-stream")})
+    assert r.status_code == 201, r.content
+    assert Dokument.objects.get(projekt=p).mime_typ == mime  # geprüfter Typ statt Browser-Angabe
+
+
+@pytest.mark.parametrize("url, name, inhalt", [
+    ("mobil:api_foto", "seite.html", b"<html><script>alert(1)</script></html>"),
+    ("mobil:api_foto", "bild.svg", b"<svg xmlns='http://www.w3.org/2000/svg'><script>alert(1)</script></svg>"),
+    ("mobil:api_foto", "tarnung.jpg", b"<html><script>alert(1)</script></html>"),  # Endung passt, Inhalt nicht
+    ("mobil:api_foto", "tarnung.pdf", b"\xff\xd8\xff" + b"0" * 50),  # JPEG mit PDF-Endung
+    ("mobil:api_skizze", "skizze", PNG),  # ohne Endung
+    ("mobil:api_bon", "bon.exe", b"MZ\x90\x00" + b"0" * 50),
+])
+def test_upload_unerlaubte_typen_verstaendlich_abgelehnt(client, monteur, url, name, inhalt):
+    p = projekt()
+    r = client.post(reverse(url), {"projekt": p.pk, "beschreibung": "x", "client_uuid": str(uuid.uuid4()), "datei": SimpleUploadedFile(name, inhalt, content_type="image/jpeg")})
+    assert r.status_code == 415
+    daten = r.json()
+    assert daten["ok"] is False and "Dateityp wird nicht angenommen" in daten["fehler"]
+    assert not Dokument.objects.filter(projekt=p).exists() and not Materialbeleg.objects.filter(projekt=p).exists()
+
+
 def test_aufmass(client, monteur):
     p = projekt()
     masse = [{"bezeichnung": "Nische links", "breite": "1.250", "hoehe": "2400", "tiefe": "600,5", "anzahl": "2"}, {"bezeichnung": "", "breite": ""}]
@@ -184,6 +216,9 @@ def test_pwa_dateien(client, monteur):
     assert r["Content-Type"].startswith("application/javascript") and r["Service-Worker-Allowed"] == "/"
     text = r.content.decode()
     assert "importScripts(" in text and "baustelle-sync" in text and "/offline/" in text
+    assert 'const MEDIEN_PRAEFIX = "/dateien/"' in text and '"/media/"' not in text
+    with override_settings(MEDIA_URL="https://cdn.example.org/uploads/"):
+        assert 'const MEDIEN_PRAEFIX = "/uploads/"' in client.get("/sw.js").content.decode()
     client.logout()
     assert client.get("/offline/").status_code == 200
     assert client.get("/sw.js").status_code == 200

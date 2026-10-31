@@ -19,6 +19,8 @@ from django.db.models import Q
 from django.utils import timezone
 from django.utils.dateparse import parse_datetime
 
+from apps.belege.ki_texte import fachliche_meldung
+
 from . import abgleich, belege
 from .models import (
     KATEGORIE_INFO,
@@ -393,6 +395,121 @@ def _status_fuer(mail):
     return EingangsMail.Status.SORTIERT
 
 
+def _absender_belegt(mail):
+    """Absender ist über Lieferanten-Domain, Kundenadresse oder eine Absender-Regel bekannt."""
+    regel = mail.regel if mail.regel_id else None
+    return bool(mail.lieferant_id or mail.kunde_id or (regel and (regel.absender or regel.domain)))
+
+
+def projekt_belegt(mail, projekt):
+    """Zuordnung zum Projekt ist deterministisch: bekannter Absender UND exakte Projektnummer im Betreff."""
+    if projekt is None or not _absender_belegt(mail):
+        return False
+    if projekt.pk not in {p.pk for p in projekte_im_text(mail.betreff)}:
+        return False
+    return not (mail.kunde_id and not mail.lieferant_id and projekt.kunde_id != mail.kunde_id)
+
+
+def bestellung_belegt(mail):
+    """Bestellung, die deterministisch zur Mail gehört: Absender ist ihr Lieferant (Domain/Regel)
+    UND ihre Bestellnummer steht exakt im Betreff. Sonst ``None``."""
+    lieferant_id = mail.lieferant_id or (mail.regel.lieferant_id if mail.regel_id else None)
+    if not lieferant_id:
+        return None
+    bestellung = bestellung_im_text(mail.betreff)
+    if bestellung and bestellung.lieferant_id == lieferant_id:
+        return bestellung
+    return None
+
+
+def projekt_vorschlagen(mail, projekt, grund):
+    mail.daten = {**(mail.daten or {}), "projekt_vorschlag": {"id": projekt.pk, "nummer": projekt.nummer, "titel": projekt.titel, "grund": grund}}
+
+
+AB_STATUS_AENDERBAR = ("entwurf", "bestellt", "bestaetigt")
+
+
+def _ab_anwenden(bestellung, termin):
+    from apps.kalkulation.models import Bestellung
+
+    if not termin or bestellung.status not in AB_STATUS_AENDERBAR:
+        return False
+    bestellung.liefertermin = termin
+    bestellung.status = Bestellung.Status.BESTAETIGT
+    bestellung.save(update_fields=["liefertermin", "status"])
+    return True
+
+
+class VorschlagFehler(Exception):
+    """Vorschlag kann nicht (mehr) übernommen werden – verständliche Meldung."""
+
+
+def vorschlag_uebernehmen(mail, art, benutzer=None, verwerfen=False):
+    """Bestätigt („Übernehmen“) oder verwirft einen gespeicherten KI-Vorschlag. Liefert eine Meldung.
+
+    ``art``: ``projekt`` (Zuordnung zu einem Projekt) oder ``ab`` (Liefertermin aus Auftragsbestätigung).
+    """
+    from apps.core.audit import protokollieren
+    from apps.kalkulation.models import Bestellung
+    from apps.projekte.models import Projekt
+
+    daten = dict(mail.daten or {})
+    if art == "projekt":
+        vorschlag = daten.get("projekt_vorschlag")
+        if not vorschlag:
+            raise VorschlagFehler("Es liegt kein Projekt-Vorschlag vor.")
+        daten.pop("projekt_vorschlag", None)
+        mail.daten = daten
+        if verwerfen:
+            mail.save(update_fields=["daten"])
+            return "Vorschlag verworfen."
+        projekt = Projekt.objects.filter(pk=vorschlag.get("id")).select_related("kunde").first()
+        if projekt is None:
+            mail.save(update_fields=["daten"])
+            raise VorschlagFehler("Das vorgeschlagene Projekt gibt es nicht mehr.")
+        zuordnen(mail, projekt=projekt, benutzer=benutzer)
+        protokollieren("vorschlag_uebernommen", mail, {"art": "projekt", "projekt": projekt.nummer}, benutzer=benutzer)
+        return f"Beim Projekt {projekt.nummer} abgelegt."
+    if art == "ab":
+        ab = dict(daten.get("ab") or {})
+        vorschlag = ab.get("vorschlag")
+        if not vorschlag:
+            raise VorschlagFehler("Es liegt kein Vorschlag aus der Auftragsbestätigung vor.")
+        ab.pop("vorschlag", None)
+        daten["ab"] = ab
+        mail.daten = daten
+        if verwerfen:
+            mail.save(update_fields=["daten"])
+            return "Vorschlag verworfen."
+        bestellung = Bestellung.objects.filter(pk=vorschlag.get("bestellung_id")).select_related("projekt").first()
+        if bestellung is None:
+            mail.save(update_fields=["daten"])
+            raise VorschlagFehler("Die vorgeschlagene Bestellung gibt es nicht mehr.")
+        termin = belege.datum(vorschlag.get("liefertermin"))
+        with transaction.atomic():
+            mail.bestellung = bestellung
+            if bestellung.projekt_id and not mail.projekt_id:
+                mail.projekt = bestellung.projekt
+            uebernommen = _ab_anwenden(bestellung, termin)
+            if uebernommen:
+                ab["uebernommen"] = True
+            mail.daten = {**daten, "ab": ab}
+            mail.bearbeitet_von = benutzer
+            mail.bearbeitet_am = timezone.now()
+            mail.save()
+            protokollieren(
+                "vorschlag_uebernommen", mail,
+                {"art": "ab", "bestellung": bestellung.nummer, "liefertermin": termin.isoformat() if termin else "", "termin_gesetzt": uebernommen},
+                benutzer=benutzer,
+            )
+        if uebernommen:
+            return f"Liefertermin {termin:%d.%m.%Y} bei Bestellung {bestellung.nummer} eingetragen."
+        if termin:
+            return f"Mail der Bestellung {bestellung.nummer} zugeordnet. Der Liefertermin wurde nicht geändert ({bestellung.get_status_display()})."
+        return f"Mail der Bestellung {bestellung.nummer} zugeordnet."
+    raise VorschlagFehler("Unbekannter Vorschlag.")
+
+
 def ergebnis_anwenden(mail, erg, k):
     mail.kategorie = erg.kategorie
     mail.vorschlag = erg.vorschlag if erg.kategorie == Kategorie.PRUEFEN else ""
@@ -412,8 +529,12 @@ def ergebnis_anwenden(mail, erg, k):
         if nummer and not mail.projekt_id:
             p = projekte_im_text(nummer)
             if p:
-                mail.projekt = p[0]
-                mail.kunde = mail.kunde or (p[0].kunde if not mail.lieferant_id else None)
+                # Von der KI gelesene Nummer: nur zuordnen, wenn deterministisch belegt – sonst Vorschlag
+                if projekt_belegt(mail, p[0]):
+                    mail.projekt = p[0]
+                    mail.kunde = mail.kunde or (p[0].kunde if not mail.lieferant_id else None)
+                else:
+                    projekt_vorschlagen(mail, p[0], f"KI hat die Projektnummer {p[0].nummer} in der Mail erkannt.")
     if mail.projekt_id and not mail.kunde_id and not mail.lieferant_id:
         mail.kunde = mail.projekt.kunde
     mail.status = _status_fuer(mail)
@@ -513,12 +634,14 @@ def _lieferscheine_aus_mail(mail):
 
 def _rechnung_verarbeiten(mail, client=None):
     rechnung = None
+    exakt = False
     for dok in _beleg_anhaenge(mail):
         with dok.datei.open("rb") as f:
             inhalt = f.read()
         daten = belege.erechnung_lesen(inhalt, dok.mime_typ, dok.dateiname)
         if daten:
             rechnung = daten
+            exakt = True
             dok.kategorie = "eingangsrechnung"
             dok.metadaten = {**(dok.metadaten or {}), "erechnung": daten}
             dok.titel = f"Rechnung {daten.get('nummer') or dok.dateiname} · {daten.get('lieferant') or ''}".strip(" ·")[:300]
@@ -531,7 +654,11 @@ def _rechnung_verarbeiten(mail, client=None):
         if not mail.projekt_id:
             p = projekte_im_text(rechnung.get("kommission", ""), rechnung.get("kaeufer_referenz", ""), rechnung.get("bestellnummer", ""))
             if p:
-                mail.projekt = p[0]
+                # E-Rechnung (ZUGFeRD/XRechnung) ist exakt gelesen; KI-gelesene Referenzen nur als Vorschlag
+                if exakt or projekt_belegt(mail, p[0]):
+                    mail.projekt = p[0]
+                else:
+                    projekt_vorschlagen(mail, p[0], f"KI hat in der Rechnung die Kommission {p[0].nummer} gelesen.")
         mail.save(update_fields=["daten", "projekt"])
     ziel = Einstellungen.aktuell().rechnungen_weiterleiten_an
     if ziel and client and mail.postfach_id and mail.graph_id and not mail.weitergeleitet_an:
@@ -566,28 +693,43 @@ def _ki_beleg(mail, hinweis):
 
 
 def _ab_verarbeiten(mail):
+    """Auftragsbestätigung: Liefertermin zur Bestellung.
+
+    Automatisch nur bei deterministischer Zuordnung (Absender = Lieferant der Bestellung UND
+    Bestellnummer exakt im Betreff). Sonst wird ein Vorschlag gespeichert, den das Büro im
+    Mail-Detail mit „Übernehmen“ bestätigt.
+    """
     from apps.kalkulation.models import Bestellung
 
     ab = _ki_beleg(mail, "Auftragsbestätigung") if Einstellungen.aktuell().ki_belege else None
     ab = ab or {}
     ab.update({k: v for k, v in belege.kopf_aus_text(mail.text).items() if k in ("bestellnummer",) and not ab.get(k)})
-    bestellung = mail.bestellung or bestellung_im_text(ab.get("bestellnummer", ""), ab.get("kommission", ""))
-    if not bestellung and mail.lieferant_id:
+    for alt in ("uebernommen", "automatisch", "vorschlag"):
+        ab.pop(alt, None)
+    termin = belege.datum(ab.get("liefertermin"))
+    belegt = bestellung_belegt(mail)
+    kandidat = belegt or mail.bestellung or bestellung_im_text(ab.get("bestellnummer", ""), ab.get("kommission", ""))
+    if not kandidat and mail.lieferant_id:
         projekte = projekte_im_text(ab.get("kommission", ""), ab.get("bestellnummer", ""), mail.betreff)
         if projekte:
-            bestellung = Bestellung.objects.filter(lieferant=mail.lieferant, projekt=projekte[0], status__in=[Bestellung.Status.BESTELLT, Bestellung.Status.ENTWURF]).first()
-    termin = belege.datum(ab.get("liefertermin"))
+            kandidat = Bestellung.objects.filter(lieferant=mail.lieferant, projekt=projekte[0], status__in=[Bestellung.Status.BESTELLT, Bestellung.Status.ENTWURF]).first()
+    if belegt:
+        mail.bestellung = belegt
+        if belegt.projekt_id and not mail.projekt_id:
+            mail.projekt = belegt.projekt
+        if _ab_anwenden(belegt, termin):
+            ab["uebernommen"] = True
+            ab["automatisch"] = True
+    elif kandidat:
+        ab["vorschlag"] = {
+            "bestellung_id": kandidat.pk,
+            "bestellung": kandidat.nummer,
+            "status": kandidat.get_status_display(),
+            "liefertermin": termin.isoformat() if termin else "",
+            "bisher": kandidat.liefertermin.isoformat() if kandidat.liefertermin else "",
+            "termin_aenderbar": bool(termin) and kandidat.status in AB_STATUS_AENDERBAR,
+        }
     mail.daten = {**mail.daten, "ab": ab}
-    if bestellung:
-        mail.bestellung = bestellung
-        if bestellung.projekt_id and not mail.projekt_id:
-            mail.projekt = bestellung.projekt
-        if termin and bestellung.status in (Bestellung.Status.ENTWURF, Bestellung.Status.BESTELLT, Bestellung.Status.BESTAETIGT):
-            bestellung.liefertermin = termin
-            if bestellung.status != Bestellung.Status.BESTAETIGT:
-                bestellung.status = Bestellung.Status.BESTAETIGT
-            bestellung.save(update_fields=["liefertermin", "status"])
-            mail.daten["ab"]["uebernommen"] = True
     mail.save(update_fields=["daten", "bestellung", "projekt"])
 
 
@@ -663,11 +805,11 @@ def lieferschein_auslesen(ls):
             ls.kosten_eur = (ls.kosten_eur or D("0")) + kosten
             methode = "ki"
         except ki.KINichtVerfuegbar as fehler:
-            hinweis = f"{fehler} Bitte Positionen von Hand eintragen."
+            hinweis = fachliche_meldung(fehler, "bitte Positionen von Hand erfassen")
         except ValueError:
-            hinweis = "Dateityp kann nicht ausgelesen werden – bitte Positionen von Hand eintragen."
+            hinweis = "Dieser Dateityp kann nicht ausgelesen werden – bitte Positionen von Hand erfassen."
     else:
-        hinweis = "Automatisches Auslesen ist ausgeschaltet – bitte Positionen eintragen."
+        hinweis = "Automatisches Auslesen ist ausgeschaltet – bitte Positionen von Hand erfassen."
     if daten is None:
         text = belege.pdf_text(inhalt) if dok.ist_pdf else ""
         daten = belege.kopf_aus_text(text)
@@ -1180,17 +1322,17 @@ def naechste_verarbeiten(limit=1, art=None):
                 if objekt:
                     try:
                         lieferschein_auslesen(objekt)
-                    except Exception as fehler:
+                    except Exception:
                         logger.exception("Lieferschein %s konnte nicht ausgelesen werden", objekt.pk)
-                        Lieferschein.objects.filter(pk=objekt.pk).update(status=Lieferschein.Status.PRUEFEN, hinweis=f"Auslesen fehlgeschlagen: {fehler}"[:500])
+                        Lieferschein.objects.filter(pk=objekt.pk).update(status=Lieferschein.Status.PRUEFEN, hinweis="Automatisches Auslesen ist fehlgeschlagen – bitte Positionen von Hand erfassen.")
             if objekt is None and art in (None, "altakte"):
                 objekt = AltaktenSeite.objects.select_for_update(skip_locked=True).filter(status=AltaktenSeite.Status.WARTET).order_by("pk").first()
                 if objekt:
                     try:
                         seite_auslesen(objekt)
-                    except Exception as fehler:
+                    except Exception:
                         logger.exception("Altakten-Seite %s konnte nicht ausgelesen werden", objekt.pk)
-                        AltaktenSeite.objects.filter(pk=objekt.pk).update(status=AltaktenSeite.Status.PRUEFEN, hinweis=f"Auslesen fehlgeschlagen: {fehler}"[:500])
+                        AltaktenSeite.objects.filter(pk=objekt.pk).update(status=AltaktenSeite.Status.PRUEFEN, hinweis="Automatisches Auslesen ist fehlgeschlagen – bitte Daten von Hand erfassen.")
             if objekt is None:
                 break
         erledigt += 1

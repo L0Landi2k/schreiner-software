@@ -10,6 +10,7 @@ urlpatterns = [
     path("mail/<int:pk>/kategorie/", views.mail_kategorie, name="mail_kategorie"),
     path("mail/<int:pk>/zuordnen/", views.mail_zuordnen, name="mail_zuordnen"),
     path("mail/<int:pk>/loesen/", views.mail_loesen, name="mail_loesen"),
+    path("mail/<int:pk>/vorschlag/", views.mail_vorschlag, name="mail_vorschlag"),
     path("mail/<int:pk>/erledigt/", views.mail_erledigt, name="mail_erledigt"),
     path("mail/<int:pk>/neu-einordnen/", views.mail_neu_einordnen, name="mail_neu_einordnen"),
     path("mail/<int:pk>/anfrage/", views.mail_anfrage, name="mail_anfrage"),

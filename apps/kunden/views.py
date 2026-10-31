@@ -59,7 +59,9 @@ def detail(request, pk):
     if kunde.zusammengefuehrt_in_id:
         messages.info(request, f"Dieser Kunde wurde mit {kunde.zusammengefuehrt_in} zusammengeführt.")
         return redirect(kunde.zusammengefuehrt_in)
-    projekte = kunde.projekte.select_related("verantwortlich").order_by("-angelegt")
+    from apps.projekte.zugriff import sichtbare_projekte
+
+    projekte = sichtbare_projekte(request.user, kunde.projekte.select_related("verantwortlich")).order_by("-angelegt")
     ctx = {
         "kunde": kunde,
         "projekte": projekte,

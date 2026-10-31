@@ -1,4 +1,5 @@
 """Fachlogik der Zeiterfassung: Stoppuhr, Wochen, Soll/Ist, Rundung und Stundenrechnung."""
+import importlib
 from collections import OrderedDict
 from datetime import date, datetime, timedelta
 from decimal import ROUND_CEILING, ROUND_HALF_UP, Decimal
@@ -388,13 +389,38 @@ def betreff_fuer(projekt):
     return " · ".join(t for t in teile if t)
 
 
+class RechnungBereitsGestellt(AbrechnungsFehler):
+    """Der Einsatz ist schon mit einer festgeschriebenen Rechnung abgeschlossen."""
+
+    def __init__(self, rechnung):
+        self.rechnung = rechnung
+        super().__init__(
+            f"Für diesen Einsatz ist bereits Rechnung {rechnung.nummer} gestellt. "
+            "Für weitere Arbeiten bitte einen neuen Wartungsauftrag anlegen."
+        )
+
+
+def vorhandene_rechnung(projekt):
+    """Die (eine) Rechnung der Kommission – Entwurf oder festgeschrieben, ohne stornierte."""
+    try:
+        from apps.belege.services import rechnung_vorhanden
+    except ImportError:
+        return None
+    return rechnung_vorhanden(projekt)
+
+
 def stundenrechnung_erstellen(projekt, user, zeit_ids=None, anfahrten=None, material_ids=None, betreff=None):
-    """Legt über ``apps.belege.services.beleg_anlegen`` eine eigene Rechnung für diesen Einsatz an.
+    """Rechnet offene Stunden und Material des Einsatzes ab.
+
+    Jede Kommission hat genau eine Rechnung (siehe ``apps.belege.services.rechnung_vorhanden``):
+    Gibt es schon einen Rechnungsentwurf, werden die neuen Positionen dort angehängt; ist die
+    Rechnung bereits festgeschrieben, kommt ``RechnungBereitsGestellt`` – weitere Arbeiten laufen
+    dann über einen neuen Wartungsauftrag.
 
     Bereits abgerechnete Einträge werden nie erneut berechnet (Sperre + Filter ``abgerechnet_in``).
     """
     try:
-        from apps.belege.services import beleg_anlegen
+        beleg_services = importlib.import_module("apps.belege.services")
     except (ImportError, AttributeError):
         raise AbrechnungsFehler(
             "Das Rechnungsmodul ist noch nicht verfügbar. Die Stunden bleiben offen und können später abgerechnet werden."
@@ -404,15 +430,34 @@ def stundenrechnung_erstellen(projekt, user, zeit_ids=None, anfahrten=None, mate
         # Einträge sperren, damit zwei gleichzeitige Klicks nicht doppelt abrechnen
         list(Zeiteintrag.objects.select_for_update().filter(projekt=projekt, abgerechnet_in__isnull=True).values_list("pk", flat=True))
         list(Materialbeleg.objects.select_for_update().filter(projekt=projekt, abgerechnet_in__isnull=True).values_list("pk", flat=True))
+        vorhanden = beleg_services.rechnung_vorhanden(projekt)
+        if vorhanden is not None and vorhanden.ist_festgeschrieben:
+            raise RechnungBereitsGestellt(vorhanden)
         vorschau = stundenrechnung_vorschau(projekt, zeit_ids=zeit_ids, anfahrten=anfahrten, material_ids=material_ids)
         if not vorschau["zeiten"] and not vorschau["materialien"]:
             raise AbrechnungsFehler("Für diesen Auftrag gibt es keine offenen Stunden oder Materialbelege.")
         if vorschau["fehlende_betraege"]:
             raise AbrechnungsFehler("Bitte bei allen Materialbelegen den Netto-Betrag eintragen oder sie abwählen.")
-        try:
-            beleg = beleg_anlegen(projekt, "rechnung", vorschau["positionen"], user=user, betreff=betreff or betreff_fuer(projekt))
-        except AttributeError:
-            raise AbrechnungsFehler("Das Rechnungsmodul ist noch nicht vollständig – bitte später erneut versuchen.")
+        if vorhanden is not None:
+            # Entwurf sperren und Positionen anhängen statt einer zweiten Rechnung
+            beleg = beleg_services.Beleg.objects.select_for_update().get(pk=vorhanden.pk)
+            if beleg.ist_festgeschrieben:
+                raise RechnungBereitsGestellt(beleg)
+            for daten in vorschau["positionen"]:
+                beleg_services.position_anlegen(beleg, daten)
+            beleg_services.positionen_nummerieren(beleg)
+            beleg_services.summen_aktualisieren(beleg)
+            beleg_services.protokollieren(
+                "positionen_angehaengt", beleg,
+                {"quelle": "stundenrechnung", "positionen": len(vorschau["positionen"])},
+                benutzer=user if getattr(user, "pk", None) else None,
+            )
+        else:
+            try:
+                beleg = beleg_services.beleg_anlegen(projekt, "rechnung", vorschau["positionen"], user=user, betreff=betreff or betreff_fuer(projekt))
+            except AttributeError:
+                raise AbrechnungsFehler("Das Rechnungsmodul ist noch nicht vollständig – bitte später erneut versuchen.")
+        beleg.angehaengt = vorhanden is not None
         Zeiteintrag.objects.filter(pk__in=[z["eintrag"].pk for z in vorschau["zeiten"]], abgerechnet_in__isnull=True).update(abgerechnet_in=beleg)
         Materialbeleg.objects.filter(pk__in=[m["beleg"].pk for m in vorschau["materialien"]], abgerechnet_in__isnull=True).update(abgerechnet_in=beleg)
         from apps.projekte.models import Projekt
@@ -498,6 +543,7 @@ def _de(wert):
 
 __all__ = [
     "AbrechnungsFehler",
+    "RechnungBereitsGestellt",
     "Wartungsvertrag",
     "laufende_uhr",
     "stoppuhr_starten",
@@ -507,5 +553,6 @@ __all__ = [
     "runden_takt",
     "stundenrechnung_vorschau",
     "stundenrechnung_erstellen",
+    "vorhandene_rechnung",
     "wartungsauftrag_anlegen",
 ]

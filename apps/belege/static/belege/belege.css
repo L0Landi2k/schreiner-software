@@ -48,7 +48,7 @@ textarea.wachsend { resize: none; overflow: hidden; min-height: 0; }
 /* Positionen – Zeile 1: Nr, Bezeichnung, Zahlen; Zeile 2: Langtext über die ganze Breite */
 .pos-kopf, .pos-row {
   display: grid; column-gap: 8px; row-gap: 0; align-items: start;
-  grid-template-columns: 18px 34px minmax(0, 1fr) 64px 58px 100px 104px 30px;
+  grid-template-columns: 18px 34px minmax(0, 1fr) 64px 74px 100px 104px 30px;
   grid-template-areas:
     "griff nr bez menge einheit preis gesamt menue"
     "griff nr lang lang lang lang lang menue"
@@ -94,6 +94,10 @@ textarea.wachsend { resize: none; overflow: hidden; min-height: 0; }
 .pos-row.titel .pos-bez-zelle > .t { font-size: 15.5px; font-weight: 650; color: var(--accent); }
 .pos-statisch.r { text-align: right; font-variant-numeric: tabular-nums; padding-right: 8px; }
 .pos-einheit.pos-statisch { padding-left: 8px; }
+/* Einheit: „Std.“, „pausch.“ vollständig zeigen – Datalist-Pfeil nur beim Bearbeiten */
+.pos-einheit input { padding-left: 6px; padding-right: 6px; text-overflow: clip; }
+.pos-einheit input::-webkit-calendar-picker-indicator { display: none !important; }
+.pos-einheit input:focus::-webkit-calendar-picker-indicator { display: block !important; width: 10px; margin: 0; }
 .pos-zwischensumme { display: flex; justify-content: flex-end; gap: 16px; padding: 8px 58px 10px 20px; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
 .pos-zwischensumme strong { color: var(--ink); font-variant-numeric: tabular-nums; min-width: 104px; text-align: right; }
 .pos-leer { padding: 40px 24px; text-align: center; color: var(--muted); }

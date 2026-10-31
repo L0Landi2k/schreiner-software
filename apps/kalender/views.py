@@ -87,7 +87,7 @@ def _konflikte(form, termin=None):
         return []
     d = form.cleaned_data
     ids = [u.pk for u in d.get("teilnehmer") or []]
-    return services.ueberschneidungen(d.get("beginn"), d.get("ende"), ids, ausser_pk=termin.pk if termin else None)
+    return services.ueberschneidungen(d.get("beginn"), d.get("ende"), ids, ausser_pk=termin.pk if termin else None, art=d.get("art"))
 
 
 def _dialog(request, termin=None):

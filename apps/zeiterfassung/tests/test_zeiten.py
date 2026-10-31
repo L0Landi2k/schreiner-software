@@ -1,5 +1,3 @@
-import sys
-import types
 from datetime import time, timedelta
 from decimal import Decimal
 from unittest import mock
@@ -176,51 +174,89 @@ def test_wartungsauftrag_ist_eigene_kommission(wartung):
     assert wartung["termin"].projekt == p and list(wartung["termin"].teilnehmer.all()) == [wartung["monteur"]]
 
 
-def belegmodul(aufrufe):
-    """Ersetzt ``apps.belege.services`` (wird parallel gebaut) durch ein Modul mit gemocktem ``beleg_anlegen``."""
+def _firma_fuer_rechnung():
+    from apps.core.models import Firma
 
-    def anlegen(projekt, typ, positionen, user=None, betreff=""):
-        aufrufe.append({"typ": typ, "positionen": positionen, "betreff": betreff, "user": user})
-        return Beleg.objects.create(typ="rechnung", projekt=projekt, kunde=projekt.kunde)
-
-    modul = types.ModuleType("apps.belege.services")
-    modul.beleg_anlegen = anlegen
-    return mock.patch.dict(sys.modules, {"apps.belege.services": modul})
+    f = Firma.aktuell()
+    f.name, f.strasse, f.plz, f.ort = "Schreinerei Test", "Werkstr. 1", "79100", "Freiburg"
+    f.steuernummer, f.ust_id, f.email = "06/123/45678", "DE123456789", "info@example.org"
+    f.save()
+    return f
 
 
-def test_stundenrechnung_ohne_doppelabrechnung(wartung):
+def test_stundenrechnung_ohne_doppelabrechnung(settings, tmp_path, wartung):
+    settings.MEDIA_ROOT = str(tmp_path / "media")
     p, m = wartung["projekt"], wartung["monteur"]
     z1 = Zeiteintrag.objects.create(mitarbeiter=m, projekt=p, datum=HEUTE, beginn=time(9, 0), ende=time(10, 20), bereich="wartung")
     z2 = Zeiteintrag.objects.create(mitarbeiter=m, projekt=p, datum=HEUTE + timedelta(days=1), beginn=time(8, 0), ende=time(9, 0), bereich="wartung")
     bon = Materialbeleg.objects.create(projekt=p, mitarbeiter=m, beschreibung="Fenstergriff", betrag_netto=D("20.00"))
-    aufrufe = []
-    with belegmodul(aufrufe):
-        beleg = services.stundenrechnung_erstellen(p, wartung["chef"])
-    assert len(aufrufe) == 1 and aufrufe[0]["typ"] == "rechnung"
-    pos = aufrufe[0]["positionen"]
-    zeit = [x for x in pos if x["quelle"].startswith("zeiteintrag:")]
-    assert [x["menge"] for x in zeit] == [D("1.50"), D("1.00")]  # 1:20 h im 15-min-Takt → 1,5 h
-    assert all(x["einzelpreis"] == D("68.00") for x in zeit)
-    anfahrt = [x for x in pos if x["quelle"].startswith("anfahrt:")][0]
-    assert anfahrt["menge"] == D("2") and anfahrt["einzelpreis"] == D("25.00")
-    material = [x for x in pos if x["quelle"] == f"materialbeleg:{bon.pk}"][0]
-    assert material["einzelpreis"] == D("22.00")
-    assert "HV-4711" in aufrufe[0]["betreff"]
+    beleg = services.stundenrechnung_erstellen(p, wartung["chef"])
+    assert beleg.typ == "rechnung" and beleg.ist_entwurf and not beleg.angehaengt
+    pos = list(beleg.positionen.all())
+    zeit = [x for x in pos if x.quelle.startswith("zeiteintrag:")]
+    assert [x.menge for x in zeit] == [D("1.50"), D("1.00")]  # 1:20 h im 15-min-Takt → 1,5 h
+    assert all(x.einzelpreis == D("68.00") for x in zeit)
+    anfahrt = [x for x in pos if x.quelle.startswith("anfahrt:")][0]
+    assert anfahrt.menge == D("2") and anfahrt.einzelpreis == D("25.00")
+    material = [x for x in pos if x.quelle == f"materialbeleg:{bon.pk}"][0]
+    assert material.einzelpreis == D("22.00")
+    assert "HV-4711" in beleg.betreff
     for obj in (z1, z2, bon):
         obj.refresh_from_db()
         assert obj.abgerechnet_in_id == beleg.pk
-    # zweiter Versuch: nichts mehr offen → keine zweite Rechnung
-    with belegmodul(aufrufe):
-        with pytest.raises(services.AbrechnungsFehler):
-            services.stundenrechnung_erstellen(p, wartung["chef"])
-    assert len(aufrufe) == 1
-    # neue Stunden danach landen in einer eigenen Rechnung, die alten nicht noch einmal
-    z3 = Zeiteintrag.objects.create(mitarbeiter=m, projekt=p, datum=HEUTE + timedelta(days=2), beginn=time(8, 0), ende=time(8, 10), bereich="wartung")
-    with belegmodul(aufrufe):
-        beleg2 = services.stundenrechnung_erstellen(p, wartung["chef"])
-    quellen = [x["quelle"] for x in aufrufe[1]["positionen"]]
-    assert f"zeiteintrag:{z3.pk}" in quellen and f"zeiteintrag:{z1.pk}" not in quellen and f"materialbeleg:{bon.pk}" not in quellen
-    assert beleg2.pk != beleg.pk
+    # zweiter Versuch: nichts mehr offen → nichts passiert
+    with pytest.raises(services.AbrechnungsFehler):
+        services.stundenrechnung_erstellen(p, wartung["chef"])
+    assert Beleg.objects.filter(projekt=p).count() == 1
+
+
+def test_weitere_stunden_landen_im_rechnungsentwurf(settings, tmp_path, wartung):
+    """Eine Rechnung je Kommission: neue Stunden werden an den Entwurf angehängt, keine zweite Rechnung."""
+    settings.MEDIA_ROOT = str(tmp_path / "media")
+    p, m = wartung["projekt"], wartung["monteur"]
+    z1 = Zeiteintrag.objects.create(mitarbeiter=m, projekt=p, datum=HEUTE, stunden=D("1"), bereich="wartung")
+    beleg = services.stundenrechnung_erstellen(p, wartung["chef"], anfahrten=0)
+    netto_vorher = beleg.netto
+    z2 = Zeiteintrag.objects.create(mitarbeiter=m, projekt=p, datum=HEUTE + timedelta(days=1), stunden=D("2"), bereich="wartung")
+    beleg2 = services.stundenrechnung_erstellen(p, wartung["chef"], anfahrten=0)
+    assert beleg2.pk == beleg.pk and beleg2.angehaengt
+    assert Beleg.objects.filter(projekt=p).count() == 1
+    beleg.refresh_from_db()
+    quellen = list(beleg.positionen.values_list("quelle", flat=True))
+    assert quellen.count(f"zeiteintrag:{z1.pk}") == 1 and f"zeiteintrag:{z2.pk}" in quellen
+    assert beleg.netto == netto_vorher + D("136.00")  # 2 h × 68 €
+    assert list(beleg.positionen.values_list("pos_nr", flat=True)) == ["1", "2"]
+    z2.refresh_from_db()
+    assert z2.abgerechnet_in_id == beleg.pk
+    # der Entwurf lässt sich festschreiben (keine Sackgasse mehr)
+    from apps.belege import services as beleg_services
+
+    _firma_fuer_rechnung()
+    assert beleg_services.pruefen(beleg) == []
+
+
+def test_nach_festgeschriebener_rechnung_verstaendliche_meldung(settings, tmp_path, client, wartung):
+    settings.MEDIA_ROOT = str(tmp_path / "media")
+    from apps.belege import services as beleg_services
+
+    _firma_fuer_rechnung()
+    p, m = wartung["projekt"], wartung["monteur"]
+    Zeiteintrag.objects.create(mitarbeiter=m, projekt=p, datum=HEUTE, stunden=D("1"), bereich="wartung")
+    rechnung = beleg_services.festschreiben(services.stundenrechnung_erstellen(p, wartung["chef"]), wartung["chef"])
+    spaet = Zeiteintrag.objects.create(mitarbeiter=m, projekt=p, datum=HEUTE + timedelta(days=3), stunden=D("1"), bereich="wartung")
+    with pytest.raises(services.RechnungBereitsGestellt, match=f"bereits Rechnung {rechnung.nummer} gestellt"):
+        services.stundenrechnung_erstellen(p, wartung["chef"])
+    spaet.refresh_from_db()
+    assert spaet.abgerechnet_in_id is None
+    assert Beleg.objects.filter(projekt=p).count() == 1
+    # Abrechnungsseite: Meldung + Knopf für neuen Wartungsauftrag, kein „Rechnung erstellen“
+    client.force_login(wartung["chef"])
+    seite = client.get(reverse("zeiterfassung:abrechnen", args=[p.pk])).content.decode()
+    assert f"bereits Rechnung {rechnung.nummer} gestellt" in seite
+    assert "Neuer Wartungsauftrag für diesen Vertrag" in seite
+    assert 'value="erstellen"' not in seite
+    neu = client.get(reverse("zeiterfassung:wartung_neu") + f"?vertrag={wartung['vertrag'].pk}&von={p.pk}")
+    assert neu.status_code == 200 and "Gartenstr. 7" in neu.content.decode()
 
 
 def test_stundenrechnung_ohne_belegmodul_verstaendlich(wartung):
@@ -232,15 +268,14 @@ def test_stundenrechnung_ohne_belegmodul_verstaendlich(wartung):
     assert not Zeiteintrag.objects.filter(abgerechnet_in__isnull=False).exists()
 
 
-def test_stundenrechnung_view_leitet_auf_beleg(client, wartung):
+def test_stundenrechnung_view_leitet_auf_beleg(settings, tmp_path, client, wartung):
+    settings.MEDIA_ROOT = str(tmp_path / "media")
     p = wartung["projekt"]
     z = Zeiteintrag.objects.create(mitarbeiter=wartung["monteur"], projekt=p, datum=HEUTE, stunden=D("2"), bereich="wartung")
     client.force_login(wartung["chef"])
     seite = client.get(reverse("zeiterfassung:abrechnen", args=[p.pk]))
     assert seite.status_code == 200
-    aufrufe = []
-    with belegmodul(aufrufe):
-        r = client.post(reverse("zeiterfassung:abrechnen", args=[p.pk]), {"aktion": "erstellen", "zeit": [z.pk], "anfahrten": "1"})
+    r = client.post(reverse("zeiterfassung:abrechnen", args=[p.pk]), {"aktion": "erstellen", "zeit": [z.pk], "anfahrten": "1"})
     z.refresh_from_db()
     assert r.status_code == 302 and r.url == z.abgerechnet_in.get_absolute_url()
 
