@@ -20,7 +20,7 @@
               <button name="status" value="vorraetig" class="{% if b.status == 'vorraetig' %}aktiv{% endif %}" style="padding:4px 9px;font-size:12px">{% icon "check" 12 %} vorrätig</button>
               <button name="status" value="lager" class="{% if b.status == 'lager' %}aktiv{% endif %}" style="padding:4px 9px;font-size:12px">Rest</button>
             </form>
-            {% else %}{% status_badge b %}{% endif %}</td>
+            {% elif b.bestellung and b.status == "offen" %}<span class="badge plain">In Bestellung</span>{% else %}{% status_badge b %}{% endif %}</td>
         </tr>{% endfor %}
       </tbody>
     </table></div>

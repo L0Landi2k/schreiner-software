@@ -1,3 +1,4 @@
+from datetime import datetime
 from decimal import Decimal
 
 from django.contrib import messages
@@ -7,10 +8,12 @@ from django.http import Http404
 from django.shortcuts import get_object_or_404, redirect, render
 from django.urls import reverse
 from django.utils import timezone
+from django.utils.dateparse import parse_date
 from django.views.decorators.http import require_POST
 
 from apps.core.audit import protokollieren
 from apps.core.rechte import hat_recht, recht_erforderlich
+from apps.core.templatetags.ui import zahl_de
 from apps.projekte.models import Projekt
 
 from . import engine
@@ -20,6 +23,44 @@ from .models import (
 )
 
 D = Decimal
+
+
+def _pk(wert):
+    """Primärschlüssel aus einem Request-Parameter; leer oder ungültig → None."""
+    try:
+        n = int(str(wert).strip())
+    except (TypeError, ValueError):
+        return None
+    return n if n > 0 else None
+
+
+def _pk_oder_404(wert):
+    n = _pk(wert)
+    if n is None:
+        raise Http404("Ungültige Angabe.")
+    return n
+
+
+def _euro_text(wert):
+    """Betrag für Meldungen deutsch formatiert, wie der Filter ``euro``: 2.275,00 €."""
+    return f"{zahl_de(wert)}\u00a0€"
+
+
+def _datum(wert):
+    """Datum aus Formulareingabe (JJJJ-MM-TT vom Datumsfeld oder TT.MM.JJJJ); ungültig → ValueError."""
+    wert = (wert or "").strip()
+    if not wert:
+        return None
+    try:
+        datum = parse_date(wert)
+    except ValueError:
+        datum = None
+    if datum is None:
+        try:
+            datum = datetime.strptime(wert, "%d.%m.%Y").date()
+        except ValueError:
+            raise ValueError(wert) from None
+    return datum
 
 
 def _materialarten_mit_material():
@@ -50,15 +91,16 @@ def liste(request):
 # ---------------------------------------------------------------------------
 
 
-def _vorschau_kalkulation(request, basis=None):
-    k = Kalkulation(
-        exakte_plattenkosten=bool(request.POST.get("exakte_plattenkosten")) if basis is None else basis.exakte_plattenkosten,
-        mit_montage=(request.POST.get("mit_montage", "on") == "on") if basis is None else basis.mit_montage,
-        anzahl_fahrten=basis.anzahl_fahrten if basis else 1,
-        planung_stunden=basis.planung_stunden if basis else None,
-        parameter=basis.parameter if basis else KalkulationsEinstellungen.aktuell().als_dict(),
+def _vorschau_kalkulation(request):
+    """Ungespeicherte Kalkulation mit den Standardwerten, die beim ersten Speichern entsteht."""
+    standard = Kalkulation()
+    return Kalkulation(
+        exakte_plattenkosten=bool(request.POST.get("exakte_plattenkosten")) if "exakte_plattenkosten" in request.POST else standard.exakte_plattenkosten,
+        mit_montage=(request.POST.get("mit_montage") == "on") if "mit_montage" in request.POST else standard.mit_montage,
+        anzahl_fahrten=standard.anzahl_fahrten,
+        planung_stunden=standard.planung_stunden,
+        parameter=KalkulationsEinstellungen.aktuell().als_dict(),
     )
-    return k
 
 
 @recht_erforderlich("kalkulation.bearbeiten")
@@ -66,10 +108,11 @@ def schnell(request, pos_pk=None):
     pos = get_object_or_404(KalkPosition.objects.select_related("kalkulation__projekt"), pk=pos_pk) if pos_pk else None
     kalkulation = pos.kalkulation if pos else None
     if not kalkulation and request.GET.get("kalkulation"):
-        kalkulation = get_object_or_404(Kalkulation, pk=request.GET["kalkulation"])
+        kalkulation = get_object_or_404(Kalkulation, pk=_pk_oder_404(request.GET["kalkulation"]))
     projekt = kalkulation.projekt if kalkulation else None
-    if not projekt and (request.GET.get("projekt") or request.POST.get("projekt")):
-        projekt = Projekt.objects.filter(pk=request.GET.get("projekt") or request.POST.get("projekt")).first()
+    projekt_wert = request.GET.get("projekt") or request.POST.get("projekt")
+    if not projekt and projekt_wert:
+        projekt = get_object_or_404(Projekt, pk=_pk_oder_404(projekt_wert))
     einst = KalkulationsEinstellungen.aktuell()
     initial = {}
     if not pos:
@@ -96,7 +139,7 @@ def schnell(request, pos_pk=None):
                     obj.sortierung = (kalkulation.positionen.count() + 1) * 10
                 obj.save()
                 engine.speichern(kalkulation)
-            messages.success(request, f"„{obj.bezeichnung}“ {'gespeichert' if pos else 'übernommen'}: {obj.kalkulation.netto} € netto gesamt.")
+            messages.success(request, f"„{obj.bezeichnung}“ {'gespeichert' if pos else 'übernommen'}: {_euro_text(obj.kalkulation.netto)} netto gesamt.")
             if request.POST.get("weiter") == "neu":
                 return redirect(f"{reverse('kalkulation:schnell')}?kalkulation={kalkulation.pk}")
             return redirect(kalkulation)
@@ -118,34 +161,57 @@ def schnell(request, pos_pk=None):
 @require_POST
 @recht_erforderlich("kalkulation.sehen")
 def vorschau(request):
-    """HTMX: Preis live berechnen, ohne zu speichern."""
+    """HTMX: Preis live berechnen, ohne zu speichern.
+
+    Gerechnet wird die ganze Kalkulation mit der neuen bzw. geänderten Position – so steht in der
+    Vorschau genau der Preis, der nach dem Speichern auch in der Kalkulation steht (die Auftragskosten
+    für Planung und Anfahrt verteilen sich auf alle Positionen).
+    """
     basis = None
-    if request.POST.get("kalkulation"):
-        basis = Kalkulation.objects.filter(pk=request.POST["kalkulation"]).first()
-    form = SchnellForm(request.POST)
+    kalk_pk = _pk(request.POST.get("kalkulation"))
+    if kalk_pk:
+        basis = Kalkulation.objects.filter(pk=kalk_pk).first()
+    pos_pk = _pk(request.POST.get("pos"))
+    vorhanden = basis.positionen.filter(pk=pos_pk).first() if basis and pos_pk else None
+    form = SchnellForm(request.POST, instance=vorhanden)
     form.is_valid()  # Werte übernehmen, Fehler ignorieren – Vorschau soll auch halbfertig rechnen
-    pos = KalkPosition(**{k: v for k, v in form.cleaned_data.items() if k in {f.name for f in KalkPosition._meta.fields}})
+    pos = form.instance
     if not pos.menge:
         pos.menge = D("1")
     if pos.zuschlag_prozent is None:
         pos.zuschlag_prozent = D("0")
-    ergebnis = None
+    ergebnis = zeile = None
     if pos.breite_mm and pos.hoehe_mm:
-        k = _vorschau_kalkulation(request, basis)
-        # Auftragskosten nur, wenn es die erste Position ist (sonst sind sie schon verteilt)
-        weitere = basis is not None and basis.positionen.exclude(pk=request.POST.get("pos") or 0).exists()
-        ergebnis = engine.berechnen(k, positionen=[pos], ohne_auftragskosten=weitere)
-    return render(request, "kalkulation/_vorschau.html", {"e": ergebnis, "zeile": ergebnis["positionen"][0] if ergebnis else None, "pos": pos,
-                                                          "darf_einkauf": hat_recht(request.user, "preise.einkauf")})
+        k = basis or _vorschau_kalkulation(request)
+        ergebnis, zeile = engine.vorschau_berechnen(k, pos, ersetzt_pk=vorhanden.pk if vorhanden else None)
+    ctx = {"e": ergebnis, "zeile": zeile, "pos": pos, "darf_einkauf": hat_recht(request.user, "preise.einkauf")}
+    if ergebnis:
+        s = ergebnis["summen"]
+        ctx["brutto_position"] = engine.geld(D(zeile["gp"]) * (1 + D(s["ust_satz"]) / 100))
+        ctx["weitere_positionen"] = len([z for z in ergebnis["positionen"] if z.get("id") and z.get("id") != (vorhanden.pk if vorhanden else None)])
+        ctx["auftragszeile"] = next((z for z in ergebnis["positionen"] if z.get("auftragskosten")), None)
+    return render(request, "kalkulation/_vorschau.html", ctx)
 
 
 @recht_erforderlich("kalkulation.bearbeiten")
 def neu(request):
-    """Neue (Detail-)Kalkulation für ein Projekt."""
-    projekt = get_object_or_404(Projekt, pk=request.GET.get("projekt"))
+    """Neue (Detail-)Kalkulation für ein Projekt.
+
+    Angelegt wird nur per POST – ein GET (Link, Vorabruf des Browsers, Zurück-Taste) verbraucht keine
+    Nummer: Schnellkalkulation leitet auf das Formular, das erst beim Speichern anlegt; Detailkalkulation
+    zeigt eine kurze Bestätigung mit Knopf.
+    """
+    daten = request.POST if request.method == "POST" else request.GET
+    projekt = get_object_or_404(Projekt.objects.select_related("kunde"), pk=_pk_oder_404(daten.get("projekt")))
+    detail = daten.get("art") == "detail"
+    if request.method != "POST":
+        if not detail:
+            return redirect(f"{reverse('kalkulation:schnell')}?projekt={projekt.pk}")
+        return render(request, "kalkulation/neu.html", {"projekt": projekt, "kalkulationen": projekt.kalkulationen.order_by("-geaendert")})
     with transaction.atomic():
         k = Kalkulation.objects.create(projekt=projekt, titel=projekt.titel, erstellt_von=request.user)
-        if request.GET.get("art") == "detail":
+        protokollieren("angelegt", k)
+        if detail:
             pos = KalkPosition.objects.create(kalkulation=k, bezeichnung=projekt.titel, ist_detail=True, sortierung=10)
             return redirect("kalkulation:bauteile", pos_pk=pos.pk)
     return redirect(f"{reverse('kalkulation:schnell')}?kalkulation={k.pk}")
@@ -179,8 +245,21 @@ def detail(request, pk):
         "k": k, "e": k.ergebnis, "s": k.ergebnis.get("summen", {}), "positionen": positionen, "form": form, "angebote": angebote,
         "saetze_alt": saetze_alt, "darf_einkauf": hat_recht(request.user, "preise.einkauf"),
         "auftragszeilen": [z for z in k.ergebnis.get("positionen", []) if z.get("auftragskosten")],
+        "planung_standard": _planung_standard(k),
         "restplatten": _passende_reste(k),
     })
+
+
+def _planung_standard(k):
+    """Standard-Planungsstunden als Platzhalter für das Feld „Planung h“ (aus dem Arbeitsgang „planung“)."""
+    zeilen = k.ergebnis.get("auftrag", {}).get("zeilen", [])
+    z = next((z for z in zeilen if z.get("schluessel") == "planung"), None)
+    if z:
+        return z.get("standard") or z.get("stunden")
+    from .models import Arbeitsgang
+
+    ag = Arbeitsgang.objects.filter(schluessel="planung").first()
+    return D(ag.minuten) / 60 if ag else None
 
 
 def _passende_reste(k):
@@ -245,6 +324,7 @@ def position_aktion(request, pos_pk):
     return redirect(k)
 
 
+@require_POST
 @recht_erforderlich("kalkulation.bearbeiten")
 def detail_position_neu(request, pk):
     k = _kalkulation(pk)
@@ -289,6 +369,7 @@ def bauteile(request, pos_pk):
 @recht_erforderlich("belege.bearbeiten")
 def angebot_erstellen(request, pk):
     from apps.belege import services as beleg_services
+    from apps.belege.models import Beleg
 
     from .angebot import angebot_positionen
 
@@ -298,11 +379,44 @@ def angebot_erstellen(request, pk):
         messages.error(request, "Die Kalkulation hat noch keine Positionen.")
         return redirect(k)
     daten, ki_benutzt = angebot_positionen(k, mit_ki=request.POST.get("ki") == "1", benutzer=request.user)
-    beleg = beleg_services.beleg_anlegen(k.projekt, "angebot", daten, kalkulation=k, user=request.user, betreff=f"Angebot {k.projekt.titel}")
-    k.status = Kalkulation.Status.FREIGEGEBEN
-    k.save(update_fields=["status"])
-    messages.success(request, "Angebot erstellt" + (" – Texte von der KI formuliert, bitte kurz prüfen." if ki_benutzt else "."))
+    ki_hinweis = " – Texte von der KI formuliert, bitte kurz prüfen." if ki_benutzt else "."
+    angebote = Beleg.objects.filter(kalkulation=k, typ=Beleg.Typ.ANGEBOT).exclude(status=Beleg.Status.STORNIERT).order_by("-pk")
+    entwurf = angebote.filter(status=Beleg.Status.ENTWURF, festgeschrieben__isnull=True).first()
+    festes = angebote.filter(festgeschrieben__isnull=False).first()
+    with transaction.atomic():
+        if entwurf:
+            # Kein zweiter Entwurf je Klick: den offenen Entwurf mit den neu berechneten Positionen aktualisieren.
+            beleg = _angebot_aktualisieren(entwurf, daten, request.user, k)
+            meldung = f"Vorhandener Entwurf aktualisiert – Positionen und Preise neu aus {k.nummer} übernommen{ki_hinweis}"
+        elif festes:
+            # Festgeschriebenes Angebot bleibt unverändert (GoBD) – Überarbeitung als neue Version.
+            beleg = _angebot_aktualisieren(beleg_services.neue_version(festes, user=request.user), daten, request.user, k)
+            meldung = f"Angebot {festes.nummer} ist festgeschrieben – neue Version als Entwurf angelegt{ki_hinweis}"
+        else:
+            beleg = beleg_services.beleg_anlegen(k.projekt, "angebot", daten, kalkulation=k, user=request.user, betreff=f"Angebot {k.projekt.titel}")
+            meldung = f"Angebot erstellt{ki_hinweis}"
+        k.status = Kalkulation.Status.FREIGEGEBEN
+        k.save(update_fields=["status"])
+    messages.success(request, meldung)
     return redirect(beleg)
+
+
+def _angebot_aktualisieren(beleg, daten, user, k):
+    """Positionen aus der Kalkulation in einem Angebotsentwurf ersetzen; von Hand ergänzte Zeilen bleiben stehen."""
+    from apps.belege import services as beleg_services
+
+    for p in list(beleg.positionen.all()):
+        if p.quelle == "kalkulation" or p.kalk_position_id:
+            p.delete()
+    for index, zeile in enumerate(daten, start=1):
+        beleg_services.position_anlegen(beleg, zeile, sortierung=index * 10)
+    if beleg.kalkulation_id != k.pk:
+        beleg.kalkulation = k
+        beleg.save(update_fields=["kalkulation", "geaendert"])
+    beleg_services.positionen_nummerieren(beleg)
+    beleg_services.summen_aktualisieren(beleg)
+    protokollieren("aktualisiert", beleg, {"kalkulation": k.nummer, "positionen": len(daten)})
+    return beleg
 
 
 @require_POST
@@ -311,13 +425,29 @@ def material_uebernehmen(request, pk):
     k = _kalkulation(pk)
     engine.speichern(k)
     with transaction.atomic():
-        geloescht, _ = Materialbedarf.objects.filter(kalkulation=k, status=Materialbedarf.Status.OFFEN, bestellung__isnull=True).delete()
-        vorhanden = set(Materialbedarf.objects.filter(kalkulation=k).values_list("material_id", flat=True))
+        # Ersetzt wird nur Bedarf des Projekts, der noch offen ist, in keiner Bestellung steckt und auf den
+        # noch kein Lieferschein gebucht wurde – auch aus anderen Kalkulationen desselben Projekts, damit
+        # das Material nicht doppelt auf der Liste landet. Bestelltes, Vorrätiges und Geliefertes bleibt.
+        ersetzbar = Materialbedarf.objects.filter(
+            projekt=k.projekt, status=Materialbedarf.Status.OFFEN, bestellung__isnull=True, geliefert_menge=0, lieferschein_zuordnungen__isnull=True,
+        )
+        ersetzbar_ids = list(ersetzbar.values_list("pk", flat=True).distinct())
+        fremd = Materialbedarf.objects.filter(pk__in=ersetzbar_ids, ist_kleinmaterial=False).exclude(kalkulation=k)
+        fremd_anzahl = fremd.count()
+        fremd_nummern = sorted(set(fremd.exclude(kalkulation__isnull=True).values_list("kalkulation__nummer", flat=True)))
+        Materialbedarf.objects.filter(pk__in=ersetzbar_ids).delete()
+        # Was schon bestellt/vorrätig ist (egal aus welcher Kalkulation), wird nicht noch einmal aufgenommen.
+        behalten = Materialbedarf.objects.filter(projekt=k.projekt, material__isnull=False)
+        vorhanden = set(behalten.values_list("material_id", flat=True))
+        uebersprungen = 0
         neu = 0
         materialien = {m.pk: m for m in Material.objects.filter(pk__in=[z["material_id"] for z in k.ergebnis.get("material", [])]).prefetch_related("lieferantenpreise__lieferant")}
         for i, z in enumerate(k.ergebnis.get("material", [])):
             m = materialien.get(z["material_id"])
-            if not m or m.pk in vorhanden:
+            if not m:
+                continue
+            if m.pk in vorhanden:
+                uebersprungen += 1
                 continue
             bester = m.bester_preis()
             menge = D(z["menge"])
@@ -330,10 +460,16 @@ def material_uebernehmen(request, pk):
                 status=Materialbedarf.Status.VORRAETIG if (m.lagerartikel and z["gruppe"] in ("beschlag", "kleinmaterial")) else Materialbedarf.Status.OFFEN,
             )
             neu += 1
-        if not Materialbedarf.objects.filter(kalkulation=k, ist_kleinmaterial=True).exists():
+        if not Materialbedarf.objects.filter(projekt=k.projekt, ist_kleinmaterial=True).exists():
             Materialbedarf.objects.create(projekt=k.projekt, kalkulation=k, gruppe="kleinmaterial", bezeichnung="Kleinmaterial (Schrauben, Leim, Dübel) prüfen",
                                           menge=D("1"), einheit="psch", ist_kleinmaterial=True, sortierung=999)
-    messages.success(request, f"Materialliste erstellt: {neu} Positionen. Vorrätiges abhaken, Rest gesammelt bestellen.")
+    meldung = f"Materialliste aus {k.nummer} erstellt: {neu} Position{'en' if neu != 1 else ''}."
+    if fremd_anzahl:
+        aus = f" aus {', '.join(fremd_nummern)}" if fremd_nummern else " aus einer anderen Kalkulation"
+        meldung += f" {fremd_anzahl} offene Position{'en' if fremd_anzahl != 1 else ''}{aus} ersetzt."
+    if uebersprungen:
+        meldung += f" {uebersprungen} Material{'ien' if uebersprungen != 1 else ''} schon bestellt oder vorrätig – nicht erneut aufgenommen, Menge bitte prüfen."
+    messages.success(request, meldung + " Vorrätiges abhaken, Rest gesammelt bestellen.")
     return redirect(f"{k.projekt.get_absolute_url()}?tab=material")
 
 
@@ -344,9 +480,9 @@ def _material_kontext(projekt, user):
         gruppen.setdefault(b.get_status_display() if b.status != "offen" else "Zu bestellen", []).append(b)
     return {
         "projekt": projekt, "bedarf": bedarf, "lieferanten": Lieferant.objects.filter(aktiv=True),
-        "offen": [b for b in bedarf if b.status == "offen"], "darf_einkauf": hat_recht(user, "preise.einkauf"),
+        "offen": [b for b in bedarf if b.status == "offen" and not b.bestellung_id], "darf_einkauf": hat_recht(user, "preise.einkauf"),
         "darf_bestellen": hat_recht(user, "bestellung.bearbeiten"), "kalkulationen": projekt.kalkulationen.all() if hat_recht(user, "kalkulation.sehen") else [],
-        "summe": sum((b.ek_summe for b in bedarf if not b.ist_kleinmaterial), D("0")),
+        "summe": sum((b.ek_bestellmenge for b in bedarf if not b.ist_kleinmaterial), D("0")),
     }
 
 
@@ -356,20 +492,24 @@ def projekt_material(request, projekt_pk):
     if request.method == "POST":
         if not hat_recht(request.user, "bestellung.bearbeiten"):
             raise Http404
-        b = get_object_or_404(Materialbedarf, pk=request.POST.get("bedarf"), projekt=projekt)
+        b = get_object_or_404(Materialbedarf, pk=_pk_oder_404(request.POST.get("bedarf")), projekt=projekt)
+        if b.bestellung_id:
+            # Steckt schon in einer Bestellung – Änderungen nur über die Bestellung (auflösen, liefern).
+            return render(request, "kalkulation/_projekt_material.html", _material_kontext(projekt, request.user))
         if request.POST.get("status") in Materialbedarf.Status.values:
             b.status = request.POST["status"]
-        if request.POST.get("lieferant"):
-            b.lieferant = Lieferant.objects.filter(pk=request.POST["lieferant"]).first()
+        if _pk(request.POST.get("lieferant")):
+            b.lieferant = Lieferant.objects.filter(pk=_pk(request.POST["lieferant"])).first()
         if "menge" in request.POST:
-            b.menge = engine.d(request.POST["menge"], b.menge)
+            b.menge = engine.d(request.POST["menge"], b.menge)  # ungültige Eingabe → Menge bleibt
         b.save()
     return render(request, "kalkulation/_projekt_material.html", _material_kontext(projekt, request.user))
 
 
 @recht_erforderlich("bestellung.sehen")
 def bestellungen(request):
-    offen = Materialbedarf.objects.filter(status=Materialbedarf.Status.OFFEN, ist_kleinmaterial=False).select_related("lieferant", "projekt", "material")
+    # Offen = noch zu bestellen und in keiner (auch keiner vorbereiteten) Bestellung.
+    offen = Materialbedarf.objects.filter(status=Materialbedarf.Status.OFFEN, ist_kleinmaterial=False, bestellung__isnull=True).select_related("lieferant", "projekt", "material")
     je_lieferant = {}
     for b in offen:
         je_lieferant.setdefault(b.lieferant, []).append(b)
@@ -383,19 +523,28 @@ def bestellungen(request):
 @require_POST
 @recht_erforderlich("bestellung.bearbeiten")
 def bestellung_anlegen(request):
-    ids = request.POST.getlist("bedarf")
-    bedarf = list(Materialbedarf.objects.filter(pk__in=ids, status=Materialbedarf.Status.OFFEN).select_related("lieferant", "projekt"))
-    if not bedarf:
-        messages.error(request, "Bitte Positionen auswählen.")
-        return redirect("kalkulation:bestellungen")
-    lieferant = Lieferant.objects.filter(pk=request.POST.get("lieferant")).first() or bedarf[0].lieferant
+    ids = [n for n in (_pk(i) for i in request.POST.getlist("bedarf")) if n]
+    with transaction.atomic():
+        # Nur Bedarf, der noch in keiner Bestellung steckt – ein zweiter Klick legt nichts doppelt an.
+        bedarf = list(Materialbedarf.objects.select_for_update(of=("self",)).filter(pk__in=ids, status=Materialbedarf.Status.OFFEN, bestellung__isnull=True)
+                      .select_related("lieferant", "projekt"))
+        if not bedarf:
+            if ids and Materialbedarf.objects.filter(pk__in=ids, bestellung__isnull=False).exists():
+                messages.info(request, "Die gewählten Positionen stecken schon in einer Bestellung – siehe „Unterwegs“.")
+            else:
+                messages.error(request, "Bitte Positionen auswählen.")
+            return redirect("kalkulation:bestellungen")
+        return _bestellung_aus_bedarf(request, bedarf)
+
+
+def _bestellung_aus_bedarf(request, bedarf):
+    lieferant = (Lieferant.objects.filter(pk=_pk(request.POST.get("lieferant"))).first() if _pk(request.POST.get("lieferant")) else None) or bedarf[0].lieferant
     if not lieferant:
         messages.error(request, "Bitte einen Lieferanten wählen.")
         return redirect("kalkulation:bestellungen")
     projekte = {b.projekt_id for b in bedarf}
-    with transaction.atomic():
-        best = Bestellung.objects.create(lieferant=lieferant, projekt=bedarf[0].projekt if len(projekte) == 1 else None, erstellt_von=request.user)
-        Materialbedarf.objects.filter(pk__in=[b.pk for b in bedarf]).update(bestellung=best, lieferant=lieferant)
+    best = Bestellung.objects.create(lieferant=lieferant, projekt=bedarf[0].projekt if len(projekte) == 1 else None, erstellt_von=request.user)
+    Materialbedarf.objects.filter(pk__in=[b.pk for b in bedarf]).update(bestellung=best, lieferant=lieferant)
     messages.success(request, f"Bestellung {best.nummer} bei {lieferant} vorbereitet.")
     return redirect("kalkulation:bestellung", pk=best.pk)
 
@@ -420,7 +569,10 @@ def bestellung(request, pk):
             best.status = Bestellung.Status.STORNIERT
             best.positionen.update(status=Materialbedarf.Status.OFFEN, bestellung=None)
         elif aktion == "speichern":
-            best.liefertermin = request.POST.get("liefertermin") or None
+            try:
+                best.liefertermin = _datum(request.POST.get("liefertermin"))
+            except ValueError:
+                messages.error(request, "Liefertermin bitte als Datum angeben, z. B. 15.11.2026 – die übrigen Angaben wurden gespeichert.")
             best.lieferadresse = request.POST.get("lieferadresse", best.lieferadresse)[:300]
             best.notiz = request.POST.get("notiz", "")
         best.save()
@@ -468,7 +620,7 @@ def materialien(request):
         raise Http404
     qs = Material.objects.select_related("materialart").prefetch_related("lieferantenpreise__lieferant")
     q = request.GET.get("q", "").strip()
-    art = request.GET.get("art", "")
+    art = str(_pk(request.GET.get("art")) or "")
     if q:
         for t in q.split():
             qs = qs.filter(Q(bezeichnung__icontains=t) | Q(dekor__icontains=t) | Q(dekornummer__icontains=t) | Q(hersteller__icontains=t) | Q(lieferantenpreise__artikelnummer__icontains=t)).distinct()
@@ -484,7 +636,7 @@ def materialien(request):
 
 @recht_erforderlich("stammdaten.pflegen")
 def material_bearbeiten(request, pk=None):
-    obj = get_object_or_404(Material, pk=pk) if pk else Material(materialart=Materialart.objects.filter(pk=request.GET.get("art")).first() or Materialart.objects.first())
+    obj = get_object_or_404(Material, pk=pk) if pk else Material(materialart=Materialart.objects.filter(pk=_pk(request.GET.get("art"))).first() or Materialart.objects.first())
     form = MaterialForm(request.POST or None, instance=obj)
     formset = LieferantenpreisFormSet(request.POST or None, instance=obj, prefix="preise")
     if request.method == "POST":

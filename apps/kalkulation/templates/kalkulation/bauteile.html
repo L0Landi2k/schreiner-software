@@ -63,12 +63,14 @@ function bauteilEditor(start) {
   return {
     anzahl: start,
     neu(typ) {
-      const html = this.$refs.vorlage.innerHTML.replace(/__prefix__/g, this.anzahl);
+      // Typ schon in die Vorlage schreiben: Alpine (x-model) übernimmt beim Initialisieren den Wert aus
+      // x-data – ein nachträglich gesetzter select-Wert würde wieder auf „– wählen –“ zurückgesetzt.
+      const html = this.$refs.vorlage.innerHTML.replace(/__prefix__/g, this.anzahl).replace(/__typ__/g, typ);
       const box = document.getElementById('bauteile');
       box.insertAdjacentHTML('beforeend', html);
       const zeile = box.lastElementChild;
-      zeile.querySelector('select[name$="-typ"]').value = typ;
-      zeile.querySelector('select[name$="-typ"]').dispatchEvent(new Event('change'));
+      const auswahl = zeile.querySelector('select[name$="-typ"]');
+      auswahl.value = typ;
       this.anzahl++;
       document.getElementById('id_teile-TOTAL_FORMS').value = this.anzahl;
       zeile.scrollIntoView({ behavior: 'smooth', block: 'center' });

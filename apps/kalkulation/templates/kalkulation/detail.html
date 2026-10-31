@@ -11,7 +11,7 @@
   {% if request.user|darf:"kalkulation.bearbeiten" %}
   <div class="actions">
     <a class="btn" href="{% url 'kalkulation:schnell' %}?kalkulation={{ k.pk }}">{% icon "zap" %} Schnellposition</a>
-    <a class="btn" href="{% url 'kalkulation:detail_position_neu' k.pk %}">{% icon "list-tree" %} Detailposition</a>
+    <form method="post" action="{% url 'kalkulation:detail_position_neu' k.pk %}" style="display:contents">{% csrf_token %}<button class="btn">{% icon "list-tree" %} Detailposition</button></form>
   </div>
   {% endif %}
 </div>
@@ -77,7 +77,7 @@
     </div>
     {% empty %}
     <div class="card"><div class="empty"><div class="icon-box">{% icon "calculator" %}</div><h3>Noch keine Position</h3><p>Füge ein Möbel per Schnellkalkulation hinzu oder baue es Bauteil für Bauteil auf.</p>
-      <div class="row mt" style="justify-content:center"><a class="btn primary" href="{% url 'kalkulation:schnell' %}?kalkulation={{ k.pk }}">{% icon "zap" %} Schnellposition</a><a class="btn" href="{% url 'kalkulation:detail_position_neu' k.pk %}">{% icon "list-tree" %} Detailposition</a></div></div></div>
+      <div class="row mt" style="justify-content:center"><a class="btn primary" href="{% url 'kalkulation:schnell' %}?kalkulation={{ k.pk }}">{% icon "zap" %} Schnellposition</a><form method="post" action="{% url 'kalkulation:detail_position_neu' k.pk %}" style="display:contents">{% csrf_token %}<button class="btn">{% icon "list-tree" %} Detailposition</button></form></div></div></div>
     {% endfor %}
 
     {% for z in auftragszeilen %}
@@ -101,7 +101,7 @@
   <div class="stack" style="position:sticky;top:76px">
     <div class="card">
       <div class="card-body stack">
-        <div class="price-hero"><span class="label">Angebotssumme netto</span><span class="value">{{ s.netto|euro }}</span><span class="sub">{{ s.brutto|euro }} brutto · {{ e.parameter.mwst_prozent|floatformat:0 }} % USt{% if s.optional_netto %} · optional {{ s.optional_netto|euro }}{% endif %}</span></div>
+        <div class="price-hero"><span class="label">Angebotssumme netto</span><span class="value">{{ s.netto|euro }}</span><span class="sub">{% if s.kleinunternehmer %}ohne USt – Kleinunternehmer (§ 19 UStG){% else %}{{ s.brutto|euro }} brutto · {{ s.ust_satz|default:e.parameter.mwst_prozent|zahl }} % USt{% endif %}{% if s.optional_netto %} · optional {{ s.optional_netto|euro }}{% endif %}</span></div>
         {% if darf_einkauf %}
         <div class="breakdown">
           <span class="t">Material</span><span class="v">{{ s.material|euro }}</span>
@@ -136,7 +136,7 @@
         <div class="field">{{ form.titel }}</div>
         <label class="switch"><input type="checkbox" name="exakte_plattenkosten" {% if k.exakte_plattenkosten %}checked{% endif %}><span class="track"></span> Exakte Plattenkosten (ganze Platten)</label>
         <label class="switch"><input type="checkbox" name="mit_montage" {% if k.mit_montage %}checked{% endif %}><span class="track"></span> Mit Montage und Anfahrt</label>
-        <div class="row"><div class="field grow"><label>Anfahrten</label><input type="number" name="anzahl_fahrten" value="{{ k.anzahl_fahrten }}" min="0"></div><div class="field grow"><label>Planung h</label><input type="number" step="0.25" name="planung_stunden" value="{{ k.planung_stunden|default_if_none:'' }}" placeholder="{{ e.auftrag.zeilen.0.stunden|default:'3' }}"></div></div>
+        <div class="row"><div class="field grow"><label>Anfahrten</label><input type="number" name="anzahl_fahrten" value="{{ k.anzahl_fahrten }}" min="0"></div><div class="field grow"><label>Planung h</label><input type="number" step="0.25" name="planung_stunden" value="{{ k.planung_stunden|default_if_none:'' }}" placeholder="{{ planung_standard|zahl }}"></div></div>
         <div class="field"><label>Interne Notiz</label><textarea name="notiz" rows="2">{{ k.notiz }}</textarea></div>
       </div>
     </form>
