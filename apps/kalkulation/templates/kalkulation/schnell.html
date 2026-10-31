@@ -35,7 +35,7 @@
         <div class="tiles">
           <label class="tile"><input type="radio" name="moebeltyp" value="" x-model="typ" {% if not form.moebeltyp.value %}checked{% endif %}><span class="t">Frei</span><span class="u">eigene Maße</span></label>
           {% for t in moebeltypen %}
-          <label class="tile"><input type="radio" name="moebeltyp" value="{{ t.pk }}" x-model="typ" {% if form.moebeltyp.value|stringformat:"s" == t.pk|stringformat:"s" %}checked{% endif %} @change="if (!$refs.tiefe.value) $refs.tiefe.value = {{ t.standard_tiefe_mm }}"><span class="t">{{ t.name }}</span><span class="u">T {{ t.standard_tiefe_mm }} mm{% if not t.mit_fronten %} · offen{% endif %}</span></label>
+          <label class="tile"><input type="radio" name="moebeltyp" value="{{ t.pk }}" x-model="typ" {% if form.moebeltyp.value|stringformat:"s" == t.pk|stringformat:"s" %}checked{% endif %} @change="if (!$refs.tiefe.value || $refs.tiefe.value === $refs.tiefe.dataset.auto) { $refs.tiefe.value = '{{ t.standard_tiefe_mm }}'; $refs.tiefe.dataset.auto = '{{ t.standard_tiefe_mm }}' }"><span class="t">{{ t.name }}</span><span class="u">T {{ t.standard_tiefe_mm }} mm{% if not t.mit_fronten %} · offen{% endif %}</span></label>
           {% endfor %}
         </div>
         <div class="form-grid">
@@ -50,7 +50,7 @@
       <div class="card-body form-grid">
         <div class="field span-4"><label for="id_breite_mm">Breite *</label><div class="input-unit">{{ form.breite_mm }}<span class="unit">mm</span></div></div>
         <div class="field span-4"><label for="id_hoehe_mm">Höhe *</label><div class="input-unit">{{ form.hoehe_mm }}<span class="unit">mm</span></div></div>
-        <div class="field span-4"><label for="id_tiefe_mm">Tiefe</label><div class="input-unit"><input type="number" name="tiefe_mm" id="id_tiefe_mm" x-ref="tiefe" value="{{ form.tiefe_mm.value|default:'' }}" inputmode="numeric" placeholder="aus Möbeltyp"><span class="unit">mm</span></div></div>
+        <div class="field span-4"><label for="id_tiefe_mm">Tiefe</label><div class="input-unit"><input type="number" name="tiefe_mm" id="id_tiefe_mm" x-ref="tiefe" x-init="$el.dataset.auto = $el.value" value="{{ form.tiefe_mm.value|default:'' }}" inputmode="numeric" placeholder="aus Möbeltyp"><span class="unit">mm</span></div></div>
       </div>
     </div>
 

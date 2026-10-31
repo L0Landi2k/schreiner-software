@@ -131,6 +131,9 @@ class Kunde(models.Model):
             return f"Sehr geehrte Frau {' '.join(t for t in [self.titel, self.nachname] if t)}"
         if self.anrede == "Familie" and self.nachname:
             return f"Sehr geehrte Familie {self.nachname}"
+        if not self.ist_firma and self.nachname:
+            # Privatkunde ohne Anrede: nicht „Damen und Herren“, sondern mit Namen
+            return f"Guten Tag {' '.join(t for t in [self.titel, self.vorname, self.nachname] if t)}"
         return "Sehr geehrte Damen und Herren"
 
     @property

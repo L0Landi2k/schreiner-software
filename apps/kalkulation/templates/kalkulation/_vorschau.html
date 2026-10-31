@@ -20,7 +20,7 @@
   {% with t=zeile.teile %}
   {% if t %}
   <div class="chips">
-    {% for x in t %}<span class="chip">{% if x.typ == "korpus" %}{% icon "box" 12 %} {{ x.bezeichnung }} {{ x.breite }} × {{ x.laenge }}{% if x.fachboeden %} · {{ x.fachboeden }} FB{% endif %}{% elif x.typ == "front" %}{% icon "door-open" 12 %} {{ x.anzahl|floatformat:0 }} Türen {{ x.breite }} × {{ x.laenge }}{% else %}{% icon "package" 12 %} {{ x.anzahl|floatformat:0 }} Schubkästen{% endif %}</span>{% endfor %}
+    {% for x in t %}<span class="chip">{% if x.typ == "korpus" %}{% icon "box" 12 %} {{ x.bezeichnung }}: {{ x.breite }} × {{ x.laenge }} mm{% if x.fachboeden %} · {{ x.fachboeden }} Fachböden{% endif %}{% elif x.typ == "front" %}{% icon "door-open" 12 %} {{ x.anzahl|floatformat:0 }} Tür{{ x.anzahl|floatformat:0|pluralize:"en" }} {{ x.breite }} × {{ x.laenge }} mm{% else %}{% icon "package" 12 %} {{ x.anzahl|floatformat:0 }} Schubkästen{% endif %}</span>{% endfor %}
   </div>
   {% endif %}
   {% endwith %}
