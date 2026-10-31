@@ -6,7 +6,7 @@
     <label class="check" style="margin-top:22px">{{ x.f }} {{ x.f.label }}</label>
   {% else %}
     <label for="{{ x.f.id_for_label }}">{{ x.f.label }}{% if x.f.field.required %} <span class="faint">*</span>{% endif %}</label>
-    {{ x.f }}
+    {% if x.ist_auswahl %}<div class="auswahl-chips">{{ x.f }}</div>{% else %}{{ x.f }}{% endif %}
   {% endif %}
   {% if x.f.help_text %}<span class="help">{{ x.f.help_text|safe }}</span>{% endif %}
   {% if x.f.errors %}<ul class="errorlist">{% for e in x.f.errors %}<li>{{ e }}</li>{% endfor %}</ul>{% endif %}
