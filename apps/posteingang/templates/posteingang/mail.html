@@ -36,7 +36,7 @@
           <div class="icon-box warn">{% icon "circle-alert" %}</div>
           <div class="grow">
             <h3>Wohin gehört diese Mail?</h3>
-            <p class="small muted" style="margin:4px 0 12px">{{ m.begruendung|default:"Das System war sich nicht sicher." }} Ihre Entscheidung wird für diesen Absender gemerkt.</p>
+            <p class="small muted" style="margin:4px 0 12px">{{ m.begruendung|default:"Das System war sich nicht sicher." }} Deine Entscheidung wird für diesen Absender gemerkt.</p>
             <div class="row wrap" style="gap:8px">
               {% if m.vorschlag %}
               <form method="post" action="{% url 'posteingang:mail_kategorie' m.pk %}">{% csrf_token %}
