@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block titel %}Firmendaten{% endblock %}
+{% block inhalt %}
+<div class="page-head"><div><div class="eyebrow"><a href="{% url 'core:einstellungen' %}">Einstellungen</a></div><h1>Firmendaten</h1><div class="sub">Erscheinen auf Angeboten, Rechnungen und in der E-Rechnung.</div></div></div>
+<form method="post" enctype="multipart/form-data" class="card firma-formular">{% csrf_token %}
+  {% if form.non_field_errors %}<div class="card-body"><div class="alert bad">{% for e in form.non_field_errors %}<span>{{ e }}</span>{% endfor %}</div></div>{% endif %}
+  {% for h in form.hidden_fields %}{{ h }}{% endfor %}
+  <section class="card-body">
+    <h3>{% icon "building-2" 16 %} Firma und Anschrift</h3>
+    <div class="form-grid">{% formular_felder form "name:span-6,rechtsform_zusatz:span-6,inhaber:span-6,strasse:span-6,plz:span-2,ort:span-4,land:span-2,telefon:span-4,email:span-6,website:span-6" "name,rechtsform_zusatz,inhaber,strasse,plz,ort,land,telefon,email,website" %}</div>
+  </section>
+  <section class="card-body">
+    <h3>{% icon "landmark" 16 %} Steuer und Register</h3>
+    <div class="form-grid">{% formular_felder form None "ust_id,steuernummer,handelsregister,handwerkskammer,kleinunternehmer" %}</div>
+  </section>
+  <section class="card-body">
+    <h3>{% icon "credit-card" 16 %} Bankverbindung</h3>
+    <div class="form-grid">{% formular_felder form "bank_name:span-4,iban:span-5,bic:span-3" "bank_name,iban,bic" %}</div>
+  </section>
+  <section class="card-body">
+    <h3>{% icon "palette" 16 %} Erscheinungsbild der Belege</h3>
+    <div class="form-grid">
+      {% if form.instance.logo %}<div class="field span-2"><span class="label">Aktuelles Logo</span><img class="logo-vorschau" src="{{ form.instance.logo.url }}" alt="Logo"></div>{% endif %}
+      {% formular_felder form None "logo,akzentfarbe" %}
+    </div>
+  </section>
+  <section class="card-body">
+    <h3>{% icon "calculator" 16 %} DATEV</h3>
+    <div class="form-grid">{% formular_felder form "datev_beraternummer:span-6,datev_mandantennummer:span-6,datev_kontenrahmen:span-3,datev_erloeskonto_19:span-3,datev_erloeskonto_7:span-3,datev_debitor_start:span-3" "datev_beraternummer,datev_mandantennummer,datev_kontenrahmen,datev_erloeskonto_19,datev_erloeskonto_7,datev_debitor_start" %}</div>
+  </section>
+  <div class="card-foot row between"><a class="btn ghost" href="{% url 'core:einstellungen' %}">Abbrechen</a><button class="btn primary">{% icon "check" %} Speichern</button></div>
+</form>
+{% endblock %}
