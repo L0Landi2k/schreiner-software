@@ -25,6 +25,9 @@ class AnmeldenView(auth_views.LoginView):
 def abmelden(request):
     from django.contrib.auth import logout
 
+    if request.method != "POST":
+        # Abmelden nur per Formular, damit ein Link oder Vorabruf niemanden abmeldet
+        return redirect("core:start" if request.user.is_authenticated else "core:login")
     logout(request)
     # Die Anmeldeseite leert damit die Offline-Kopien von Seiten und Fotos im Browser.
     return redirect(reverse("core:login") + "?abgemeldet=1")

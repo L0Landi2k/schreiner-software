@@ -43,7 +43,7 @@
           <a href="{% url 'mobil:start' %}">{% icon "smartphone" %} Baustellen-Ansicht</a>
           <button type="button" onclick="App.themaWechseln()">{% icon "moon" %} Hell / Dunkel</button>
           <div class="sep"></div>
-          <a href="{% url 'core:logout' %}">{% icon "log-out" %} Abmelden</a>
+          <form method="post" action="{% url 'core:logout' %}" style="display:contents">{% csrf_token %}<button type="submit">{% icon "log-out" %} Abmelden</button></form>
         </div>
       </div>
     </div>

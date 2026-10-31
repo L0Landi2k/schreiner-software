@@ -56,7 +56,8 @@ def test_monteur_sieht_fremde_anfrage_nicht(monteur_client, projekt):
 
 
 def test_abmelden_leert_offline_kopien(monteur_client):
-    r = monteur_client.get("/logout/")
+    assert monteur_client.get("/logout/").status_code == 302 and monteur_client.get("/start/").status_code == 200
+    r = monteur_client.post("/logout/")
     assert r.status_code == 302 and r["Location"].endswith("?abgemeldet=1")
     seite = monteur_client.get(r["Location"]).content.decode()
     assert "caches.delete" in seite
