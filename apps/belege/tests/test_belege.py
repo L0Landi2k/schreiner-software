@@ -261,6 +261,11 @@ def test_storno_erzeugt_negative_stornorechnung(firma, projekt, admin):
     assert storno.nummer.startswith("RE") and storno.nummer != rechnung.nummer
     # Nach Storno darf die Kommission neu abgerechnet werden
     assert services.rechnung_vorhanden(projekt) is None
+    # Umsatz beim Kunden: Rechnung und Storno heben sich auf, nichts wird negativ
+    from apps.kunden.services import kunden_kennzahlen, umsatz_je_kunde
+
+    assert kunden_kennzahlen(projekt.kunde)["umsatz_gesamt"] == 0
+    assert umsatz_je_kunde().get(projekt.kunde_id, 0) == 0
 
 
 # ---------------------------------------------------------------------------
