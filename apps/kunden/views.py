@@ -236,6 +236,8 @@ def importieren(request):
         request.session.pop(IMPORT_SITZUNG, None)
         return redirect("kunden:import")
     if not daten:
+        if request.method == "POST":
+            messages.error(request, "Bitte zuerst eine Excel- oder CSV-Datei wählen.")
         return render(request, "kunden/import.html", {"schritt": "hochladen"})
 
     kopf, zeilen = daten["kopf"], daten["zeilen"]

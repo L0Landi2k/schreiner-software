@@ -11,7 +11,7 @@
 <form class="card" method="post" enctype="multipart/form-data" x-data="{ name: '' }">{% csrf_token %}
   <div class="card-body stack">
     <label class="dropzone" @dragover.prevent="$el.classList.add('over')" @dragleave="$el.classList.remove('over')" @drop.prevent="$el.classList.remove('over'); $refs.datei.files = $event.dataTransfer.files; name = $event.dataTransfer.files[0]?.name || ''">
-      <input type="file" name="datei" accept=".xlsx,.xlsm,.csv,.txt" required hidden x-ref="datei" @change="name = $event.target.files[0]?.name || ''">
+      <input type="file" name="datei" accept=".xlsx,.xlsm,.csv,.txt" hidden x-ref="datei" @change="name = $event.target.files[0]?.name || ''">
       <div>{% icon "file-spreadsheet" 28 %}</div>
       <strong x-text="name || 'Excel- oder CSV-Datei wählen'">Excel- oder CSV-Datei wählen</strong>
       <div class="small">oder hierher ziehen · höchstens 5.000 Zeilen</div>
@@ -21,7 +21,7 @@
       Die erste Zeile muss die Spaltenüberschriften enthalten, die Spalten ordnest du im nächsten Schritt zu.
     </div>
   </div>
-  <div class="card-foot row"><span class="grow"></span><a class="btn ghost" href="{% url 'kunden:liste' %}">Abbrechen</a><button class="btn primary">{% icon "arrow-right" %} Weiter</button></div>
+  <div class="card-foot row"><span class="grow"></span><a class="btn ghost" href="{% url 'kunden:liste' %}">Abbrechen</a><button class="btn primary" :disabled="!name">{% icon "arrow-right" %} Weiter</button></div>
 </form>
 {% else %}
 <form method="post">{% csrf_token %}
