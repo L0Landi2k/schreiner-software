@@ -23,6 +23,13 @@ class SchnellForm(forms.ModelForm):
             "tiefe_mm": forms.NumberInput(attrs={"inputmode": "numeric", "placeholder": "Tiefe"}),
             "stichworte": forms.TextInput(attrs={"placeholder": "z. B. weiß matt, grifflos Push-to-open, Kleiderstange"}),
         }
+        labels = {
+            "bezeichnung": "Bezeichnung", "menge": "Stück", "moebeltyp": "Möbeltyp", "breite_mm": "Breite", "hoehe_mm": "Höhe",
+            "tiefe_mm": "Tiefe", "materialart": "Materialart", "material": "Korpus", "front_material": "Fronten", "mit_kanten": "Kanten anfahren",
+            "kante": "Kante", "oberflaeche": "Oberfläche", "oberflaeche_umfang": "Umfang der Oberfläche", "anzahl_tueren": "Türen",
+            "anzahl_schubkaesten": "Schubkästen", "anzahl_fachboeden": "Fachböden", "montage_stunden": "Montagestunden",
+            "zuschlag_prozent": "Zuschlag %", "festpreis": "Festpreis", "stichworte": "Stichworte", "optional": "Optional",
+        }
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

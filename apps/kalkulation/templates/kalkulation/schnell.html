@@ -17,7 +17,7 @@
   {% if kalkulation %}<input type="hidden" name="kalkulation" value="{{ kalkulation.pk }}">{% endif %}
   {% if pos %}<input type="hidden" name="pos" value="{{ pos.pk }}">{% endif %}
   <div class="stack">
-    {% if form.errors %}<div class="alert bad">{% icon "circle-alert" %}<span class="alert-text">Bitte Breite und Höhe angeben{% for f in form %}{% if f.errors and f.name != "breite_mm" and f.name != "hoehe_mm" %} · {{ f.label }}: {{ f.errors.0 }}{% endif %}{% endfor %}.</span></div>{% endif %}
+    {% if form.errors %}<div class="alert bad">{% icon "circle-alert" %}<span class="alert-text">{% if form.breite_mm.errors or form.hoehe_mm.errors %}Bitte Breite und Höhe angeben.{% else %}Bitte prüfen:{% endif %}{% for f in form %}{% if f.errors and f.name != "breite_mm" and f.name != "hoehe_mm" %} {{ f.label }}: {{ f.errors.0 }}{% endif %}{% endfor %}{% for e in form.non_field_errors %} {{ e }}{% endfor %}</span></div>{% endif %}
 
     {% if not projekt %}
     <div class="card">
