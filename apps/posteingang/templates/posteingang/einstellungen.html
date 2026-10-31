@@ -44,13 +44,13 @@
         {% endfor %}
       </div>
       {% else %}
-      <div class="empty"><div class="icon-box">{% icon "inbox" %}</div><h3>Noch kein Postfach</h3><p>Legen Sie z. B. info@ und buero@ an. Mehrere Postfächer sind möglich.</p>{% if darf_admin %}<a class="btn primary mt-sm" href="{% url 'posteingang:postfach_neu' %}">{% icon "plus" 16 %} Postfach anlegen</a>{% endif %}</div>
+      <div class="empty"><div class="icon-box">{% icon "inbox" %}</div><h3>Noch kein Postfach</h3><p>Lege z. B. info@ und buero@ an. Mehrere Postfächer sind möglich.</p>{% if darf_admin %}<a class="btn primary mt-sm" href="{% url 'posteingang:postfach_neu' %}">{% icon "plus" 16 %} Postfach anlegen</a>{% endif %}</div>
       {% endif %}
     </div>
 
     <div class="card" id="regeln">
       <div class="card-head"><h2>{% icon "filter" %} Sortierregeln</h2><span class="small muted">{{ regeln|length }} Regel{{ regeln|length|pluralize:"n" }}</span></div>
-      <div class="card-body" style="padding-bottom:0"><p class="small muted">Regeln werden vor der KI angewendet. Wenn Sie eine Mail umsortieren, merkt sich das System die Korrektur hier automatisch. Spezifische Regeln (Absender) gewinnen vor allgemeinen (Domain, Betreff).</p></div>
+      <div class="card-body" style="padding-bottom:0"><p class="small muted">Regeln werden vor der KI angewendet. Wenn du eine Mail umsortierst, merkt sich das System die Korrektur hier automatisch. Spezifische Regeln (Absender) gewinnen vor allgemeinen (Domain, Betreff).</p></div>
       <div class="table-wrap">
         <table class="table compact table-mobile-cards">
           <thead><tr><th>Bedingung</th><th>Kategorie</th><th>Herkunft</th><th class="num">Treffer</th><th class="right">Aktiv</th><th></th></tr></thead>

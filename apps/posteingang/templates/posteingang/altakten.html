@@ -6,7 +6,7 @@
   <div>
     <div class="eyebrow">{% icon "inbox" 14 %} Posteingang</div>
     <h1>Altakten-Import</h1>
-    <div class="sub">Papierakten scannen, auslesen lassen, Seite für Seite prüfen. Kunden werden nur mit Ihrer Bestätigung angelegt.</div>
+    <div class="sub">Papierakten scannen, auslesen lassen, Seite für Seite prüfen. Kunden werden nur nach deiner Bestätigung angelegt.</div>
   </div>
   {% if seiten %}<div class="actions"><a class="btn primary" href="{{ seiten.0.get_absolute_url }}">{% icon "play" 16 %} Prüfung starten</a></div>{% endif %}
 </div>
@@ -47,7 +47,7 @@
         {% endfor %}
       </div>
       {% else %}
-      <div class="empty"><div class="icon-box">{% icon "archive" %}</div><h3>{% if filter %}Keine Seiten in diesem Filter{% else %}Nichts zu prüfen{% endif %}</h3><p>{% if wartet %}Die Scans werden gerade ausgelesen.{% else %}Laden Sie gescannte Akten hoch – sie erscheinen hier zur Prüfung.{% endif %}</p></div>
+      <div class="empty"><div class="icon-box">{% icon "archive" %}</div><h3>{% if filter %}Keine Seiten in diesem Filter{% else %}Nichts zu prüfen{% endif %}</h3><p>{% if wartet %}Die Scans werden gerade ausgelesen.{% else %}Lade gescannte Akten hoch, sie erscheinen hier zur Prüfung.{% endif %}</p></div>
       {% endif %}
     </div>
 
