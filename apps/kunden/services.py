@@ -71,6 +71,11 @@ def zusammenfuehren(haupt: Kunde, dublette: Kunde, user=None):
     dublette.zusammengefuehrt_in = haupt
     dublette.save()
     protokollieren("zusammengefuehrt", haupt, {"dublette": dublette.kundennummer, **zaehler}, benutzer=user)
+    # .update() löst keine Signale aus: Suchindex der umgehängten Objekte selbst erneuern
+    from apps.core import suche
+
+    for obj in list(Projekt.objects.filter(kunde=haupt)) + list(Dokument.objects.filter(kunde=haupt)) + list(Beleg.objects.filter(kunde=haupt)):
+        suche.indexieren(obj)
     return zaehler
 
 

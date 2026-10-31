@@ -10,7 +10,7 @@ from django.contrib.staticfiles import finders
 from django.core.exceptions import PermissionDenied
 from django.db.models import Q, Sum
 from django.http import Http404, HttpResponse, JsonResponse
-from django.shortcuts import get_object_or_404, render
+from django.shortcuts import render
 from django.templatetags.static import static
 from django.urls import reverse
 from django.utils import timezone
@@ -20,6 +20,7 @@ from django.views.decorators.http import require_GET, require_POST
 
 from apps.core.rechte import hat_recht
 from apps.projekte.models import Aufmass, Dokument, Notiz, Projekt
+from apps.projekte.zugriff import darf_projekt_sehen, projekt_oder_404, sichtbare_projekte
 from apps.zeiterfassung import services as zeit_services
 from apps.zeiterfassung.models import Zeiteintrag
 
@@ -48,9 +49,12 @@ def _projekt_api(request):
     if not pk:
         raise Ungueltig("Kein Projekt angegeben.")
     try:
-        return Projekt.objects.select_related("kunde").get(pk=int(pk))
+        projekt = Projekt.objects.select_related("kunde").get(pk=int(pk))
     except (ValueError, Projekt.DoesNotExist):
         raise Ungueltig("Projekt nicht gefunden.", status=404)
+    if not darf_projekt_sehen(request.user, projekt):
+        raise Ungueltig("Projekt nicht gefunden.", status=404)
+    return projekt
 
 
 def _merken(request, projekt):
@@ -87,7 +91,7 @@ def start(request):
     heute_termine = [t for t in termine if timezone.localtime(t.beginn).date() <= heute]
     morgen_termine = [t for t in termine if timezone.localtime(t.beginn).date() > heute]
     zuletzt_ids = request.session.get(SESSION_ZULETZT, [])
-    zuletzt = {p.pk: p for p in Projekt.objects.select_related("kunde").filter(pk__in=zuletzt_ids)}
+    zuletzt = {p.pk: p for p in sichtbare_projekte(user, Projekt.objects.select_related("kunde")).filter(pk__in=zuletzt_ids)}
     zuletzt = [zuletzt[pk] for pk in zuletzt_ids if pk in zuletzt][:5]
     meine = list(_meine_projekte(user))
     uhr = zeit_services.laufende_uhr(user) if hat_recht(user, "stunden.eigene") else None
@@ -143,7 +147,7 @@ def suche(request):
 
 def projekt(request, pk):
     _pruefen(request, "projekte.sehen")
-    p = get_object_or_404(Projekt.objects.select_related("kunde", "verantwortlich"), pk=pk)
+    p = projekt_oder_404(request.user, pk, Projekt.objects.select_related("kunde", "verantwortlich"))
     _merken(request, p)
     user = request.user
     dokumente = list(p.dokumente.filter(kategorie__in=BILD_KATEGORIEN).order_by("-angelegt")[:30])
@@ -194,13 +198,13 @@ def _q(text):
 
 def skizze(request, pk):
     _pruefen(request, "projekte.sehen", "dateien.hochladen")
-    p = get_object_or_404(Projekt, pk=pk)
+    p = projekt_oder_404(request.user, pk)
     return render(request, "mobil/skizze.html", {"titel": "Skizze", "p": p})
 
 
 def aufmass(request, pk):
     _pruefen(request, "projekte.sehen", "dateien.hochladen")
-    p = get_object_or_404(Projekt, pk=pk)
+    p = projekt_oder_404(request.user, pk)
     return render(request, "mobil/aufmass.html", {"titel": "Aufmaß", "p": p, "heute": timezone.localdate()})
 
 

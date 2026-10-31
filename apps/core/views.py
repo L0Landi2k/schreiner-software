@@ -95,10 +95,41 @@ def start(request):
     return render(request, "core/start.html", ctx)
 
 
+def _treffer_filter(user):
+    """Liefert eine Prüffunktion: Treffer nur zeigen, wenn der Benutzer das Projekt sehen darf.
+
+    Ohne ``projekte.alle`` sind Kunden nur über ein sichtbares Projekt sichtbar, Dateien nur ohne
+    vertrauliche Kategorie und nur im sichtbaren Projekt.
+    """
+    from apps.projekte.zugriff import alle_sichtbar, sichtbare_projekte
+
+    if alle_sichtbar(user):
+        return lambda t: True
+    from apps.projekte.models import Dokument
+
+    projekte = set(sichtbare_projekte(user).values_list("pk", flat=True))
+    kunden = set(sichtbare_projekte(user).values_list("kunde_id", flat=True))
+    vertraulich = set() if hat_recht(user, "belege.sehen") else set(
+        Dokument.objects.filter(kategorie__in=VERTRAULICHE_KATEGORIEN).values_list("pk", flat=True)
+    )
+
+    def pruefen(t):
+        if t.typ == "kunde":
+            return t.objekt_id in kunden
+        if t.typ == "projekt":
+            return t.objekt_id in projekte
+        if t.typ == "dokument" and t.objekt_id in vertraulich:
+            return False
+        return t.projekt_id is None or t.projekt_id in projekte
+
+    return pruefen
+
+
 def suche(request):
     begriff = request.GET.get("q", "").strip()
     treffer = suchmodul.suchen(begriff, limit=60) if begriff else []
     # Ohne Rechte keine Belege/Kalkulationen anzeigen
+    sichtbar = _treffer_filter(request.user)
     erlaubt = []
     for t in treffer:
         if t.typ in ("beleg",) and not hat_recht(request.user, "belege.sehen"):
@@ -109,11 +140,15 @@ def suche(request):
             continue
         if t.typ == "material" and not hat_recht(request.user, "stammdaten.pflegen"):
             continue
+        if not sichtbar(t):
+            continue
         erlaubt.append(t)
     gruppen = suchmodul.gruppiert(erlaubt)
     vorlage = "core/_suche_dropdown.html" if request.headers.get("HX-Request") and request.GET.get("dropdown") else "core/suche.html"
     return render(request, vorlage, {"begriff": begriff, "gruppen": gruppen, "anzahl": len(erlaubt)})
 
+
+INLINE_TYPEN = {"application/pdf", "image/jpeg", "image/png", "image/gif", "image/webp", "image/heic", "text/plain", "video/mp4", "video/quicktime"}
 
 VERTRAULICHE_KATEGORIEN = {"angebot", "auftragsbestaetigung", "rechnung", "eingangsrechnung", "lieferantenangebot", "lieferanten_ab", "bestellung"}
 
@@ -134,12 +169,18 @@ def datei_ausliefern(request, pfad):
             raise PermissionDenied
     elif not pfad.startswith("firma/") and not hat_recht(request.user, "projekte.sehen"):
         raise PermissionDenied
+    if dok and dok.projekt_id:
+        from apps.projekte.zugriff import darf_projekt_sehen
+
+        if not darf_projekt_sehen(request.user, dok.projekt):
+            raise Http404
     typ = mimetypes.guess_type(str(ziel))[0] or "application/octet-stream"
-    antwort = FileResponse(open(ziel, "rb"), content_type=typ)
-    if request.GET.get("download"):
-        antwort["Content-Disposition"] = f'attachment; filename="{ziel.name}"'
-    else:
-        antwort["Content-Disposition"] = f'inline; filename="{ziel.name}"'
+    # Nur harmlose Formate im Browser anzeigen; HTML, SVG, Skripte usw. immer als Download,
+    # damit hochgeladene Dateien keinen Code im Namen der Plattform ausführen können.
+    inline = typ in INLINE_TYPEN and not request.GET.get("download")
+    antwort = FileResponse(open(ziel, "rb"), content_type=typ if inline else "application/octet-stream", as_attachment=not inline, filename=ziel.name)
+    antwort["X-Content-Type-Options"] = "nosniff"
+    antwort["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; plugin-types application/pdf"
     return antwort
 
 
