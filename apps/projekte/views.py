@@ -120,7 +120,9 @@ def _kopfzahlen(user, projekt):
         belege = Beleg.objects.filter(projekt=projekt).exclude(status=Beleg.Status.STORNIERT)
         angebot = belege.filter(typ=Beleg.Typ.ANGEBOT).order_by("-status", "-datum").first()
         z["angebot"] = angebot
-        z["berechnet"] = belege.filter(typ__in=Beleg.RECHNUNGSTYPEN, festgeschrieben__isnull=False).aggregate(s=Sum("netto"))["s"] or Decimal("0")
+        from apps.belege.services import umsatz_netto, umsatz_rechnungen
+
+        z["berechnet"] = umsatz_rechnungen(belege).aggregate(s=umsatz_netto())["s"] or Decimal("0")
     if hat_recht(user, "stunden.alle"):
         z["stunden"] = projekt.zeiteintraege.aggregate(s=Sum("stunden"))["s"] or Decimal("0")
     if hat_recht(user, "kalkulation.sehen"):
