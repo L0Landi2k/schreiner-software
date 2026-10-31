@@ -16,6 +16,8 @@ from decimal import Decimal, InvalidOperation
 
 from django.core.files.base import ContentFile
 from django.db import transaction
+from django.db.models import Case, F, Sum, When
+from django.db.models.functions import Abs
 from django.utils import timezone
 
 from apps.core.audit import protokollieren
@@ -246,6 +248,16 @@ def leere_titel_entfernen(beleg):
 # ---------------------------------------------------------------------------
 # Anlegen
 # ---------------------------------------------------------------------------
+
+
+def umsatz_rechnungen(qs):
+    """Festgeschriebene Rechnungen, die zum Umsatz zählen: stornierte Rechnung und ihr Storno fallen beide weg."""
+    return qs.filter(typ__in=Beleg.RECHNUNGSTYPEN, festgeschrieben__isnull=False).exclude(status=Beleg.Status.STORNIERT).exclude(typ=Beleg.Typ.STORNO)
+
+
+def umsatz_netto():
+    """Netto mit Vorzeichen: Gutschriften mindern den Umsatz, gleich wie sie gespeichert sind."""
+    return Sum(Case(When(typ=Beleg.Typ.GUTSCHRIFT, then=-Abs(F("netto"))), default=F("netto")))
 
 
 def _betreff_folgebeleg(vorgaenger, typ):
