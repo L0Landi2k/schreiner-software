@@ -143,6 +143,13 @@ class BenutzerForm(forms.ModelForm):
         fields = ["username", "first_name", "last_name", "email", "rolle", "kuerzel", "telefon", "farbe", "ist_monteur", "is_active"]
         labels = {"username": "Benutzername", "first_name": "Vorname", "last_name": "Nachname", "is_active": "Aktiv"}
         widgets = {"farbe": forms.TextInput(attrs={"type": "color"})}
+        help_texts = {"username": "Zum Anmelden, z. B. der Vorname. Buchstaben, Ziffern und @ . + - _"}
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.instance.pk:
+            feld = self.fields["passwort"]
+            feld.label, feld.required, feld.help_text = "Passwort", True, "Mindestens 10 Zeichen. Gib es der Person persönlich weiter."
 
     def clean_passwort(self):
         pw = self.cleaned_data.get("passwort")
@@ -169,7 +176,8 @@ def benutzer_bearbeiten(request, pk=None):
         b.save()
         messages.success(request, f"Benutzer {b} gespeichert.")
         return redirect("core:benutzer")
-    return render(request, "core/einstellungen/formular.html", {"form": form, "titel": "Benutzer", "zurueck": "core:benutzer"})
+    titel = f"{obj} bearbeiten" if obj.pk else "Neuer Benutzer"
+    return render(request, "core/einstellungen/formular.html", {"form": form, "titel": titel, "zurueck": "core:benutzer"})
 
 
 @recht_erforderlich("benutzer.verwalten")
