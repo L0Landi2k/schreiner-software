@@ -88,3 +88,11 @@ def test_monteur_sieht_keine_preise_auf_kunde(client, benutzer, kunde):
     r = client.get(f"/kunden/{kunde.pk}/")
     assert r.status_code == 200 and "Umsatz gesamt" not in r.content.decode()
     assert client.get("/kunden/neu/").status_code == 403
+
+
+def test_briefanrede_privatkunde_ohne_anrede_mit_namen(db):
+    from apps.kunden.models import Kunde
+
+    assert Kunde(vorname="Jonas", nachname="Berger").briefanrede == "Guten Tag Jonas Berger"
+    assert Kunde(anrede="Frau", nachname="Berger").briefanrede == "Sehr geehrte Frau Berger"
+    assert Kunde(typ=Kunde.Typ.GEWERBE, firma="Holz GmbH").briefanrede == "Sehr geehrte Damen und Herren"
