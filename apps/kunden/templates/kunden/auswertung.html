@@ -2,11 +2,11 @@
 {% block titel %}Kundenauswertung{% endblock %}
 {% block inhalt %}
 <div class="page-head">
-  <div><div class="eyebrow"><a href="{% url 'kunden:liste' %}">Kunden</a></div><h1>Kundenauswertung {{ jahr }}</h1><div class="sub">Umsatz aus festgeschriebenen Rechnungen, netto.</div></div>
-  <div class="segmented">{% for j in jahre %}<a href="?jahr={{ j }}" class="{% if j == jahr %}aktiv{% endif %}">{{ j }}</a>{% endfor %}</div>
+  <div><div class="eyebrow"><a href="{% url 'kunden:liste' %}">Kunden</a></div><h1>Kundenauswertung {{ jahr|stringformat:"d" }}</h1><div class="sub">Umsatz aus festgeschriebenen Rechnungen, netto.</div></div>
+  <div class="segmented">{% for j in jahre %}<a href="?jahr={{ j|stringformat:"d" }}" class="{% if j == jahr %}aktiv{% endif %}">{{ j|stringformat:"d" }}</a>{% endfor %}</div>
 </div>
 <div class="grid g3 mb">
-  <div class="card kpi"><span class="label">Umsatz {{ jahr }}</span><span class="value">{{ gesamt|euro_rund }}</span><span class="hint">{{ anzahl_kunden }} Kunden mit Rechnung</span></div>
+  <div class="card kpi"><span class="label">Umsatz {{ jahr|stringformat:"d" }}</span><span class="value">{{ gesamt|euro_rund }}</span><span class="hint">{{ anzahl_kunden }} Kunden mit Rechnung</span></div>
   <div class="card kpi"><span class="label">Offene Angebote</span><span class="value">{{ offene_angebote|length }}</span><span class="hint">warten auf Entscheidung</span></div>
   <div class="card kpi"><span class="label">Als schwierig markiert</span><span class="value">{{ schwierig|length }}</span><span class="hint">Kunden</span></div>
 </div>
@@ -15,7 +15,7 @@
     <div class="card-head"><h2>{% icon "star" %} Umsatzstärkste Kunden</h2></div>
     {% if rangliste %}
     <table class="table"><tbody>{% for k, u in rangliste %}<tr class="click" onclick="location='{{ k.get_absolute_url }}'"><td class="muted" style="width:30px">{{ forloop.counter }}</td><td><div class="strong">{{ k }}</div><div class="tiny muted">{{ k.ort }}</div></td><td style="width:35%"><div class="meter"><span style="width:{% widthratio u rangliste.0.1 100 %}%;background:var(--accent)"></span></div></td><td class="num">{{ u|euro_rund }}</td></tr>{% endfor %}</tbody></table>
-    {% else %}<div class="empty">Noch keine Rechnungen in {{ jahr }}.</div>{% endif %}
+    {% else %}<div class="empty">Noch keine Rechnungen in {{ jahr|stringformat:"d" }}.</div>{% endif %}
   </div>
   <div class="stack">
     <div class="card">

@@ -2,22 +2,22 @@
 {% block titel %}Aufmaß {{ projekt.nummer }}{% endblock %}
 {% block inhalt %}
 <div class="page-head"><div><div class="eyebrow"><a href="{{ projekt.get_absolute_url }}?tab=aufmass">{{ projekt.nummer }} · {{ projekt.titel }}</a></div><h1>{% if obj.pk %}{{ obj.titel }}{% else %}Aufmaß erfassen{% endif %}</h1></div></div>
-<form method="post" enctype="multipart/form-data" class="stack" x-data="aufmass({{ obj.masse|json }})" @submit="$refs.json.value = JSON.stringify(zeilen)">{% csrf_token %}
+<form method="post" enctype="multipart/form-data" class="stack" x-data="aufmass({% if masse_entwurf %}{{ masse_entwurf|json }}{% else %}{{ obj.masse|json }}{% endif %})" @submit="$refs.json.value = JSON.stringify(zeilen)">{% csrf_token %}
   <input type="hidden" name="masse_json" x-ref="json">
   <div class="card"><div class="card-body form-grid">{% formular_felder form "titel:span-5,raum:span-4,datum:span-3,notizen:span-12" %}</div></div>
   <div class="card">
     <div class="card-head"><h2>{% icon "ruler" %} Maße in mm</h2><button type="button" class="btn sm" @click="neu()">{% icon "plus" 14 %} Zeile</button></div>
-    <div class="table-wrap"><table class="table masse-tabelle">
+    <div class="table-wrap"><table class="table masse-tabelle table-mobile-cards">
       <thead><tr><th>Bezeichnung</th><th style="width:100px">Breite</th><th style="width:100px">Höhe</th><th style="width:100px">Tiefe</th><th style="width:70px">Anz.</th><th>Notiz</th><th style="width:40px"></th></tr></thead>
       <tbody>
         <template x-for="(z, i) in zeilen" :key="i">
           <tr>
-            <td><input x-model="z.bezeichnung" placeholder="z. B. Nische links"></td>
-            <td><input x-model="z.breite" inputmode="numeric"></td>
-            <td><input x-model="z.hoehe" inputmode="numeric"></td>
-            <td><input x-model="z.tiefe" inputmode="numeric"></td>
-            <td><input x-model="z.anzahl" inputmode="numeric"></td>
-            <td><input x-model="z.notiz" placeholder="schief, Steckdose …"></td>
+            <td data-label="Bezeichnung"><input x-model="z.bezeichnung" placeholder="z. B. Nische links"></td>
+            <td data-label="Breite"><input x-model="z.breite" inputmode="decimal"></td>
+            <td data-label="Höhe"><input x-model="z.hoehe" inputmode="decimal"></td>
+            <td data-label="Tiefe"><input x-model="z.tiefe" inputmode="decimal"></td>
+            <td data-label="Anzahl"><input x-model="z.anzahl" inputmode="decimal"></td>
+            <td data-label="Notiz"><input x-model="z.notiz" placeholder="schief, Steckdose …"></td>
             <td><button type="button" class="btn sm ghost icon-only" @click="zeilen.splice(i, 1)" aria-label="Zeile entfernen">{% icon "x" 14 %}</button></td>
           </tr>
         </template>
@@ -25,7 +25,7 @@
     </table></div>
   </div>
   <div class="card"><div class="card-body row wrap">
-    <div class="grow"><div class="strong">Skizze oder Foto</div><div class="small muted">{% if obj.skizze %}Vorhanden: <a class="link" href="{{ obj.skizze.datei.url }}" target="_blank">{{ obj.skizze.titel }}</a> – neue Datei ersetzt sie.{% else %}Handskizze abfotografieren und hier ablegen.{% endif %}</div></div>
+    <div class="grow" style="min-width:220px"><div class="strong">Skizze oder Foto</div><div class="small muted">{% if obj.skizze %}Vorhanden: <a class="link" href="{{ obj.skizze.datei.url }}" target="_blank">{{ obj.skizze.titel }}</a> – neue Datei ersetzt sie.{% else %}Handskizze abfotografieren und hier ablegen.{% endif %}</div></div>
     <input type="file" name="skizze" accept="image/*,application/pdf" capture="environment" style="max-width:280px">
   </div></div>
   <div class="row between">

@@ -44,6 +44,18 @@ class FirmaForm(forms.ModelForm):
     class Meta:
         model = Firma
         exclude = ["aktualisiert"]
+        labels = {
+            "name": "Firmenname", "inhaber": "Inhaber", "strasse": "Straße und Hausnummer", "plz": "PLZ", "email": "E-Mail",
+            "steuernummer": "Steuernummer", "handelsregister": "Handelsregister", "handwerkskammer": "Handwerkskammer / Betriebsnummer",
+            "bank_name": "Bank", "akzentfarbe": "Akzentfarbe für Belege", "kleinunternehmer": "Kleinunternehmer (§ 19 UStG, ohne Umsatzsteuer)",
+            "datev_beraternummer": "DATEV Beraternummer", "datev_mandantennummer": "DATEV Mandantennummer", "datev_kontenrahmen": "Kontenrahmen",
+            "datev_erloeskonto_19": "Erlöskonto 19 %", "datev_erloeskonto_7": "Erlöskonto 7 %", "datev_debitor_start": "Debitorennummern ab",
+        }
+        help_texts = {
+            "datev_beraternummer": "Vom Steuerberater. Konten und Nummernbereich bitte mit ihm abstimmen.",
+            "datev_debitor_start": "Kundennummern für die Buchhaltung beginnen bei diesem Wert.",
+        }
+        widgets = {"akzentfarbe": forms.TextInput(attrs={"type": "color"})}
 
 
 @recht_erforderlich("einstellungen.bearbeiten")
@@ -98,6 +110,11 @@ def ki(request):
         class Meta:
             model = KIEinstellungen
             fields = "__all__"
+            labels = {
+                "monatsbudget_eur": "Monatsbudget in €", "modell_texte": "Modell für Angebotstexte",
+                "modell_posteingang": "Modell für die Mail-Sortierung", "modell_belege": "Modell zum Auslesen von Belegen",
+            }
+            help_texts = {"usd_eur_kurs": "Die API rechnet in US-Dollar ab; der Kurs dient nur der Budgetanzeige."}
 
     form = Form(request.POST or None, instance=obj)
     if request.method == "POST" and form.is_valid():
@@ -131,6 +148,10 @@ class BenutzerForm(forms.ModelForm):
         pw = self.cleaned_data.get("passwort")
         if pw and len(pw) < 10:
             raise forms.ValidationError("Mindestens 10 Zeichen.")
+        if pw:
+            from django.contrib.auth.password_validation import validate_password
+
+            validate_password(pw, self.instance)
         if not pw and not self.instance.pk:
             raise forms.ValidationError("Für neue Benutzer ist ein Passwort nötig.")
         return pw
@@ -182,15 +203,22 @@ def nummernkreise(request):
         Nummernkreis.objects.get_or_create(schluessel=schluessel, defaults=vorgabe)
     kreise = Nummernkreis.objects.all().order_by("bezeichnung")
     if request.method == "POST":
+        fehler = []
         for k in kreise:
             praefix = request.POST.get(f"praefix_{k.pk}")
-            start = request.POST.get(f"start_{k.pk}")
+            start = (request.POST.get(f"start_{k.pk}") or "").replace(".", "").strip()
             if praefix is not None:
                 k.praefix = praefix.strip()[:10]
-            if start and start.isdigit():
-                k.startwert = int(start)
+            if start:
+                if start.isdigit():
+                    k.startwert = int(start)
+                else:
+                    fehler.append(k.bezeichnung)
             k.save()
-        messages.success(request, "Nummernkreise gespeichert. Bereits vergebene Nummern bleiben unverändert.")
+        if fehler:
+            messages.error(request, f"Startwert ist keine ganze Zahl: {', '.join(fehler)}. Die übrigen Angaben sind gespeichert.")
+        else:
+            messages.success(request, "Nummernkreise gespeichert. Bereits vergebene Nummern bleiben unverändert.")
         return redirect("core:nummernkreise")
     return render(request, "core/einstellungen/nummernkreise.html", {"kreise": kreise})
 
