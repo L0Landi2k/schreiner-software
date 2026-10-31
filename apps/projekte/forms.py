@@ -68,10 +68,27 @@ class MehrfachDateiFeld(forms.FileField):
         return [einzel(data, initial)] if data else []
 
 
+MAX_DATEI_MB = 100
+# Ausführbare oder im Browser aktive Formate werden nicht angenommen (Schutz vor eingeschleustem Code)
+GESPERRTE_ENDUNGEN = {".html", ".htm", ".xhtml", ".svg", ".js", ".mjs", ".php", ".exe", ".bat", ".cmd", ".com", ".msi", ".sh", ".ps1", ".vbs", ".jar", ".scr", ".hta"}
+
+
 class UploadForm(forms.Form):
     dateien = MehrfachDateiFeld(label="Dateien")
     kategorie = forms.ChoiceField(choices=[("", "automatisch erkennen")] + list(Dokument.Kategorie.choices), required=False)
     notiz = forms.CharField(required=False, max_length=500)
+
+    def clean_dateien(self):
+        import os
+
+        dateien = self.cleaned_data.get("dateien") or []
+        for d in dateien:
+            endung = os.path.splitext(d.name or "")[1].lower()
+            if endung in GESPERRTE_ENDUNGEN:
+                raise forms.ValidationError(f"„{d.name}“: Dieser Dateityp wird aus Sicherheitsgründen nicht angenommen.")
+            if d.size > MAX_DATEI_MB * 1024 * 1024:
+                raise forms.ValidationError(f"„{d.name}“ ist größer als {MAX_DATEI_MB} MB.")
+        return dateien
 
 
 class DokumentForm(forms.ModelForm):

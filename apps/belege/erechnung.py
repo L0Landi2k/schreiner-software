@@ -53,8 +53,17 @@ def _betrag(wert):
     return D(wert).quantize(CENT, rounding=ROUND_HALF_UP)
 
 
+def _ohne_exponent(wert, stellen):
+    """Dezimalwert mit 2 bis ``stellen`` Nachkommastellen, nie in Exponentschreibweise (xs:decimal)."""
+    wert = D(wert).quantize(D(1).scaleb(-stellen), rounding=ROUND_HALF_UP)
+    while wert.as_tuple().exponent < -2 and wert == wert.quantize(D(1).scaleb(wert.as_tuple().exponent + 1)):
+        wert = wert.quantize(D(1).scaleb(wert.as_tuple().exponent + 1))
+    return wert
+
+
 def _preis(wert):
-    return D(wert).quantize(D("0.0001"), rounding=ROUND_HALF_UP).normalize() if wert else D("0.00")
+    # normalize() würde 180 als 1.8E+2 schreiben – das lehnt das XSD ab
+    return _ohne_exponent(wert, 4) if wert else D("0.00")
 
 
 def steuergruppen(beleg, mwst_prozent=None):
@@ -194,7 +203,7 @@ def _dokument(beleg, xrechnung=False):
         if p.langtext:
             li.product.description = p.langtext
         li.agreement.net.amount = _preis(abs(nettopreis))
-        li.delivery.billed_quantity = ((p.menge * vz * preis_vz).normalize(), einheit_code(p.einheit))
+        li.delivery.billed_quantity = (_ohne_exponent(p.menge * vz * preis_vz, 4), einheit_code(p.einheit))
         li.settlement.trade_tax.type_code = "VAT"
         li.settlement.trade_tax.category_code = kategorie
         li.settlement.trade_tax.rate_applicable_percent = satz if satz is not None else _standard_satz()

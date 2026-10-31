@@ -91,7 +91,9 @@ def projekt_json(p):
 
 
 def projekte_fuer_auswahl(user, begriff="", limit=12):
-    qs = Projekt.objects.select_related("kunde")
+    from apps.projekte.zugriff import sichtbare_projekte
+
+    qs = sichtbare_projekte(user, Projekt.objects.select_related("kunde"))
     if begriff:
         for wort in begriff.split():
             qs = qs.filter(
@@ -693,7 +695,9 @@ def bon_speichern(projekt_obj, user, datei, beschreibung, haendler="", datum=Non
 
 @recht_erforderlich("dateien.hochladen", "projekte.sehen")
 def material_neu(request, projekt_pk):
-    projekt_obj = get_object_or_404(Projekt, pk=projekt_pk)
+    from apps.projekte.zugriff import projekt_oder_404
+
+    projekt_obj = projekt_oder_404(request.user, projekt_pk)
     mit_preis = hat_recht(request.user, "stunden.abrechnen")
     formular = MaterialbelegForm if mit_preis else MaterialbelegOhnePreisForm
     if request.method == "POST":

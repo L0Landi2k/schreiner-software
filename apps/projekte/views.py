@@ -7,7 +7,7 @@ from django.core.paginator import Paginator
 from django.db.models import Count, Q, Sum
 from django.http import Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
-from django.utils import timezone
+from django.utils.http import url_has_allowed_host_and_scheme
 from django.views.decorators.http import require_POST
 
 from apps.core.audit import protokollieren
@@ -17,6 +17,7 @@ from apps.kunden.models import Kunde
 from . import akte as akte_modul
 from .forms import AufmassForm, DokumentForm, ProjektForm, UploadForm
 from .models import Aufmass, Dokument, Notiz, Projekt
+from .zugriff import darf_projekt_sehen, projekt_oder_404, sichtbare_projekte
 
 TABS = [
     ("akte", "Akte", "history", None),
@@ -32,11 +33,7 @@ BOARD_SPALTEN = ["anfrage", "angebot", "auftrag", "fertigung", "montage", "abrec
 
 
 def _projekte_fuer(user):
-    qs = Projekt.objects.select_related("kunde", "verantwortlich")
-    # Monteure sehen nur Projekte, denen sie zugeteilt sind – oder alle laufenden, wenn sie Rechte dazu haben
-    if user.rolle == "monteur" and not hat_recht(user, "projekte.bearbeiten"):
-        qs = qs.filter(Q(monteure=user) | Q(verantwortlich=user) | Q(status__in=Projekt.LAUFENDE_STATUS)).distinct()
-    return qs
+    return sichtbare_projekte(user, Projekt.objects.select_related("kunde", "verantwortlich"))
 
 
 @recht_erforderlich("projekte.sehen")
@@ -86,10 +83,7 @@ def liste(request):
     return render(request, "projekte/liste.html", ctx)
 
 
-def _darf_projekt_sehen(user, projekt):
-    if user.rolle == "monteur" and not hat_recht(user, "projekte.bearbeiten"):
-        return projekt.status in Projekt.LAUFENDE_STATUS or projekt.monteure.filter(pk=user.pk).exists() or projekt.verantwortlich_id == user.pk
-    return True
+_darf_projekt_sehen = darf_projekt_sehen
 
 
 @recht_erforderlich("projekte.sehen")
@@ -177,9 +171,7 @@ def _tab_daten(request, projekt, tab):
 
 @recht_erforderlich("projekte.sehen")
 def akte(request, pk):
-    projekt = get_object_or_404(Projekt, pk=pk)
-    if not _darf_projekt_sehen(request.user, projekt):
-        raise Http404
+    projekt = projekt_oder_404(request.user, pk)
     ctx = {"projekt": projekt}
     ctx.update(_tab_daten(request, projekt, "akte"))
     return render(request, "projekte/_akte_liste.html", ctx)
@@ -191,7 +183,7 @@ def bearbeiten(request, pk=None):
     initial = {}
     kunde = None
     if not projekt and request.GET.get("kunde"):
-        kunde = Kunde.objects.filter(pk=request.GET["kunde"]).first()
+        kunde = Kunde.objects.filter(pk=request.GET["kunde"]).first() if request.GET["kunde"].isdigit() else None
         if kunde:
             initial["kunde"] = kunde.pk
     if not projekt:
@@ -227,7 +219,7 @@ def bearbeiten(request, pk=None):
 @require_POST
 @recht_erforderlich("projekte.bearbeiten")
 def status_setzen(request, pk):
-    projekt = get_object_or_404(Projekt, pk=pk)
+    projekt = projekt_oder_404(request.user, pk)
     neu = request.POST.get("status")
     if neu not in Projekt.Status.values:
         return HttpResponse(status=400)
@@ -258,7 +250,7 @@ def status_setzen(request, pk):
 @require_POST
 @recht_erforderlich("projekte.sehen")
 def notiz(request, pk):
-    projekt = get_object_or_404(Projekt, pk=pk)
+    projekt = projekt_oder_404(request.user, pk)
     text = request.POST.get("text", "").strip()
     if text:
         Notiz.objects.create(projekt=projekt, kunde=projekt.kunde, text=text, autor=request.user, wichtig=bool(request.POST.get("wichtig")))
@@ -291,7 +283,7 @@ def kategorie_erkennen(dateiname, mime):
 @require_POST
 @recht_erforderlich("dateien.hochladen")
 def hochladen(request, pk):
-    projekt = get_object_or_404(Projekt, pk=pk)
+    projekt = projekt_oder_404(request.user, pk)
     form = UploadForm(request.POST, request.FILES)
     anzahl = 0
     if form.is_valid():
@@ -307,9 +299,13 @@ def hochladen(request, pk):
             anzahl += 1
     if anzahl:
         messages.success(request, f"{anzahl} Datei{'en' if anzahl != 1 else ''} abgelegt.")
+    elif form.errors.get("dateien"):
+        messages.error(request, " ".join(form.errors["dateien"]))
     else:
         messages.error(request, "Keine Datei erhalten.")
-    ziel = request.POST.get("weiter") or f"{projekt.get_absolute_url()}?tab=dateien"
+    ziel = request.POST.get("weiter") or ""
+    if not url_has_allowed_host_and_scheme(ziel, allowed_hosts={request.get_host()}):
+        ziel = f"{projekt.get_absolute_url()}?tab=dateien"
     if request.headers.get("HX-Request"):
         antwort = HttpResponse(status=204)
         antwort["HX-Redirect"] = ziel
@@ -324,6 +320,8 @@ def dokument(request, pk):
 
     if dok.kategorie in VERTRAULICHE_KATEGORIEN and not hat_recht(request.user, "belege.sehen"):
         raise Http404
+    if dok.projekt_id and not darf_projekt_sehen(request.user, dok.projekt):
+        raise Http404
     darf_bearbeiten = hat_recht(request.user, "projekte.bearbeiten")
     form = DokumentForm(request.POST or None, instance=dok) if darf_bearbeiten else None
     if request.method == "POST" and darf_bearbeiten:
@@ -333,7 +331,10 @@ def dokument(request, pk):
                 return redirect("projekte:dokument", pk=dok.pk)
             ziel = f"{dok.projekt.get_absolute_url()}?tab=dateien" if dok.projekt else dok.kunde.get_absolute_url()
             protokollieren("geloescht", dok, {"datei": dok.dateiname})
+            datei = dok.datei
             dok.delete()
+            if datei and not Dokument.objects.filter(datei=datei.name).exists():
+                datei.delete(save=False)
             messages.success(request, "Datei gelöscht.")
             return redirect(ziel)
         if form.is_valid():
@@ -348,7 +349,7 @@ def dokument(request, pk):
 
 @recht_erforderlich("projekte.sehen")
 def aufmass(request, pk, aufmass_pk=None):
-    projekt = get_object_or_404(Projekt, pk=pk)
+    projekt = projekt_oder_404(request.user, pk)
     obj = get_object_or_404(Aufmass, pk=aufmass_pk, projekt=projekt) if aufmass_pk else Aufmass(projekt=projekt, erstellt_von=request.user)
     form = AufmassForm(request.POST or None, instance=obj)
     if request.method == "POST":

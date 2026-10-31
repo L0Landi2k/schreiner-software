@@ -129,7 +129,10 @@ def zusammenfuehren_view(request, pk):
     kandidaten = dubletten.finden(haupt.vorname, haupt.nachname, haupt.firma, haupt.email, haupt.telefon, haupt.strasse, haupt.plz, ausser=haupt.pk, limit=10)
     andere = request.GET.get("andere")
     if andere:
-        k = Kunde.objects.filter(pk=andere).first()
+        andere = andere.strip()
+        k = Kunde.objects.filter(kundennummer=andere).exclude(pk=haupt.pk).first() or (Kunde.objects.filter(pk=int(andere)).exclude(pk=haupt.pk).first() if andere.isdigit() else None)
+        if not k:
+            messages.error(request, f"Kein Kunde mit der Nummer {andere} gefunden.")
         if k and k.pk != haupt.pk:
             kandidaten = [{"kunde": k, "punkte": 0, "gruende": ["manuell gewählt"]}] + kandidaten
     return render(request, "kunden/zusammenfuehren.html", {"kunde": haupt, "kandidaten": kandidaten})
@@ -179,7 +182,8 @@ def notiz(request, pk):
 def auswertung(request):
     from apps.belege.models import Beleg
 
-    jahr = int(request.GET.get("jahr") or timezone.localdate().year)
+    jahr = request.GET.get("jahr", "")
+    jahr = int(jahr) if jahr.isdigit() and 2000 <= int(jahr) <= 2100 else timezone.localdate().year
     umsatz = umsatz_je_kunde(jahr)
     kunden = {k.pk: k for k in Kunde.objects.filter(pk__in=umsatz.keys())}
     rangliste = sorted(((kunden[k], v) for k, v in umsatz.items() if k in kunden), key=lambda x: -x[1])

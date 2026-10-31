@@ -33,6 +33,7 @@ RECHTE = [
     ("kunden.auswertung", "Kunden", "Umsätze und Kundenauswertungen sehen"),
     ("projekte.sehen", "Projekte", "Projekte und Projektakte ansehen"),
     ("projekte.bearbeiten", "Projekte", "Projekte anlegen und ändern"),
+    ("projekte.alle", "Projekte", "Alle Projekte sehen (sonst nur laufende und eigene)"),
     ("dateien.hochladen", "Projekte", "Fotos, Skizzen, Dokumente ablegen"),
     ("kalkulation.sehen", "Kalkulation", "Kalkulationen und Verkaufspreise sehen"),
     ("kalkulation.bearbeiten", "Kalkulation", "Kalkulationen erstellen und ändern"),
@@ -66,6 +67,7 @@ STANDARD_RECHTE = {
     Rolle.WERKSTATT: {
         "kunden.sehen",
         "projekte.sehen",
+        "projekte.alle",
         "dateien.hochladen",
         "bestellung.sehen",
         "bestellung.bearbeiten",

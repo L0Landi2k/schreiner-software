@@ -283,6 +283,17 @@ def test_zugferd_xml_valide_und_im_pdf(firma, projekt, admin):
     assert etree.fromstring(eingebettet).findtext(".//rsm:ExchangedDocument/ram:ID", namespaces=CII_NS) == rechnung.nummer
 
 
+def test_runde_betraege_und_mengen_festschreibbar(firma, projekt, admin):
+    """180,00 € und Menge 10 dürfen im XML nicht als 1.8E+2 / 1E+1 erscheinen (XSD lehnt das ab)."""
+    positionen = [
+        {"bezeichnung": "Blende", "menge": D("1"), "einheit": "Stk", "einzelpreis": D("180.00")},
+        {"bezeichnung": "Fachböden", "menge": D("10"), "einheit": "Stk", "einzelpreis": D("2500.00")},
+    ]
+    rechnung = services.festschreiben(services.beleg_anlegen(projekt, T.RECHNUNG, positionen), admin)
+    xml = erechnung.zugferd_xml(rechnung).decode()
+    assert "E+" not in xml and "180.00" in xml
+
+
 def test_xrechnung_bei_leitweg_id(firma, firmenkunde, admin):
     projekt = Projekt.objects.create(titel="Ratssaal Bestuhlung", kunde=firmenkunde)
     rechnung = services.festschreiben(services.beleg_anlegen(projekt, T.RECHNUNG, [dict(POSITIONEN[0])]), admin)
