@@ -1,9 +1,9 @@
-<div class="card bauteil" x-data="{ typ: '{{ f.typ.value|default:"" }}', weg: false }" x-show="!weg" :class="'bt-' + typ">
+<div class="card bauteil" x-data="{ typ: '{% if neu %}__typ__{% else %}{{ f.typ.value|default:"" }}{% endif %}', weg: false }" x-show="!weg" :class="'bt-' + typ">
   {% for h in f.hidden_fields %}{{ h }}{% endfor %}
   <div class="card-body">
-    {% if f.errors %}<div class="alert bad mb-sm small">{% for feld, fehler in f.errors.items %}{{ feld }}: {{ fehler.0 }} {% endfor %}</div>{% endif %}
+    {% if f.errors %}<div class="alert bad mb-sm small">{% for e in f.non_field_errors %}{{ e }} {% endfor %}{% for feld in f.visible_fields %}{% if feld.errors %}{{ feld.label }}: {{ feld.errors.0 }} {% endif %}{% endfor %}</div>{% endif %}
     <div class="bt-grid">
-      <div class="field bt-typ"><label>Typ</label><select name="{{ f.typ.html_name }}" x-model="typ">{% for v, n in f.typ.field.choices %}<option value="{{ v }}" {% if f.typ.value == v %}selected{% endif %}>{{ n|default:"– wählen –" }}</option>{% endfor %}</select></div>
+      <div class="field bt-typ"><label>Typ</label><select name="{{ f.typ.html_name }}" x-model="typ">{% for v, n in f.typ.field.choices %}<option value="{{ v }}" {% if not neu and f.typ.value == v %}selected{% endif %}>{{ n|default:"– wählen –" }}</option>{% endfor %}</select></div>
       <div class="field bt-bez"><label>Bezeichnung</label>{{ f.bezeichnung }}</div>
       <div class="field bt-n"><label>Anzahl</label>{{ f.anzahl }}</div>
       <template x-if="['korpus','front','schubkasten','platte','massivholz'].includes(typ)"><div class="field bt-m"><label x-text="['korpus','front','schubkasten'].includes(typ) ? 'Höhe' : 'Länge'"></label>{{ f.laenge_mm }}</div></template>

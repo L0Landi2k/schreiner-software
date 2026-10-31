@@ -3,8 +3,10 @@
   <div class="price-hero">
     <span class="label">{% if pos.menge > 1 %}Einzelpreis netto{% else %}Preis netto{% endif %}</span>
     <span class="value">{{ zeile.ep|euro }}</span>
-    <span class="sub">{% if pos.menge > 1 %}{{ pos.menge|zahl }} Stück · {{ zeile.gp|euro }} gesamt · {% endif %}{{ e.summen.brutto|euro }} brutto{% if pos.festpreis %} · Festpreis{% endif %}</span>
+    <span class="sub">{% if pos.menge > 1 %}{{ pos.menge|zahl }} Stück · {{ zeile.gp|euro }} gesamt · {% endif %}{% if e.summen.kleinunternehmer %}ohne USt (Kleinunternehmer){% else %}{{ brutto_position|euro }} brutto{% endif %}{% if pos.festpreis %} · Festpreis{% endif %}{% if pos.optional %} · optional{% endif %}</span>
   </div>
+  {% if auftragszeile %}<div class="small muted">{% icon "info" 13 %} zzgl. Planung/Anfahrt einmalig je Auftrag: {{ auftragszeile.gp|euro }} (eigene Zeile in der Kalkulation)</div>{% endif %}
+  {% if weitere_positionen %}<div class="small muted">{% icon "info" 13 %} Gerechnet mit {{ weitere_positionen }} weiteren Position{{ weitere_positionen|pluralize:"en" }}{% if e.auftrag.verteilt %} – Planung und Anfahrt verteilen sich auf alle{% endif %}. Kalkulation danach: {{ e.summen.netto|euro }} netto.</div>{% endif %}
   <div class="breakdown">
     <span class="t">Material inkl. Verschnitt</span><span class="v">{{ zeile.material|euro }}</span>
     <span class="t">Materialgemeinkosten</span><span class="v">{{ zeile.mgk|euro }}</span>

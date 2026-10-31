@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+{% block titel %}Neue Detailkalkulation{% endblock %}
+{% block breite %}narrow{% endblock %}
+{% block inhalt %}
+<div class="page-head">
+  <div>
+    <div class="eyebrow"><a href="{{ projekt.get_absolute_url }}?tab=kalkulation">{{ projekt.nummer }} · {{ projekt.titel }}</a></div>
+    <h1>Neue Detailkalkulation</h1>
+    <div class="sub">{{ projekt.kunde.anzeigename }} – jedes Bauteil einzeln: Korpusse, Fronten, Platten, Arbeitsgänge, Fremdleistungen.</div>
+  </div>
+</div>
+<div class="card">
+  <div class="card-body stack">
+    {% if kalkulationen %}
+    <div class="small muted">Für dieses Projekt gibt es schon {{ kalkulationen|length }} Kalkulation{{ kalkulationen|length|pluralize:"en" }}. Eine weitere Position lässt sich auch dort ergänzen:</div>
+    <div class="list">{% for k in kalkulationen %}<a class="list-item" href="{{ k.get_absolute_url }}"><div class="grow"><div class="main-t">{{ k.nummer }} · {{ k.titel }}</div><div class="sub-t">geändert {{ k.geaendert|date:"d.m.Y" }}</div></div>{% status_badge k %}<span class="num">{{ k.netto|euro }}</span></a>{% endfor %}</div>
+    {% else %}
+    <div class="small muted">Es wird eine neue Kalkulation mit einer leeren Detailposition angelegt.</div>
+    {% endif %}
+    <form method="post" action="{% url 'kalkulation:neu' %}" class="row wrap">{% csrf_token %}
+      <input type="hidden" name="projekt" value="{{ projekt.pk }}"><input type="hidden" name="art" value="detail">
+      <button class="btn primary">{% icon "list-tree" %} Detailkalkulation anlegen</button>
+      <a class="btn ghost" href="{{ projekt.get_absolute_url }}?tab=kalkulation">Abbrechen</a>
+    </form>
+  </div>
+</div>
+{% endblock %}

@@ -1,6 +1,6 @@
 <div class="card">
   <div class="card-head"><h2>{% icon "calculator" %} Kalkulationen</h2>
-    {% if request.user|darf:"kalkulation.bearbeiten" %}<div class="row"><a class="btn sm" href="{% url 'kalkulation:schnell' %}?projekt={{ projekt.pk }}">{% icon "zap" 14 %} Schnellkalkulation</a><a class="btn sm primary" href="{% url 'kalkulation:neu' %}?projekt={{ projekt.pk }}&art=detail">{% icon "list-tree" 14 %} Detailkalkulation</a></div>{% endif %}
+    {% if request.user|darf:"kalkulation.bearbeiten" %}<div class="row"><a class="btn sm" href="{% url 'kalkulation:schnell' %}?projekt={{ projekt.pk }}">{% icon "zap" 14 %} Schnellkalkulation</a><form method="post" action="{% url 'kalkulation:neu' %}" style="display:contents">{% csrf_token %}<input type="hidden" name="projekt" value="{{ projekt.pk }}"><input type="hidden" name="art" value="detail"><button class="btn sm primary">{% icon "list-tree" 14 %} Detailkalkulation</button></form></div>{% endif %}
   </div>
   {% if kalkulationen %}
   <div class="list">{% for k in kalkulationen %}

@@ -12,14 +12,14 @@
       <button class="btn sm primary">{% icon "shopping-cart" 14 %} Bestellung vorbereiten</button>
     </div>
   </div>
-  <div class="table-wrap"><table class="table">
-    <thead><tr><th style="width:32px"><input type="checkbox" checked @change="alle = $el.checked; $root.querySelectorAll('input[name=bedarf]').forEach(c => c.checked = alle)"></th><th>Material</th><th>Kommission</th><th class="right">Menge</th>{% if darf_einkauf %}<th class="right">EK ca.</th>{% endif %}</tr></thead>
+  <div class="table-wrap"><table class="table table-mobile-cards">
+    <thead><tr><th style="width:32px"><input type="checkbox" checked aria-label="Alle auswählen" @change="alle = $el.checked; $root.querySelectorAll('input[name=bedarf], input.mobile-only').forEach(c => c.checked = alle)"></th><th>Material</th><th>Kommission</th><th class="right">Menge</th>{% if darf_einkauf %}<th class="right">EK ca.</th>{% endif %}</tr></thead>
     <tbody>{% for b in zeilen %}<tr>
-      <td><input type="checkbox" name="bedarf" value="{{ b.pk }}" checked></td>
-      <td><div class="strong">{{ b.bezeichnung }}</div><div class="tiny muted">{% if b.artikelnummer %}Art. {{ b.artikelnummer }}{% endif %} {{ b.dekor }}</div></td>
-      <td class="small"><a class="link" href="{{ b.projekt.get_absolute_url }}?tab=material">{{ b.projekt.nummer }}</a> {{ b.projekt.titel|truncatechars:30 }}</td>
-      <td class="num right nowrap">{{ b.bestellmenge_text }}</td>
-      {% if darf_einkauf %}<td class="num right">{% if b.ek_preis %}{{ b.ek_summe|euro }}{% endif %}</td>{% endif %}
+      <td class="desktop-only"><input type="checkbox" name="bedarf" value="{{ b.pk }}" checked aria-label="{{ b.bezeichnung }} bestellen"></td>
+      <td><label class="row" style="align-items:flex-start;gap:8px"><input type="checkbox" class="mobile-only" checked aria-label="{{ b.bezeichnung }} bestellen" @change="$el.closest('tr').querySelector('input[name=bedarf]').checked = $el.checked"><div><div class="strong">{{ b.bezeichnung }}</div><div class="tiny muted">{% if b.artikelnummer %}Art. {{ b.artikelnummer }}{% endif %} {{ b.dekor }}</div></div></label></td>
+      <td data-label="Kommission" class="small"><span><a class="link" href="{{ b.projekt.get_absolute_url }}?tab=material">{{ b.projekt.nummer }}</a> <span class="desktop-only">{{ b.projekt.titel|truncatechars:30 }}</span></span></td>
+      <td data-label="Menge" class="num right nowrap">{{ b.bestellmenge_text }}</td>
+      {% if darf_einkauf %}<td data-label="EK ca." class="num right">{% if b.ek_preis %}<span>{{ b.ek_bestellmenge|euro }}{% if b.plattenanzahl or b.menge != 1 %}<span class="tiny muted" style="display:block">{{ b.ek_preis|euro }} je {{ b.einheit }}</span>{% endif %}</span>{% endif %}</td>{% endif %}
     </tr>{% endfor %}</tbody>
   </table></div>
 </form>

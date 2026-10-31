@@ -11,16 +11,16 @@
 <form class="card mb" method="get"><div class="card-body"><input type="search" name="q" value="{{ q }}" placeholder="Kalkulation, Projekt oder Kunde suchen …" autofocus></div></form>
 <div class="card">
   {% if kalkulationen %}
-  <div class="table-wrap"><table class="table">
+  <div class="table-wrap"><table class="table table-mobile-cards">
     <thead><tr><th>Kalkulation</th><th>Projekt</th><th>Positionen</th><th>Stand</th><th>Status</th><th class="right">Netto</th></tr></thead>
     <tbody>{% for k in kalkulationen %}
       <tr class="click" onclick="location='{{ k.get_absolute_url }}'">
-        <td><a class="strong" href="{{ k.get_absolute_url }}">{{ k.titel }}</a><div class="tiny muted mono">{{ k.nummer }}</div></td>
-        <td class="small">{{ k.projekt.nummer }} · {{ k.projekt.titel }}<div class="tiny muted">{{ k.projekt.kunde.anzeigename }}</div></td>
-        <td class="small">{{ k.anzahl }}</td>
-        <td class="small">{{ k.geaendert|date:"d.m.Y" }}</td>
-        <td>{% status_badge k %}</td>
-        <td class="num right strong">{{ k.netto|euro }}</td>
+        <td><div><a class="strong" href="{{ k.get_absolute_url }}">{{ k.titel }}</a><div class="tiny muted mono">{{ k.nummer }}</div></div></td>
+        <td data-label="Projekt" class="small"><div style="min-width:0;text-align:right">{{ k.projekt.nummer }} · {{ k.projekt.titel }}<div class="tiny muted">{{ k.projekt.kunde.anzeigename }}</div></div></td>
+        <td data-label="Positionen" class="small desktop-only">{{ k.anzahl }}</td>
+        <td data-label="Stand" class="small desktop-only">{{ k.geaendert|date:"d.m.Y" }}</td>
+        <td data-label="Status">{% status_badge k %}</td>
+        <td data-label="Netto" class="num right strong">{{ k.netto|euro }}</td>
       </tr>{% endfor %}
     </tbody>
   </table></div>

@@ -538,6 +538,43 @@ def _str(wert, stellen="0.01"):
     return wert
 
 
+def positionen_laden(kalkulation):
+    """Gespeicherte Positionen einer Kalkulation, so geladen, wie ``berechnen`` sie braucht."""
+    if not kalkulation.pk:
+        return []
+    return list(kalkulation.positionen.select_related("moebeltyp", "material__materialart", "front_material__materialart", "kante__materialart", "oberflaeche").all())
+
+
+def _ist_kleinunternehmer():
+    """Kleinunternehmer nach § 19 UStG weisen keine Umsatzsteuer aus (Einstellung bei der Firma)."""
+    from apps.core.models import Firma
+
+    return bool(Firma.aktuell().kleinunternehmer)
+
+
+def vorschau_berechnen(kalkulation, position, ersetzt_pk=None):
+    """Rechnet die ganze Kalkulation so, als wäre ``position`` schon gespeichert.
+
+    Auftragskosten (Planung, Anfahrt) werden auf alle Positionen verteilt – der Preis einer
+    Position hängt also von den anderen ab. Damit die Live-Vorschau genau den Preis zeigt, der
+    nach dem Speichern in der Kalkulation steht, rechnen wir alle gespeicherten Positionen mit
+    der neuen (bzw. geänderten, ``ersetzt_pk``) zusammen. Rückgabe: (Ergebnis, Zeile der Position).
+    """
+    positionen = []
+    eingefuegt = False
+    for p in positionen_laden(kalkulation):
+        if ersetzt_pk and p.pk == ersetzt_pk:
+            positionen.append(position)
+            eingefuegt = True
+        else:
+            positionen.append(p)
+    if not eingefuegt:
+        positionen.append(position)
+    ergebnis = berechnen(kalkulation, positionen=positionen)
+    index = next(i for i, p in enumerate(positionen) if p is position)
+    return ergebnis, ergebnis["positionen"][index]
+
+
 def berechnen(kalkulation, positionen=None, parameter=None, ohne_auftragskosten=False):
     """Rechnet eine Kalkulation komplett. ``positionen`` erlaubt Vorschau ungespeicherter Positionen."""
     from .models import KalkulationsEinstellungen
@@ -545,7 +582,7 @@ def berechnen(kalkulation, positionen=None, parameter=None, ohne_auftragskosten=
     parameter = parameter or kalkulation.parameter or KalkulationsEinstellungen.aktuell().als_dict()
     stamm = Stamm(parameter)
     if positionen is None:
-        positionen = list(kalkulation.positionen.select_related("moebeltyp", "material__materialart", "front_material__materialart", "kante__materialart", "oberflaeche").all()) if kalkulation.pk else []
+        positionen = positionen_laden(kalkulation)
     optionen = {"exakte_plattenkosten": kalkulation.exakte_plattenkosten, "mit_montage": kalkulation.mit_montage}
 
     rohe = []
@@ -565,7 +602,7 @@ def berechnen(kalkulation, positionen=None, parameter=None, ohne_auftragskosten=
         if ag.schluessel == "planung" and kalkulation.planung_stunden is not None:
             stunden = d(kalkulation.planung_stunden)
         auftrag_stunden[ag.bereich] += stunden
-        auftrag_zeilen.append({"name": ag.name, "bereich": ag.bereich, "stunden": stunden})
+        auftrag_zeilen.append({"name": ag.name, "schluessel": ag.schluessel, "bereich": ag.bereich, "stunden": stunden, "standard": d(ag.minuten) / 60})
     if not positionen or ohne_auftragskosten:
         auftrag_stunden = {"werkstatt": NULL, "montage": NULL}
         auftrag_zeilen = []
@@ -583,7 +620,8 @@ def berechnen(kalkulation, positionen=None, parameter=None, ohne_auftragskosten=
 
     wg = prozent(stamm.satz("wagnis_gewinn_prozent"))
     gewinn_auf_lohn = bool(stamm.p.get("gewinn_auf_lohn", True))
-    ust_satz = stamm.satz("mwst_prozent", D("19"))
+    kleinunternehmer = _ist_kleinunternehmer()
+    ust_satz = NULL if kleinunternehmer else stamm.satz("mwst_prozent", D("19"))
     rundung = stamm.satz("rundung_auf", D("1"))
 
     ergebnis_pos = []
@@ -682,6 +720,8 @@ def berechnen(kalkulation, positionen=None, parameter=None, ohne_auftragskosten=
     summen["anfahrt"] = anfahrt
     summen["auftragskosten"] = auftragskosten
     summen["gewinn"] = summen["netto"] - summen["selbstkosten"]
+    summen["ust_satz"] = ust_satz
+    summen["kleinunternehmer"] = kleinunternehmer
     summen["ust"] = geld(summen["netto"] * prozent(ust_satz))
     summen["brutto"] = summen["netto"] + summen["ust"]
     summen["marge_prozent"] = (summen["gewinn"] / summen["netto"] * HUNDERT) if summen["netto"] else NULL
@@ -702,7 +742,7 @@ def berechnen(kalkulation, positionen=None, parameter=None, ohne_auftragskosten=
     return {
         "berechnet": timezone.now().isoformat(),
         "positionen": ergebnis_pos,
-        "auftrag": {"zeilen": [{**z, "stunden": _str(z["stunden"])} for z in auftrag_zeilen], "anfahrt": _str(anfahrt), "lohn": _str(auftrag_lohn), "verteilt": verteilen},
+        "auftrag": {"zeilen": [{**z, "stunden": _str(z["stunden"]), "standard": _str(z["standard"])} for z in auftrag_zeilen], "anfahrt": _str(anfahrt), "lohn": _str(auftrag_lohn), "verteilt": verteilen},
         "summen": {k: _str(v) if isinstance(v, Decimal) else v for k, v in summen.items()},
         "material": material_liste,
         "hinweise": list(dict.fromkeys(hinweise)),

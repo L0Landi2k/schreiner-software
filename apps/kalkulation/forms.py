@@ -77,6 +77,15 @@ class BauteilForm(forms.ModelForm):
             feld.widget.attrs.setdefault("class", "kompakt")
             if name != "typ":
                 feld.required = False
+            if name in self.LABELS:
+                feld.label = self.LABELS[name]
+        self.fields["typ"].error_messages["required"] = "Bitte wählen, was für ein Bauteil das ist."
+
+    LABELS = {
+        "rueckwand_material": "Rückwand", "oberflaeche": "Oberfläche", "oberflaeche_beidseitig": "Oberfläche beidseitig", "fachboeden": "Fachböden",
+        "front_art": "Art der Front", "beschlag_variante": "Beschlag-Variante", "laenge_mm": "Länge/Höhe", "breite_mm": "Breite", "tiefe_mm": "Tiefe/Dicke",
+        "kanten_lfm": "Kante lfm", "einzelpreis": "Preis netto", "menge": "Menge",
+    }
 
     def clean(self):
         daten = super().clean()

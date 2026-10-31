@@ -1,13 +1,13 @@
-<div class="card"><div class="table-wrap"><table class="table">
+<div class="card"><div class="table-wrap"><table class="table table-mobile-cards">
   <thead><tr><th>Material</th><th>Art</th><th>Format</th><th class="right">Preis</th><th>Händlervergleich</th><th>Stand</th></tr></thead>
   <tbody>{% for m in materialien %}
   <tr class="click {% if not m.aktiv %}muted{% endif %}" onclick="location='{% url 'kalkulation:material' m.pk %}'">
-    <td><div class="strong">{{ m.bezeichnung }}</div><div class="tiny muted">{{ m.hersteller }} {{ m.dekor }} {{ m.dekornummer }}{% if m.lagerartikel %} · <span class="ok-t">Lager</span>{% endif %}</div></td>
-    <td class="small">{{ m.materialart }}</td>
-    <td class="small nowrap">{% if m.format_laenge_mm %}{{ m.format_laenge_mm }} × {{ m.format_breite_mm }}{% endif %}{% if m.staerke_mm %} · {{ m.staerke_mm|zahl }} mm{% endif %}</td>
-    <td class="num right nowrap strong">{{ m.ek_preis|euro }} <span class="tiny muted">/{{ m.einheit }}</span></td>
-    <td class="small">{% with preise=m.lieferantenpreise.all %}{% for p in preise %}<span class="chip {% if forloop.first %}aktiv{% endif %}" style="margin:1px">{{ p.lieferant }} {{ p.preis_je_einheit|euro }}{% if p.bevorzugt %} ★{% endif %}</span>{% empty %}<span class="faint">–</span>{% endfor %}{% endwith %}</td>
-    <td class="small nowrap {% if m.preis_stand < grenze %}warn-t{% endif %}">{{ m.preis_stand|date:"d.m.Y" }}</td>
+    <td><div><div class="strong">{{ m.bezeichnung }}</div><div class="tiny muted">{{ m.hersteller }} {{ m.dekor }} {{ m.dekornummer }}{% if m.lagerartikel %} · <span class="ok-t">Lager</span>{% endif %}</div></div></td>
+    <td data-label="Art" class="small">{{ m.materialart }}</td>
+    <td data-label="Format" class="small nowrap">{% if m.format_laenge_mm %}{{ m.format_laenge_mm }} × {{ m.format_breite_mm }}{% endif %}{% if m.staerke_mm %} · {{ m.staerke_mm|zahl }} mm{% endif %}</td>
+    <td data-label="Preis" class="num right nowrap strong"><span>{{ m.ek_preis|euro }} <span class="tiny muted">/{{ m.einheit }}</span></span></td>
+    <td data-label="Händler" class="small desktop-only">{% with preise=m.lieferantenpreise.all %}{% for p in preise %}<span class="chip {% if forloop.first %}aktiv{% endif %}" style="margin:1px">{{ p.lieferant }} {{ p.preis_je_einheit|euro }}{% if p.bevorzugt %} ★{% endif %}</span>{% empty %}<span class="faint">–</span>{% endfor %}{% endwith %}</td>
+    <td data-label="Stand" class="small nowrap {% if m.preis_stand < grenze %}warn-t{% endif %}">{{ m.preis_stand|date:"d.m.Y" }}</td>
   </tr>
   {% empty %}<tr><td colspan="6"><div class="empty">Kein Material gefunden.</div></td></tr>{% endfor %}</tbody>
 </table></div></div>

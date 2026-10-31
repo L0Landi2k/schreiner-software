@@ -15,9 +15,9 @@
 <div class="grid side">
   <div class="stack">
     <div class="card">
-      <div class="table-wrap"><table class="table">
-        <thead><tr><th>Material</th><th>Art.-Nr.</th><th>Kommission</th><th class="right">Menge</th>{% if darf_einkauf %}<th class="right">EK</th>{% endif %}<th>Status</th></tr></thead>
-        <tbody>{% for p in positionen %}<tr><td class="strong">{{ p.bezeichnung }}<div class="tiny muted">{{ p.dekor }}</div></td><td class="small mono">{{ p.artikelnummer|default:"–" }}</td><td class="small">{{ p.projekt.nummer }}</td><td class="num right">{{ p.bestellmenge_text }}</td>{% if darf_einkauf %}<td class="num right">{{ p.ek_preis|euro }}</td>{% endif %}<td>{% status_badge p %}</td></tr>{% endfor %}</tbody>
+      <div class="table-wrap"><table class="table table-mobile-cards">
+        <thead><tr><th>Material</th><th>Art.-Nr.</th><th>Kommission</th><th class="right">Menge</th>{% if darf_einkauf %}<th class="right">EK ca.</th>{% endif %}<th>Status</th></tr></thead>
+        <tbody>{% for p in positionen %}<tr><td class="strong"><div>{{ p.bezeichnung }}<div class="tiny muted">{{ p.dekor }}</div></div></td><td data-label="Art.-Nr." class="small"><span class="mono">{{ p.artikelnummer|default:"–" }}</span></td><td data-label="Kommission" class="small">{{ p.projekt.nummer }}</td><td data-label="Menge" class="num right nowrap">{{ p.bestellmenge_text }}</td>{% if darf_einkauf %}<td data-label="EK ca." class="num right">{% if p.ek_preis %}<span>{{ p.ek_bestellmenge|euro }}{% if p.plattenanzahl or p.menge != 1 %}<span class="tiny muted" style="display:block">{{ p.ek_preis|euro }} je {{ p.einheit }}</span>{% endif %}</span>{% else %}–{% endif %}</td>{% endif %}<td data-label="Status">{% if p.status == "offen" and b.status == "entwurf" %}<span class="badge plain">vorbereitet</span>{% else %}{% status_badge p %}{% endif %}</td></tr>{% endfor %}</tbody>
       </table></div>
     </div>
     <div class="card" x-data="{ kopiert: false }">
