@@ -1,33 +1,48 @@
 from decimal import Decimal
 
 from django.db import transaction
-from django.db.models import Count, Max, Q, Sum
+from django.db.models import Case, Count, F, Max, Q, Sum, When
+from django.db.models.functions import Abs
 
 from apps.core.audit import protokollieren
 
 from .models import Kunde
 
 
-def umsatz_je_kunde(jahr=None):
-    """Netto-Umsatz aus festgeschriebenen Rechnungen (ohne Stornos gegenrechnen)."""
+def _umsatz_rechnungen(qs):
+    """Festgeschriebene Rechnungen, die zum Umsatz zählen: stornierte Rechnung und ihr Storno fallen beide weg."""
     from apps.belege.models import Beleg
 
-    qs = Beleg.objects.filter(typ__in=Beleg.RECHNUNGSTYPEN, festgeschrieben__isnull=False).exclude(status=Beleg.Status.STORNIERT)
+    return qs.filter(typ__in=Beleg.RECHNUNGSTYPEN, festgeschrieben__isnull=False).exclude(status=Beleg.Status.STORNIERT).exclude(typ=Beleg.Typ.STORNO)
+
+
+def _umsatz_netto():
+    """Netto mit Vorzeichen: Gutschriften mindern den Umsatz, gleich wie sie gespeichert sind."""
+    from apps.belege.models import Beleg
+
+    return Sum(Case(When(typ=Beleg.Typ.GUTSCHRIFT, then=-Abs(F("netto"))), default=F("netto")))
+
+
+def umsatz_je_kunde(jahr=None):
+    """Netto-Umsatz je Kunde aus festgeschriebenen Rechnungen abzüglich Gutschriften."""
+    from apps.belege.models import Beleg
+
+    qs = _umsatz_rechnungen(Beleg.objects.all())
     if jahr:
         qs = qs.filter(datum__year=jahr)
-    return {z["kunde_id"]: z["s"] or Decimal("0") for z in qs.values("kunde_id").annotate(s=Sum("netto"))}
+    return {z["kunde_id"]: z["s"] or Decimal("0") for z in qs.values("kunde_id").annotate(s=_umsatz_netto())}
 
 
 def kunden_kennzahlen(kunde):
     from apps.belege.models import Beleg
 
-    rechnungen = Beleg.objects.filter(kunde=kunde, typ__in=Beleg.RECHNUNGSTYPEN, festgeschrieben__isnull=False).exclude(status=Beleg.Status.STORNIERT)
-    je_jahr = list(rechnungen.values("datum__year").annotate(s=Sum("netto")).order_by("-datum__year"))
+    rechnungen = _umsatz_rechnungen(Beleg.objects.filter(kunde=kunde))
+    je_jahr = list(rechnungen.values("datum__year").annotate(s=_umsatz_netto()).order_by("-datum__year"))
     angebote = Beleg.objects.filter(kunde=kunde, typ=Beleg.Typ.ANGEBOT)
     angenommen = angebote.filter(status=Beleg.Status.ANGENOMMEN).count()
     entschieden = angebote.filter(status__in=[Beleg.Status.ANGENOMMEN, Beleg.Status.ABGELEHNT]).count()
     return {
-        "umsatz_gesamt": rechnungen.aggregate(s=Sum("netto"))["s"] or Decimal("0"),
+        "umsatz_gesamt": rechnungen.aggregate(s=_umsatz_netto())["s"] or Decimal("0"),
         "umsatz_je_jahr": je_jahr,
         "offen_brutto": rechnungen.filter(status=Beleg.Status.OFFEN).aggregate(s=Sum("brutto"))["s"] or Decimal("0"),
         "offene_angebote": angebote.filter(status=Beleg.Status.OFFEN).order_by("-datum"),

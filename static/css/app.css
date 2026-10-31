@@ -533,6 +533,7 @@ input[type="file"]::file-selector-button:hover { background: var(--surface-2); }
   .mobile-only { display: initial; }
   .desktop-only { display: none !important; }
   .page-head { align-items: flex-start; }
+  .page-head > :first-child { flex: 1 1 240px; min-width: 0; }
   h1 { font-size: 21px; }
   .search kbd { display: none; }
   .search input[type="search"] { padding-right: 12px; text-overflow: ellipsis; }
