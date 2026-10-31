@@ -1,7 +1,7 @@
 """Kleine Helfer für Templates: Icons, Geldbeträge, Rechte."""
 from decimal import Decimal, InvalidOperation
 
-from django import template
+from django import forms, template
 from django.utils.html import format_html
 from django.utils.safestring import mark_safe
 
@@ -125,7 +125,8 @@ def feld(bound_field, breite="", **attrs):
     for k, v in attrs.items():
         widget.attrs[k.replace("_", "-")] = v
     typ = getattr(widget, "input_type", "")
-    return {"f": bound_field, "breite": breite, "ist_check": typ == "checkbox"}
+    mehrfach = isinstance(widget, forms.CheckboxSelectMultiple)
+    return {"f": bound_field, "breite": breite, "ist_check": typ == "checkbox" and not mehrfach, "ist_auswahl": mehrfach}
 
 
 @register.inclusion_tag("partials/formular_felder.html")
@@ -146,7 +147,8 @@ def formular_felder(form, breiten=None, nur=None):
         sichtbar = form.visible_fields()
     for bf in sichtbar:
         typ = getattr(bf.field.widget, "input_type", "")
-        felder.append({"f": bf, "breite": breiten.get(bf.name, "span-6" if typ != "textarea" else ""), "ist_check": typ == "checkbox"})
+        mehrfach = isinstance(bf.field.widget, forms.CheckboxSelectMultiple)
+        felder.append({"f": bf, "breite": breiten.get(bf.name, "span-6" if typ != "textarea" else ""), "ist_check": typ == "checkbox" and not mehrfach, "ist_auswahl": mehrfach})
     return {"form": form, "felder": felder, "teilweise": bool(nur)}
 
 
