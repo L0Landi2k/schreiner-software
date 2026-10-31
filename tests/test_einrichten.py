@@ -21,3 +21,15 @@ def test_frische_installation_mit_demo(settings, tmp_path):
     call_command("plattform_einrichten", "--demo")
     assert Kunde.objects.filter(importiert_aus="Demo").count() == 6
     assert Beleg.objects.filter(typ="angebot").count() == 1
+
+
+def test_erste_schritte_fuehren_durch_die_einrichtung(admin_client, benutzer, kunde):
+    seite = admin_client.get("/start/").content.decode()
+    assert "Erste Schritte" in seite
+    assert "Kunden übernehmen" in seite and "Firmendaten eintragen" in seite
+    # Kunde ist schon da → Schritt erledigt
+    assert "1 von 6 erledigt" in seite
+    # Monteure und Werkstatt sehen die Karte nicht
+    monteur = benutzer("monteur")
+    admin_client.force_login(monteur)
+    assert "Erste Schritte" not in admin_client.get("/start/").content.decode()

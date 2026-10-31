@@ -482,12 +482,16 @@ def pruefen(beleg):
 PLATZHALTER_FIRMA = {"ust_id": "DE000000000", "steuernummer": "000/000/00000", "iban": "DE00000000000000000000"}
 
 
+def firma_hat_platzhalter(firma=None):
+    """True, solange in den Firmendaten noch Beispielwerte aus der Einrichtung stehen."""
+    firma = firma or Firma.aktuell()
+    return any(getattr(firma, feld) == wert for feld, wert in PLATZHALTER_FIRMA.items()) or "bitte eintragen" in (firma.handwerkskammer or "")
+
+
 def hinweise(beleg):
     """Warnungen, die das Festschreiben nicht verhindern, aber vorher geprüft werden sollten."""
     tipps = []
-    firma = Firma.aktuell()
-    platzhalter = [feld for feld, wert in PLATZHALTER_FIRMA.items() if getattr(firma, feld) == wert]
-    if platzhalter or "bitte eintragen" in (firma.handwerkskammer or ""):
+    if firma_hat_platzhalter():
         tipps.append("Die Firmendaten enthalten noch Beispielwerte (Steuernummer, IBAN …) – bitte unter Einstellungen › Firma eintragen.")
     if beleg.ist_rechnung and not beleg.ist_festgeschrieben and beleg.typ != T.ABSCHLAGSRECHNUNG and not (beleg.leistung_von or beleg.leistung_bis):
         tipps.append("Kein Leistungsdatum angegeben – beim Festschreiben gilt das Rechnungsdatum als Leistungsdatum.")

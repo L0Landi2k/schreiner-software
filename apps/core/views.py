@@ -94,7 +94,38 @@ def start(request):
         ctx["stunden_woche"] = Zeiteintrag.objects.filter(mitarbeiter=user, datum__gte=woche_start).aggregate(s=Sum("stunden"))["s"] or 0
         ctx["laufende_uhr"] = Zeiteintrag.objects.filter(mitarbeiter=user, laeuft=True).select_related("projekt").first()
 
+    if hat_recht(user, "einstellungen.bearbeiten"):
+        schritte = _erste_schritte()
+        if not all(s["erledigt"] for s in schritte):
+            ctx["erste_schritte"] = schritte
+            ctx["schritte_erledigt"] = sum(s["erledigt"] for s in schritte)
+
     return render(request, "core/start.html", ctx)
+
+
+def _erste_schritte():
+    """Einrichtung nach dem ersten Start; die Karte verschwindet, sobald alles erledigt ist."""
+    from apps.belege.services import firma_hat_platzhalter
+    from apps.kalkulation.models import KalkulationsEinstellungen
+    from apps.kunden.models import Kunde
+    from apps.posteingang.models import Postfach
+
+    from .models import Benutzer
+
+    return [
+        {"titel": "Firmendaten eintragen", "text": "Anschrift, Steuernummer, Bank und Logo für Angebote und Rechnungen",
+         "url": reverse("core:einstellungen_firma"), "icon": "building-2", "erledigt": not firma_hat_platzhalter()},
+        {"titel": "Kalkulationssätze prüfen", "text": "Stundensätze, Zuschläge, Wagnis und Gewinn",
+         "url": reverse("core:einstellungen_kalkulation"), "icon": "calculator", "erledigt": bool(KalkulationsEinstellungen.aktuell().geaendert_von_id)},
+        {"titel": "Mitarbeiter anlegen", "text": "Zugänge für Büro, Werkstatt und Monteure",
+         "url": reverse("core:benutzer"), "icon": "user-plus", "erledigt": Benutzer.objects.filter(is_active=True).count() > 1},
+        {"titel": "Kunden übernehmen", "text": "Alte Kundenliste aus Excel oder Outlook importieren",
+         "url": reverse("kunden:import"), "icon": "file-spreadsheet", "erledigt": Kunde.objects.exists()},
+        {"titel": "Postfach verbinden", "text": "Microsoft 365 für Posteingang, Lieferscheine und Rechnungen",
+         "url": reverse("posteingang:einstellungen"), "icon": "mail", "erledigt": Postfach.objects.filter(aktiv=True).exists()},
+        {"titel": "KI einschalten", "text": "Claude-API-Schlüssel in der Datei .env eintragen, Budget prüfen",
+         "url": reverse("core:einstellungen_ki"), "icon": "sparkles", "erledigt": bool(settings.ANTHROPIC_API_KEY)},
+    ]
 
 
 def _treffer_filter(user):

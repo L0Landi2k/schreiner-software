@@ -11,6 +11,22 @@
   </div>
 </div>
 
+{% if erste_schritte %}
+<div class="card mb erste-schritte">
+  <div class="card-head"><h2>{% icon "list-checks" %} Erste Schritte</h2><span class="muted small">{{ schritte_erledigt }} von {{ erste_schritte|length }} erledigt</span></div>
+  <div class="card-body"><div class="meter"><span style="width: {% widthratio schritte_erledigt erste_schritte|length 100 %}%; background: var(--accent)"></span></div></div>
+  <div class="schritte">
+    {% for s in erste_schritte %}
+    <a class="list-item{% if s.erledigt %} erledigt{% endif %}" href="{{ s.url }}">
+      <div class="icon-box{% if s.erledigt %} accent{% endif %}">{% if s.erledigt %}{% icon "check" %}{% else %}{% icon s.icon %}{% endif %}</div>
+      <div class="grow"><div class="strong">{{ s.titel }}</div><div class="small muted">{{ s.text }}</div></div>
+      {% icon "chevron-right" "faint" %}
+    </a>
+    {% endfor %}
+  </div>
+</div>
+{% endif %}
+
 <div class="grid g4 mb">
   {% if anzahl_anfragen is not None %}
   <a class="card kpi" href="{% url 'projekte:liste' %}?status=anfrage"><span class="label">{% icon "sparkles" 15 %} Neue Anfragen</span><span class="value">{{ anzahl_anfragen }}</span><span class="hint">warten auf ein Angebot</span></a>
