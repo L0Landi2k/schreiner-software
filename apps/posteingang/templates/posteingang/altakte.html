@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load posteingang_ui %}
 {% block titel %}Altakte prüfen{% endblock %}
 {% block breite %}wide{% endblock %}
 {% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
@@ -16,7 +17,7 @@
 
 {% include "posteingang/_subnav.html" %}
 
-{% if seite.hinweis %}<div class="alert warn mb">{% icon "info" %}<div class="alert-text">{{ seite.hinweis }}</div></div>{% endif %}
+{% if seite.hinweis %}<div class="alert warn mb">{% icon "info" %}<div class="alert-text">{{ seite.hinweis|fachlicher_hinweis }}</div></div>{% endif %}
 
 <div class="grid pe-alt-grid">
   <div class="pe-sticky">

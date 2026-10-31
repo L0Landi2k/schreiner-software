@@ -119,11 +119,13 @@ def seite_auslesen(seite):
             seite.konfidenz = max(min(belege.dezimal(antwort.pop("sicherheit", 0), D("0")) or D("0"), D("1")), D("0")).quantize(D("0.01"))
             daten = {k: (str(v).strip() if v is not None else "") for k, v in antwort.items()}
         except ki.KINichtVerfuegbar as fehler:
-            hinweis = f"{fehler} Bitte Daten von Hand eintragen."
+            from apps.belege.ki_texte import fachliche_meldung
+
+            hinweis = fachliche_meldung(fehler, "bitte Daten von Hand erfassen")
         except ValueError:
-            hinweis = "Dateityp kann nicht ausgelesen werden – bitte Daten von Hand eintragen."
+            hinweis = "Dieser Dateityp kann nicht ausgelesen werden – bitte Daten von Hand erfassen."
     else:
-        hinweis = "Automatisches Auslesen ist ausgeschaltet – bitte Daten von Hand eintragen."
+        hinweis = "Automatisches Auslesen ist ausgeschaltet – bitte Daten von Hand erfassen."
     seite.daten = daten
     seite.dubletten = dubletten_als_json(dubletten_suchen(daten)) if daten else []
     seite.hinweis = hinweis[:500]

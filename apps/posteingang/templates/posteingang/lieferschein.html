@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load posteingang_ui %}
 {% block titel %}{{ ls }}{% endblock %}
 {% block breite %}wide{% endblock %}
 {% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
@@ -37,10 +38,10 @@
 <div class="card mb"><div class="card-body row" style="gap:14px">
   <div class="icon-box accent"><span class="spinner"></span></div>
   <div class="grow"><div class="strong">Wird gerade ausgelesen …</div><div class="small muted">Das dauert meist nur wenige Sekunden.</div></div>
-  {% if darf_lieferscheine %}<a class="btn" href="?jetzt=1">Jetzt auslesen</a>{% endif %}
+  {% if darf_lieferscheine %}<form method="post" action="{% url 'posteingang:lieferschein_aktion' ls.pk 'auslesen' %}">{% csrf_token %}<button class="btn">Jetzt auslesen</button></form>{% endif %}
 </div></div>
 {% elif ls.hinweis and ls.status == 'pruefen' %}
-<div class="alert {% if ls.status == 'pruefen' %}warn{% else %}info{% endif %} mb">{% icon "info" %}<div class="alert-text">{{ ls.hinweis }}</div></div>
+<div class="alert {% if ls.status == 'pruefen' %}warn{% else %}info{% endif %} mb">{% icon "info" %}<div class="alert-text">{{ ls.hinweis|fachlicher_hinweis }}</div></div>
 {% endif %}
 
 <div class="grid pe-ls-grid">

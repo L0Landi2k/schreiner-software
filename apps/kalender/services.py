@@ -23,16 +23,21 @@ def tagesgrenzen(tag):
     return lokal(tag), lokal(tag + timedelta(days=1))
 
 
-def ueberschneidungen(beginn, ende, teilnehmer_ids, ausser_pk=None):
-    """Alle Termine, die sich mit [beginn, ende) für einen der Teilnehmer überschneiden.
+def ueberschneidungen(beginn, ende, teilnehmer_ids, ausser_pk=None, art=None):
+    """Blockierende Termine, die sich mit [beginn, ende) für einen der Teilnehmer überschneiden.
+
+    Nur Arten aus ``Termin.BLOCKIERENDE_ARTEN`` zählen (Lieferung und Intern blockieren niemanden).
+    Ist der neue Termin selbst nicht blockierend (``art``), zählt nur Urlaub/Abwesenheit – wer
+    abwesend ist, kann auch an einem internen Termin nicht teilnehmen.
 
     Liefert eine Liste von dicts ``{"benutzer", "termin"}`` (je Teilnehmer und Termin ein Eintrag).
     """
     ids = {int(i) for i in teilnehmer_ids if str(i).strip()}
     if not ids or not beginn or not ende:
         return []
+    arten = Termin.BLOCKIERENDE_ARTEN if (not art or art in Termin.BLOCKIERENDE_ARTEN) else (Termin.Art.ABWESEND,)
     qs = (
-        Termin.objects.filter(beginn__lt=ende, ende__gt=beginn, teilnehmer__in=ids)
+        Termin.objects.filter(beginn__lt=ende, ende__gt=beginn, teilnehmer__in=ids, art__in=arten)
         .distinct()
         .prefetch_related("teilnehmer")
         .select_related("projekt")
@@ -125,7 +130,7 @@ def wochenplan(montag, tage=7, nur_monteure=False):
                 "auslastung": min(int(minuten / ARBEITSTAG_MINUTEN * 100), 100),
                 "ausgebucht": abwesend or minuten >= ARBEITSTAG_MINUTEN,
                 "abwesend": abwesend,
-                "konflikt": _hat_konflikt([t for t in am_tag if not t.ganztaegig or t.art == Termin.Art.ABWESEND]) if len(am_tag) > 1 else False,
+                "konflikt": _hat_konflikt([t for t in am_tag if t.blockiert and (not t.ganztaegig or t.art == Termin.Art.ABWESEND)]) if len(am_tag) > 1 else False,
             })
         zeilen.append({"benutzer": u, "zellen": zellen, "anzahl": len(eigene)})
     ohne = [t for t in termine if not t.teilnehmer.all()]

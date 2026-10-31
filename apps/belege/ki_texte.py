@@ -12,6 +12,37 @@ from apps.core.models import KIEinstellungen
 
 logger = logging.getLogger(__name__)
 
+
+def fachliche_meldung(fehler, danach="bitte von Hand erfassen"):
+    """Verständlicher Text für ``KINichtVerfuegbar`` – technische Details (Schlüssel, Variablen) nur ins Log.
+
+    ``danach`` beschreibt, was der Nutzer stattdessen tun kann, z. B. „bitte Positionen von Hand erfassen“.
+    """
+    technisch = str(fehler or "")
+    logger.info("KI nicht verfügbar: %s", technisch)
+    klein = technisch.lower()
+    if "schlüssel" in klein or "api_key" in klein or "api-key" in klein or "deaktiviert" in klein:
+        return f"Automatisches Auslesen ist nicht eingerichtet – {danach}."
+    if "budget" in klein:
+        return f"Das Monatsbudget für die KI ist aufgebraucht – {danach}."
+    if "erreichbar" in klein or "verbindung" in klein:
+        return f"Die KI ist gerade nicht erreichbar – bitte später erneut versuchen oder {danach.removeprefix('bitte ')}."
+    return f"Automatisches Auslesen hat nicht geklappt – {danach}."
+
+
+def ki_text_meldung(fehler):
+    """Wie ``fachliche_meldung``, aber für Text-Vorschläge (Umformulieren, Einleitung …)."""
+    technisch = str(fehler or "")
+    logger.info("KI-Text nicht verfügbar: %s", technisch)
+    klein = technisch.lower()
+    if "schlüssel" in klein or "api_key" in klein or "api-key" in klein or "deaktiviert" in klein:
+        return "Textvorschläge per KI sind nicht eingerichtet. Den Text bitte von Hand anpassen."
+    if "budget" in klein:
+        return "Das Monatsbudget für die KI ist aufgebraucht. Den Text bitte von Hand anpassen."
+    if "erreichbar" in klein or "verbindung" in klein:
+        return "Die KI ist gerade nicht erreichbar. Bitte später erneut versuchen."
+    return "Die KI konnte keinen Vorschlag liefern. Bitte später erneut versuchen oder den Text von Hand anpassen."
+
 SYSTEM = """Du schreibst Texte für Angebote, Auftragsbestätigungen und Rechnungen einer deutschen Schreinerei \
 (Innenausbau, Möbel nach Maß, Küchen, Innentüren).
 

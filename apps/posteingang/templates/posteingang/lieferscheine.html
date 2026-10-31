@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% load posteingang_ui %}
 {% block titel %}Lieferscheine{% endblock %}
 {% block kopf %}{% include "posteingang/_kopf.html" %}{% endblock %}
 {% block inhalt %}
@@ -25,7 +26,7 @@
           <div class="icon-box {% if ls.status == 'vorgeschlagen' %}info{% else %}warn{% endif %}">{% icon "truck" %}</div>
           <div class="grow" style="min-width:0">
             <div class="main-t truncate">{{ ls.lieferant_anzeige|default:"Lieferant unbekannt" }} · {{ ls.nummer|default:"ohne Nr." }}</div>
-            <div class="sub-t truncate">{% if ls.datum %}{{ ls.datum|date:"d.m.Y" }} · {% endif %}{% if ls.status == 'vorgeschlagen' %}Aufteilung vorgeschlagen – bitte bestätigen{% else %}{{ ls.hinweis|default:"Bitte prüfen" }}{% endif %}</div>
+            <div class="sub-t truncate">{% if ls.datum %}{{ ls.datum|date:"d.m.Y" }} · {% endif %}{% if ls.status == 'vorgeschlagen' %}Aufteilung vorgeschlagen – bitte bestätigen{% else %}{{ ls.hinweis|fachlicher_hinweis|default:"Bitte prüfen" }}{% endif %}</div>
           </div>
           {% if ls.status == 'vorgeschlagen' %}<span class="btn sm primary desktop-only">Prüfen</span>{% else %}<span class="badge {{ ls.status_klasse }}">{{ ls.get_status_display }}</span>{% endif %}
         </a>

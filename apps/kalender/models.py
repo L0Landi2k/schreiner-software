@@ -16,6 +16,10 @@ class Termin(models.Model):
         INTERN = "intern", "Intern"
         ABWESEND = "abwesend", "Urlaub / Abwesend"
 
+    #: Diese Arten belegen die Teilnehmer (Konfliktprüfung, Auslastung). „Lieferung“ und „Intern“
+    #: (z. B. Werkstatt-Notiz, Erinnerung) blockieren niemanden.
+    BLOCKIERENDE_ARTEN = (Art.MONTAGE, Art.WARTUNG, Art.ABWESEND, Art.AUFMASS, Art.KUNDE)
+
     titel = models.CharField(max_length=200)
     art = models.CharField(max_length=12, choices=Art.choices, default=Art.MONTAGE)
     beginn = models.DateTimeField(db_index=True)
@@ -49,7 +53,7 @@ class Termin(models.Model):
     @property
     def blockiert(self):
         """Montagen, Wartungen und Abwesenheiten blocken die Teilnehmer."""
-        return self.art in (self.Art.MONTAGE, self.Art.WARTUNG, self.Art.ABWESEND, self.Art.AUFMASS, self.Art.KUNDE)
+        return self.art in self.BLOCKIERENDE_ARTEN
 
 
 def _neues_token():

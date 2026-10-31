@@ -5,7 +5,8 @@ from datetime import date, timedelta
 from django.contrib import messages
 from django.core.exceptions import PermissionDenied
 from django.core.paginator import Paginator
-from django.db.models import F, Q, Sum
+from django.db.models import Case, F, Q, Sum, When
+from django.db.models.functions import Abs
 from django.http import FileResponse, Http404, HttpResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.template.loader import render_to_string
@@ -92,9 +93,19 @@ def _zeitraum(schluessel, von=None, bis=None, heute=None):
     return None, None
 
 
+GUTSCHRIFT_TYPEN = [T.STORNO, T.GUTSCHRIFT]
+FORDERUNG_TYPEN = [t for t in Beleg.RECHNUNGSTYPEN if t not in GUTSCHRIFT_TYPEN]
+
+
+def vorzeichen_summe(qs, feld="brutto"):
+    """Summe mit Vorzeichen: Storno und Gutschrift mindern immer (unabhängig davon, wie sie erfasst sind)."""
+    wert = Case(When(typ__in=GUTSCHRIFT_TYPEN, then=-Abs(F(feld))), default=F(feld))
+    return qs.aggregate(s=Sum(wert))["s"] or 0
+
+
 def ueberfaellig_filter(qs, heute=None):
     heute = heute or timezone.localdate()
-    return qs.filter(typ__in=Beleg.RECHNUNGSTYPEN, status=S.OFFEN, brutto__gt=0).extra(
+    return qs.filter(typ__in=FORDERUNG_TYPEN, status=S.OFFEN, brutto__gt=0).extra(
         where=["belege_beleg.datum + belege_beleg.zahlungsziel_tage < %s"], params=[heute]
     )
 
@@ -150,8 +161,10 @@ def liste(request):
     kennzahlen = {
         "angebote_summe": offene_angebote.aggregate(s=Sum("netto"))["s"] or 0,
         "angebote_anzahl": offene_angebote.count(),
-        "rechnungen_summe": offene_rechnungen.aggregate(s=Sum("brutto"))["s"] or 0,
-        "rechnungen_anzahl": offene_rechnungen.count(),
+        # Offene Forderungen brutto: Rechnungen abzüglich offener Gutschriften/Stornos
+        "rechnungen_summe": vorzeichen_summe(offene_rechnungen),
+        "rechnungen_anzahl": offene_rechnungen.filter(typ__in=FORDERUNG_TYPEN).count(),
+        "gutschriften_anzahl": offene_rechnungen.filter(typ__in=GUTSCHRIFT_TYPEN).count(),
         "ueberfaellig_summe": ueberfaellig.aggregate(s=Sum("brutto"))["s"] or 0,
         "ueberfaellig_anzahl": ueberfaellig.count(),
         "entwuerfe": alle.filter(festgeschrieben__isnull=True).count(),
@@ -172,7 +185,7 @@ def liste(request):
         "k": kennzahlen,
         "parameter": parameter.urlencode(),
         "gefiltert": bool(typ or status or zeitraum or q),
-        "summe_auswahl": qs.aggregate(n=Sum("netto"), b=Sum("brutto")) if (typ or status or zeitraum or q) else None,
+        "summe_auswahl": {"n": vorzeichen_summe(qs, "netto"), "b": vorzeichen_summe(qs, "brutto")} if (typ or status or zeitraum or q) else None,
     }
     vorlage = "belege/partials/_liste.html" if _ist_htmx(request) and request.GET.get("teil") else "belege/liste.html"
     return render(request, vorlage, ctx)
@@ -836,7 +849,7 @@ def textbaustein_ki(request):
     try:
         neu_text = ki_texte.umformulieren(text, request.POST.get("hinweis", ""), benutzer=request.user)
     except KINichtVerfuegbar as fehler:
-        return render(request, "belege/partials/_ki_vorschlag.html", {"fehler": str(fehler), "vorschlag_id": "tb-ki"})
+        return render(request, "belege/partials/_ki_vorschlag.html", {"fehler": ki_texte.ki_text_meldung(fehler), "vorschlag_id": "tb-ki"})
     return render(request, "belege/partials/_ki_vorschlag.html", {
         "text": neu_text, "mit_ki": True, "ziel": "feld-text", "vorschlag_id": "tb-ki",
         "fehlend": ki_texte.fehlende_platzhalter(text, neu_text),

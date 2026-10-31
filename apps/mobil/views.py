@@ -1,5 +1,7 @@
 """Baustellen-Ansicht fürs Handy: Heute, Projekt vor Ort, Erfassen (auch offline) – ohne Preise."""
 import hashlib
+import logging
+import os
 import json
 import re
 from datetime import date, datetime, time, timedelta
@@ -29,6 +31,7 @@ from .sync import Ungueltig, annehmen
 D = Decimal
 BILD_KATEGORIEN = [Dokument.Kategorie.PLAN, Dokument.Kategorie.FOTO, Dokument.Kategorie.SKIZZE, Dokument.Kategorie.AUFMASS]
 MAX_DATEI = 25 * 1024 * 1024
+logger = logging.getLogger(__name__)
 SESSION_ZULETZT = "mobil_zuletzt"
 
 
@@ -213,12 +216,48 @@ def aufmass(request, pk):
 # ---------------------------------------------------------------------------
 
 
+#: Erlaubte Uploads von der Baustelle: Endung → Dateiart (muss zum Inhalt passen)
+ERLAUBTE_ENDUNGEN = {
+    ".jpg": "jpeg", ".jpeg": "jpeg", ".png": "png", ".webp": "webp",
+    ".heic": "heif", ".heif": "heif", ".pdf": "pdf",
+}
+MIME_TYPEN = {"jpeg": "image/jpeg", "png": "image/png", "webp": "image/webp", "heif": "image/heif", "pdf": "application/pdf"}
+HEIF_MARKEN = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs", b"mif1", b"msf1", b"heif"}
+TYP_FEHLER = "Dieser Dateityp wird nicht angenommen. Bitte ein Foto (JPEG, PNG, HEIC, WebP) oder ein PDF hochladen."
+
+
+def dateiart_aus_inhalt(kopf):
+    """Erkennt die Dateiart an den ersten Bytes („Magic Bytes“), unabhängig von Name und Browser-Angabe."""
+    if kopf.startswith(b"\xff\xd8\xff"):
+        return "jpeg"
+    if kopf.startswith(b"\x89PNG\r\n\x1a\n"):
+        return "png"
+    if kopf[:4] == b"RIFF" and kopf[8:12] == b"WEBP":
+        return "webp"
+    if kopf[4:8] == b"ftyp" and kopf[8:12] in HEIF_MARKEN:
+        return "heif"
+    if kopf.startswith(b"%PDF-"):
+        return "pdf"
+    return None
+
+
 def _datei(request, feld="datei"):
     datei = request.FILES.get(feld)
     if not datei:
         raise Ungueltig("Keine Datei empfangen.")
     if datei.size > MAX_DATEI:
         raise Ungueltig("Die Datei ist zu groß (max. 25 MB).")
+    endung = os.path.splitext(datei.name or "")[1].lower()
+    art_name = ERLAUBTE_ENDUNGEN.get(endung)
+    datei.seek(0)
+    kopf = datei.read(32)
+    datei.seek(0)
+    art_inhalt = dateiart_aus_inhalt(kopf)
+    if art_name is None or art_inhalt is None or art_name != art_inhalt:
+        logger.info("Mobil-Upload abgelehnt: name=%r, endung=%r, inhalt=%r", datei.name, endung, art_inhalt)
+        raise Ungueltig(TYP_FEHLER, status=415)
+    # Browser-Angabe nicht übernehmen, sondern den geprüften Typ speichern
+    datei.content_type = MIME_TYPEN[art_inhalt]
     return datei
 
 
@@ -494,13 +533,27 @@ def _version(urls):
     return h.hexdigest()[:12]
 
 
+def _medien_praefix():
+    """Pfad-Präfix der hochgeladenen Dateien (MEDIA_URL, auch wenn als volle URL angegeben)."""
+    from urllib.parse import urlsplit
+
+    pfad = urlsplit(settings.MEDIA_URL or "/dateien/").path or "/dateien/"
+    pfad = "/" + pfad.strip("/") + "/"
+    return pfad
+
+
 @never_cache
 def service_worker(request):
     urls = _shell_urls()
     antwort = render(
         request,
         "mobil/sw.js",
-        {"version": _version(urls), "shell_urls": json.dumps(urls + ["/offline/"]), "sync_kern": static("mobil/sync-kern.js")},
+        {
+            "version": _version(urls),
+            "shell_urls": json.dumps(urls + ["/offline/"]),
+            "sync_kern": static("mobil/sync-kern.js"),
+            "media_url": _medien_praefix(),
+        },
         content_type="application/javascript; charset=utf-8",
     )
     antwort["Service-Worker-Allowed"] = "/"

@@ -49,8 +49,10 @@ function istStatisch(url) {
   return url.pathname.startsWith("/static/");
 }
 
+const MEDIEN_PRAEFIX = "{{ media_url|escapejs }}"; // settings.MEDIA_URL
+
 function istMedium(url) {
-  return url.pathname.startsWith("/media/");
+  return url.pathname.startsWith(MEDIEN_PRAEFIX);
 }
 
 function seitenSchluessel(url) {
