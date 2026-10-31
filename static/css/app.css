@@ -594,3 +594,12 @@ a.list-item:hover { background: var(--surface-2); }
 .import-spalten select.zugeordnet { border-color: var(--accent); background-color: var(--accent-soft); }
 .ellipsis { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 tr.muted td { color: var(--muted); }
+
+/* Aufmaß-Tabelle: Eingaben füllen ihre Zelle, mobil als Karten */
+.masse-tabelle { table-layout: fixed; width: 100%; }
+.masse-tabelle th:first-child { width: 26%; }
+.masse-tabelle input { width: 100%; min-width: 0; }
+@media (max-width: 860px) {
+  .masse-tabelle { table-layout: auto; }
+  .masse-tabelle td[data-label] input { max-width: 60%; }
+}

@@ -1,4 +1,5 @@
 import mimetypes
+import re
 from collections import OrderedDict
 from decimal import Decimal
 
@@ -363,11 +364,24 @@ def aufmass(request, pk, aufmass_pk=None):
                 masse = json.loads(request.POST.get("masse_json") or "[]")
             except ValueError:
                 masse = []
-            sauber = []
-            for z in masse:
+            sauber, ungueltig = [], []
+            for nr, z in enumerate(masse, start=1):
                 if not isinstance(z, dict) or not (z.get("bezeichnung") or z.get("breite") or z.get("hoehe")):
                     continue
-                sauber.append({k: str(z.get(k, "")).strip()[:200] for k in ("bezeichnung", "breite", "hoehe", "tiefe", "anzahl", "notiz")})
+                zeile = {k: str(z.get(k, "")).strip()[:200] for k in ("bezeichnung", "breite", "hoehe", "tiefe", "anzahl", "notiz")}
+                for k in ("breite", "hoehe", "tiefe", "anzahl"):
+                    # „1.250“ und „1250,5“ verstehen, Text ablehnen
+                    wert = zeile[k].replace(" ", "").replace("mm", "")
+                    if wert and not re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?|\d+([.,]\d+)?", wert):
+                        ungueltig.append(f"Zeile {nr} ({zeile['bezeichnung'] or k})")
+                        break
+                    if wert and re.fullmatch(r"\d{1,3}(\.\d{3})+(,\d+)?", wert):
+                        wert = wert.replace(".", "")
+                    zeile[k] = wert.replace(",", ".") if wert else ""
+                sauber.append(zeile)
+            if ungueltig:
+                messages.error(request, "Maße bitte als Zahl in mm eingeben: " + ", ".join(ungueltig) + ".")
+                return render(request, "projekte/aufmass.html", {"projekt": projekt, "form": form, "obj": obj, "masse_entwurf": masse})
             a = form.save(commit=False)
             a.masse = sauber
             a.save()
