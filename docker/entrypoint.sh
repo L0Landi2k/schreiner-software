@@ -3,6 +3,18 @@
 # startet dann den eigentlichen Befehl.
 set -e
 
+# Platzhalter aus .env.example nicht in Betrieb nehmen
+for pruefung in "DJANGO_SECRET_KEY:${DJANGO_SECRET_KEY:-}" "POSTGRES_PASSWORD:${POSTGRES_PASSWORD:-}"; do
+    name="${pruefung%%:*}"; wert="${pruefung#*:}"
+    case "$wert" in
+        ""|bitte-aendern*) echo "FEHLER: $name in der Datei .env ist noch nicht gesetzt (steht auf Platzhalter). Bitte eintragen und neu starten."; exit 1 ;;
+    esac
+done
+if [ "${MIGRATIONEN:-0}" = "1" ] && [ "${ADMIN_PASSWORT:-}" = "bitte-aendern-mind-10-zeichen" ]; then
+    echo "FEHLER: ADMIN_PASSWORT in der Datei .env ist noch der Platzhalter. Bitte ein eigenes Passwort eintragen und neu starten."
+    exit 1
+fi
+
 echo "Warte auf Datenbank ${POSTGRES_HOST:-db} …"
 python - <<'PY'
 import os, time, psycopg
