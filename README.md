@@ -17,8 +17,9 @@ für die Baustelle. Läuft im eigenen Netz auf dem NAS, Zugriff von unterwegs pe
 | **Kalender** | Teamkalender (Woche, Monat, Liste) mit Überschneidungswarnung, Abo für Outlook |
 | **Mobil** | Handy-App (PWA) für Monteure: heutige Termine, Baustelle mit Navigation, Fotos, Skizze, Notiz, Aufmaß, Stunden, Material-Bon, funktioniert auch ohne Netz |
 
-Rollen: Admin, Inhaber/Meister, Werkstatt, Monteur. Monteure sehen keine Preise und keine Kalkulation,
-die Werkstatt keine fremden Stunden. Alle fachlichen Werte (Stundensätze, Zuschläge, Verschnitt, Zeitwerte,
+Rollen: Admin, Inhaber/Meister, Werkstatt, Monteur. Monteure sehen keine Preise und keine Kalkulation und nur
+laufende oder eigene Projekte, die Werkstatt keine fremden Stunden. Die Rechte sind je Rolle unter
+**Einstellungen → Rollen & Rechte** anpassbar. Alle fachlichen Werte (Stundensätze, Zuschläge, Verschnitt, Zeitwerte,
 Preise) sind Platzhalter und in der App unter **Einstellungen** und **Kalkulation → Stammdaten** pflegbar.
 
 ## Betrieb auf dem NAS
@@ -29,6 +30,10 @@ cd schreiner-software
 cp .env.example .env && nano .env      # Schlüssel, Passwörter, Adressen eintragen
 docker compose up -d --build
 ```
+
+Danach `http://<NAS-IP>:8000` öffnen und mit `ADMIN_BENUTZER` / `ADMIN_PASSWORT` aus der `.env` anmelden. Die Startseite
+führt mit der Karte **Erste Schritte** durch die Einrichtung: Firmendaten, Kalkulationssätze, Mitarbeiter, Kundenimport,
+Postfach und KI. Mit Platzhaltern in der `.env` startet die Plattform absichtlich nicht.
 
 Ausführlich (VPN/HTTPS, Microsoft 365, Claude API, Sicherung, Updates): [docs/BETRIEB.md](docs/BETRIEB.md).
 
