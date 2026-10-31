@@ -9,6 +9,7 @@ from django.core.exceptions import PermissionDenied
 from django.db.models import Count, Q, Sum
 from django.http import FileResponse, Http404, HttpResponse, JsonResponse
 from django.shortcuts import redirect, render
+from django.urls import reverse
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
@@ -25,7 +26,8 @@ def abmelden(request):
     from django.contrib.auth import logout
 
     logout(request)
-    return redirect("core:login")
+    # Die Anmeldeseite leert damit die Offline-Kopien von Seiten und Fotos im Browser.
+    return redirect(reverse("core:login") + "?abgemeldet=1")
 
 
 def gesund(request):

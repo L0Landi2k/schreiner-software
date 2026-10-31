@@ -33,5 +33,11 @@
     </form>
   </section>
 </div>
+{% if request.GET.abgemeldet %}
+<script>
+  // Nach dem Abmelden: zwischengespeicherte Seiten und Fotos der Handy-App löschen (nicht gesendete Daten bleiben).
+  if ("caches" in window) caches.keys().then((namen) => namen.filter((n) => !n.startsWith("shell-")).forEach((n) => caches.delete(n)));
+</script>
+{% endif %}
 </body>
 </html>
