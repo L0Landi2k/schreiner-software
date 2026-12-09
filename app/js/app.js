@@ -4,6 +4,7 @@ import { standard } from "./standard.js";
 import * as R from "./rechnen.js";
 import { erweiterung } from "./erweitert.js";
 import { post } from "./post.js";
+import { team } from "./team.js";
 
 const PROFIL = (new URLSearchParams(location.search).get("profil") || "").replace(/[^a-z0-9]/gi, "");
 const SCHLUESSEL = "schreiner-plattform-v1" + (PROFIL ? "-" + PROFIL : "");
@@ -14,6 +15,12 @@ function ergaenzen(d) {
   const s = standard();
   for (const k of Object.keys(s)) if (d[k] === undefined || d[k] === null) d[k] = s[k];
   for (const k of TEIL_OBJEKTE) d[k] = { ...s[k], ...d[k] };
+  // frühere Namensliste in Benutzer mit Rolle überführen
+  if (Array.isArray(d.personen) && d.personen.length) {
+    const namen = d.personen.filter((n) => n && n.trim());
+    d.benutzer = namen.map((name, i) => s.benutzer.find((b) => b.name === name) || { id: "p" + i + Date.now().toString(36), name, rolle: "werkstatt", wochenstunden: 40 });
+    d.personen = [];
+  }
   return d;
 }
 function laden() {
@@ -73,6 +80,13 @@ document.addEventListener("alpine:init", () => {
   Alpine.data("app", () => ({
     ...erweiterung(SCHLUESSEL, PROFIL),
     ...post(SCHLUESSEL),
+    ...team(),
+    jetzt: Date.now(),
+    uhr: { projektId: "", gruppe: "" },
+    assistent: null,
+    tour: null,
+    kalenderAnsicht: innerWidth < 860 ? "liste" : "woche",
+    kalenderWoche: 0,
     postStatus: { laeuft: false, zieht: false, text: "", textOffen: false, filter: "", angemeldet: false, fehler: "", zuletzt: "" },
     kundeId: null,
     kundeFilter: "",
@@ -104,7 +118,7 @@ document.addEventListener("alpine:init", () => {
     druck: null, // { art, id }
     werteTab: "saetze",
     einstTab: "firma",
-    neueZeit: { datum: heute(), person: "", stunden: "", taetigkeit: "" },
+    neueZeit: { datum: heute(), person: "", stunden: "", taetigkeit: "", gruppe: "" },
     musterWahl: {},
     musterSuche: "",
     kiLaeuft: false,
@@ -127,6 +141,8 @@ document.addEventListener("alpine:init", () => {
       this.neueRechnung.prozent = this.db.werte.abschlagProzent;
       this.teamStart();
       this.outlookStart();
+      setInterval(() => { if (this.db.uhren.length) this.jetzt = Date.now(); }, 1000);
+      this.assistentPruefen();
       Alpine.effect(() => {
         const quelle = this.logoQuelle();
         this.logoOk = false;
@@ -143,7 +159,7 @@ document.addEventListener("alpine:init", () => {
       const w = this.geraet.ansicht === "werkstatt";
       if (seite === "projekt" && this.db.projekte.some((p) => p.id === a)) {
         this.seite = "projekt"; this.projektId = a; this.tab = b || (w ? "material" : "kalkulation");
-        if (w && ["kalkulation", "angebot", "rechnung"].includes(this.tab)) this.tab = "material";
+        if (w && ["kalkulation", "angebot", "rechnung", "nachkalkulation"].includes(this.tab)) this.tab = "material";
       } else if (seite === "kunde" && this.db.kunden.some((k) => k.id === a)) {
         if (this.kundeId !== a) this.kundeFilter = "";
         this.seite = "kunde"; this.kundeId = a;
@@ -484,8 +500,8 @@ document.addEventListener("alpine:init", () => {
     zeitBuchen(p) {
       const z = this.neueZeit;
       if (!R.zahl(z.stunden)) return this.melde("Bitte Stunden eintragen.");
-      this.db.zeiten.unshift({ id: id(), projektId: p.id, datum: z.datum || heute(), person: z.person, stunden: R.zahl(z.stunden), taetigkeit: z.taetigkeit });
-      this.neueZeit = { datum: z.datum, person: z.person, stunden: "", taetigkeit: "" };
+      this.db.zeiten.unshift({ id: id(), projektId: p.id, datum: z.datum || heute(), person: z.person || this.ich()?.name || "", stunden: R.zahl(z.stunden), taetigkeit: z.taetigkeit || z.gruppe, gruppe: z.gruppe });
+      this.neueZeit = { datum: z.datum, person: z.person, stunden: "", taetigkeit: "", gruppe: z.gruppe };
     },
     zeitLoeschen(z) { this.db.zeiten = this.db.zeiten.filter((x) => x.id !== z.id); },
     anteil(ist, soll) { return soll > 0 ? Math.min(100, Math.round((ist / soll) * 100)) : 0; },
@@ -501,6 +517,7 @@ document.addEventListener("alpine:init", () => {
       return hatDaten && (!l || Date.now() - new Date(l).getTime() > 7 * 864e5);
     },
     ersteSchritte() { return !this.db.meta.eingerichtet; },
+    geraetBenutzer(bid) { this.geraet.benutzerId = bid; this.geraetSpeichern(); },
 
     // ---------- Stammdaten-Tabellen ----------
     leistungNeu(gruppe) { this.db.leistungen.push({ id: id(), gruppe, name: "Neue Leistung", einheit: gruppe === "Oberfläche" ? "m²" : "Stk", minuten: 0, material: 0, verschleiss: 0, fremd: 0 }); },

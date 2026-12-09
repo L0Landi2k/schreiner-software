@@ -50,6 +50,11 @@
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.100 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.500-6.900A2 2 0 0 0 16.800 4H7.200a2 2 0 0 0-1.700 1.100z"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.600 2.600A2 2 0 0 0 11.200 2H4a2 2 0 0 0-2 2v7.200a2 2 0 0 0 .6 1.400l8.700 8.700a2.400 2.400 0 0 0 3.400 0l6.600-6.600a2.400 2.400 0 0 0 0-3.400z"/><circle cx="7.500" cy="7.500" r=".5" fill="currentColor"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+  <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.500 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3v18l14-9z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
+  <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
+  <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
 </svg>
 
@@ -79,8 +84,8 @@
     </nav>
     <div class="nav-fuss">
       <button class="nav-status" @click="team.brauchtFreigabe ? teamFreigeben() : (werkstatt() ? null : (einstTab = 'daten', gehe('einstellungen')))"><span class="punkt" :class="{ ok: team.verbunden ? team.status !== 'fehler' : gespeichert && !team.brauchtFreigabe }"></span><span x-text="teamText()"></span></button>
-      <button class="nav-status" x-show="!werkstatt()" @click="ansichtWerkstatt()"><svg class="icon"><use href="#i-lock"/></svg><span>Werkstatt-Ansicht</span></button>
-      <button class="nav-status" x-show="werkstatt()" @click="ansichtBuero()"><svg class="icon"><use href="#i-lock"/></svg><span>Zur Büro-Ansicht</span></button>
+      <a class="nav-status uhr-chip" x-show="meineUhr()" href="#/start"><span class="punkt" :class="{ ok: meineUhr() && !meineUhr().pauseSeit }"></span><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · ' + uhrTitel(meineUhr()) : ''"></span></a>
+      <button class="nav-status" @click="benutzerWahl()"><svg class="icon"><use href="#i-user"/></svg><span x-text="ich() ? ich().name + ' · ' + rolleName(ich()) : 'Benutzer wählen'"></span></button>
     </div>
   </aside>
   <div class="nav-schleier" x-show="menuOffen" @click="menuOffen = false"></div>
@@ -103,18 +108,35 @@
           </div>
         </header>
 
-        <div class="card hinweis nur-buero" x-show="ersteSchritte()">
-          <div class="card-body">
-            <h3>Willkommen. In drei Schritten startklar:</h3>
-            <ol class="schritte">
-              <li><a href="#/einstellungen">Firmendaten prüfen</a><span>Name, Anschrift, Bank und Logo für die Angebote.</span></li>
-              <li><a href="#/werte">Kalkulationswerte prüfen</a><span>Stundensatz, Zuschläge und Zeiten. Ein Feld ändern, alle Preise folgen.</span></li>
-              <li><a href="#/schnellpreis">Ersten Schnellpreis rechnen</a><span>Maße eingeben, Preis ablesen, als Projekt übernehmen.</span></li>
-            </ol>
-            <div class="reihe">
-              <button class="btn klein" @click="beispielLaden()" x-show="!db.projekte.length">Beispieldaten laden</button>
-              <button class="btn klein ghost" @click="db.meta.eingerichtet = true">Hinweis ausblenden</button>
+        <!-- Stempeluhr -->
+        <div class="card uhr-karte" :class="{ laeuft: meineUhr() && !meineUhr().pauseSeit }">
+          <template x-if="!meineUhr()">
+            <div class="card-body uhr-start">
+              <div class="uhr-kopf"><svg class="icon"><use href="#i-clock"/></svg><div><b>Zeiterfassung</b><small x-text="ich() ? ich().name + (heuteStunden() ? ' · heute ' + fmt(heuteStunden()) + ' Std.' : '') : 'Wähle den Auftrag und starte die Zeit.'"></small></div></div>
+              <select x-model="uhr.projektId" aria-label="Auftrag"><option value="">Ohne Auftrag (Werkstatt allgemein)</option><template x-for="p in uhrProjekte()" :key="p.id"><option :value="p.id" :selected="p.id === uhr.projektId" x-text="p.titel + ' · ' + kundeName(p.kundeId) + ' · ' + p.nr"></option></template></select>
+              <div class="chips schmal"><template x-for="g in db.leistungsgruppen" :key="g"><button class="chip" :class="{ an: uhr.gruppe === g }" @click="uhr.gruppe = uhr.gruppe === g ? '' : g" x-text="g"></button></template></div>
+              <button class="btn primary gross" @click="uhrStart()"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
             </div>
+          </template>
+          <template x-if="meineUhr()">
+            <div class="card-body uhr-start">
+              <div class="uhr-kopf"><span class="punkt" :class="{ ok: !meineUhr().pauseSeit }"></span><div><b x-text="uhrTitel(meineUhr())"></b><small x-text="[meineUhr().person, meineUhr().gruppe, meineUhr().pauseSeit ? 'Pause' : 'läuft'].filter(Boolean).join(' · ')"></small></div></div>
+              <div class="uhr-zeit" x-text="uhrText(meineUhr())"></div>
+              <div class="reihe uhr-tasten">
+                <button class="btn gross" @click="uhrPause()"><svg class="icon"><use :href="meineUhr().pauseSeit ? '#i-play' : '#i-pause'"/></svg><span x-text="meineUhr().pauseSeit ? 'Weiter' : 'Pause'"></span></button>
+                <button class="btn primary gross" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg>Beenden</button>
+              </div>
+            </div>
+          </template>
+          <div class="liste" x-show="teamUhren().length">
+            <template x-for="u in teamUhren()" :key="u.id"><div class="liste-zeile kompakt"><span class="punkt" :class="{ ok: !u.pauseSeit }"></span><div><b x-text="u.person + ' · ' + uhrTitel(u)"></b><small x-text="(u.gruppe || 'Arbeit') + (u.pauseSeit ? ' · Pause' : '')"></small></div><span class="dim zahl" x-text="uhrText(u)"></span></div></template>
+          </div>
+        </div>
+
+        <div class="card hinweis nur-buero" x-show="ersteSchritte()">
+          <div class="card-body reihe zwischen">
+            <span><b>Noch nicht eingerichtet.</b> Der Assistent führt in fünf kurzen Schritten durch Firma, Team und Kalkulationswerte.</span>
+            <span class="reihe"><button class="btn klein primary" @click="assistentStart()">Einrichtung starten</button><button class="btn klein" @click="beispielLaden()" x-show="!db.projekte.length">Beispieldaten laden</button><button class="btn klein ghost" @click="db.meta.eingerichtet = true">Ausblenden</button></span>
           </div>
         </div>
 
@@ -346,7 +368,9 @@
               <button class="link" x-show="!projekt.kundeId" @click="kundeNeu(projekt)">+ Neuer Kunde</button>
             </div>
           </div>
-          <div class="summe-kopf nur-buero"><small>Netto</small><b x-text="euro(rech(projekt).netto)"></b></div>
+          <div class="projekt-rechts"><div class="summe-kopf nur-buero"><small>Netto</small><b x-text="euro(rech(projekt).netto)"></b></div>
+            <button class="btn klein" x-show="meineUhr()?.projektId !== projekt.id && projekt.status !== db.status.at(-1)" @click="uhrStart(projekt.id, uhr.gruppe)"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
+            <button class="btn klein primary" x-show="meineUhr()?.projektId === projekt.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button></div>
         </header>
 
         <div class="phasen">
@@ -356,7 +380,7 @@
         </div>
 
         <div class="tabs">
-          <template x-for="t in [['kalkulation', 'Kalkulation', 1], ['angebot', 'Angebot', 1], ['material', 'Material'], ['zeiten', 'Zeiten'], ['rechnung', 'Rechnung', 1], ['akte', 'Akte']].filter(t => !(werkstatt() && t[2]))" :key="t[0]">
+          <template x-for="t in [['kalkulation', 'Kalkulation', 1], ['angebot', 'Angebot', 1], ['material', 'Material'], ['zeiten', 'Zeiten'], ['rechnung', 'Rechnung', 1], ['nachkalkulation', 'Nachkalkulation', 1], ['akte', 'Akte']].filter(t => !(werkstatt() && t[2]))" :key="t[0]">
             <a class="tab" :class="{ an: tab === t[0] }" :href="'#/projekt/' + projekt.id + '/' + t[0]" x-text="t[1]"></a>
           </template>
         </div>
@@ -530,7 +554,8 @@
             <div class="card-body">
               <div class="felder zeit-felder">
                 <label class="feld"><span>Datum</span><input type="date" x-model="neueZeit.datum"></label>
-                <label class="feld"><span>Wer</span><select x-model="neueZeit.person"><option value="">–</option><template x-for="n in db.personen" :key="n"><option x-text="n"></option></template></select></label>
+                <label class="feld"><span>Wer</span><select x-model="neueZeit.person"><option value="" x-text="ich() ? ich().name : '–'"></option><template x-for="b in db.benutzer.filter(b => b.name && b.id !== geraet.benutzerId)" :key="b.id"><option x-text="b.name"></option></template></select></label>
+                <label class="feld"><span>Bereich</span><select x-model="neueZeit.gruppe"><option value="">–</option><template x-for="g in db.leistungsgruppen" :key="g"><option x-text="g"></option></template></select></label>
                 <label class="feld"><span>Stunden</span><input type="number" step="0.25" min="0" x-model="neueZeit.stunden" @keydown.enter="zeitBuchen(projekt)"></label>
                 <label class="feld breit"><span>Tätigkeit</span><input x-model="neueZeit.taetigkeit" placeholder="z. B. Zuschnitt, Montage" @keydown.enter="zeitBuchen(projekt)"></label>
                 <button class="btn primary" @click="zeitBuchen(projekt)">Buchen</button>
@@ -538,8 +563,50 @@
             </div>
             <div class="liste">
               <template x-for="z in zeitenVon(projekt)" :key="z.id">
-                <div class="liste-zeile"><div><b x-text="fmt(z.stunden) + ' Std. · ' + (z.taetigkeit || 'Arbeit')"></b><small x-text="datum(z.datum) + (z.person ? ' · ' + z.person : '')"></small></div><button class="btn icon-btn ghost" @click="zeitLoeschen(z)" aria-label="Löschen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+                <div class="liste-zeile"><div><b x-text="fmt(z.stunden) + ' Std. · ' + (z.taetigkeit || 'Arbeit')"></b><small x-text="[datum(z.datum), z.person, z.gruppe, z.quelle].filter(Boolean).join(' · ')"></small></div><button class="btn icon-btn ghost" @click="zeitLoeschen(z)" aria-label="Löschen"><svg class="icon"><use href="#i-x"/></svg></button></div>
               </template>
+            </div>
+          </div>
+        </div>
+
+        <!-- Nachkalkulation -->
+        <div x-show="tab === 'nachkalkulation'" class="stapel" x-data="{ get n() { return projekt ? nachkalk(projekt) : { zeilen: [], personen: [] } } }">
+          <div class="card hinweis" x-show="projekt.nachkalkulation"><div class="card-body">Beim Abschluss am <b x-text="datum(projekt.nachkalkulation?.datum)"></b> festgehalten: <b x-text="fmt(projekt.nachkalkulation?.stundenIst, 1) + ' von ' + fmt(projekt.nachkalkulation?.stundenSoll, 1) + ' Std.'"></b>, Ergebnis <b x-text="euro(projekt.nachkalkulation?.ergebnis)"></b>. Unten steht der aktuelle Stand.</div></div>
+          <div class="kennzahlen">
+            <div><small>Stunden Soll / Ist</small><b x-text="fmt(n.stundenSoll, 1) + ' / ' + fmt(n.stundenIst, 1)"></b><small :class="n.stundenDiff > 0 ? 'rot' : 'ok-text'" x-text="(n.stundenDiff > 0 ? '+' : '') + fmt(n.stundenDiff, 1) + ' Std.'"></small></div>
+            <div><small>Material Einkauf Soll / Ist</small><b x-text="euro0(n.materialSoll) + ' / ' + euro0(n.materialIst)"></b><small x-text="n.materialErfasst ? 'aus Lieferungen und Belegen' : 'noch keine Lieferung erfasst, Soll angesetzt'"></small></div>
+            <div><small>Ergebnis geplant / tatsächlich</small><b x-text="euro0(n.geplant) + ' / ' + euro0(n.ergebnis)"></b><small :class="n.abweichung < 0 ? 'rot' : 'ok-text'" x-text="(n.abweichung > 0 ? '+' : '') + euro0(n.abweichung)"></small></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Stunden je Arbeitsbereich</h2></div>
+            <div class="tabelle-rahmen">
+              <table class="tabelle">
+                <thead><tr><th>Bereich</th><th class="r">Kalkuliert</th><th class="r">Gebraucht</th><th class="r">Abweichung</th></tr></thead>
+                <tbody>
+                  <template x-for="z in n.zeilen" :key="z.gruppe"><tr><td><b x-text="z.gruppe"></b></td><td class="r" x-text="fmt(z.soll, 1) + ' Std.'"></td><td class="r" x-text="fmt(z.ist, 1) + ' Std.'"></td><td class="r"><span class="badge" :class="z.diff > 0.05 ? 'warn' : 'ok'" x-text="(z.diff > 0 ? '+' : '') + fmt(z.diff, 1) + ' Std.'"></span></td></tr></template>
+                </tbody>
+              </table>
+              <div class="leer" x-show="!n.zeilen.length">Noch keine Stunden kalkuliert oder gebucht.</div>
+            </div>
+          </div>
+          <div class="spalten">
+            <div class="card">
+              <div class="card-head"><h2>Rechnung</h2></div>
+              <div class="card-body nk-rechnung">
+                <div><span>Auftragswert netto</span><b x-text="euro(n.netto)"></b></div>
+                <div><span>Arbeitszeit zum Stundensatz</span><b x-text="'− ' + euro(n.lohnIst)"></b></div>
+                <div><span>Material zum Einkaufspreis</span><b x-text="'− ' + euro(n.materialIst)"></b></div>
+                <div x-show="n.fremd"><span>Fremdleistungen</span><b x-text="'− ' + euro(n.fremd)"></b></div>
+                <div class="summe"><span>Bleibt übrig</span><b x-text="euro(n.ergebnis)"></b></div>
+              </div>
+              <div class="card-body"><small class="klein-text">Der Stundensatz enthält eure Gemeinkosten. Was übrig bleibt, sind Materialaufschlag, Zuschläge und Gewinn. Geplant waren <span x-text="euro(n.geplant)"></span>.</small></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>Wer hat gearbeitet</h2></div>
+              <div class="liste">
+                <template x-for="x in n.personen" :key="x.name"><div class="liste-zeile kompakt"><div><b x-text="x.name"></b></div><span x-text="fmt(x.stunden, 1) + ' Std.'"></span></div></template>
+                <div class="leer" x-show="!n.personen.length">Noch keine Zeiten gebucht.</div>
+              </div>
             </div>
           </div>
         </div>
@@ -689,16 +756,49 @@
     <template x-if="seite === 'kalender'">
       <section class="seite">
         <header class="kopf">
-          <div><h1>Kalender</h1><p class="sub">Montagen aus den Projekten und eigene Termine.</p></div>
-          <div class="kopf-aktion"><button class="btn ghost" @click="kalenderAlle = !kalenderAlle" x-text="kalenderAlle ? 'Nur kommende' : 'Auch vergangene'"></button><button class="btn primary" @click="terminNeu()"><svg class="icon"><use href="#i-plus"/></svg>Termin</button></div>
+          <div><h1>Kalender</h1><p class="sub" x-text="siehtAlle() ? 'Wer ist wann verplant, und wo ist noch Luft.' : 'Deine Termine und alles, was das ganze Team betrifft.'"></p></div>
+          <div class="kopf-aktion">
+            <div class="umschalter"><button :class="{ an: kalenderAnsicht === 'woche' }" @click="kalenderAnsicht = 'woche'">Woche</button><button :class="{ an: kalenderAnsicht === 'liste' }" @click="kalenderAnsicht = 'liste'">Liste</button></div>
+            <button class="btn primary" @click="terminNeu()"><svg class="icon"><use href="#i-plus"/></svg>Termin</button>
+          </div>
         </header>
-        <div class="stapel schmal-spalte">
+
+        <div x-show="kalenderAnsicht === 'woche'" class="stapel">
+          <div class="reihe zwischen">
+            <div class="reihe"><button class="btn icon-btn" @click="kalenderWoche--" aria-label="Woche zurück"><svg class="icon"><use href="#i-back"/></svg></button><button class="btn" @click="kalenderWoche = 0">Heute</button><button class="btn icon-btn" @click="kalenderWoche++" aria-label="Woche vor"><svg class="icon"><use href="#i-arrow"/></svg></button></div>
+            <b x-text="wocheTitel()"></b>
+          </div>
+          <div class="card wochenplan-rahmen">
+            <div class="wochenplan" :style="'--tage:' + wochenplan().tage.length">
+              <div class="wp-kopf"></div>
+              <template x-for="d in wochenplan().tage" :key="d"><div class="wp-kopf" :class="{ heute: istHeute(d) }" x-text="tagKurz(d)"></div></template>
+              <template x-for="z in wochenplan().zeilen" :key="z.name">
+                <div class="wp-zeile">
+                  <div class="wp-person">
+                    <b x-text="z.name"></b>
+                    <template x-if="z.benutzer"><div><div class="fortschritt" :class="auslastungKlasse(z)"><span :style="'width:' + Math.min(100, z.prozent) + '%'"></span></div><small x-text="fmt(z.geplant) + ' von ' + fmt(z.kapazitaet) + ' Std. · ' + (z.frei >= 0 ? fmt(z.frei) + ' frei' : fmt(-z.frei) + ' zu viel')"></small></div></template>
+                  </div>
+                  <template x-for="c in z.zellen" :key="c.datum">
+                    <div class="wp-zelle" :class="{ heute: istHeute(c.datum) }">
+                      <template x-for="t in c.termine" :key="t.id"><button class="wp-termin" :class="'art-' + t.art.toLowerCase().replace(/[^a-z]/g, '')" @click="terminBearbeiten(t)"><b x-text="t.titel"></b><small x-text="[t.zeit ? t.zeit + ' Uhr' : '', terminStunden(t) ? fmt(terminStunden(t)) + ' Std.' : ''].filter(Boolean).join(' · ')"></small></button></template>
+                      <button class="wp-plus" @click="terminFuer(c.datum, z.benutzer?.name)" :aria-label="'Termin am ' + tagKurz(c.datum) + ' für ' + z.name">+</button>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+          </div>
+          <small class="klein-text">Die Auslastung rechnet mit den Stunden je Termin und den Wochenstunden der Person. Beides lässt sich unter Einstellungen, Team anpassen.</small>
+        </div>
+
+        <div x-show="kalenderAnsicht === 'liste'" class="stapel schmal-spalte">
+          <div><button class="btn ghost klein" @click="kalenderAlle = !kalenderAlle" x-text="kalenderAlle ? 'Nur kommende zeigen' : 'Auch vergangene zeigen'"></button></div>
           <template x-for="tag in kalenderTage()" :key="tag.datum">
             <div class="card">
               <div class="card-head"><h2 x-text="tagName(tag.datum)"></h2><small x-text="'KW ' + kw(tag.datum)"></small></div>
               <div class="liste">
                 <template x-for="t in tag.termine" :key="t.id">
-                  <button class="liste-zeile" @click="terminBearbeiten(t)"><div><b x-text="(t.zeit ? t.zeit + ' Uhr · ' : '') + t.titel"></b><small x-text="[t.art, t.person, db.projekte.find(p => p.id === t.projektId)?.nr].filter(Boolean).join(' · ')"></small></div><div class="rechts"><span class="badge" :class="t.art === 'Montage' ? 'info' : ''" x-text="t.art"></span></div></button>
+                  <button class="liste-zeile" @click="terminBearbeiten(t)"><div><b x-text="(t.zeit ? t.zeit + ' Uhr · ' : '') + t.titel"></b><small x-text="[t.art, t.person || 'Ganzes Team', t.bis && t.bis > t.datum ? 'bis ' + datum(t.bis) : '', db.projekte.find(p => p.id === t.projektId)?.nr].filter(Boolean).join(' · ')"></small></div><div class="rechts"><span class="badge" :class="t.art === 'Montage' ? 'info' : ''" x-text="t.art"></span></div></button>
                 </template>
               </div>
             </div>
@@ -847,9 +947,10 @@
       <section class="seite">
         <header class="kopf">
           <div><h1>Posteingang</h1><p class="sub">Lieferscheine werden gelesen, dem richtigen Auftrag zugeordnet und ins Lager gebucht.</p></div>
-          <div class="kopf-aktion nur-buero">
-            <button class="btn" x-show="outlookBereit()" @click="outlookAbrufen()" :disabled="postStatus.laeuft"><svg class="icon"><use href="#i-mail"/></svg><span x-text="postStatus.laeuft ? 'Lese …' : (postStatus.angemeldet ? 'Outlook abrufen' : 'Bei Outlook anmelden')"></span></button>
-            <button class="btn" x-show="!outlookBereit()" @click="einstTab = 'outlook'; gehe('einstellungen')"><svg class="icon"><use href="#i-mail"/></svg>Outlook verbinden</button>
+          <div class="kopf-aktion">
+            <label class="btn primary" :class="{ aus: postStatus.laeuft }"><input type="file" accept="image/*" capture="environment" hidden @change="scanDatei($event)"><svg class="icon"><use href="#i-camera"/></svg><span x-text="postStatus.laeuft ? 'Lese …' : 'Scannen'"></span></label>
+            <button class="btn nur-buero" x-show="outlookBereit()" @click="outlookAbrufen()" :disabled="postStatus.laeuft"><svg class="icon"><use href="#i-mail"/></svg><span x-text="postStatus.laeuft ? 'Lese …' : (postStatus.angemeldet ? 'Outlook abrufen' : 'Bei Outlook anmelden')"></span></button>
+            <button class="btn nur-buero" x-show="!outlookBereit()" @click="einstTab = 'outlook'; gehe('einstellungen')"><svg class="icon"><use href="#i-mail"/></svg>Outlook verbinden</button>
           </div>
         </header>
         <div class="card hinweis warn" x-show="postStatus.fehler"><div class="card-body"><b>Outlook meldet einen Fehler</b><p x-text="postStatus.fehler"></p></div></div>
@@ -880,6 +981,18 @@
               </button>
             </template>
             <div class="leer" x-show="!db.lieferscheine.length">Noch keine Lieferscheine. Zieh einen hinein oder verbinde das Outlook-Postfach.</div>
+          </div>
+        </div>
+
+        <div class="card" x-show="db.belege.length">
+          <div class="card-head"><h2>Rechnungen und Belege</h2><span class="badge warn" x-show="belegeOffen()" x-text="belegeOffen() + ' ohne Projekt'"></span></div>
+          <div class="liste">
+            <template x-for="b in db.belege" :key="b.id">
+              <button class="liste-zeile" @click="belegOeffnen(b)">
+                <div><b x-text="belegTitel(b)"></b><small x-text="datum(b.datum) + ' · ' + (db.projekte.find(p => p.id === b.projektId)?.titel || 'noch kein Projekt')"></small></div>
+                <div class="rechts"><b class="betrag nur-buero" x-show="b.betrag" x-text="euro(b.betrag)"></b><span class="badge" :class="b.projektId ? 'ok' : 'warn'" x-text="b.projektId ? 'abgelegt' : 'bitte zuordnen'"></span></div>
+              </button>
+            </template>
           </div>
         </div>
 
@@ -925,6 +1038,7 @@
             <label class="kachel"><span>Mehrwertsteuer</span><div class="mit-einheit gross"><input type="number" step="any" min="0" x-model.number="db.werte.mwst"><em>%</em></div></label>
             <label class="kachel"><span>Preise runden auf</span><div class="mit-einheit gross"><input type="number" step="any" min="0" x-model.number="db.werte.rundung"><em>€</em></div><small>0 = nicht runden.</small></label>
             <label class="kachel"><span>Angebot gültig</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.angebotGueltigTage"><em>Tage</em></div></label>
+            <label class="kachel"><span>Zeiterfassung rundet auf</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.zeitRundung"><em>Min.</em></div><small>Die Stempeluhr rundet jede Buchung auf volle Schritte. 0 bucht minutengenau.</small></label>
             <label class="kachel"><span>Zahlungsziel</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.zahlungszielTage"><em>Tage</em></div></label>
           </div>
           <p class="klein-text">Üblicher Abschlag bei Auftragserteilung: <span class="mit-einheit mini"><input type="number" min="0" max="100" step="any" x-model.number="db.werte.abschlagProzent" aria-label="Abschlag in Prozent"><em>%</em></span></p>
@@ -1119,18 +1233,55 @@
           </div>
         </div>
 
-        <div x-show="einstTab === 'team'" class="stapel schmal-spalte">
+        <div x-show="einstTab === 'team'" class="stapel">
           <div class="card">
-            <div class="card-head"><h2>Team</h2><button class="btn klein" @click="db.personen.push('')"><svg class="icon"><use href="#i-plus"/></svg>Person</button></div>
-            <div class="card-body stapel eng">
-              <template x-for="(n, i) in db.personen" :key="i">
-                <div class="reihe"><input x-model="db.personen[i]" placeholder="Name" aria-label="Name"><button class="btn icon-btn ghost" @click="db.personen.splice(i, 1)" aria-label="Entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div>
-              </template>
-              <small class="klein-text">Die Namen stehen bei der Zeitbuchung und bei Terminen zur Auswahl.</small>
+            <div class="card-head"><h2>Benutzer</h2><button class="btn klein" @click="benutzerNeu()"><svg class="icon"><use href="#i-plus"/></svg>Person</button></div>
+            <div class="tabelle-rahmen">
+              <table class="tabelle eingabe">
+                <thead><tr><th>Name</th><th>Rolle</th><th class="r">Wochenstunden</th><th></th></tr></thead>
+                <tbody>
+                  <template x-for="b in db.benutzer" :key="b.id">
+                    <tr><td><input x-model="b.name" placeholder="Vor- und Nachname" aria-label="Name"></td>
+                      <td><select x-model="b.rolle" aria-label="Rolle"><template x-for="r in db.rollen" :key="r.id"><option :value="r.id" :selected="r.id === b.rolle" x-text="r.name"></option></template></select></td>
+                      <td class="r"><div class="mit-einheit schmal-ein"><input type="number" step="any" min="0" x-model.number="b.wochenstunden" aria-label="Wochenstunden"><em>Std.</em></div></td>
+                      <td class="r"><button class="btn icon-btn ghost" @click="benutzerLoeschen(b)" aria-label="Entfernen"><svg class="icon"><use href="#i-x"/></svg></button></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-body felder zwei">
+              <label class="feld"><span>An diesem Gerät arbeitet</span><select @change="geraetBenutzer($event.target.value)" aria-label="Benutzer dieses Geräts"><option value="">noch niemand gewählt</option><template x-for="b in db.benutzer" :key="b.id"><option :value="b.id" :selected="b.id === geraet.benutzerId" x-text="b.name"></option></template></select></label>
+              <div class="feld"><span>Einführung</span><button class="btn" @click="tourStart()">Kurze Einführung zeigen</button></div>
             </div>
           </div>
           <div class="card">
-            <div class="card-head"><h2>Werkstatt-Ansicht</h2><span class="badge" :class="db.pinHash ? 'ok' : ''" x-text="db.pinHash ? 'PIN gesetzt' : 'ohne PIN'"></span></div>
+            <div class="card-head"><h2>Rollen: wer sieht was</h2><button class="btn klein" @click="rolleNeu()"><svg class="icon"><use href="#i-plus"/></svg>Rolle</button></div>
+            <div class="tabelle-rahmen">
+              <table class="tabelle eingabe">
+                <thead><tr><th>Rolle</th><th>Preise, Kalkulation, Rechnungen</th><th>Kalender</th><th></th></tr></thead>
+                <tbody>
+                  <template x-for="r in db.rollen" :key="r.id">
+                    <tr><td><input x-model="r.name" aria-label="Name der Rolle"></td>
+                      <td><label class="schalter"><input type="checkbox" x-model="r.preise"><i></i><span x-text="r.preise ? 'sichtbar' : 'ausgeblendet'"></span></label></td>
+                      <td><select x-model="r.kalender" aria-label="Kalender"><option value="alle" :selected="r.kalender === 'alle'">Termine aller Personen</option><option value="eigene" :selected="r.kalender === 'eigene'">nur eigene und Team-Termine</option></select></td>
+                      <td class="r"><button class="btn icon-btn ghost" @click="rolleLoeschen(r)" aria-label="Rolle entfernen"><svg class="icon"><use href="#i-x"/></svg></button></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-body"><small class="klein-text">Die Rolle steuert, was ein Gerät anzeigt. Sie ist ein Sichtschutz und kein Passwortschutz: Die Daten liegen im Browser. Mit der Büro-PIN unten kann niemand aus der Werkstatt in eine Rolle mit Preisen wechseln.</small></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Terminarten für die Auslastung</h2><button class="btn klein" @click="db.terminarten.push({ id: Date.now().toString(36), name: 'Neue Art', stunden: 1 })"><svg class="icon"><use href="#i-plus"/></svg>Art</button></div>
+            <div class="card-body kacheln klein">
+              <template x-for="a in db.terminarten" :key="a.id">
+                <div class="reihe"><input x-model="a.name" aria-label="Terminart"><div class="mit-einheit schmal-ein"><input type="number" step="any" min="0" x-model.number="a.stunden" aria-label="Stunden je Tag"><em>Std.</em></div><button class="btn icon-btn ghost" @click="db.terminarten = db.terminarten.filter(x => x.id !== a.id)" aria-label="Entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+              </template>
+            </div>
+            <div class="card-body"><small class="klein-text">So viele Stunden bindet ein Termin dieser Art pro Tag, wenn am Termin nichts anderes eingetragen ist.</small></div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Büro-PIN</h2><span class="badge" :class="db.pinHash ? 'ok' : ''" x-text="db.pinHash ? 'PIN gesetzt' : 'ohne PIN'"></span></div>
             <div class="card-body stapel eng">
               <p>In der Werkstatt-Ansicht (Schalter unten in der Seitenleiste) sieht ein Gerät Projekte, Material, Lager, Bestellungen, Zeiten und Kalender, aber keine Preise, Kalkulation, Angebote und Rechnungen. Mit einer PIN kommt man nur im Büro zurück.</p>
               <div class="reihe"><input class="pin-feld" type="password" inputmode="numeric" autocomplete="off" x-model="neuePin" placeholder="Neue PIN" aria-label="Neue PIN"><button class="btn" @click="pinSetzen()" x-text="neuePin ? 'PIN speichern' : 'PIN entfernen'"></button></div>
@@ -1225,6 +1376,7 @@
     <template x-for="s in navSeiten('')" :key="s.id">
       <a :class="{ an: aktiv(s) }" :href="'#/' + s.id"><svg class="icon"><use :href="'#i-' + s.icon"/></svg><span x-text="s.kurz || s.name"></span></a>
     </template>
+    <a :class="{ an: seite === 'posteingang' }" href="#/posteingang"><svg class="icon"><use href="#i-camera"/></svg><span>Scannen</span></a>
   </nav>
 </div>
 
@@ -1276,6 +1428,33 @@
     </div>
   </template>
 
+  <template x-if="dialog?.art === 'benutzer'">
+    <div class="dialog" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><div><h2>Wer arbeitet an diesem Gerät?</h2><small class="dim">Danach richten sich Ansicht, Kalender und Zeiterfassung.</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="liste">
+        <template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id">
+          <button class="liste-zeile" @click="benutzerSetzen(b)"><div><b x-text="b.name"></b><small x-text="rolleName(b)"></small></div><div class="rechts"><span class="badge ok" x-show="b.id === geraet.benutzerId">aktiv</span><svg class="icon dim" x-show="rolle(b)?.preise && db.pinHash && werkstatt()"><use href="#i-lock"/></svg></div></button>
+        </template>
+      </div>
+      <div class="dialog-fuss"><small class="klein-text nur-buero">Benutzer und Rollen pflegst du unter Einstellungen, Team.</small></div>
+    </div>
+  </template>
+  <template x-if="dialog?.art === 'beleg'">
+    <div class="dialog" role="dialog" aria-modal="true" x-data="{ get b() { return dialog?.daten || {} } }">
+      <div class="dialog-kopf"><div><h2 x-text="b.art || 'Beleg'"></h2><small class="dim" x-text="[b.quelle, datum(b.eingang)].filter(Boolean).join(' · ')"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder zwei">
+        <label class="feld"><span>Art</span><select x-model="b.art"><template x-for="a in ['Rechnung', 'Quittung', 'Auftragsbestätigung', 'Sonstiges']" :key="a"><option :selected="a === b.art" x-text="a"></option></template></select></label>
+        <label class="feld"><span>Nummer</span><input x-model="b.nummer"></label>
+        <label class="feld ganz"><span>Von</span><input x-model="b.absender"></label>
+        <label class="feld"><span>Datum</span><input type="date" x-model="b.datum"></label>
+        <label class="feld nur-buero"><span>Betrag</span><div class="mit-einheit"><input type="number" step="any" x-model.number="b.betrag"><em>€</em></div></label>
+        <label class="feld ganz"><span>Projekt</span><select x-model="b.projektId" @change="b.sicher = true"><option value="">noch keinem Projekt zugeordnet</option><template x-for="p in db.projekte" :key="p.id"><option :value="p.id" :selected="p.id === b.projektId" x-text="p.titel + ' · ' + kundeName(p.kundeId) + ' · ' + p.nr"></option></template></select></label>
+        <label class="schalter ganz nur-buero"><input type="checkbox" x-model="b.zaehlt"><i></i><span>Als zusätzliche Materialkosten in der Nachkalkulation mitzählen</span></label>
+        <label class="feld ganz"><span>Notiz</span><input x-model="b.notiz"></label>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" @click="belegLoeschen(b)">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="dialog = null">Fertig</button></div>
+    </div>
+  </template>
   <template x-if="dialog?.art === 'lieferschein'">
     <div class="dialog breit" role="dialog" aria-modal="true" x-data="{ get l() { return dialog?.daten || { zeilen: [] } }, get fest() { return dialog?.daten?.status === 'zugeordnet' } }">
       <div class="dialog-kopf"><div><h2 x-text="'Lieferschein ' + (l.nummer || '')"></h2><small class="dim" x-text="[lieferantName(l.lieferantId), datum(l.datum), l.quelle, l.datei || l.betreff].filter(Boolean).join(' · ')"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
@@ -1367,8 +1546,10 @@
         <label class="feld ganz"><span>Titel</span><input x-model="dialog.daten.titel" placeholder="z. B. Aufmaß Familie Beispiel" x-init="dialog.neu && $nextTick(() => $el.focus())"></label>
         <label class="feld"><span>Datum</span><input type="date" x-model="dialog.daten.datum"></label>
         <label class="feld"><span>Uhrzeit</span><input type="time" x-model="dialog.daten.zeit"></label>
-        <label class="feld"><span>Art</span><select x-model="dialog.daten.art"><template x-for="a in ['Termin', 'Aufmaß', 'Beratung', 'Lieferung', 'Montage', 'Wartung', 'Urlaub']" :key="a"><option :selected="a === dialog.daten.art" x-text="a"></option></template></select></label>
-        <label class="feld"><span>Wer</span><select x-model="dialog.daten.person"><option value="">–</option><template x-for="n in db.personen" :key="n"><option :selected="n === dialog.daten.person" x-text="n"></option></template></select></label>
+        <label class="feld"><span>Art</span><select x-model="dialog.daten.art"><template x-for="a in db.terminarten" :key="a.id"><option :selected="a.name === dialog.daten.art" x-text="a.name"></option></template></select></label>
+        <label class="feld"><span>Wer</span><select x-model="dialog.daten.person"><option value="">Ganzes Team</option><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :selected="b.name === dialog.daten.person" x-text="b.name"></option></template></select></label>
+        <label class="feld"><span>Bis <small class="dim">bei mehreren Tagen</small></span><input type="date" x-model="dialog.daten.bis" :min="dialog.daten.datum"></label>
+        <label class="feld"><span>Stunden je Tag</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model="dialog.daten.stunden" :placeholder="terminStunden({ art: dialog.daten.art })"><em>Std.</em></div></label>
         <label class="feld ganz"><span>Projekt</span><select x-model="dialog.daten.projektId"><option value="">–</option><template x-for="p in db.projekte" :key="p.id"><option :value="p.id" :selected="p.id === dialog.daten.projektId" x-text="p.nr + ' ' + p.titel"></option></template></select></label>
         <label class="feld ganz"><span>Notiz</span><input x-model="dialog.daten.notiz"></label>
       </div>
@@ -1523,6 +1704,118 @@
     </article>
   </template>
 </div>
+
+<!-- ============ EINRICHTUNGSASSISTENT ============ -->
+<template x-if="assistent">
+  <div class="assistent" role="dialog" aria-modal="true" aria-label="Einrichtung">
+    <div class="assistent-karte">
+      <div class="assistent-kopf">
+        <div class="assistent-punkte"><template x-for="i in assistentAnzahl()" :key="i"><i :class="{ an: i - 1 <= assistent.schritt }"></i></template></div>
+        <button class="link" @click="assistentEnde()">Überspringen</button>
+      </div>
+
+      <div class="assistent-inhalt" x-show="assistentSchritt() === 'start'">
+        <h1>Willkommen bei der Schreiner-Plattform</h1>
+        <p>Vom schnellen Kundenpreis über Kalkulation, Material und Lieferscheine bis zur Rechnung. In wenigen Minuten ist alles eingerichtet.</p>
+        <button class="wahl-karte" @click="assistentWeg('neu')"><svg class="icon"><use href="#i-settings"/></svg><div><b>Betrieb neu einrichten</b><small>Firma, Team und Kalkulationswerte festlegen. Das macht eine Person einmal.</small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
+        <button class="wahl-karte" @click="assistentWeg('dabei')"><svg class="icon"><use href="#i-users"/></svg><div><b>Mein Betrieb nutzt die Plattform schon</b><small>Teamdatei öffnen und auswählen, wer du bist. Dauert eine Minute.</small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
+      </div>
+
+      <div class="assistent-inhalt" x-show="assistentSchritt() === 'firma'">
+        <h2>Deine Firma</h2><p>Diese Angaben stehen auf Angeboten, Rechnungen und Bestellungen.</p>
+        <div class="felder zwei">
+          <label class="feld ganz"><span>Firmenname</span><input x-model="db.firma.name"></label>
+          <label class="feld ganz"><span>Straße und Hausnummer</span><input x-model="db.firma.strasse"></label>
+          <label class="feld"><span>PLZ</span><input x-model="db.firma.plz"></label>
+          <label class="feld"><span>Ort</span><input x-model="db.firma.ort"></label>
+          <label class="feld"><span>Telefon</span><input x-model="db.firma.telefon"></label>
+          <label class="feld"><span>E-Mail</span><input type="email" x-model="db.firma.email"></label>
+          <label class="feld"><span>IBAN <small class="dim">für Rechnungen</small></span><input x-model="db.firma.iban"></label>
+          <label class="feld"><span>Steuernummer oder USt-ID</span><input x-model="db.firma.ustid"></label>
+          <label class="feld ganz"><span>Logo</span><input type="file" accept="image/*" @change="logoLaden($event)"></label>
+        </div>
+      </div>
+
+      <div class="assistent-inhalt" x-show="assistentSchritt() === 'team'">
+        <h2>Dein Team</h2><p>Wer arbeitet mit, und in welcher Rolle? Werkstatt und Montage sehen keine Preise und nur ihre eigenen Termine.</p>
+        <div class="stapel eng">
+          <template x-for="b in db.benutzer" :key="b.id">
+            <div class="team-zeile"><input x-model="b.name" placeholder="Vor- und Nachname" aria-label="Name"><select x-model="b.rolle" aria-label="Rolle"><template x-for="r in db.rollen" :key="r.id"><option :value="r.id" :selected="r.id === b.rolle" x-text="r.name"></option></template></select><button class="btn icon-btn ghost" @click="db.benutzer = db.benutzer.filter(x => x.id !== b.id)" aria-label="Entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+          </template>
+          <button class="link" @click="benutzerNeu()">+ Person</button>
+        </div>
+        <h3>Und wer bist du?</h3>
+        <div class="chips"><template x-for="b in db.benutzer.filter(b => b.name.trim())" :key="b.id"><button class="chip" :class="{ an: geraet.benutzerId === b.id }" @click="assistentIch(b)" x-text="b.name"></button></template></div>
+      </div>
+
+      <div class="assistent-inhalt" x-show="assistentSchritt() === 'werte'">
+        <h2>Die wichtigsten Kalkulationswerte</h2><p>Alles ist später unter Kalkulationswerte änderbar. Ein Feld ändern, alle Preise folgen.</p>
+        <div class="felder zwei">
+          <label class="feld"><span>Stundensatz</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="db.werte.stundensatz"><em>€ / Std.</em></div></label>
+          <label class="feld"><span>Stundensatz Montage</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="db.werte.stundensatzMontage"><em>€ / Std.</em></div></label>
+          <label class="feld"><span>Aufschlag auf Material</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="db.werte.materialzuschlag"><em>%</em></div></label>
+          <label class="feld"><span>Gewinn</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="db.werte.gewinn"><em>%</em></div></label>
+          <label class="feld"><span>Mehrwertsteuer</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="db.werte.mwst"><em>%</em></div></label>
+          <label class="feld"><span>Zeiterfassung rundet auf</span><div class="mit-einheit"><input type="number" step="1" min="0" x-model.number="db.werte.zeitRundung"><em>Min.</em></div></label>
+        </div>
+      </div>
+
+      <div class="assistent-inhalt" x-show="assistentSchritt() === 'zusammen'">
+        <h2>Zusammenarbeit</h2><p>Diese Punkte kannst du auch später unter Einstellungen erledigen.</p>
+        <div class="wahl-karte fest"><svg class="icon"><use href="#i-users"/></svg><div><b>Gemeinsame Teamdatei</b><small x-text="team.verbunden ? 'Verbunden mit ' + team.name : (team.unterstuetzt ? 'Eine Datei in eurem OneDrive- oder SharePoint-Ordner hält alle Büro-PCs auf demselben Stand.' : 'Geht an PCs mit Edge oder Chrome. Auf diesem Gerät arbeitest du mit dem lokalen Stand.')"></small></div><button class="btn klein" x-show="team.unterstuetzt && !team.verbunden" @click="teamNeu()">Anlegen</button><span class="badge ok" x-show="team.verbunden">verbunden</span></div>
+        <div class="wahl-karte fest"><svg class="icon"><use href="#i-mail"/></svg><div><b>Outlook-Postfach</b><small>Braucht einmal eure IT. Die Anleitung steht unter Einstellungen, Outlook. Bis dahin Lieferscheine einfach hineinziehen oder scannen.</small></div></div>
+        <div class="wahl-karte fest"><svg class="icon"><use href="#i-camera"/></svg><div><b>Scannen mit dem Handy</b><small>Zum Lesen von Fotos braucht es einen Claude-API-Schlüssel.</small><input type="password" autocomplete="off" x-model="db.ki.schluessel" placeholder="sk-ant-… (optional)" aria-label="API-Schlüssel"></div></div>
+      </div>
+
+      <div class="assistent-inhalt" x-show="assistentSchritt() === 'teamdatei'">
+        <h2>Teamdatei öffnen</h2><p>Öffne die Datei, die im gemeinsamen Ordner eures Betriebs liegt. Danach sind Kunden, Projekte und alle Einstellungen auf diesem Gerät.</p>
+        <div class="wahl-karte fest"><svg class="icon"><use href="#i-folder"/></svg><div><b x-text="team.verbunden ? team.name : 'Noch keine Datei geöffnet'"></b><small x-text="team.unterstuetzt ? 'Die Datei heißt meist schreiner-plattform-team.json.' : 'Dieser Browser kann keine Teamdatei öffnen. Nutze am PC Edge oder Chrome, oder spiele am Handy eine Sicherung ein (Einstellungen, Daten).'"></small></div><button class="btn klein primary" x-show="team.unterstuetzt && !team.verbunden" @click="teamOeffnen()">Datei öffnen</button><span class="badge ok" x-show="team.verbunden">verbunden</span></div>
+        <button class="link" x-show="!team.unterstuetzt" @click="assistent.schritt++">Ohne Teamdatei weiter</button>
+      </div>
+
+      <div class="assistent-inhalt" x-show="assistentSchritt() === 'ich'">
+        <h2>Wer bist du?</h2><p>Danach richten sich deine Ansicht, dein Kalender und deine Zeiterfassung.</p>
+        <div class="liste rand">
+          <template x-for="b in db.benutzer.filter(b => b.name.trim())" :key="b.id"><button class="liste-zeile" @click="assistentIch(b)"><div><b x-text="b.name"></b><small x-text="rolleName(b)"></small></div><span class="badge ok" x-show="geraet.benutzerId === b.id">das bin ich</span></button></template>
+        </div>
+      </div>
+
+      <div class="assistent-inhalt" x-show="assistentSchritt() === 'fertig'">
+        <h1>Fertig.</h1>
+        <p x-text="ich() ? 'Du bist als ' + ich().name + ' (' + rolleName(ich()) + ') angemeldet. Gleich zeigt dir eine kurze Einführung die wichtigsten Stellen.' : 'Gleich geht es los.'"></p>
+        <div class="reihe" x-show="assistent.weg === 'neu' && !db.projekte.length">
+          <button class="btn primary gross" @click="assistentEnde(true)">Mit Beispieldaten ansehen</button>
+          <button class="btn gross" @click="assistentEnde()">Leer starten</button>
+        </div>
+        <div class="reihe" x-show="!(assistent.weg === 'neu' && !db.projekte.length)"><button class="btn primary gross" @click="assistentEnde()">Los geht’s</button></div>
+      </div>
+
+      <div class="assistent-fuss" x-show="assistent.schritt > 0 && assistentSchritt() !== 'fertig'">
+        <button class="btn" @click="assistentZurueck()">Zurück</button><span class="wachsen"></span><button class="btn primary" @click="assistentWeiter()">Weiter</button>
+      </div>
+    </div>
+  </div>
+</template>
+
+<!-- ============ EINFÜHRUNG ============ -->
+<template x-if="tour">
+  <div class="dialog-hg" @click.self="tourEnde()">
+    <div class="dialog tour" role="dialog" aria-modal="true" x-data="{ get k() { return tour ? tourKarten()[tour.schritt] || {} : {} } }">
+      <div class="tour-bild"><svg class="icon"><use :href="'#i-' + (k.icon || 'home')"/></svg></div>
+      <div class="dialog-inhalt">
+        <small class="dim" x-text="'Einführung · ' + ((tour?.schritt || 0) + 1) + ' von ' + tourKarten().length"></small>
+        <h2 x-text="k.titel"></h2>
+        <p x-text="k.text"></p>
+      </div>
+      <div class="dialog-fuss">
+        <button class="btn ghost" @click="tourEnde()">Schließen</button><span class="wachsen"></span>
+        <button class="btn" @click="tourEnde(k.link)">Zeig mir das</button>
+        <button class="btn primary" x-show="tour && tour.schritt < tourKarten().length - 1" @click="tour.schritt++">Weiter</button>
+        <button class="btn primary" x-show="tour && tour.schritt >= tourKarten().length - 1" @click="tourEnde()">Fertig</button>
+      </div>
+    </div>
+  </div>
+</template>
 
 <div class="toast" x-show="meldung" x-cloak x-transition.opacity x-text="meldung" role="status"></div>
 <noscript><p style="padding:2rem">Diese Anwendung benötigt JavaScript.</p></noscript>

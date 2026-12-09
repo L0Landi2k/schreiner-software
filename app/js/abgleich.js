@@ -5,7 +5,7 @@
 // Fehlt ein Datensatz in der Datei ohne Löschvermerk, wird er beim nächsten Abgleich wieder ergänzt.
 // Reine Funktionen, ohne Oberfläche.
 
-export const LISTEN = ["kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "materialien", "leistungen", "lieferanten", "moebeltypen"];
+export const LISTEN = ["kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer", "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen"];
 export const OBJEKTE = ["firma", "werte", "texte", "regeln", "outlook"];
 export const EINFACH = ["personen", "status", "materialarten", "leistungsgruppen", "pinHash"];
 

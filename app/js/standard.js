@@ -48,7 +48,7 @@ export function standard() {
       rundung: 5,
       angebotGueltigTage: 30,
       zahlungszielTage: 14,
-      abschlagProzent: 40,
+      abschlagProzent: 40, zeitRundung: 5, arbeitstage: 5,
     },
     texte: {
       angebotEinleitung: "vielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen die folgenden Leistungen an:",
@@ -62,7 +62,29 @@ export function standard() {
       rechnungHinweis: "Bitte überweisen Sie den Betrag bis zum {faellig} ohne Abzug unter Angabe der Rechnungsnummer. Privatkunden sind verpflichtet, diese Rechnung zwei Jahre aufzubewahren (§ 14b UStG).",
       gruss: "Mit freundlichen Grüßen",
     },
-    personen: ["Anton Rauscher", "Tobias Esser", "Andreas Esser", "Raphael Frohnhöfer", "Gerhard Schlemmer"],
+    personen: [],
+    // Rollen steuern nur die Ansicht je Gerät (kein Passwortschutz): Preise sichtbar, alle Termine sichtbar
+    rollen: [
+      { id: "leitung", name: "Büro und Leitung", preise: true, kalender: "alle" },
+      { id: "meister", name: "Meister", preise: true, kalender: "alle" },
+      { id: "werkstatt", name: "Werkstatt", preise: false, kalender: "eigene" },
+      { id: "monteur", name: "Montage", preise: false, kalender: "eigene" },
+    ],
+    benutzer: [
+      { id: "b1", name: "Anton Rauscher", rolle: "leitung", wochenstunden: 40 },
+      { id: "b2", name: "Andreas Esser", rolle: "meister", wochenstunden: 40 },
+      { id: "b3", name: "Tobias Esser", rolle: "werkstatt", wochenstunden: 40 },
+      { id: "b4", name: "Raphael Frohnhöfer", rolle: "werkstatt", wochenstunden: 40 },
+      { id: "b5", name: "Gerhard Schlemmer", rolle: "werkstatt", wochenstunden: 40 },
+    ],
+    // Terminarten mit dem Richtwert, wie viele Stunden ein Termin am Tag bindet (für die Auslastung)
+    terminarten: [
+      { id: "t1", name: "Termin", stunden: 1 }, { id: "t2", name: "Aufmaß", stunden: 2 }, { id: "t3", name: "Beratung", stunden: 1 },
+      { id: "t4", name: "Fertigung", stunden: 8 }, { id: "t5", name: "Lieferung", stunden: 1 }, { id: "t6", name: "Montage", stunden: 8 },
+      { id: "t7", name: "Wartung", stunden: 4 }, { id: "t8", name: "Urlaub", stunden: 8 }, { id: "t9", name: "Krank", stunden: 8 },
+    ],
+    uhren: [],
+    belege: [],
     lieferanten: [
       { id: "kloepfer", name: "Klöpfer Holz", sortiment: "Platten, Massivholz, Kanten", email: "", telefon: "", kundennr: "" },
       { id: "roggemann", name: "Roggemann", sortiment: "Türen, Platten, Massivholz", email: "", telefon: "", kundennr: "" },

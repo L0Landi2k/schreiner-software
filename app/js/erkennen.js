@@ -162,6 +162,33 @@ export function zuordnen(db, gelesen) {
   });
 }
 
+// ---------- Gescannte Belege (Rechnung, Quittung) einem Projekt zuordnen ----------
+/**
+ * Beleg aus dem Scan einordnen. `daten` kommt aus der Texterkennung: art, absender, nummer, datum, betrag,
+ * kommission, kunde, text. Liefert Lieferant, Projekt und ob die Zuordnung eindeutig ist.
+ */
+export function belegZuordnen(db, daten) {
+  const alles = `${daten.absender || ""}\n${daten.kommission || ""}\n${daten.kunde || ""}\n${daten.text || ""}`;
+  const n = norm(alles);
+  const lieferant = db.lieferanten.find((l) => { const w = woerter(l.name).filter((x) => x.length >= 4 && !["holz", "gmbh"].includes(x)); return w.length && w.every((x) => n.includes(x)); });
+  const offen = (p) => db.status.indexOf(p.status) < db.status.length - 1;
+  let kand = db.projekte.filter((p) => p.nr && new RegExp(`(^|[^0-9])${p.nr.replace(/[-/]/g, "[-/ ]?")}([^0-9]|$)`).test(alles)).map((p) => ({ p, punkte: 5 }));
+  if (!kand.length) {
+    const kw = new Set(woerter(`${daten.kommission || ""} ${daten.kunde || ""}`).map(laut));
+    const tw = new Set(woerter(alles).map(laut));
+    for (const p of db.projekte) {
+      const k = db.kunden.find((x) => x.id === p.kundeId);
+      const nachname = k ? laut(woerter(k.name || k.firma).pop() || "") : "";
+      const name = nachname.length >= 3 && (kw.has(nachname) || (kw.size === 0 && tw.has(nachname)));
+      const titel = woerter(p.titel).filter((w) => w.length >= 5 && !/^\d/.test(w)).map(laut).some((w) => (kw.size ? kw : tw).has(w));
+      if (name) kand.push({ p, punkte: 1 + (titel ? 2 : 0) + (offen(p) ? 0.5 : 0) });
+    }
+  }
+  kand.sort((a, b) => b.punkte - a.punkte);
+  const beste = kand.filter((x) => x.punkte === kand[0]?.punkte);
+  return { lieferantId: lieferant?.id || "", projektId: kand[0]?.p.id || "", kundeId: kand[0]?.p.kundeId || "", sicher: beste.length === 1 };
+}
+
 // ---------- E-Mails vorsortieren ----------
 export function mailEinordnen(db, mail) {
   const von = norm(mail.von), domain = von.split("@")[1] || "";
@@ -216,6 +243,7 @@ export function suchen(db, anfrage) {
     const ps = [...new Set(l.zeilen.map((z) => z.projektId).filter(Boolean))].map(P).filter(Boolean);
     add("Lieferschein", l.id, `Lieferschein ${l.nummer || ""}`.trim(), `${L(l.lieferantId)} · ${l.datum || ""}`, ps[0]?.kundeId, `${l.nummer} lieferschein ${L(l.lieferantId)} ${l.datum}`, `${l.zeilen.map((z) => db.materialien.find((m) => m.id === z.materialId)?.name || z.text).join(" ")} ${ps.map((p) => projektText(p) + " " + kundeText(K(p.kundeId))).join(" ")}`, ps[0] ? `#/projekt/${ps[0].id}/material` : "#/posteingang", l.datum);
   }
+  for (const b of db.belege || []) { const p = P(b.projektId); add("Beleg", b.id, [b.art, b.nummer].filter(Boolean).join(" "), `${b.absender} · ${b.datum}`, p?.kundeId, `${b.art} ${b.nummer} ${b.absender} ${b.datum}`, `${projektText(p)} ${kundeText(K(p?.kundeId))}`, p ? `#/projekt/${p.id}/akte` : "#/posteingang", b.datum); }
   for (const t of db.termine || []) { const p = P(t.projektId); add("Termin", t.id, t.titel, `${t.datum} · ${t.art}`, p?.kundeId, `${t.titel} ${t.art} ${t.datum} ${t.person}`, `${projektText(p)} ${kundeText(K(p?.kundeId))}`, "#/kalender", t.datum); }
   for (const m of db.materialien) add("Material", m.id, m.name, `${m.art} · ${L(m.lieferant)}`, "", `${m.name} ${m.artnr} ${m.art}`, L(m.lieferant), "#/lager");
 
@@ -230,7 +258,7 @@ export function suchen(db, anfrage) {
     }
     if (ok) treffer.push({ ...d, punkte });
   }
-  const rang = { Kunde: 0, Projekt: 1, Rechnung: 2, Bestellung: 3, Muster: 3, Lieferschein: 4, Termin: 5, Material: 6 };
+  const rang = { Kunde: 0, Projekt: 1, Rechnung: 2, Bestellung: 3, Muster: 3, Lieferschein: 4, Beleg: 4, Termin: 5, Material: 6 };
   const gruppen = new Map();
   for (const t of treffer) (gruppen.get(t.kundeId) || gruppen.set(t.kundeId, []).get(t.kundeId)).push(t);
   return [...gruppen.entries()].map(([kundeId, liste]) => {
@@ -248,6 +276,7 @@ export function verknuepfungen(db, p) {
   for (const r of db.rechnungen || []) if (r.projektId === p.id) out.push({ typ: "Rechnung", titel: `${r.art} ${r.nr}`, unter: r.datum, link: `#/projekt/${p.id}/rechnung` });
   for (const b of db.bestellungen) if (b.projektId === p.id) out.push({ typ: b.art, titel: `${b.art} ${b.nr}`, unter: `${db.lieferanten.find((l) => l.id === b.lieferantId)?.name || ""} · ${b.status}`, link: `#/projekt/${p.id}/material` });
   for (const l of db.lieferscheine || []) if (l.zeilen.some((z) => z.projektId === p.id)) out.push({ typ: "Lieferschein", titel: `Lieferschein ${l.nummer || ""}`.trim(), unter: `${db.lieferanten.find((x) => x.id === l.lieferantId)?.name || ""} · ${l.datum || ""}`, link: `#/projekt/${p.id}/material` });
+  for (const b of db.belege || []) if (b.projektId === p.id) out.push({ typ: "Beleg", titel: [b.art, b.nummer].filter(Boolean).join(" "), unter: `${b.absender} · ${b.datum}`, link: "#/posteingang" });
   for (const t of db.termine || []) if (t.projektId === p.id) out.push({ typ: "Termin", titel: t.titel, unter: t.datum, link: "#/kalender" });
   // gleiche prägende Materialien in anderen Projekten
   const eigen = new Set(p.positionen.flatMap((pos) => pos.zeilen.filter((z) => z.typ === "material").map((z) => z.ref)));

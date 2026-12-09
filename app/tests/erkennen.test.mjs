@@ -115,3 +115,15 @@ test("Tags und Verknüpfungen", () => {
   assert.equal(v[0].typ, "Kunde");
   assert.ok(v.some((x) => x.typ === "Projekt" && x.titel === "Garderobe"));
 });
+
+test("Gescannter Beleg wird dem Projekt zugeordnet", () => {
+  const db = betrieb();
+  let z = E.belegZuordnen(db, { art: "Rechnung", absender: "Würth", kommission: "Meyer Küche", text: "Rechnung 4711" });
+  assert.deepEqual([z.lieferantId, z.projektId, z.sicher], ["wuerth", "pA", true]);
+  z = E.belegZuordnen(db, { art: "Quittung", absender: "Baumarkt", text: "Projekt 2026-002 Silikon" });
+  assert.deepEqual([z.projektId, z.sicher], ["pB", true]);
+  z = E.belegZuordnen(db, { art: "Quittung", absender: "Baumarkt", kunde: "Huber", text: "" });
+  assert.deepEqual([z.projektId, z.sicher], ["pB", true]);
+  z = E.belegZuordnen(db, { art: "Quittung", absender: "Baumarkt", text: "Schrauben" });
+  assert.deepEqual([z.projektId, z.sicher], ["", false]);
+});

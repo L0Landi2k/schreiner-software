@@ -191,7 +191,7 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
 
     // =============== Verlauf, Aufwand ===============
     verlauf(p, text) { (p.verlauf ||= []).unshift({ zeit: new Date().toISOString(), text }); if (p.verlauf.length > 200) p.verlauf.length = 200; },
-    statusSetzen(p, s) { if (p.status === s) return; p.status = s; this.verlauf(p, `Status: ${s}`); },
+    statusSetzen(p, s) { if (p.status === s) return; p.status = s; this.verlauf(p, `Status: ${s}`); if (s === this.db.status.at(-1)) this.auftragAbschliessen(p); },
     stundenAlsPosition(p) {
       const std = this.istStunden(p);
       if (!std) return this.melde("Es sind noch keine Stunden gebucht.");
@@ -201,7 +201,7 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
     },
 
     // =============== Kalender ===============
-    terminNeu(projekt = null) { this.dialog = { art: "termin", neu: true, daten: { id: id(), datum: heute(), zeit: "", titel: "", art: "Termin", person: "", projektId: projekt?.id || "", notiz: "" } }; },
+    terminNeu(projekt = null) { this.dialog = { art: "termin", neu: true, daten: { id: id(), datum: heute(), zeit: "", titel: "", art: "Termin", person: "", bis: "", stunden: "", projektId: projekt?.id || "", notiz: "" } }; },
     terminBearbeiten(t) { if (t.fest) return this.gehe("projekt", t.projektId, "akte"); this.dialog = { art: "termin", neu: false, daten: this.db.termine.find((x) => x.id === t.id) }; },
     terminSpeichern() {
       const d = this.dialog;
@@ -218,7 +218,7 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
     kalenderTage() {
       const ab = this.kalenderAlle ? "" : heute();
       const tage = new Map();
-      for (const t of this.alleTermine()) if (t.datum >= ab) (tage.get(t.datum) || tage.set(t.datum, []).get(t.datum)).push(t);
+      for (const t of this.termineSichtbar()) if ((t.bis || t.datum) >= ab) (tage.get(t.datum) || tage.set(t.datum, []).get(t.datum)).push(t);
       return [...tage.entries()].map(([datum, termine]) => ({ datum, termine }));
     },
     tagName(d) {
@@ -236,6 +236,8 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
     },
     async pinPruefen() {
       if ((await hash(this.dialog.eingabe)) !== this.db.pinHash) return this.melde("PIN stimmt nicht.");
+      const ziel = this.db.benutzer.find((b) => b.id === this.dialog.benutzerId);
+      if (ziel) return this.benutzerAnwenden(ziel);
       this.geraet.ansicht = "buero"; this.geraetSpeichern(); this.dialog = null;
     },
     async pinSetzen() {
