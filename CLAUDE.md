@@ -30,3 +30,10 @@ python manage.py migrate && python manage.py plattform_einrichten --demo
 python manage.py runserver
 pytest
 ```
+
+## Web-App (GitHub Pages) in `app/`
+- Statische App ohne Build-Schritt: Alpine.js, ES-Module. Veröffentlichung über `.github/workflows/pages.yml` bei Push auf `main`.
+- `app/js/rechnen.js` = reiner Rechenkern (Tests: `node --test app/tests/*.test.mjs`), `app/js/standard.js` = einzige Stelle mit Startwerten/Firmendaten, `app/js/app.js` = Oberfläche.
+- Keine fachlichen Zahlen im Code: alles kommt aus `db.werte`, `db.leistungen`, `db.materialien`, `db.regeln` und ist in der App änderbar.
+- Daten nur im Browser (localStorage, Schlüssel `schreiner-plattform-v1`). Nie Kundendaten oder Schlüssel ins Repo (öffentlich!).
+- Neue Felder in `standard()` ergänzen; `ergaenzen()` in `app.js` füllt sie bei bestehenden Nutzern nach.

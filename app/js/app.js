@@ -1,0 +1,611 @@
+// Oberfläche der Schreiner-Plattform (Alpine.js). Alle Daten liegen im Browser (localStorage)
+// und werden über „Einstellungen → Daten“ als Datei gesichert oder auf ein anderes Gerät übertragen.
+import { standard } from "./standard.js";
+import * as R from "./rechnen.js";
+
+const SCHLUESSEL = "schreiner-plattform-v1";
+const TEIL_OBJEKTE = ["firma", "werte", "texte", "regeln", "nummern", "meta", "ki"];
+
+function ergaenzen(d) {
+  const s = standard();
+  for (const k of Object.keys(s)) if (d[k] === undefined || d[k] === null) d[k] = s[k];
+  for (const k of TEIL_OBJEKTE) d[k] = { ...s[k], ...d[k] };
+  return d;
+}
+function laden() {
+  try {
+    const roh = localStorage.getItem(SCHLUESSEL);
+    if (roh) return ergaenzen(JSON.parse(roh));
+  } catch (e) { console.warn("Gespeicherte Daten nicht lesbar", e); }
+  const d = standard();
+  d.meta.erstellt = new Date().toISOString();
+  return d;
+}
+const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const heute = () => new Date().toISOString().slice(0, 10);
+const herunterladen = (name, inhalt, typ) => {
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(new Blob([inhalt], { type: typ }));
+  a.download = name;
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+
+function csvLesen(text) {
+  text = text.replace(/^\ufeff/, "");
+  const trenner = (text.split("\n")[0].match(/;/g) || []).length >= (text.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
+  const zeilen = [];
+  let zeile = [], feld = "", inQuote = false;
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i];
+    if (inQuote) { if (c === '"') { if (text[i + 1] === '"') { feld += '"'; i++; } else inQuote = false; } else feld += c; }
+    else if (c === '"') inQuote = true;
+    else if (c === trenner) { zeile.push(feld); feld = ""; }
+    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; zeile.push(feld); feld = ""; if (zeile.some((f) => f !== "")) zeilen.push(zeile); zeile = []; }
+    else feld += c;
+  }
+  zeile.push(feld);
+  if (zeile.some((f) => f !== "")) zeilen.push(zeile);
+  return zeilen;
+}
+
+const SEITEN = [
+  { id: "start", name: "Start", icon: "home" },
+  { id: "schnellpreis", name: "Schnellpreis", icon: "zap", schritt: 1 },
+  { id: "projekte", name: "Projekte", icon: "folder", schritt: 2 },
+  { id: "lager", name: "Material & Lager", kurz: "Lager", icon: "package", schritt: 3 },
+  { id: "bestellungen", name: "Bestellungen", icon: "truck", schritt: 4 },
+  { id: "kunden", name: "Kunden", icon: "users", unten: true },
+  { id: "werte", name: "Kalkulationswerte", icon: "sliders", unten: true },
+  { id: "einstellungen", name: "Einstellungen", icon: "settings", unten: true },
+];
+
+document.addEventListener("alpine:init", () => {
+  Alpine.data("app", () => ({
+    db: laden(),
+    seiten: SEITEN,
+    seite: "start",
+    projektId: null,
+    tab: "kalkulation",
+    menuOffen: false,
+    meldung: "",
+    _meldungTimer: null,
+    gespeichert: true,
+    // Ansichts-Zustände
+    sp: null,
+    spZiel: "",
+    spRechenweg: false,
+    suche: { projekte: "", lager: "", kunden: "" },
+    filter: { status: "", art: "", nurKnapp: false },
+    offen: {},
+    dialog: null, // { art, daten }
+    druck: null, // { art, id }
+    werteTab: "saetze",
+    einstTab: "firma",
+    neueZeit: { datum: heute(), person: "", stunden: "", taetigkeit: "" },
+    musterWahl: {},
+    musterSuche: "",
+    kiLaeuft: false,
+
+    init() {
+      this.spNeu();
+      this.route();
+      window.addEventListener("hashchange", () => this.route());
+      let timer = null;
+      Alpine.effect(() => {
+        const text = JSON.stringify(this.db);
+        this.gespeichert = false;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          try { localStorage.setItem(SCHLUESSEL, text); this.gespeichert = true; }
+          catch (e) { this.melde("Speichern fehlgeschlagen – bitte Sicherung herunterladen."); }
+        }, 250);
+      });
+      window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));
+    },
+
+    // ---------- Navigation ----------
+    route() {
+      const [, seite = "start", a, b] = location.hash.split("/");
+      if (seite === "projekt" && this.db.projekte.some((p) => p.id === a)) {
+        this.seite = "projekt"; this.projektId = a; this.tab = b || "kalkulation";
+      } else if (SEITEN.some((s) => s.id === seite)) this.seite = seite;
+      else this.seite = "start";
+      this.menuOffen = false;
+      this.dialog = null;
+      window.scrollTo(0, 0);
+    },
+    gehe(seite, a, b) { location.hash = "#/" + [seite, a, b].filter(Boolean).join("/"); },
+    aktiv(s) { return this.seite === s.id || (s.id === "projekte" && this.seite === "projekt"); },
+    melde(text) { this.meldung = text; clearTimeout(this._meldungTimer); this._meldungTimer = setTimeout(() => (this.meldung = ""), 3200); },
+
+    // ---------- Format ----------
+    euro: R.euro, euro0: R.euro0, fmt: R.fmt,
+    datum(d) { if (!d) return ""; const x = new Date(d); return isNaN(x) ? "" : x.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }); },
+    nummer(art) {
+      const jahr = new Date().getFullYear();
+      const n = (this.db.nummern[art] = R.zahl(this.db.nummern[art]) + 1);
+      if (art === "kunde") return String(n);
+      if (art === "projekt") return `${jahr}-${String(n).padStart(3, "0")}`;
+      return `${art === "angebot" ? "AN" : "BE"}-${jahr}-${String(n).padStart(4, "0")}`;
+    },
+
+    // ---------- Nachschlagen ----------
+    material(mid) { return R.findeMaterial(this.db, mid); },
+    leistung(lid) { return R.findeLeistung(this.db, lid); },
+    lieferant(lid) { return this.db.lieferanten.find((l) => l.id === lid) || null; },
+    lieferantName(lid) { return this.lieferant(lid)?.name || "ohne Lieferant"; },
+    kunde(kid) { return this.db.kunden.find((k) => k.id === kid) || null; },
+    kundeName(kid) { const k = this.kunde(kid); return k ? k.name || k.firma : "Kein Kunde"; },
+    get projekt() { return this.db.projekte.find((p) => p.id === this.projektId) || null; },
+    materialNachArt() {
+      return this.db.materialarten.map((art) => ({ art, liste: this.db.materialien.filter((m) => m.art === art) })).filter((g) => g.liste.length);
+    },
+    leistungNachGruppe() {
+      return this.db.leistungsgruppen.map((gruppe) => ({ gruppe, liste: this.db.leistungen.filter((l) => l.gruppe === gruppe) })).filter((g) => g.liste.length);
+    },
+    lPreis(l) { return R.leistungsPreis(this.db, l); },
+    mPreis(m) { return R.materialPreis(this.db, m); },
+
+    // ---------- Schnellpreis ----------
+    spNeu() {
+      const typ = this.db.moebeltypen[0];
+      this.sp = { typId: "", titel: "", breite: 2000, hoehe: 2400, tiefe: 600, korpusMat: this.db.regeln.standardKorpus, frontMat: "", oberflaeche: "", oberflaecheUmfang: "fronten", tueren: 0, schubkaesten: 0, fachboeden: 0, auto: true, grifflos: false, montage: true, planung: true, stueck: 1 };
+      if (typ) this.spTyp(typ.id);
+    },
+    get spTypObj() { return this.db.moebeltypen.find((t) => t.id === this.sp.typId) || null; },
+    spTyp(tid) {
+      const t = this.db.moebeltypen.find((x) => x.id === tid);
+      if (!t) return;
+      const sp = this.sp;
+      sp.typId = tid;
+      sp.auto = true;
+      if (t.tiefe) sp.tiefe = t.tiefe;
+      if (t.art === "platte") { sp.korpusMat = t.material || sp.korpusMat; sp.oberflaeche = t.oberflaeche || ""; sp.frontMat = ""; }
+      else if (t.art === "korpus") {
+        const m = this.material(sp.korpusMat);
+        if (!m || m.art !== "Platte") sp.korpusMat = this.db.regeln.standardKorpus;
+        if (!this.leistung(sp.oberflaeche)) sp.oberflaeche = "";
+      }
+      sp.planung = t.art !== "stueck";
+      sp.schubkaesten = 0;
+      this.spAuto();
+    },
+    spAuto() {
+      if (!this.sp.auto) return;
+      const v = R.vorschlag(this.db, this.spTypObj, this.sp.breite, this.sp.hoehe);
+      this.sp.tueren = v.tueren;
+      this.sp.fachboeden = v.fachboeden;
+    },
+    spSchritt(feld, d) { this.sp.auto = false; this.sp[feld] = Math.max(0, R.zahl(this.sp[feld]) + d); },
+    get spZeilen() { return R.moebelZeilen(this.db, this.sp); },
+    get spErg() { return R.positionRechnen(this.db, { stueck: this.sp.stueck, zeilen: this.spZeilen }); },
+    spTitel() {
+      const t = this.spTypObj;
+      if (this.sp.titel) return this.sp.titel;
+      if (!t) return "Position";
+      if (t.art === "stueck") return t.name;
+      const masse = t.art === "platte" ? `${this.fmt(this.sp.breite)} × ${this.fmt(this.sp.tiefe)} mm` : `${this.fmt(this.sp.breite)} × ${this.fmt(this.sp.hoehe)} × ${this.fmt(this.sp.tiefe)} mm`;
+      return `${t.name} ${masse}`;
+    },
+    spBeschreibung() {
+      const t = this.spTypObj, sp = this.sp, teile = [];
+      if (!t) return "";
+      if (t.text) teile.push(t.text);
+      if (t.art !== "stueck") {
+        const k = this.material(sp.korpusMat), f = this.material(sp.frontMat), o = this.leistung(sp.oberflaeche);
+        if (k) teile.push((t.art === "korpus" ? "Korpus: " : "Material: ") + k.name + ".");
+        if (t.art === "korpus" && f) teile.push("Fronten: " + f.name + ".");
+        if (o) teile.push("Oberfläche: " + o.name + ".");
+      }
+      if (t.art === "korpus") {
+        const a = [];
+        if (R.zahl(sp.tueren) > 0) a.push(`${sp.tueren} Türen`);
+        if (R.zahl(sp.schubkaesten) > 0) a.push(`${sp.schubkaesten} Schubkästen`);
+        if (R.zahl(sp.fachboeden) > 0) a.push(`${sp.fachboeden} Fachböden`);
+        if (a.length) teile.push(a.join(", ") + (sp.grifflos ? ", grifflos (Tip-On)." : "."));
+      }
+      if (sp.montage) teile.push("Inklusive Lieferung und Montage.");
+      return teile.join(" ");
+    },
+    spPosition() {
+      return { id: id(), titel: this.spTitel(), beschreibung: this.spBeschreibung(), stueck: Math.max(1, R.zahl(this.sp.stueck) || 1), preisManuell: null, eingabe: JSON.parse(JSON.stringify(this.sp)), zeilen: this.spZeilen.map((z) => ({ id: id(), ...z })) };
+    },
+    spUebernehmen() {
+      let p = this.db.projekte.find((x) => x.id === this.spZiel);
+      if (!p) {
+        p = this.projektAnlegen(this.spTitel());
+      }
+      p.positionen.push(this.spPosition());
+      this.melde(`Position in Projekt ${p.nr} übernommen.`);
+      this.spZiel = "";
+      const pid = p.id;
+      this.spNeu();
+      this.gehe("projekt", pid, "kalkulation");
+    },
+
+    // ---------- Projekte ----------
+    projektAnlegen(titel = "") {
+      const p = { id: id(), nr: this.nummer("projekt"), titel, kundeId: "", status: this.db.status[0], erstellt: heute(), rabatt: 0, positionen: [], notizen: "", montageTermin: "", angebotNr: "", angebotDatum: "", betreff: "", entnommen: false };
+      this.db.projekte.unshift(p);
+      return this.db.projekte[0];
+    },
+    projektNeu() { const p = this.projektAnlegen("Neues Projekt"); this.gehe("projekt", p.id); },
+    projektLoeschen(p) {
+      if (!confirm(`Projekt ${p.nr} „${p.titel}“ wirklich löschen?`)) return;
+      this.db.projekte = this.db.projekte.filter((x) => x.id !== p.id);
+      this.db.zeiten = this.db.zeiten.filter((z) => z.projektId !== p.id);
+      this.gehe("projekte");
+    },
+    rech(p) { return R.projektRechnen(this.db, p); },
+    posRech(pos) { return R.positionRechnen(this.db, pos); },
+    zRech(z) { return R.zeileRechnen(this.db, z); },
+    projekteGefiltert() {
+      const q = this.suche.projekte.trim().toLowerCase();
+      return this.db.projekte.filter((p) => (!this.filter.status || p.status === this.filter.status) && (!q || [p.nr, p.titel, this.kundeName(p.kundeId)].join(" ").toLowerCase().includes(q)));
+    },
+    statusZahl(s) { return this.db.projekte.filter((p) => p.status === s).length; },
+    statusSumme(s) { return this.db.projekte.filter((p) => p.status === s).reduce((n, p) => n + this.rech(p).netto, 0); },
+    posNeu(p) { const pos = { id: id(), titel: "Neue Position", beschreibung: "", stueck: 1, preisManuell: null, eingabe: null, zeilen: [] }; p.positionen.push(pos); this.offen[pos.id] = true; },
+    posKopie(p, pos) { const k = JSON.parse(JSON.stringify(pos)); k.id = id(); k.titel += " (Kopie)"; k.zeilen.forEach((z) => (z.id = id())); p.positionen.splice(p.positionen.indexOf(pos) + 1, 0, k); },
+    posLoeschen(p, pos) { if (confirm(`Position „${pos.titel}“ löschen?`)) p.positionen = p.positionen.filter((x) => x.id !== pos.id); },
+    zeileNeu(pos, wert) {
+      if (!wert) return;
+      const [typ, ref] = wert.split(":");
+      if (typ === "frei") pos.zeilen.push({ id: id(), typ: "frei", name: "", menge: 1, stunden: 0, betrag: 0 });
+      else pos.zeilen.push({ id: id(), typ, ref, menge: 1 });
+    },
+    zeileLoeschen(pos, z) { pos.zeilen = pos.zeilen.filter((x) => x.id !== z.id); },
+    zeilenVon(pos, art) { return pos.zeilen.filter((z) => (art === "material" ? z.typ === "material" : z.typ !== "material")); },
+    posAusSchnellpreis(p) { this.spZiel = p.id; this.gehe("schnellpreis"); },
+
+    // ---------- Angebot ----------
+    angebotErstellen(p) {
+      if (!p.angebotNr) { p.angebotNr = this.nummer("angebot"); p.angebotDatum = heute(); }
+      if (!p.betreff) p.betreff = p.titel;
+      if (p.status === this.db.status[0]) p.status = this.db.status[1] || p.status;
+    },
+    angebotZeigen(p) { this.angebotErstellen(p); this.druck = { art: "angebot", id: p.id }; },
+    gueltigBis(p) { const d = new Date(p.angebotDatum || heute()); d.setDate(d.getDate() + R.zahl(this.db.werte.angebotGueltigTage)); return this.datum(d); },
+    text(schluessel) {
+      return (this.db.texte[schluessel] || "").replaceAll("{zahlungsziel}", this.db.werte.zahlungszielTage).replaceAll("{gueltig}", this.db.werte.angebotGueltigTage);
+    },
+    anrede(p) {
+      const k = this.kunde(p.kundeId);
+      if (!k || !k.name) return "Sehr geehrte Damen und Herren,";
+      if (k.anrede === "Herr") return `Sehr geehrter Herr ${k.name.split(" ").pop()},`;
+      if (k.anrede === "Frau") return `Sehr geehrte Frau ${k.name.split(" ").pop()},`;
+      return `Guten Tag ${k.name},`;
+    },
+    drucken() { document.body.classList.add("druckt"); setTimeout(() => window.print(), 50); },
+    get druckProjekt() { return this.druck?.art === "angebot" ? this.db.projekte.find((p) => p.id === this.druck.id) : null; },
+    get druckBestellung() { return this.druck?.art === "bestellung" ? this.db.bestellungen.find((b) => b.id === this.druck.id) : null; },
+    logoQuelle() { return this.db.firma.logo || this.db.firma.logoUrl || ""; },
+
+    // ---------- Material, Lager ----------
+    bedarf(p) { return R.materialBedarf(this.db, p); },
+    lagerGefiltert() {
+      const q = this.suche.lager.trim().toLowerCase();
+      return this.db.materialien.filter((m) => (!this.filter.art || m.art === this.filter.art) && (!this.filter.nurKnapp || this.knapp(m)) && (!q || [m.name, m.artnr, this.lieferantName(m.lieferant)].join(" ").toLowerCase().includes(q)));
+    },
+    knapp(m) { return R.zahl(m.mindest) > 0 && R.zahl(m.bestand) < R.zahl(m.mindest); },
+    knappe() { return this.db.materialien.filter((m) => this.knapp(m)); },
+    lagerwert() { return this.db.materialien.reduce((s, m) => s + R.zahl(m.bestand) * R.zahl(m.preis), 0); },
+    buchen(m, menge, grund) {
+      menge = R.zahl(menge);
+      if (!menge) return;
+      m.bestand = Math.max(0, Math.round((R.zahl(m.bestand) + menge) * 100) / 100);
+      this.db.lagerbuch.unshift({ datum: new Date().toISOString(), materialId: m.id, name: m.name, menge, einheit: m.einheit, grund });
+      if (this.db.lagerbuch.length > 500) this.db.lagerbuch.length = 500;
+    },
+    matNeu() {
+      const m = { id: id(), name: "", art: this.filter.art || this.db.materialarten[0], einheit: "Stk", preis: 0, verschnitt: 0, lieferant: "", artnr: "", formatL: 0, formatB: 0, bestand: 0, mindest: 0, lager: false };
+      this.dialog = { art: "material", neu: true, daten: m, buchung: "" };
+    },
+    matBearbeiten(m) { this.dialog = { art: "material", neu: false, daten: m, buchung: "" }; },
+    matSpeichern() {
+      const d = this.dialog;
+      if (!d.daten.name.trim()) return this.melde("Bitte eine Bezeichnung eintragen.");
+      if (d.neu) this.db.materialien.push(d.daten);
+      this.dialog = null;
+    },
+    matLoeschen(m) {
+      if (!confirm(`„${m.name}“ löschen? Bestehende Kalkulationen zeigen die Zeile dann als fehlend.`)) return;
+      this.db.materialien = this.db.materialien.filter((x) => x.id !== m.id);
+      this.dialog = null;
+    },
+    entnehmen(p) {
+      const liste = this.bedarf(p).filter((b) => b.ausLager > 0);
+      if (!liste.length) return this.melde("Für dieses Projekt liegt nichts im Lager.");
+      if (!confirm(`${liste.length} Material(ien) für Projekt ${p.nr} aus dem Lager ausbuchen?`)) return;
+      for (const b of liste) this.buchen(b.material, -b.ausLager, `Entnahme Projekt ${p.nr}`);
+      p.entnommen = true;
+      this.melde("Material aus dem Lager ausgebucht.");
+    },
+
+    // ---------- Bestellungen ----------
+    bestellungAnlegen(lieferantId, zeilen, art = "Bestellung", projekt = null) {
+      const b = { id: id(), nr: this.nummer("bestellung"), art, lieferantId, projektId: projekt?.id || "", datum: heute(), status: "offen", notiz: "", zeilen };
+      this.db.bestellungen.unshift(b);
+      return b;
+    },
+    bestellungenAusBedarf(p) {
+      const liste = this.bedarf(p).filter((b) => b.bestellen > 0);
+      if (!liste.length) return this.melde("Alles Material ist im Lager vorhanden.");
+      const schon = this.projektBestellungen(p).filter((b) => b.art === "Bestellung").length;
+      if (schon && !confirm(`Für dieses Projekt gibt es schon ${schon} Bestellung(en). Trotzdem neue anlegen?`)) return;
+      const gruppen = {};
+      for (const b of liste) (gruppen[b.material.lieferant || ""] ||= []).push(this.bestellZeile(b.material, b.bestellen, b.platten));
+      for (const [lid, zeilen] of Object.entries(gruppen)) this.bestellungAnlegen(lid, zeilen, "Bestellung", p);
+      this.melde(`${Object.keys(gruppen).length} Bestellung(en) angelegt.`);
+    },
+    bestellZeile(m, menge, platten = null) {
+      return { id: id(), materialId: m.id, name: m.name, artnr: m.artnr || "", menge, einheit: m.einheit, preis: R.zahl(m.preis), hinweis: platten ? `${platten} Platte${platten === 1 ? "" : "n"} ${m.formatL} × ${m.formatB} mm` : "" };
+    },
+    nachbestellen() {
+      const gruppen = {};
+      for (const m of this.knappe()) {
+        let menge = R.zahl(m.mindest) * 2 - R.zahl(m.bestand), platten = null;
+        const pf = R.plattenFlaeche(m);
+        if (pf > 0) { platten = Math.max(1, Math.ceil(menge / pf)); menge = Math.round(platten * pf * 100) / 100; }
+        (gruppen[m.lieferant || ""] ||= []).push(this.bestellZeile(m, menge, platten));
+      }
+      const n = Object.keys(gruppen).length;
+      if (!n) return this.melde("Kein Material unter Mindestbestand.");
+      for (const [lid, zeilen] of Object.entries(gruppen)) this.bestellungAnlegen(lid, zeilen);
+      this.melde(`${n} Nachbestellung(en) angelegt.`);
+      this.gehe("bestellungen");
+    },
+    bestWert(b) { return b.zeilen.reduce((s, z) => s + R.zahl(z.menge) * R.zahl(z.preis), 0); },
+    bestProjekt(b) { return this.db.projekte.find((p) => p.id === b.projektId) || null; },
+    bestOeffnen(b) { this.dialog = { art: "bestellung", daten: b }; },
+    bestWeiter(b) {
+      if (b.status === "offen") b.status = "bestellt";
+      else if (b.status === "bestellt") {
+        b.status = "geliefert";
+        if (b.art === "Bestellung") {
+          for (const z of b.zeilen) { const m = this.material(z.materialId); if (m) this.buchen(m, R.zahl(z.menge), `Lieferung ${b.nr}`); }
+          this.melde("Lieferung ins Lager gebucht.");
+        }
+      }
+    },
+    bestLoeschen(b) { if (confirm(`${b.art} ${b.nr} löschen?`)) { this.db.bestellungen = this.db.bestellungen.filter((x) => x.id !== b.id); this.dialog = null; } },
+    bestText(b) {
+      const f = this.db.firma, l = this.lieferant(b.lieferantId), p = this.bestProjekt(b);
+      const zeilen = b.zeilen.map((z, i) => `${i + 1}. ${this.fmt(z.menge)} ${z.einheit}  ${z.name}${z.artnr ? "  (Art.-Nr. " + z.artnr + ")" : ""}${z.hinweis ? "  – " + z.hinweis : ""}`);
+      return [this.db.texte[b.art === "Muster" ? "muster" : "bestellung"], "", ...zeilen, "", p ? `Kommission: ${p.nr} ${p.titel}` : null, l?.kundennr ? `Unsere Kundennummer: ${l.kundennr}` : null, b.notiz || null, "", this.db.texte.gruss, f.name, `${f.strasse}, ${f.plz} ${f.ort}`, f.telefon ? `Tel. ${f.telefon}` : null].filter((x) => x !== null).join("\n");
+    },
+    bestMail(b) {
+      const l = this.lieferant(b.lieferantId);
+      const betreff = `${b.art === "Muster" ? "Musteranfrage" : "Bestellung"} ${b.nr}`;
+      location.href = `mailto:${encodeURIComponent(l?.email || "")}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(this.bestText(b))}`;
+    },
+    async bestKopieren(b) {
+      try { await navigator.clipboard.writeText(this.bestText(b)); this.melde("Text in die Zwischenablage kopiert."); }
+      catch { this.melde("Kopieren nicht möglich – bitte E-Mail oder CSV nutzen."); }
+    },
+    bestCsv(b) {
+      const q = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+      const kopf = ["Pos", "Artikelnummer", "Bezeichnung", "Menge", "Einheit", "Hinweis", "Einzelpreis netto"];
+      const rows = b.zeilen.map((z, i) => [i + 1, z.artnr, z.name, String(z.menge).replace(".", ","), z.einheit, z.hinweis, String(z.preis).replace(".", ",")]);
+      herunterladen(`${b.nr}_${this.lieferantName(b.lieferantId).replace(/\s+/g, "-")}.csv`, "﻿" + [kopf, ...rows].map((r) => r.map(q).join(";")).join("\r\n"), "text/csv;charset=utf-8");
+    },
+    bestDruck(b) { this.dialog = null; this.druck = { art: "bestellung", id: b.id }; },
+    musterOeffnen() { this.musterWahl = {}; this.musterSuche = ""; this.dialog = { art: "muster" }; },
+    musterListe() { const q = this.musterSuche.trim().toLowerCase(); return this.db.materialien.filter((m) => !q || m.name.toLowerCase().includes(q)); },
+    musterAnzahl() { return Object.values(this.musterWahl).filter(Boolean).length; },
+    musterAnlegen() {
+      const gruppen = {};
+      for (const m of this.db.materialien) if (this.musterWahl[m.id]) (gruppen[m.lieferant || ""] ||= []).push({ ...this.bestellZeile(m, 1), einheit: "Muster", preis: 0 });
+      if (!Object.keys(gruppen).length) return this.melde("Bitte mindestens ein Material auswählen.");
+      for (const [lid, zeilen] of Object.entries(gruppen)) this.bestellungAnlegen(lid, zeilen, "Muster", this.seite === "projekt" ? this.projekt : null);
+      this.dialog = null;
+      this.melde("Musteranfrage angelegt.");
+      if (this.seite !== "projekt") this.gehe("bestellungen");
+    },
+    projektBestellungen(p) { return this.db.bestellungen.filter((b) => b.projektId === p.id); },
+    offeneBestellungen() { return this.db.bestellungen.filter((b) => b.status !== "geliefert"); },
+
+    // ---------- Kunden ----------
+    kundenGefiltert() {
+      const q = this.suche.kunden.trim().toLowerCase();
+      return this.db.kunden.filter((k) => !q || [k.nr, k.name, k.firma, k.ort, k.email].join(" ").toLowerCase().includes(q));
+    },
+    kundeNeu(fuerProjekt = null) {
+      this.dialog = { art: "kunde", neu: true, fuerProjekt, daten: { id: id(), nr: "", anrede: "", name: "", firma: "", strasse: "", plz: "", ort: "", telefon: "", email: "", notiz: "" } };
+    },
+    kundeBearbeiten(k) { this.dialog = { art: "kunde", neu: false, daten: k }; },
+    kundeSpeichern() {
+      const d = this.dialog;
+      if (!d.daten.name.trim() && !d.daten.firma.trim()) return this.melde("Bitte Name oder Firma eintragen.");
+      if (d.neu) { d.daten.nr = this.nummer("kunde"); this.db.kunden.unshift(d.daten); if (d.fuerProjekt) d.fuerProjekt.kundeId = d.daten.id; }
+      this.dialog = null;
+    },
+    kundeLoeschen(k) {
+      if (this.db.projekte.some((p) => p.kundeId === k.id)) return this.melde("Der Kunde hat Projekte und kann nicht gelöscht werden.");
+      if (confirm(`Kunde „${k.name || k.firma}“ löschen?`)) { this.db.kunden = this.db.kunden.filter((x) => x.id !== k.id); this.dialog = null; }
+    },
+    kundenProjekte(k) { return this.db.projekte.filter((p) => p.kundeId === k.id); },
+
+    // ---------- Zeiten ----------
+    zeitenVon(p) { return this.db.zeiten.filter((z) => z.projektId === p.id); },
+    istStunden(p) { return this.zeitenVon(p).reduce((s, z) => s + R.zahl(z.stunden), 0); },
+    zeitBuchen(p) {
+      const z = this.neueZeit;
+      if (!R.zahl(z.stunden)) return this.melde("Bitte Stunden eintragen.");
+      this.db.zeiten.unshift({ id: id(), projektId: p.id, datum: z.datum || heute(), person: z.person, stunden: R.zahl(z.stunden), taetigkeit: z.taetigkeit });
+      this.neueZeit = { datum: z.datum, person: z.person, stunden: "", taetigkeit: "" };
+    },
+    zeitLoeschen(z) { this.db.zeiten = this.db.zeiten.filter((x) => x.id !== z.id); },
+    anteil(ist, soll) { return soll > 0 ? Math.min(100, Math.round((ist / soll) * 100)) : 0; },
+
+    // ---------- Start ----------
+    termine() {
+      return this.db.projekte.filter((p) => p.montageTermin && p.status !== this.db.status.at(-1)).sort((a, b) => a.montageTermin.localeCompare(b.montageTermin)).slice(0, 5);
+    },
+    sicherungFaellig() {
+      const hatDaten = this.db.projekte.length + this.db.kunden.length > 0;
+      const l = this.db.meta.letzteSicherung || this.db.meta.erstellt;
+      return hatDaten && (!l || Date.now() - new Date(l).getTime() > 7 * 864e5);
+    },
+    ersteSchritte() { return !this.db.meta.eingerichtet; },
+
+    // ---------- Stammdaten-Tabellen ----------
+    leistungNeu(gruppe) { this.db.leistungen.push({ id: id(), gruppe, name: "Neue Leistung", einheit: gruppe === "Oberfläche" ? "m²" : "Stk", minuten: 0, material: 0, verschleiss: 0, fremd: 0 }); },
+    leistungLoeschen(l) {
+      if (Object.values(this.db.regeln).includes(l.id)) return this.melde("Diese Leistung wird vom Schnellpreis automatisch verwendet und bleibt erhalten.");
+      if (confirm(`Leistung „${l.name}“ löschen?`)) this.db.leistungen = this.db.leistungen.filter((x) => x.id !== l.id);
+    },
+    lieferantNeu() { this.db.lieferanten.push({ id: id(), name: "Neuer Lieferant", sortiment: "", email: "", telefon: "", kundennr: "" }); },
+    lieferantLoeschen(l) {
+      if (!confirm(`Lieferant „${l.name}“ löschen?`)) return;
+      this.db.materialien.forEach((m) => { if (m.lieferant === l.id) m.lieferant = ""; });
+      this.db.lieferanten = this.db.lieferanten.filter((x) => x.id !== l.id);
+    },
+    moebeltypNeu() { this.db.moebeltypen.push({ id: id(), name: "Neuer Möbeltyp", art: "korpus", tiefe: 500, fachbodenAbstand: 350, korpusMax: 1000, tuerMax: 600, rueckwand: true, fronten: true, sockel: false, text: "" }); },
+    moebeltypLoeschen(t) { if (confirm(`Möbeltyp „${t.name}“ löschen?`)) { this.db.moebeltypen = this.db.moebeltypen.filter((x) => x.id !== t.id); if (this.sp.typId === t.id) this.spNeu(); } },
+    beispielPreis(l) { return this.euro(this.lPreis(l).preis); },
+
+    // ---------- Materialliste als CSV ----------
+    materialCsv() {
+      const q = (v) => `"${String(v ?? "").replaceAll('"', '""')}"`;
+      const de = (n) => String(R.zahl(n)).replace(".", ",");
+      const kopf = ["Bezeichnung", "Art", "Einheit", "Preis", "Verschnitt", "Lieferant", "Artikelnummer", "Bestand", "Mindestbestand"];
+      const rows = this.db.materialien.map((m) => [m.name, m.art, m.einheit, de(m.preis), de(m.verschnitt), this.lieferant(m.lieferant)?.name || "", m.artnr, de(m.bestand), de(m.mindest)]);
+      herunterladen(`materialliste_${heute()}.csv`, "\ufeff" + [kopf, ...rows].map((r) => r.map(q).join(";")).join("\r\n"), "text/csv;charset=utf-8");
+    },
+    async materialCsvLesen(ev) {
+      const datei = ev.target.files[0];
+      ev.target.value = "";
+      if (!datei) return;
+      const zeilen = csvLesen(await datei.text());
+      const kopf = (zeilen.shift() || []).map((k) => k.trim().toLowerCase());
+      const spalte = (name) => kopf.findIndex((k) => k.startsWith(name));
+      const iName = spalte("bezeichnung"), iPreis = spalte("preis");
+      if (iName < 0 || iPreis < 0) return this.melde("Die CSV braucht mindestens die Spalten Bezeichnung und Preis.");
+      const hole = (r, name) => { const i = spalte(name); return i >= 0 ? (r[i] || "").trim() : ""; };
+      let neu = 0, geaendert = 0;
+      for (const r of zeilen) {
+        const name = (r[iName] || "").trim();
+        if (!name) continue;
+        const artnr = hole(r, "artikelnummer");
+        let m = this.db.materialien.find((x) => (artnr && x.artnr === artnr) || x.name.toLowerCase() === name.toLowerCase());
+        if (!m) {
+          m = { id: id(), name, art: this.db.materialarten.includes(hole(r, "art")) ? hole(r, "art") : "Sonstiges", einheit: hole(r, "einheit") || "Stk", preis: 0, verschnitt: 0, lieferant: "", artnr, formatL: 0, formatB: 0, bestand: 0, mindest: 0, lager: false };
+          this.db.materialien.push(m);
+          m = this.db.materialien.at(-1);
+          neu++;
+        } else geaendert++;
+        m.preis = R.zahl(r[iPreis]);
+        for (const [feld, sp] of [["verschnitt", "verschnitt"], ["bestand", "bestand"], ["mindest", "mindestbestand"]]) if (hole(r, sp) !== "") m[feld] = R.zahl(hole(r, sp));
+        const lief = this.db.lieferanten.find((l) => l.name.toLowerCase() === hole(r, "lieferant").toLowerCase());
+        if (lief) m.lieferant = lief.id;
+        if (artnr) m.artnr = artnr;
+      }
+      this.melde(`${geaendert} Preise aktualisiert, ${neu} Materialien neu angelegt.`);
+    },
+
+    // ---------- KI-Texte (optional, mit eigenem Schlüssel) ----------
+    async kiText(pos) {
+      const ki = this.db.ki;
+      if (!ki.schluessel) return this.melde("Bitte zuerst unter Einstellungen einen API-Schlüssel eintragen.");
+      this.kiLaeuft = pos.id;
+      const zeilen = this.posRech(pos).zeilen.filter((z) => z.zeile.typ === "material" || z.zeile.typ === "leistung").map((z) => `- ${z.name}`).join("\n");
+      try {
+        const antwort = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-api-key": ki.schluessel, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
+          body: JSON.stringify({ model: ki.modell, max_tokens: 400, system: ki.stil, messages: [{ role: "user", content: `Formuliere die Leistungsbeschreibung für diese Angebotsposition einer Schreinerei.\n\nTitel: ${pos.titel}\nBisherige Stichworte: ${pos.beschreibung}\nMaterial und Arbeitsgänge:\n${zeilen}\n\nGib nur den fertigen Beschreibungstext aus, ohne Preise und ohne Überschrift.` }] }),
+        });
+        const daten = await antwort.json();
+        if (!antwort.ok) throw new Error(daten?.error?.message || antwort.status);
+        const text = (daten.content || []).filter((c) => c.type === "text").map((c) => c.text).join("").trim();
+        if (text) { pos.beschreibung = text; this.melde("Beschreibung formuliert."); }
+      } catch (e) { this.melde("KI nicht erreichbar: " + String(e.message || e).slice(0, 90)); }
+      this.kiLaeuft = false;
+    },
+
+    // ---------- Firma, Daten ----------
+    logoLaden(ev) {
+      const datei = ev.target.files[0];
+      if (!datei) return;
+      const leser = new FileReader();
+      leser.onload = () => {
+        if (datei.type === "image/svg+xml") { this.db.firma.logo = leser.result; return; }
+        const bild = new Image();
+        bild.onload = () => {
+          const f = Math.min(1, 800 / bild.width);
+          const c = document.createElement("canvas");
+          c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
+          c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
+          this.db.firma.logo = c.toDataURL("image/png");
+        };
+        bild.src = leser.result;
+      };
+      leser.readAsDataURL(datei);
+      ev.target.value = "";
+    },
+    sichern() {
+      this.db.meta.letzteSicherung = new Date().toISOString();
+      const kopie = JSON.parse(JSON.stringify(this.db));
+      kopie.ki.schluessel = ""; // Geheimnisse gehören nicht in Dateien
+      herunterladen(`schreiner-plattform_sicherung_${heute()}.json`, JSON.stringify(kopie, null, 1), "application/json");
+      this.melde("Sicherung heruntergeladen.");
+    },
+    async wiederherstellen(ev) {
+      const datei = ev.target.files[0];
+      ev.target.value = "";
+      if (!datei) return;
+      try {
+        const d = JSON.parse(await datei.text());
+        if (!d || !Array.isArray(d.materialien) || !d.werte) throw new Error("Format");
+        if (!confirm("Alle Daten auf diesem Gerät durch die Sicherung ersetzen?")) return;
+        const schluessel = this.db.ki.schluessel;
+        this.db = ergaenzen(d);
+        if (!this.db.ki.schluessel) this.db.ki.schluessel = schluessel;
+        this.spNeu();
+        this.melde("Sicherung eingespielt.");
+      } catch { this.melde("Diese Datei ist keine gültige Sicherung."); }
+    },
+    werteZuruecksetzen() {
+      if (!confirm("Alle Kalkulationswerte, Leistungen und Möbeltypen auf die Startwerte zurücksetzen? Material, Kunden und Projekte bleiben erhalten.")) return;
+      const s = standard();
+      Object.assign(this.db, { werte: s.werte, leistungen: s.leistungen, moebeltypen: s.moebeltypen, regeln: s.regeln });
+      this.spNeu();
+      this.melde("Kalkulationswerte zurückgesetzt.");
+    },
+    allesLoeschen() {
+      if (!confirm("Wirklich ALLE Daten auf diesem Gerät löschen und neu beginnen?")) return;
+      this.db = standard();
+      this.db.meta.erstellt = new Date().toISOString();
+      this.spNeu();
+      this.gehe("start");
+    },
+    beispielLaden() {
+      const k1 = { id: id(), nr: this.nummer("kunde"), anrede: "Frau", name: "Julia Beispiel", firma: "", strasse: "Musterweg 4", plz: "85540", ort: "Haar", telefon: "089 123456", email: "julia@example.org", notiz: "Beispielkunde" };
+      const k2 = { id: id(), nr: this.nummer("kunde"), anrede: "Herr", name: "Martin Muster", firma: "Praxis Muster", strasse: "Bahnhofstr. 12", plz: "85598", ort: "Baldham", telefon: "", email: "praxis@example.org", notiz: "Beispielkunde" };
+      this.db.kunden.unshift(k1, k2);
+      const merke = JSON.stringify(this.sp);
+      const bau = (titel, kunde, status, eingaben, termin = "") => {
+        const p = this.projektAnlegen(titel);
+        p.kundeId = kunde.id; p.montageTermin = termin;
+        for (const e of eingaben) { this.spNeu(); this.spTyp(e.typId); Object.assign(this.sp, e, { auto: false }); p.positionen.push(this.spPosition()); }
+        if (status !== this.db.status[0]) this.angebotErstellen(p);
+        p.status = status;
+        return p;
+      };
+      const in14 = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);
+      bau("Einbauschrank Schlafzimmer", k1, "Auftrag", [{ typId: "einbauschrank", breite: 3000, hoehe: 2500, tiefe: 600, frontMat: "mdf-lack", oberflaeche: "farbe3", tueren: 5, fachboeden: 15 }], in14);
+      bau("Empfangstheke und Sideboard", k2, "Angebot", [{ typId: "sideboard", breite: 1800, hoehe: 750, tiefe: 450, korpusMat: "sp-eiche", tueren: 2, schubkaesten: 3, fachboeden: 2 }, { typId: "regal", breite: 1200, hoehe: 2000, tiefe: 350, fachboeden: 4 }]);
+      bau("Esstisch Eiche", k1, "Anfrage", [{ typId: "tisch", breite: 2200, tiefe: 950 }]);
+      this.sp = JSON.parse(merke);
+      this.melde("Beispieldaten angelegt.");
+    },
+  }));
+});
+
+if ("serviceWorker" in navigator && location.protocol === "https:") {
+  window.addEventListener("load", () => navigator.serviceWorker.register("sw.js").catch(() => {}));
+}

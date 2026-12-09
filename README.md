@@ -1,5 +1,41 @@
 # Schreiner-Plattform
 
+## Web-App (GitHub Pages)
+
+**Live:** https://l0landi2k.github.io/schreiner-software/
+
+Die Web-App im Ordner [`app/`](app/) läuft ohne Server direkt im Browser und wird bei jedem Push auf `main`
+automatisch über GitHub Actions veröffentlicht. Arbeitsablauf in der Reihenfolge der Navigation:
+
+1. **Schnellpreis** – Möbeltyp, Maße, Material, Oberfläche: Preis in einer Minute.
+2. **Projekte** – genaue Kalkulation je Position, Angebot als PDF, Zeiten (Soll/Ist), Notizen, Montagetermin.
+3. **Material & Lager** – Preise, Verschnitt, Bestand, Mindestbestand, Preisliste per CSV.
+4. **Bestellungen** – Bestellung je Lieferant aus dem Materialbedarf (ganze Platten, Lager abgezogen),
+   Musteranfragen, Export als E-Mail, CSV oder Druck.
+
+Alle Zahlen stehen unter **Kalkulationswerte** (Stundensatz, Zuschläge, Minuten/Material/Verschleiß je Leistung,
+Möbeltypen, Beschlagregeln). Ein Feld ändern, alle Preise folgen. Im Code ist kein fachlicher Wert fest verdrahtet;
+die Vorbelegung steht ausschließlich in [`app/js/standard.js`](app/js/standard.js). Für einen anderen Betrieb genügt es,
+diese Datei bzw. die Einstellungen in der App anzupassen.
+
+**Daten und Datenschutz:** Kunden, Projekte, Lager und ein optionaler KI-Schlüssel liegen nur im Browser des
+jeweiligen Geräts (localStorage), niemals in diesem öffentlichen Repository. Sicherung und Übertragung auf ein
+anderes Gerät über *Einstellungen → Daten*. Der KI-Schlüssel wird nicht in die Sicherungsdatei geschrieben.
+
+**Entwickeln und prüfen:**
+```bash
+cd app && python3 -m http.server 8765      # http://localhost:8765
+node --test app/tests/*.test.mjs           # Rechenkern
+```
+
+Was einen Server braucht (Outlook-Posteingang, festgeschriebene Rechnungen mit E-Rechnung/DATEV, Rollen und Rechte,
+gemeinsame Datenbank für mehrere Geräte), ist in der Server-Version unten umgesetzt.
+
+---
+
+## Server-Version (Django)
+
+
 Branchensoftware für eine Schreinerei im Innenausbau: vom ersten Anruf über Kalkulation und Angebot
 bis zur E-Rechnung, mit Posteingang aus Outlook, Zeiterfassung, Teamkalender und einer Handy-Ansicht
 für die Baustelle. Läuft im eigenen Netz auf dem NAS, Zugriff von unterwegs per VPN.

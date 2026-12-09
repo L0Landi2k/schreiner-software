@@ -1,0 +1,16 @@
+{
+  "name": "Schreiner-Plattform",
+  "short_name": "Schreiner",
+  "description": "Schnellpreis, Kalkulation, Angebot, Lager und Bestellung für die Schreinerei.",
+  "lang": "de",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f4f2ed",
+  "theme_color": "#1b1c1a",
+  "icons": [
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ]
+}
