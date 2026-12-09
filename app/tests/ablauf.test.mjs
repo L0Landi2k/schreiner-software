@@ -164,3 +164,84 @@ test("Excel: erstes Blatt mit geteilten Texten, Zahlen und Lücken", async () =>
   });
   assert.deepEqual(await xlsxLesen(datei), [["Name", "", "Ort"], ["Müller & Söhne", "42.5", "Haar"], ["Inline"]]);
 });
+
+test("Nachtrag: Rundung beim Stückpreis löst keinen Dauer-Nachtrag aus, die Summe bleibt richtig", () => {
+  const db = standard();
+  const p = { id: nid(), nr: "2026-009", titel: "Regal", status: "Auftrag", positionen: [{ id: "r1", titel: "Regal", stueck: 1, preisManuell: 100, eingabe: null, zeilen: [] }] };
+  A.auftragFesthalten(db, p, "2026-12-01");
+  p.positionen[0].stueck = 3; // 100 € lassen sich nicht glatt durch 3 teilen
+  assert.equal(A.nachtragPruefen(db, p).differenz, 200);
+  assert.equal(A.nachtragAusweisen(db, p, "2026-12-05", nid), 1);
+  assert.equal(R.projektRechnen(db, p).netto, 300);
+  const danach = A.nachtragPruefen(db, p);
+  assert.equal(danach.offen, 0); // nicht erneut als geändert gemeldet
+  assert.equal(A.nachtragAusweisen(db, p, "2026-12-06", nid), 0);
+  assert.equal(p.positionen.length, 2);
+});
+
+test("Nachtrag: entfallene Position wird als Minderung ausgewiesen, nicht still abgezogen", () => {
+  const db = standard();
+  const p = projekt(db, "Auftrag");
+  p.positionen.push({ id: "t1", titel: "Fensterbank", stueck: 1, preisManuell: 250, eingabe: null, zeilen: [] });
+  A.auftragFesthalten(db, p, "2026-12-01");
+  const beauftragt = R.projektRechnen(db, p).netto;
+  p.positionen = p.positionen.filter((x) => x.id !== "t1");
+  const pr = A.nachtragPruefen(db, p);
+  assert.equal(pr.entfallen.length, 1);
+  assert.equal(pr.entfallen[0].titel, "Fensterbank");
+  assert.equal(pr.differenz, -250);
+  assert.equal(pr.offen, 1);
+  assert.equal(A.nachtragAusweisen(db, p, "2026-12-05", nid), 1);
+  const minderung = p.positionen.at(-1);
+  assert.equal(minderung.preisManuell, -250);
+  assert.ok(minderung.nachtrag);
+  assert.equal(p.positionen.at(-2).id, "t1"); // beauftragte Position steht wieder da
+  assert.equal(R.projektRechnen(db, p).netto, Math.round((beauftragt - 250) * 100) / 100);
+  assert.equal(R.projektRechnen(db, { ...p, positionen: p.positionen.filter((x) => !x.nachtrag) }).netto, beauftragt);
+  assert.equal(A.nachtragPruefen(db, p).offen, 0);
+  // gleicht sich eine Mehrung mit einer Minderung aus, bleibt die Abweichung trotzdem sichtbar
+  const q = { id: nid(), nr: "2026-010", titel: "Tausch", status: "Auftrag", positionen: [{ id: "a", titel: "A", stueck: 1, preisManuell: 100, eingabe: null, zeilen: [] }, { id: "b", titel: "B", stueck: 1, preisManuell: 100, eingabe: null, zeilen: [] }] };
+  A.auftragFesthalten(db, q, "2026-12-01");
+  q.positionen[0].preisManuell = 150; q.positionen[1].preisManuell = 50;
+  assert.equal(A.nachtragPruefen(db, q).differenz, 0);
+  assert.equal(A.nachtragPruefen(db, q).offen, 2);
+});
+
+test("Bestellvorschlag: gelieferte Ware eines laufenden Auftrags wird nicht für andere Aufträge verplant", () => {
+  const db = standard();
+  for (const m of db.materialien) { m.bestand = 0; m.mindest = 0; }
+  const p1 = projekt(db, "Fertigung");
+  // p1 hat alles bestellt und geliefert bekommen: die Ware liegt im Lagerbestand
+  const zeilen = A.offenerBedarf(db, p1).map((x) => ({ materialId: x.material.id, menge: x.menge, geliefert: x.menge }));
+  db.bestellungen.push({ id: "b1", projektId: p1.id, art: "Bestellung", status: "geliefert", zeilen });
+  for (const z of zeilen) db.materialien.find((m) => m.id === z.materialId).bestand = z.menge;
+  assert.equal(A.bestellvorschlag(db).length, 0);
+  const p2 = projekt(db, "Auftrag"); // gleicher Schrank noch einmal
+  const v = A.bestellvorschlag(db).flatMap((g) => g.zeilen);
+  assert.ok(v.length > 0);
+  assert.ok(v.every((z) => z.projekte.every((x) => x.id === p2.id)));
+  assert.ok(v.some((z) => z.material.id === "sp-weiss"));
+  // nach der Entnahme für p1 ist nichts mehr reserviert (und der Bestand ausgebucht)
+  p1.entnommen = true;
+  assert.equal(A.reservierterBestand(db).size, 0);
+});
+
+test("Nächster Schritt: verweigerte Abnahme führt nicht zur Schlussrechnung", () => {
+  const db = standard();
+  const p = projekt(db, "Montage", { abnahme: { unterschrieben: true, ergebnis: "nein" } });
+  const s = A.naechsterSchritt(db, p, { heute: "2026-12-09", rechnungen: [], aufgaben: [{ erledigt: false }] });
+  assert.equal(s.text, "Abnahme wiederholen");
+  assert.equal(s.tab, "abnahme");
+  p.abnahme = { unterschrieben: true, ergebnis: "ohne" };
+  assert.equal(A.naechsterSchritt(db, p, { heute: "2026-12-09", rechnungen: [], aufgaben: [] }).text, "Schlussrechnung stellen");
+});
+
+test("Import: Kundennummer wird nicht als Name gelesen, PLZ behält die führende Null", () => {
+  assert.deepEqual(A.spaltenErkennen(["Kundennr", "Firma", "Straße", "PLZ", "Ort"]), { firma: 1, strasse: 2, plz: 3, ort: 4, nr: 0 });
+  const r = A.kundenAusTabelle([["Kundennr", "Firma", "PLZ", "Ort", "Telefonnummer"], ["17", "Holzbau Nord", "1067", "Dresden", "0351 1"]]);
+  assert.equal(r.kunden[0].name, "");
+  assert.equal(r.kunden[0].firma, "Holzbau Nord");
+  assert.equal(r.kunden[0].altNr, "17");
+  assert.equal(r.kunden[0].plz, "01067");
+  assert.equal(r.kunden[0].telefon, "0351 1");
+});

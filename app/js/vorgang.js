@@ -9,8 +9,11 @@ import { tabelleLesen } from "./tabelle.js";
 const heute = () => A.isoTag(new Date());
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-/** Foto für die Akte verkleinern: kurze Kante passend fürs Handy, JPEG, damit die Teamdatei klein bleibt. */
-async function fotoKlein(datei, max = 900, qualitaet = 0.6) {
+// Fotos liegen im Datenstand (Browser-Speicher und Teamdatei) und der ist auf wenige MB begrenzt:
+// deshalb klein rechnen und je Aufmaß bzw. Abnahme nur eine Handvoll zulassen.
+const FOTOS_MAX = 6;
+/** Foto für die Akte verkleinern: lange Kante passend fürs Handy, JPEG, damit die Teamdatei klein bleibt. */
+async function fotoKlein(datei, max = 720, qualitaet = 0.55) {
   const bild = await createImageBitmap(datei);
   const f = Math.min(1, max / Math.max(bild.width, bild.height));
   const c = document.createElement("canvas");
@@ -41,6 +44,7 @@ export function zeichnen(hole, breite = 1000, hoehe = 600) {
 export function vorgang() {
   return {
     heuteAnsicht: "",
+    abnahmeEntwurf: {},
     bausteinWahl: { suche: "", gruppe: "" },
     importStand: null,
 
@@ -62,7 +66,7 @@ export function vorgang() {
         case "aufmassKalk": return this.aufmassKalkulieren(p, p.aufmass[0]);
         case "angebotSenden": return this.angebotSendenDialog(p);
         case "nachfassen": return this.nachfassenDialog(p);
-        case "beauftragt": return this.angebotSendenDialog(p);
+        case "beauftragt": return this.nachfassenDialog(p);
         case "bestellen": this.bestellungenAusBedarf(p); return this.gehe("projekt", p.id, "material");
         case "bestellungSenden": { const b = this.projektBestellungen(p).find((x) => x.art === "Bestellung" && x.status === "offen"); return b ? this.bestOeffnen(b) : null; }
         case "status": this.statusSetzen(p, s.status); return this.melde(`${p.titel}: ${s.status}`);
@@ -70,6 +74,8 @@ export function vorgang() {
         default: return this.gehe("projekt", p.id, s.tab);
       }
     },
+    /** Führt der Knopf nur in den Reiter, der schon offen ist, braucht es ihn nicht. */
+    schrittKnopfZeigen(s) { return !(s.aktion === "tab" && this.seite === "projekt" && this.tab === s.tab); },
     schrittKnopf(s) {
       if (s.aktion === "tab") return ({ aufmass: "Aufmaß erfassen", abnahme: "Zur Abnahme", rechnung: "Rechnung stellen", material: "Zum Material", angebot: "Zum Angebot", nachkalkulation: "Ansehen" })[s.tab] || "Öffnen";
       return ({ aufmassKalk: "Kalkulieren", angebotSenden: "Angebot senden", nachfassen: "Nachfassen", beauftragt: "Antwort eintragen", bestellen: "Bestellungen anlegen", bestellungSenden: "Bestellung öffnen", termin: "Termin eintragen", status: s.status === this.db.status.at(-1) ? "Abschließen" : "Weiter: " + s.status })[s.aktion] || "Öffnen";
@@ -94,6 +100,8 @@ export function vorgang() {
     },
     ueberfaellige() { return this.db.rechnungen.filter((r) => this.rechnungStatus(r) === "überfällig"); },
     heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.ueberfaellige().length; },
+    /** Der Browser-Speicher fasst nur wenige MB (und der Teamabgleich hält eine zweite Kopie): rechtzeitig warnen. */
+    speicherKnapp() { return this.speicherZeichen > 1500000; },
     zeigeTagesplan() { return this.werkstatt() || this.heuteAnsicht === "werkstatt"; },
 
     // ---------- Tagesplan Werkstatt und Montage (ohne Preise) ----------
@@ -169,6 +177,7 @@ export function vorgang() {
     nachtrag(p) { return A.nachtragPruefen(this.db, p); },
     nachtragAusweisen(p) {
       const n = A.nachtragAusweisen(this.db, p, heute(), id);
+      if (!n) return;
       this.verlauf(p, `${n} Nachtrags-Position${n === 1 ? "" : "en"} angelegt`);
       this.melde("Als Nachtrag ausgewiesen. Das Nachtragsangebot findest du unter Angebot.");
     },
@@ -265,7 +274,10 @@ export function vorgang() {
     async fotoHinzu(ev, liste) {
       const dateien = [...ev.target.files];
       ev.target.value = "";
-      for (const f of dateien) { try { liste.push(await fotoKlein(f)); } catch { this.melde("Foto konnte nicht gelesen werden."); } }
+      for (const f of dateien) {
+        if (liste.length >= FOTOS_MAX) { this.melde(`Höchstens ${FOTOS_MAX} Fotos je Aufmaß oder Abnahme, damit der Speicher reicht. Bitte ein altes Foto entfernen.`); break; }
+        try { liste.push(await fotoKlein(f)); } catch { this.melde("Foto konnte nicht gelesen werden."); }
+      }
     },
     skizzePfad(s) { return A.pfad(s?.striche); },
     fotoZeigen(src) { this.dialog = { ...(this.dialog || {}), foto: src }; },
@@ -284,19 +296,44 @@ export function vorgang() {
     },
 
     // ---------- Abnahme ----------
+    /**
+     * Abnahme eines Auftrags. Solange nichts eingetragen ist, bleibt sie ein Entwurf außerhalb des Projekts:
+     * Bloßes Ansehen darf den Auftrag nicht als geändert stempeln (sonst überschreibt der Teamabgleich
+     * neuere Änderungen der Kollegen). `abnahmeHalten` legt sie beim ersten Eintrag im Projekt ab.
+     */
     abnahmeVon(p) {
-      if (!p.abnahme) p.abnahme = { datum: heute(), ort: "", anwesend: this.kundeName(p.kundeId) !== "Kein Kunde" ? this.kundeName(p.kundeId) : "", fuerUns: this.ich()?.name || "", ergebnis: this.aufgabenVon(p).length ? "mit" : "ohne", bemerkung: "", fotos: [], kunde: { striche: [] }, firma: { striche: [] }, unterschrieben: false };
+      if (p.abnahme) return p.abnahme;
+      if (!this.abnahmeEntwurf[p.id]) this.abnahmeEntwurf[p.id] = { datum: heute(), ort: "", anwesend: this.kundeName(p.kundeId) !== "Kein Kunde" ? this.kundeName(p.kundeId) : "", fuerUns: this.ich()?.name || "", ergebnis: this.aufgabenVon(p).length ? "mit" : "ohne", bemerkung: "", fotos: [], kunde: { striche: [] }, firma: { striche: [] }, unterschrieben: false };
+      return this.abnahmeEntwurf[p.id];
+    },
+    abnahmeHalten(p) {
+      if (p.abnahme) return p.abnahme;
+      p.abnahme = this.abnahmeVon(p);
+      delete this.abnahmeEntwurf[p.id];
       return p.abnahme;
     },
+    /** Unterschriebenes Protokoll wieder öffnen: Die Unterschriften gelten nur für den unterschriebenen Stand. */
+    abnahmeOeffnen(p) {
+      const ab = this.abnahmeVon(p);
+      if (!confirm("Protokoll wieder öffnen? Die Unterschriften werden entfernt und müssen neu geleistet werden.")) return;
+      ab.unterschrieben = false;
+      ab.kunde.striche = []; ab.firma.striche = [];
+      this.verlauf(p, "Abnahmeprotokoll wieder geöffnet");
+    },
     mangelNeu(p) { this.dialog = { art: "mangel", projekt: p, daten: { id: id(), projektId: p.id, art: "Mangel", text: "", person: "", frist: A.plusTage(heute(), 14), foto: "", erledigt: false, erstellt: heute() } }; },
-    async mangelFoto(ev) { const f = ev.target.files[0]; ev.target.value = ""; if (f) this.dialog.daten.foto = await fotoKlein(f); },
+    async mangelFoto(ev) {
+      const f = ev.target.files[0];
+      ev.target.value = "";
+      if (!f) return;
+      try { this.dialog.daten.foto = await fotoKlein(f); } catch { this.melde("Foto konnte nicht gelesen werden."); }
+    },
     mangelSpeichern() {
       const d = this.dialog;
       if (!d.daten.text.trim()) return this.melde("Bitte den Mangel kurz beschreiben.");
       this.db.aufgaben.push(d.daten);
       this.verlauf(d.projekt, "Mangel erfasst: " + d.daten.text);
       const ab = this.abnahmeVon(d.projekt);
-      if (ab.ergebnis === "ohne") ab.ergebnis = "mit";
+      if (ab.ergebnis === "ohne") { this.abnahmeHalten(d.projekt); ab.ergebnis = "mit"; }
       this.dialog = null;
     },
     aufgabeErledigt(a) {
@@ -306,14 +343,15 @@ export function vorgang() {
       if (p) this.verlauf(p, (a.erledigt ? "Erledigt: " : "Wieder offen: ") + a.text);
     },
     abnahmeFertig(p) {
-      const ab = this.abnahmeVon(p);
-      if (!ab.kunde.striche.length) return this.melde("Bitte zuerst vom Kunden unterschreiben lassen.");
+      const ab = this.abnahmeHalten(p);
+      // eine verweigerte Abnahme unterschreibt der Kunde in der Regel nicht
+      if (ab.ergebnis !== "nein" && !ab.kunde.striche.length) return this.melde("Bitte zuerst vom Kunden unterschreiben lassen.");
       if (ab.ergebnis === "ohne" && this.aufgabenVon(p).some((a) => !a.erledigt)) ab.ergebnis = "mit";
       if (ab.ergebnis === "mit" && !this.aufgabenVon(p).length) return this.melde("Bitte die Mängel erfassen oder „ohne Mängel“ wählen.");
       ab.unterschrieben = true;
       ab.zeit = new Date().toISOString();
       this.verlauf(p, "Abnahme " + ({ ohne: "ohne Mängel", mit: "mit Mängeln", nein: "verweigert" })[ab.ergebnis]);
-      this.melde("Abnahme gespeichert. Das Protokoll kannst du jetzt drucken oder als PDF senden.");
+      this.melde(ab.ergebnis === "nein" ? "Verweigerung festgehalten. Mängel beheben, dann das Protokoll wieder öffnen und erneut abnehmen." : "Abnahme gespeichert. Das Protokoll kannst du jetzt drucken oder als PDF senden.");
     },
     abnahmeDruck(p) { this.druck = { art: "abnahme", id: p.id }; },
     druckAbnahme() { return this.druck?.art === "abnahme" ? this.db.projekte.find((p) => p.id === this.druck.id) : null; },
@@ -395,6 +433,8 @@ export function vorgang() {
       this.db.termine.push({ id: id(), datum: A.plusTage(h, 1), zeit: "", titel: "Fertigung Teeküche", art: "Fertigung", person: this.db.benutzer[3]?.name || "", bis: A.plusTage(h, 3), stunden: "", projektId: p5.id, notiz: "" });
       for (const m of this.db.materialien) if (m.lager) { m.bestand = m.einheit === "m²" ? 12 : 40; m.mindest = m.einheit === "m²" ? 6 : 20; }
       this.db.materialien.find((m) => m.id === "band").bestand = 8;
+      // gelieferte Ware der laufenden Aufträge liegt im Lager (reserviert, bis sie entnommen wird)
+      for (const [mid, menge] of A.reservierterBestand(this.db)) { const m = this.material(mid); if (m) m.bestand = Math.round((R.zahl(m.bestand) + menge) * 100) / 100; }
       this.db.meta.demo = true;
       this.db.meta.eingerichtet = true;
       this.db.firma.name = "Schreinerei Muster (Demo)";

@@ -41,39 +41,59 @@ export function nachgefasst(db, p, heute) {
 /** Beim Auftrag festhalten, was beauftragt wurde (je Position der Preis). */
 export function auftragFesthalten(db, p, heute) {
   const r = projektRechnen(db, p);
-  p.auftragStand = { datum: heute, netto: r.netto, positionen: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.gesamt])) };
+  p.auftragStand = { datum: heute, netto: r.netto, positionen: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.gesamt])), titel: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.position.titel || ""])) };
   return p.auftragStand;
 }
-/** Abweichungen zum Auftrag: geänderte Positionen (ohne Nachtragsvermerk) und neue Positionen ohne Nachtragsvermerk. */
+/**
+ * Abweichungen zum Auftrag: geänderte Positionen (ohne Nachtragsvermerk), neue Positionen ohne
+ * Nachtragsvermerk und entfallene (gelöschte) Positionen. `offen` zählt alle Abweichungen, auch wenn
+ * sie sich im Betrag gegenseitig aufheben.
+ */
 export function nachtragPruefen(db, p) {
   const st = p.auftragStand;
-  if (!st) return { geaendert: [], neu: [], differenz: 0 };
-  const geaendert = [], neu = [];
+  if (!st) return { geaendert: [], neu: [], entfallen: [], differenz: 0, offen: 0 };
+  const geaendert = [], neu = [], da = new Set();
   for (const pos of p.positionen || []) {
+    da.add(pos.id);
     if (pos.nachtrag) continue;
     const jetzt = positionRechnen(db, pos).gesamt;
     if (!(pos.id in st.positionen)) neu.push({ pos, betrag: jetzt });
     else if (Math.abs(jetzt - st.positionen[pos.id]) >= 0.01) geaendert.push({ pos, alt: st.positionen[pos.id], neu: jetzt, differenz: r2(jetzt - st.positionen[pos.id]) });
   }
-  const differenz = r2(geaendert.reduce((s, g) => s + g.differenz, 0) + neu.reduce((s, n) => s + n.betrag, 0));
-  return { geaendert, neu, differenz };
+  const entfallen = Object.entries(st.positionen).filter(([id]) => !da.has(id)).map(([id, alt]) => ({ id, titel: st.titel?.[id] || "Position", alt }));
+  const differenz = r2(geaendert.reduce((s, g) => s + g.differenz, 0) + neu.reduce((s, n) => s + n.betrag, 0) - entfallen.reduce((s, e) => s + e.alt, 0));
+  return { geaendert, neu, entfallen, differenz, offen: geaendert.length + neu.length + entfallen.length };
 }
 /**
  * Abweichungen als Nachtrag ausweisen: Geänderte Positionen bleiben beim beauftragten Preis,
- * die Differenz wird eine eigene Nachtrags-Position; neue Positionen bekommen den Nachtragsvermerk.
+ * die Differenz wird eine eigene Nachtrags-Position; neue Positionen bekommen den Nachtragsvermerk;
+ * entfallene Positionen stehen wieder mit dem beauftragten Preis da, darunter die Minderung (negative Nachtrags-Position).
  * Gibt die Zahl der Nachtrags-Positionen zurück. Verändert p.
  */
 export function nachtragAusweisen(db, p, heute, neueId) {
-  const { geaendert, neu } = nachtragPruefen(db, p);
+  const { geaendert, neu, entfallen } = nachtragPruefen(db, p);
+  const st = p.auftragStand, tag = heute.split("-").reverse().join(".");
   let n = 0;
   for (const g of geaendert) {
     const stueck = Math.max(1, zahl(g.pos.stueck) || 1);
     g.pos.preisManuell = r2(g.alt / stueck);
+    // Der Stückpreis ist auf Cent gerundet: Was bei der Position wirklich stehen bleibt, gilt ab jetzt als
+    // beauftragt, der Rest (auch Rundungs-Cent) steht im Nachtrag. So bleibt die Summe richtig und die
+    // Position wird nicht bei jedem Prüfen erneut als geändert gemeldet.
+    const fest = positionRechnen(db, g.pos).gesamt;
+    st.positionen[g.pos.id] = fest;
     const i = p.positionen.indexOf(g.pos);
-    p.positionen.splice(i + 1, 0, { id: neueId(), titel: `Nachtrag zu „${g.pos.titel}“`, beschreibung: "Änderung gegenüber dem Auftrag vom " + heute.split("-").reverse().join(".") + ".", stueck: 1, preisManuell: g.differenz, eingabe: null, zeilen: [], nachtrag: heute });
+    p.positionen.splice(i + 1, 0, { id: neueId(), titel: `Nachtrag zu „${g.pos.titel}“`, beschreibung: `Änderung gegenüber dem Auftrag vom ${tag}.`, stueck: 1, preisManuell: r2(g.neu - fest), eingabe: null, zeilen: [], nachtrag: heute });
     n++;
   }
   for (const x of neu) { x.pos.nachtrag = heute; n++; }
+  for (const e of entfallen) {
+    // Die beauftragte Position kommt mit ihrem Preis zurück (ohne Material und Zeit), der Entfall steht
+    // als Minderung darunter: So ist im Nachtragsangebot und in der Rechnung nachvollziehbar, was wegfiel.
+    p.positionen.push({ id: e.id, titel: e.titel, beschreibung: "", stueck: 1, preisManuell: e.alt, eingabe: null, zeilen: [] });
+    p.positionen.push({ id: neueId(), titel: `Entfall „${e.titel}“`, beschreibung: `Position entfällt gegenüber dem Auftrag (Minderung, vermerkt am ${tag}).`, stueck: 1, preisManuell: -e.alt, eingabe: null, zeilen: [], nachtrag: heute });
+    n++;
+  }
   return n;
 }
 
@@ -94,7 +114,7 @@ export function naechsterSchritt(db, p, k) {
     if (!pos) return { text: "Aufmaß kalkulieren", unter: `${p.aufmass.length} Aufmaß${p.aufmass.length === 1 ? "" : "e"} vorhanden`, aktion: "aufmassKalk", tab: "aufmass", dringend: true };
     if (ang.stand === "entwurf") return { text: "Angebot senden", unter: p.angebotNr ? "Angebot " + p.angebotNr + " ist fertig" : "Kalkulation steht", aktion: "angebotSenden", tab: "angebot", dringend: true };
     if (ang.stand === "faellig") return { text: "Beim Kunden nachfassen", unter: ang.text, aktion: "nachfassen", tab: "angebot", dringend: true };
-    return { text: "Kunde hat beauftragt", unter: ang.text, aktion: "beauftragt", tab: "angebot", dringend: false, wartet: true };
+    return { text: "Auf Antwort des Kunden warten", unter: ang.text, aktion: "beauftragt", tab: "angebot", dringend: false, wartet: true };
   }
   if (ph === 2) {
     const zuBestellen = k.zuBestellen || 0;
@@ -102,7 +122,7 @@ export function naechsterSchritt(db, p, k) {
     const offen = (k.bestellungen || []).filter((b) => b.art === "Bestellung" && b.status === "offen");
     if (offen.length) return { text: "Bestellung absenden", unter: offen.map((b) => b.nr).join(", ") + " noch nicht verschickt", aktion: "bestellungSenden", tab: "material", dringend: true };
     if (zahl(db.werte.abschlagProzent) > 0 && !(k.rechnungen || []).length && projektRechnen(db, p).netto >= zahl(db.werte.abschlagAb)) return { text: "Abschlagsrechnung stellen", unter: `${db.werte.abschlagProzent} % bei Auftrag`, aktion: "tab", tab: "rechnung", dringend: true };
-    return { text: "Fertigung starten", unter: "Material ist bestellt", aktion: "status", status: st[3], dringend: false };
+    return { text: "Fertigung starten", unter: "Material ist bestellt oder am Lager", aktion: "status", status: st[3], dringend: false };
   }
   if (ph === 3) {
     const q = k.lieferQuote || { da: 0, gesamt: 0 };
@@ -112,6 +132,7 @@ export function naechsterSchritt(db, p, k) {
   }
   if (ph === 4) {
     const ab = p.abnahme || {};
+    if (ab.unterschrieben && ab.ergebnis === "nein") return { text: "Abnahme wiederholen", unter: "Abnahme wurde verweigert" + (offeneMaengel.length ? `, ${offeneMaengel.length} ${offeneMaengel.length === 1 ? "Mangel" : "Mängel"} offen` : ""), aktion: "tab", tab: "abnahme", dringend: true };
     if (!ab.unterschrieben) return { text: "Abnahme mit dem Kunden", unter: "Protokoll mit Unterschrift und Fotos", aktion: "tab", tab: "abnahme", dringend: true };
     if (offeneMaengel.length) return { text: "Mängel beheben", unter: `${offeneMaengel.length} offen aus der Abnahme`, aktion: "tab", tab: "abnahme", dringend: true };
     if (!(k.rechnungen || []).some((r) => r.art === "Schlussrechnung")) return { text: "Schlussrechnung stellen", unter: "Abnahme ist erfolgt", aktion: "tab", tab: "rechnung", dringend: true };
@@ -127,10 +148,9 @@ export function bestelltFuer(db, projektId) {
   for (const b of db.bestellungen || []) if (b.projektId === projektId && b.art === "Bestellung") for (const z of b.zeilen) m.set(z.materialId, (m.get(z.materialId) || 0) + zahl(z.menge));
   return m;
 }
-/** Bedarf eines Projekts, der noch weder bestellt noch aus dem Lager entnommen ist (inkl. Verschnitt). */
-export function offenerBedarf(db, p) {
-  if (p.entnommen) return [];
-  const bestellt = bestelltFuer(db, p.id), map = new Map();
+/** Materialbedarf eines Projekts inklusive Verschnitt: Map materialId → Menge. */
+export function bruttoBedarf(db, p) {
+  const map = new Map();
   for (const pos of p.positionen || []) {
     const stueck = Math.max(1, zahl(pos.stueck) || 1);
     for (const z of pos.zeilen || []) {
@@ -139,13 +159,39 @@ export function offenerBedarf(db, p) {
       if (m) map.set(m.id, (map.get(m.id) || 0) + zahl(z.menge) * stueck * (1 + zahl(m.verschnitt) / 100));
     }
   }
-  return [...map.entries()].map(([id, menge]) => ({ material: findeMaterial(db, id), menge: r2(Math.max(0, menge - (bestellt.get(id) || 0))) })).filter((x) => x.menge > 0.001);
+  return map;
+}
+/** Bedarf eines Projekts, der noch weder bestellt noch aus dem Lager entnommen ist (inkl. Verschnitt). */
+export function offenerBedarf(db, p) {
+  if (p.entnommen) return [];
+  const bestellt = bestelltFuer(db, p.id);
+  return [...bruttoBedarf(db, p).entries()].map(([id, menge]) => ({ material: findeMaterial(db, id), menge: r2(Math.max(0, menge - (bestellt.get(id) || 0))) })).filter((x) => x.menge > 0.001);
+}
+/**
+ * Ware, die für einen laufenden Auftrag bestellt und schon geliefert wurde, liegt im Lagerbestand,
+ * gehört aber diesem Auftrag, bis sie entnommen ist. Sie darf nicht für andere Aufträge verplant werden.
+ */
+export function reservierterBestand(db) {
+  const m = new Map(), ende = db.status.length - 1;
+  for (const p of db.projekte || []) {
+    if (p.entnommen || phase(db, p) >= ende) continue;
+    const da = new Map();
+    for (const b of db.bestellungen || []) {
+      if (b.art !== "Bestellung" || b.projektId !== p.id) continue;
+      for (const z of b.zeilen) { const n = b.status === "geliefert" ? Math.max(zahl(z.geliefert), zahl(z.menge)) : zahl(z.geliefert); if (n > 0) da.set(z.materialId, (da.get(z.materialId) || 0) + n); }
+    }
+    if (!da.size) continue;
+    const bedarf = bruttoBedarf(db, p); // mehr als der Auftrag braucht (z. B. Rest einer Platte) ist frei
+    for (const [id, n] of da) { const r = Math.min(n, bedarf.get(id) || 0); if (r > 0) m.set(id, (m.get(id) || 0) + r); }
+  }
+  return m;
 }
 /**
  * Bestellvorschlag: Bedarf aller Aufträge in Phase Auftrag/Fertigung, die noch nichts bestellt haben,
  * abzüglich Lagerbestand, plus Nachbestellung für Lagermaterial unter Mindestbestand. Gruppiert je Lieferant.
  */
 export function bestellvorschlag(db) {
+  const reserviert = reservierterBestand(db);
   const bedarf = new Map(); // materialId → { material, menge, projekte: [{id, nr, menge}] }
   for (const p of db.projekte || []) {
     const ph = phase(db, p);
@@ -162,7 +208,7 @@ export function bestellvorschlag(db) {
   for (const m of db.materialien || []) {
     const e = bedarf.get(m.id);
     const projektMenge = e ? e.menge : 0;
-    const bestand = zahl(m.bestand) + (offenBestellt.get(m.id) || 0);
+    const bestand = Math.max(0, zahl(m.bestand) - (reserviert.get(m.id) || 0)) + (offenBestellt.get(m.id) || 0);
     let fehl = projektMenge - bestand;
     let grund = e ? "Aufträge" : "";
     const mindest = zahl(m.mindest);
@@ -221,14 +267,15 @@ const SYN = {
   notiz: ["notiz", "bemerkung", "info", "hinweis"],
 };
 const normKopf = (s) => String(s || "").toLowerCase().replace(/[.:_]/g, "").replace(/\s+/g, " ").trim();
-/** Spalten anhand üblicher Überschriften zuordnen: { feld: spaltenIndex }. */
+/**
+ * Spalten anhand üblicher Überschriften zuordnen: { feld: spaltenIndex }.
+ * Erst alle genauen Treffer, dann Wortanfänge in noch freien Spalten – so landet „Kundennr“ nicht als Name.
+ */
 export function spaltenErkennen(kopf, syn = SYN) {
-  const k = kopf.map(normKopf), out = {};
-  for (const [feld, namen] of Object.entries(syn)) {
-    let i = k.findIndex((x) => namen.includes(x));
-    if (i < 0) i = k.findIndex((x) => namen.some((n) => n.length > 3 && x.startsWith(n)));
-    if (i >= 0 && !Object.values(out).includes(i)) out[feld] = i;
-  }
+  const k = kopf.map(normKopf), out = {}, belegt = new Set();
+  const nimm = (feld, i) => { if (i >= 0) { out[feld] = i; belegt.add(i); } };
+  for (const [feld, namen] of Object.entries(syn)) nimm(feld, k.findIndex((x, i) => !belegt.has(i) && namen.includes(x)));
+  for (const [feld, namen] of Object.entries(syn)) if (out[feld] === undefined) nimm(feld, k.findIndex((x, i) => !belegt.has(i) && namen.some((n) => n.length > 3 && x.startsWith(n))));
   return out;
 }
 /** Kunden aus Tabellenzeilen (erste Zeile = Überschriften). Doppelte (gleicher Name + PLZ) werden übersprungen. */
@@ -244,12 +291,13 @@ export function kundenAusTabelle(zeilen, vorhandene = []) {
     const name = [hole(r, "vorname"), hole(r, "name")].filter(Boolean).join(" ");
     const firma = hole(r, "firma");
     if (!name && !firma) continue;
-    const schluessel = normKopf((name || firma) + "|" + hole(r, "plz"));
+    const plz = hole(r, "plz").replace(/^(\d{4})$/, "0$1"); // Excel schneidet bei Zahlen die führende Null ab
+    const schluessel = normKopf((name || firma) + "|" + plz);
     if (schon.has(schluessel)) { doppelt++; continue; }
     schon.add(schluessel);
     let anrede = hole(r, "anrede");
     if (anrede && !["Herr", "Frau"].includes(anrede)) anrede = /^h/i.test(anrede) ? "Herr" : /^f/i.test(anrede) ? "Frau" : "";
-    kunden.push({ altNr: hole(r, "nr"), anrede, name, firma, strasse: hole(r, "strasse"), plz: hole(r, "plz"), ort: hole(r, "ort"), telefon: hole(r, "telefon"), email: hole(r, "email"), notiz: hole(r, "notiz") });
+    kunden.push({ altNr: hole(r, "nr"), anrede, name, firma, strasse: hole(r, "strasse"), plz, ort: hole(r, "ort"), telefon: hole(r, "telefon"), email: hole(r, "email"), notiz: hole(r, "notiz") });
   }
   return { kunden, doppelt, spalten: s };
 }
