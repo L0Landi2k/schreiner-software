@@ -43,3 +43,7 @@ pytest
 - `app/js/erkennen.js` = reine Funktionen für Lieferschein-Erkennung, Zuordnung, Lieferstand, Mail-Vorsortierung und Suche (Tests in `app/tests/erkennen.test.mjs`). `app/js/post.js` = Oberfläche dazu: Posteingang, Outlook über Microsoft Graph (PKCE, Token nur in sessionStorage), Kundenordner, Suche, Schlagworte.
 - Lieferscheine liegen in `db.lieferscheine` (Status `offen`/`zugeordnet`); gebucht wird über `lieferscheinBuchen`, das `geliefert` an der Bestellzeile erhöht und ins Lager bucht. Nur eindeutige Zuordnungen automatisch buchen, alles andere bleibt zur Prüfung.
 - Keine Client-Secrets oder Tokens ins Repo oder in `db` (Teamdatei). Outlook-Client-ID und Tenant-ID sind keine Geheimnisse und stehen in `db.outlook`.
+- `app/js/planung.js` = reine Funktionen für Stempeluhr, Wochenplan/Auslastung, Sichtbarkeit je Rolle und Nachkalkulation (Tests in `app/tests/planung.test.mjs`). `app/js/team.js` = Oberfläche dazu: Benutzerwahl je Gerät (`geraet.benutzerId`), Stempeluhr (`db.uhren` → `db.zeiten`), Scanner, Belege (`db.belege`), Einrichtungsassistent, Einführung.
+- Benutzer in `db.benutzer` (Rolle aus `db.rollen`: `preise`, `kalender` = alle/eigene). Zeiten und Termine tragen den Namen der Person. `werkstatt()` bleibt die eine Abfrage für „ohne Preise“. Rollen sind Sichtschutz, keine Sicherheit.
+- `lokal.stempel` gehört dem Teamabgleich (Zeitstempel), nicht als Datenliste verwenden.
+

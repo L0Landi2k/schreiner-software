@@ -38,6 +38,15 @@ Lieferscheinen, Terminen und E-Mails. Die Suche oben links findet über alles hi
 Ordner, „Meier 2026“ oder „Küche Meier“ grenzt ein, Schreibweisen wie Meier/Meyer/Maier gelten als gleich.
 Projekte tragen Schlagworte (eigene und automatische), die Akte zeigt alle Verknüpfungen.
 
+**Benutzer, Zeiterfassung und Planung:** Der Einrichtungsassistent führt beim ersten Start durch Firma, Team und
+Kalkulationswerte; neue Kolleginnen und Kollegen öffnen nur die Teamdatei, wählen ihren Namen und bekommen eine
+kurze Einführung. Jede Person hat eine Rolle (Preise sichtbar oder nicht, alle Termine oder nur eigene). Die
+Stempeluhr auf der Startseite bucht mit Start, Pause und Beenden auf den Auftrag und die Person; beim Abschluss
+entsteht die Nachkalkulation (Stunden je Bereich, Material zum Einkauf, Ergebnis). Der Kalender zeigt je Woche,
+wer verplant ist und wie viele Stunden frei sind. Über „Scannen“ fotografiert das Handy Lieferscheine,
+Rechnungen und Quittungen; sie werden gelesen und dem Projekt zugeordnet (braucht den eigenen KI-Schlüssel).
+Rollen sind ein Sichtschutz je Gerät, kein Passwortschutz.
+
 **Daten und Datenschutz:** Kunden, Projekte, Lager und ein optionaler KI-Schlüssel liegen nur im Browser des
 jeweiligen Geräts (localStorage), niemals in diesem öffentlichen Repository. Sicherung und Übertragung auf ein
 anderes Gerät über *Einstellungen → Daten*. Der KI-Schlüssel wird nicht in die Sicherungsdatei geschrieben.
