@@ -5,6 +5,7 @@ import * as R from "./rechnen.js";
 import { erweiterung } from "./erweitert.js";
 import { post } from "./post.js";
 import { team } from "./team.js";
+import { cloud } from "./cloud.js";
 
 const PROFIL = (new URLSearchParams(location.search).get("profil") || "").replace(/[^a-z0-9]/gi, "");
 const SCHLUESSEL = "schreiner-plattform-v1" + (PROFIL ? "-" + PROFIL : "");
@@ -81,6 +82,7 @@ document.addEventListener("alpine:init", () => {
     ...erweiterung(SCHLUESSEL, PROFIL),
     ...post(SCHLUESSEL),
     ...team(),
+    ...cloud(),
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
     assistent: null,
@@ -94,7 +96,7 @@ document.addEventListener("alpine:init", () => {
     neuerTag: "",
     db: laden(),
     geraet: (() => { try { return { ansicht: "buero", ...JSON.parse(localStorage.getItem(GERAET) || "{}") }; } catch { return { ansicht: "buero" }; } })(),
-    team: { unterstuetzt: false, verbunden: false, brauchtFreigabe: false, name: "", zeit: null, status: "" },
+    team: { unterstuetzt: false, verbunden: false, brauchtFreigabe: false, anmelden: false, art: "", name: "", zeit: null, status: "", fehler: "" },
     neueRechnung: { prozent: 40, leistungsdatum: "" },
     kalenderAlle: false,
     logoOk: false,
@@ -139,8 +141,9 @@ document.addEventListener("alpine:init", () => {
       });
       window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));
       this.neueRechnung.prozent = this.db.werte.abschlagProzent;
+      this.einladungStart();
       this.teamStart();
-      this.outlookStart();
+      this.outlookStart().finally(() => this.cloudStart());
       setInterval(() => { if (this.db.uhren.length) this.jetzt = Date.now(); }, 1000);
       this.assistentPruefen();
       Alpine.effect(() => {

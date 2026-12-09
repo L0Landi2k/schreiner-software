@@ -83,7 +83,7 @@
       </template>
     </nav>
     <div class="nav-fuss">
-      <button class="nav-status" @click="team.brauchtFreigabe ? teamFreigeben() : (werkstatt() ? null : (einstTab = 'daten', gehe('einstellungen')))"><span class="punkt" :class="{ ok: team.verbunden ? team.status !== 'fehler' : gespeichert && !team.brauchtFreigabe }"></span><span x-text="teamText()"></span></button>
+      <button class="nav-status" @click="team.brauchtFreigabe ? teamFreigeben() : (team.anmelden ? cloudAnmelden() : (werkstatt() ? abgleichen(true) : (einstTab = 'daten', gehe('einstellungen'))))"><span class="punkt" :class="{ ok: team.verbunden ? team.status !== 'fehler' : gespeichert && !team.brauchtFreigabe && !team.anmelden }"></span><span x-text="teamText()"></span></button>
       <a class="nav-status uhr-chip" x-show="meineUhr()" href="#/start"><span class="punkt" :class="{ ok: meineUhr() && !meineUhr().pauseSeit }"></span><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · ' + uhrTitel(meineUhr()) : ''"></span></a>
       <button class="nav-status" @click="benutzerWahl()"><svg class="icon"><use href="#i-user"/></svg><span x-text="ich() ? ich().name + ' · ' + rolleName(ich()) : 'Benutzer wählen'"></span></button>
     </div>
@@ -142,6 +142,9 @@
 
         <div class="card hinweis" x-show="team.brauchtFreigabe">
           <div class="card-body reihe zwischen"><span>Die Teamdatei <b x-text="team.name"></b> muss für diese Sitzung freigegeben werden, damit der Abgleich läuft.</span><button class="btn klein primary" @click="teamFreigeben()">Teamdatei freigeben</button></div>
+        </div>
+        <div class="card hinweis" x-show="team.anmelden">
+          <div class="card-body reihe zwischen"><span><b>Nicht mit dem Betrieb verbunden.</b> Deine Zeiten und Scans bleiben auf diesem Gerät, bis du dich bei Microsoft anmeldest. Es geht nichts verloren.</span><button class="btn klein primary" @click="cloudAnmelden()">Bei Microsoft anmelden</button></div>
         </div>
         <div class="card hinweis warn nur-buero" x-show="sicherungFaellig()">
           <div class="card-body reihe zwischen">
@@ -1141,7 +1144,7 @@
       <section class="seite">
         <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div></header>
         <div class="tabs">
-          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ['outlook', 'Outlook'], ['ki', 'KI'], ['daten', 'Daten']]" :key="t[0]">
+          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ['outlook', 'Microsoft 365'], ['ki', 'KI'], ['daten', 'Daten']]" :key="t[0]">
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]" x-text="t[1]"></button>
           </template>
         </div>
@@ -1292,9 +1295,9 @@
 
         <div x-show="einstTab === 'outlook'" class="stapel schmal-spalte">
           <div class="card">
-            <div class="card-head"><h2>Outlook-Postfach verbinden</h2><span class="badge" :class="postStatus.angemeldet ? 'ok' : ''" x-text="postStatus.angemeldet ? 'angemeldet' : 'nicht angemeldet'"></span></div>
+            <div class="card-head"><h2>Microsoft 365 verbinden</h2><span class="badge" :class="postStatus.angemeldet ? 'ok' : ''" x-text="postStatus.angemeldet ? 'angemeldet' : 'nicht angemeldet'"></span></div>
             <div class="card-body felder">
-              <p>Die Plattform liest den Posteingang direkt in diesem Browser über Microsoft 365, sortiert die Mails vor und liest Lieferscheine aus den Anhängen. Es läuft kein eigener Server, und es wird kein Passwort gespeichert. Die Anmeldung gilt, bis der Browser geschlossen wird.</p>
+              <p>Mit diesen beiden Kennungen liest die Plattform den Outlook-Posteingang und gleicht die Teamdatei über OneDrive ab, auch am Handy. Alles läuft direkt in diesem Browser, ohne eigenen Server, und es wird kein Passwort gespeichert. Die Anmeldung gilt, bis der Browser geschlossen wird.</p>
               <label class="feld ganz"><span>Anwendungs-ID (Client-ID)</span><input x-model="db.outlook.clientId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
               <label class="feld ganz"><span>Verzeichnis-ID (Tenant-ID)</span><input x-model="db.outlook.tenantId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
               <label class="feld ganz"><span>Gemeinsames Postfach <small class="dim">leer lassen für das eigene Postfach</small></span><input type="email" x-model="db.outlook.postfach" placeholder="z. B. bestellung@firma.de" autocomplete="off"></label>
@@ -1312,7 +1315,7 @@
               <ol class="schritte">
                 <li>Im <b>Microsoft Entra Admin Center</b> unter <b>App-Registrierungen</b> eine neue Registrierung anlegen, Name zum Beispiel „Schreiner-Plattform“, Kontotyp „Nur Konten in diesem Organisationsverzeichnis“.</li>
                 <li>Als Plattform <b>Single-Page-Anwendung</b> wählen und diese Umleitungs-URI eintragen: <code x-text="outlookAdresse()"></code></li>
-                <li>Unter <b>API-Berechtigungen</b> bei Microsoft Graph die delegierten Rechte <code x-text="outlookRechte().split(' ').filter(r => r.startsWith('Mail')).join(', ')"></code> sowie <code>offline_access</code> hinzufügen und die <b>Administratorzustimmung</b> erteilen.</li>
+                <li>Unter <b>API-Berechtigungen</b> bei Microsoft Graph die delegierten Rechte <code x-text="outlookRechte(['mail']).split(' ').filter(r => r.startsWith('Mail')).join(', ')"></code> für den Posteingang, <code>Files.ReadWrite.All</code> für die Teamdatei sowie <code>offline_access</code> hinzufügen und die <b>Administratorzustimmung</b> erteilen.</li>
                 <li>Auf der Übersichtsseite die <b>Anwendungs-ID</b> und die <b>Verzeichnis-ID</b> kopieren und oben eintragen. Ein geheimer Schlüssel wird nicht gebraucht und darf nicht angelegt werden.</li>
                 <li>Für ein gemeinsames Postfach brauchen die Benutzer dort Vollzugriff, so wie in Outlook auch.</li>
               </ol>
@@ -1334,17 +1337,47 @@
 
         <div x-show="einstTab === 'daten'" class="stapel schmal-spalte">
           <div class="card">
-            <div class="card-head"><h2>Gemeinsamer Datenstand</h2><span class="badge" :class="team.verbunden ? 'ok' : (team.brauchtFreigabe ? 'warn' : '')" x-text="team.verbunden ? 'verbunden' : (team.brauchtFreigabe ? 'Freigabe nötig' : 'nicht verbunden')"></span></div>
+            <div class="card-head"><h2>Gemeinsamer Datenstand</h2><span class="badge" :class="team.anmelden || team.brauchtFreigabe ? 'warn' : (team.verbunden ? 'ok' : '')" x-text="team.anmelden ? 'Anmeldung nötig' : (team.verbunden ? 'verbunden' : (team.brauchtFreigabe ? 'Freigabe nötig' : 'nicht verbunden'))"></span></div>
             <div class="card-body stapel eng">
-              <p>Damit alle im Büro mit denselben Daten arbeiten, verbindet jeder PC dieselbe <b>Teamdatei</b>. Sie liegt in einem Ordner, den ihr ohnehin teilt, zum Beispiel in OneDrive oder SharePoint. Die Plattform gleicht Änderungen automatisch ab.</p>
-              <div x-show="team.verbunden || team.brauchtFreigabe" class="stapel eng">
-                <p class="dim">Datei: <b x-text="team.name"></b><span x-show="team.zeit" x-text="' · zuletzt abgeglichen ' + new Date(team.zeit).toLocaleTimeString('de-DE')"></span></p>
-                <div class="reihe"><button class="btn primary" x-show="team.brauchtFreigabe" @click="teamFreigeben()">Teamdatei freigeben</button><button class="btn" x-show="team.verbunden" @click="abgleichen(true)">Jetzt abgleichen</button><button class="btn ghost" @click="teamTrennen()">Trennen</button></div>
+              <p>Damit alle mit denselben Daten arbeiten, verbindet jedes Gerät dieselbe <b>Teamdatei</b>. Die Plattform gleicht Änderungen automatisch ab, auch Zeiten und Scans vom Handy.</p>
+              <div x-show="team.verbunden || team.brauchtFreigabe || team.anmelden" class="stapel eng">
+                <p class="dim">Datei: <b x-text="team.name"></b><span x-text="team.art === 'cloud' ? ' · über Microsoft 365' : ' · Datei auf diesem PC'"></span><span x-show="team.zeit" x-text="' · zuletzt abgeglichen ' + new Date(team.zeit).toLocaleTimeString('de-DE')"></span></p>
+                <p class="klein-text" x-show="team.status === 'fehler' && team.fehler" x-text="'Letzter Versuch: ' + team.fehler"></p>
+                <div class="reihe"><button class="btn primary" x-show="team.brauchtFreigabe" @click="teamFreigeben()">Teamdatei freigeben</button><button class="btn primary" x-show="team.anmelden" @click="cloudAnmelden()">Bei Microsoft anmelden</button><button class="btn" x-show="team.verbunden" @click="abgleichen(true)">Jetzt abgleichen</button><button class="btn ghost" @click="teamTrennen()">Trennen</button></div>
               </div>
-              <div x-show="!team.verbunden && !team.brauchtFreigabe" class="stapel eng">
-                <ol class="schritte"><li><b>Erster PC:</b><span>„Neue Teamdatei anlegen“ und im gemeinsamen Ordner speichern.</span></li><li><b>Jeder weitere PC:</b><span>„Vorhandene Teamdatei verbinden“ und dieselbe Datei auswählen.</span></li></ol>
-                <div class="reihe" x-show="team.unterstuetzt"><button class="btn primary" @click="teamNeu()"><svg class="icon"><use href="#i-plus"/></svg>Neue Teamdatei anlegen</button><button class="btn" @click="teamOeffnen()"><svg class="icon"><use href="#i-link"/></svg>Vorhandene Teamdatei verbinden</button></div>
-                <p class="klein-text" x-show="!team.unterstuetzt">Dieser Browser kann keine Teamdatei verbinden. Bitte am PC Microsoft Edge oder Google Chrome verwenden. Am Handy arbeitet die Plattform mit dem Stand dieses Geräts.</p>
+              <div x-show="!team.verbunden && !team.brauchtFreigabe && !team.anmelden" class="stapel">
+                <div class="wahl-karte fest" x-show="geraet.einladung"><svg class="icon"><use href="#i-users"/></svg><div><b>Einladung eures Betriebs liegt vor</b><small>Melde dich mit deinem Microsoft-Konto an, dann wird dieses Gerät verbunden.</small></div><button class="btn klein primary" @click="outlookAnmelden('datei')">Anmelden</button></div>
+                <div class="stapel eng">
+                  <h3>Über Microsoft 365 <span class="badge ok">für PCs und Handys</span></h3>
+                  <p class="klein-text">Die Teamdatei liegt in OneDrive oder SharePoint. Jede Person meldet sich mit ihrem Microsoft-Konto an. Geht in jedem Browser.</p>
+                  <div class="reihe" x-show="!outlookBereit()"><span class="klein-text">Dafür trägt eure IT einmalig zwei Kennungen ein.</span><button class="btn klein" @click="einstTab = 'outlook'">Zu Microsoft 365</button></div>
+                  <div class="stapel eng" x-show="outlookBereit()">
+                    <div class="reihe"><button class="btn primary" :disabled="cloudLaeuft" @click="cloudMit({ art: 'neu' })"><svg class="icon"><use href="#i-plus"/></svg>Neue Teamdatei in meinem OneDrive anlegen</button></div>
+                    <label class="feld ganz"><span>Oder Link zu einer vorhandenen Teamdatei <small class="dim">in OneDrive: Teilen, Link kopieren</small></span><span class="reihe"><input class="wachsen" x-model="cloudLinkText" placeholder="https://…sharepoint.com/…" autocomplete="off"><button class="btn" :disabled="cloudLaeuft || !cloudLinkText.trim()" @click="cloudMit({ art: 'link', link: cloudLinkText })">Verbinden</button></span></label>
+                  </div>
+                </div>
+                <div class="stapel eng" x-show="team.unterstuetzt">
+                  <h3>Als Datei im gemeinsamen Ordner <span class="badge">nur PCs</span></h3>
+                  <p class="klein-text">Ohne Microsoft-Anmeldung: Der erste PC legt die Datei im geteilten Ordner an, jeder weitere wählt dieselbe Datei aus. Handys können so nicht teilnehmen.</p>
+                  <div class="reihe"><button class="btn" @click="teamNeu()"><svg class="icon"><use href="#i-plus"/></svg>Neue Teamdatei anlegen</button><button class="btn" @click="teamOeffnen()"><svg class="icon"><use href="#i-link"/></svg>Vorhandene Teamdatei verbinden</button></div>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="card" x-show="team.art === 'cloud' && team.verbunden">
+            <div class="card-head"><h2>Handys und weitere Geräte verbinden</h2></div>
+            <div class="card-body stapel eng">
+              <div x-show="cloudEinladung()" class="stapel eng">
+                <p>Schick den Einrichtungslink an die Kollegen oder lass den QR-Code mit dem Handy abfotografieren. Wer ihn öffnet, meldet sich mit dem eigenen Microsoft-Konto an und wählt seinen Namen. Mehr ist nicht einzustellen.</p>
+                <label class="feld ganz"><span>Einrichtungslink</span><input readonly :value="cloudEinladung()" @focus="$event.target.select()"></label>
+                <div class="reihe"><button class="btn primary" @click="einladungKopieren()"><svg class="icon"><use href="#i-link"/></svg>Link kopieren</button><button class="btn" x-show="kannTeilen()" @click="einladungTeilen()">Teilen</button><button class="btn" @click="qrZeigen()" x-text="qr ? 'QR-Code ausblenden' : 'QR-Code zeigen'"></button></div>
+                <div class="qr" x-show="qr" x-html="qr"></div>
+                <p class="klein-text">Der Link enthält kein Passwort. Zugriff hat nur, wer sich mit einem Konto eures Betriebs anmeldet und für die Teamdatei freigegeben ist.</p>
+              </div>
+              <div x-show="!cloudEinladung()" class="stapel eng">
+                <p>Damit andere Geräte die Teamdatei finden, braucht die Plattform den Freigabe-Link. In OneDrive die Datei <b x-text="team.name"></b> teilen (Personen in eurer Organisation, mit Bearbeiten), Link kopieren und hier einfügen.</p>
+                <label class="feld ganz"><span>Freigabe-Link der Teamdatei</span><input x-model.lazy="db.outlook.teamLink" placeholder="https://…sharepoint.com/…" autocomplete="off"></label>
+                <div class="reihe"><button class="btn" @click="cloudFreigeben()">Freigabe automatisch anlegen</button></div>
               </div>
             </div>
           </div>
@@ -1718,7 +1751,7 @@
         <h1>Willkommen bei der Schreiner-Plattform</h1>
         <p>Vom schnellen Kundenpreis über Kalkulation, Material und Lieferscheine bis zur Rechnung. In wenigen Minuten ist alles eingerichtet.</p>
         <button class="wahl-karte" @click="assistentWeg('neu')"><svg class="icon"><use href="#i-settings"/></svg><div><b>Betrieb neu einrichten</b><small>Firma, Team und Kalkulationswerte festlegen. Das macht eine Person einmal.</small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
-        <button class="wahl-karte" @click="assistentWeg('dabei')"><svg class="icon"><use href="#i-users"/></svg><div><b>Mein Betrieb nutzt die Plattform schon</b><small>Teamdatei öffnen und auswählen, wer du bist. Dauert eine Minute.</small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
+        <button class="wahl-karte" @click="assistentWeg('dabei')"><svg class="icon"><use href="#i-users"/></svg><div><b>Mein Betrieb nutzt die Plattform schon</b><small>Mit dem Betrieb verbinden und auswählen, wer du bist. Dauert eine Minute.</small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
       </div>
 
       <div class="assistent-inhalt" x-show="assistentSchritt() === 'firma'">
@@ -1762,15 +1795,24 @@
 
       <div class="assistent-inhalt" x-show="assistentSchritt() === 'zusammen'">
         <h2>Zusammenarbeit</h2><p>Diese Punkte kannst du auch später unter Einstellungen erledigen.</p>
-        <div class="wahl-karte fest"><svg class="icon"><use href="#i-users"/></svg><div><b>Gemeinsame Teamdatei</b><small x-text="team.verbunden ? 'Verbunden mit ' + team.name : (team.unterstuetzt ? 'Eine Datei in eurem OneDrive- oder SharePoint-Ordner hält alle Büro-PCs auf demselben Stand.' : 'Geht an PCs mit Edge oder Chrome. Auf diesem Gerät arbeitest du mit dem lokalen Stand.')"></small></div><button class="btn klein" x-show="team.unterstuetzt && !team.verbunden" @click="teamNeu()">Anlegen</button><span class="badge ok" x-show="team.verbunden">verbunden</span></div>
+        <div class="wahl-karte fest"><svg class="icon"><use href="#i-users"/></svg><div><b>Gemeinsame Teamdatei</b><small x-text="team.verbunden ? 'Verbunden mit ' + team.name : 'Hält alle PCs und Handys auf demselben Stand, über Microsoft 365 oder als Datei im gemeinsamen Ordner. Das geht auch später unter Einstellungen, Daten.'"></small></div><button class="btn klein" x-show="!team.verbunden" @click="assistentEnde(); einstTab = 'daten'; gehe('einstellungen')">Einrichten</button><span class="badge ok" x-show="team.verbunden">verbunden</span></div>
         <div class="wahl-karte fest"><svg class="icon"><use href="#i-mail"/></svg><div><b>Outlook-Postfach</b><small>Braucht einmal eure IT. Die Anleitung steht unter Einstellungen, Outlook. Bis dahin Lieferscheine einfach hineinziehen oder scannen.</small></div></div>
         <div class="wahl-karte fest"><svg class="icon"><use href="#i-camera"/></svg><div><b>Scannen mit dem Handy</b><small>Zum Lesen von Fotos braucht es einen Claude-API-Schlüssel.</small><input type="password" autocomplete="off" x-model="db.ki.schluessel" placeholder="sk-ant-… (optional)" aria-label="API-Schlüssel"></div></div>
       </div>
 
       <div class="assistent-inhalt" x-show="assistentSchritt() === 'teamdatei'">
-        <h2>Teamdatei öffnen</h2><p>Öffne die Datei, die im gemeinsamen Ordner eures Betriebs liegt. Danach sind Kunden, Projekte und alle Einstellungen auf diesem Gerät.</p>
-        <div class="wahl-karte fest"><svg class="icon"><use href="#i-folder"/></svg><div><b x-text="team.verbunden ? team.name : 'Noch keine Datei geöffnet'"></b><small x-text="team.unterstuetzt ? 'Die Datei heißt meist schreiner-plattform-team.json.' : 'Dieser Browser kann keine Teamdatei öffnen. Nutze am PC Edge oder Chrome, oder spiele am Handy eine Sicherung ein (Einstellungen, Daten).'"></small></div><button class="btn klein primary" x-show="team.unterstuetzt && !team.verbunden" @click="teamOeffnen()">Datei öffnen</button><span class="badge ok" x-show="team.verbunden">verbunden</span></div>
-        <button class="link" x-show="!team.unterstuetzt" @click="assistent.schritt++">Ohne Teamdatei weiter</button>
+        <h2>Mit eurem Betrieb verbinden</h2><p>Danach sind Kunden, Projekte und alle Einstellungen auf diesem Gerät, und deine Zeiten kommen im Büro an.</p>
+        <div class="wahl-karte fest" x-show="team.verbunden"><svg class="icon"><use href="#i-check"/></svg><div><b x-text="team.name"></b><small>Dieses Gerät ist verbunden.</small></div><span class="badge ok">verbunden</span></div>
+        <div class="stapel eng" x-show="!team.verbunden">
+          <div class="wahl-karte fest" x-show="geraet.einladung"><svg class="icon"><use href="#i-users"/></svg><div><b>Einladung erkannt</b><small>Melde dich mit deinem Microsoft-Konto vom Betrieb an. Das ist dasselbe wie bei Outlook oder Teams.</small></div></div>
+          <button class="btn primary gross" x-show="geraet.einladung" :disabled="cloudLaeuft" @click="outlookAnmelden('datei')">Bei Microsoft anmelden</button>
+          <p class="klein-text" x-show="geraet.einladung && team.fehler" x-text="team.fehler"></p>
+          <div class="stapel eng" x-show="!geraet.einladung">
+            <label class="feld ganz"><span>Einrichtungslink vom Büro <small class="dim">steht dort unter Einstellungen, Daten</small></span><span class="reihe"><input class="wachsen" x-model="einladungText" placeholder="Link hier einfügen" autocomplete="off"><button class="btn primary" :disabled="!einladungText.trim()" @click="einladungAnnehmen(einladungText)">Übernehmen</button></span></label>
+            <div class="wahl-karte fest" x-show="team.unterstuetzt"><svg class="icon"><use href="#i-folder"/></svg><div><b>Oder Teamdatei auf diesem PC öffnen</b><small>Wenn euer Betrieb die Datei im gemeinsamen Ordner nutzt. Sie heißt meist schreiner-plattform-team.json.</small></div><button class="btn klein" @click="teamOeffnen()">Datei öffnen</button></div>
+          </div>
+        </div>
+        <button class="link" x-show="!team.verbunden" @click="assistent.schritt++">Ohne Verbindung weiter</button>
       </div>
 
       <div class="assistent-inhalt" x-show="assistentSchritt() === 'ich'">

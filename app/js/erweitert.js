@@ -25,9 +25,18 @@ async function hash(text) {
 }
 const DATEITYP = [{ description: "Teamdatei der Schreiner-Plattform", accept: { "application/json": [".json"] } }];
 
+/** Teamdatei als Datei auf dem PC (File System Access API). */
+const dateiAblage = (h) => ({
+  art: "datei", name: h.name, h,
+  async marke() { return (await h.getFile()).lastModified; },
+  async lesen() { return (await h.getFile()).text(); },
+  async schreiben(text) { const w = await h.createWritable(); await w.write(text); await w.close(); return (await h.getFile()).lastModified; },
+});
+
 export function erweiterung(SCHLUESSEL, PROFIL) {
   const BASIS = SCHLUESSEL + "-basis", HANDLE = "teamdatei" + PROFIL;
-  let handle = null, basis = null, laeuft = false, timer = null, gesehen = 0;
+  // ablage = wo die Teamdatei liegt: Datei auf dem PC oder Microsoft 365 (cloud.js). Beide bieten marke(), lesen(), schreiben().
+  let ablage = null, basis = null, laeuft = false, timer = null, gesehen = null, zuletzt = 0;
   try { basis = JSON.parse(localStorage.getItem(BASIS) || "null"); } catch { basis = null; }
 
   return {
@@ -39,88 +48,108 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
         if (test) {
           const h = await (await navigator.storage.getDirectory()).getFileHandle(test, { create: true });
           setInterval(() => this.abgleichen(), 1500);
-          if (!basis) return this.teamVerbinden(h, true);
-          handle = h; Object.assign(this.team, { verbunden: true, name: h.name });
-          return this.abgleichen(true);
+          if (!basis) return this.teamVerbinden(dateiAblage(h), true);
+          return this.teamFortsetzen(dateiAblage(h));
         }
-        handle = (await idbHolen(HANDLE)) || null;
-        if (!handle) return;
-        this.team.name = handle.name;
-        const erlaubt = handle.queryPermission ? await handle.queryPermission({ mode: "readwrite" }) : "granted";
+        setInterval(() => { if (!document.hidden) this.abgleichen(); }, 15000);
+        const wach = () => { if (!document.hidden) this.abgleichen(false, true); };
+        window.addEventListener("focus", wach);
+        document.addEventListener("visibilitychange", wach);
+        window.addEventListener("online", wach);
+        if (this.geraet.cloud) return; // Microsoft 365: cloudStart() übernimmt nach der Anmeldung
+        const h = (await idbHolen(HANDLE)) || null;
+        if (!h) return;
+        ablage = dateiAblage(h);
+        Object.assign(this.team, { name: h.name, art: "datei" });
+        const erlaubt = h.queryPermission ? await h.queryPermission({ mode: "readwrite" }) : "granted";
         if (erlaubt === "granted") { this.team.verbunden = true; this.abgleichen(); } else this.team.brauchtFreigabe = true;
       } catch (e) { console.warn("Teamdatei", e); }
-      setInterval(() => this.abgleichen(), 15000);
-      window.addEventListener("focus", () => this.abgleichen());
     },
     async teamFreigeben() {
       try {
-        if ((await handle.requestPermission({ mode: "readwrite" })) === "granted") { this.team.brauchtFreigabe = false; this.team.verbunden = true; await this.abgleichen(); }
+        if ((await ablage.h.requestPermission({ mode: "readwrite" })) === "granted") { this.team.brauchtFreigabe = false; this.team.verbunden = true; await this.abgleichen(); }
       } catch { this.melde("Freigabe nicht erteilt."); }
     },
     async teamNeu() {
-      try { await this.teamVerbinden(await window.showSaveFilePicker({ suggestedName: "schreiner-plattform-team.json", types: DATEITYP })); }
+      try { await this.teamVerbinden(dateiAblage(await window.showSaveFilePicker({ suggestedName: "schreiner-plattform-team.json", types: DATEITYP }))); }
       catch (e) { if (e.name !== "AbortError") this.melde("Teamdatei konnte nicht angelegt werden."); }
     },
     async teamOeffnen() {
-      try { const [h] = await window.showOpenFilePicker({ types: DATEITYP }); await this.teamVerbinden(h); }
+      try { const [h] = await window.showOpenFilePicker({ types: DATEITYP }); await this.teamVerbinden(dateiAblage(h)); }
       catch (e) { if (e.name !== "AbortError") this.melde("Teamdatei konnte nicht geöffnet werden."); }
     },
-    async teamVerbinden(h, still = false) {
-      const text = await (await h.getFile()).text();
+    /** Erstes Verbinden: Der Stand der Teamdatei ersetzt den dieses Geräts. Liefert true bei Erfolg. */
+    async teamVerbinden(a, still = false) {
+      const text = await a.lesen();
       if (text.trim()) {
         let fern;
         try { fern = JSON.parse(text); } catch { fern = null; }
-        if (!fern || !Array.isArray(fern.materialien) || !fern.werte) return this.melde("Diese Datei ist keine Teamdatei der Schreiner-Plattform.");
+        if (!fern || !Array.isArray(fern.materialien) || !fern.werte) { this.melde("Diese Datei ist keine Teamdatei der Schreiner-Plattform."); return false; }
         const eigene = this.db.projekte.length + this.db.kunden.length;
-        if (eigene && !still && !confirm("Die Teamdatei enthält bereits Daten. Projekte und Kunden dieses Geräts werden durch den Teamstand ersetzt. Fortfahren?")) return;
+        if (eigene && !still && kanon(teamStand(this.db).projekte.map((p) => p.id)) !== kanon((fern.projekte || []).map((p) => p.id)) && !confirm("Die Teamdatei enthält bereits Daten. Projekte und Kunden dieses Geräts werden durch den Teamstand ersetzt. Fortfahren?")) return false;
         uebernehmen(this.db, fern);
         basis = fern;
       } else basis = null;
-      handle = h;
-      if (!still) await idbSetzen(HANDLE, h).catch(() => {});
-      Object.assign(this.team, { verbunden: true, brauchtFreigabe: false, name: h.name });
+      ablage = a; gesehen = null;
+      if (!still && a.h) await idbSetzen(HANDLE, a.h).catch(() => {});
+      Object.assign(this.team, { verbunden: true, brauchtFreigabe: false, anmelden: false, name: a.name, art: a.art });
       await this.abgleichen(true);
       if (!still) this.melde("Teamdatei verbunden.");
+      return true;
+    },
+    /** Nach einem Neustart weiterarbeiten: Änderungen dieses Geräts bleiben erhalten und werden abgeglichen. */
+    async teamFortsetzen(a) {
+      ablage = a; gesehen = null;
+      Object.assign(this.team, { verbunden: true, brauchtFreigabe: false, anmelden: false, name: a.name, art: a.art });
+      await this.abgleichen(true);
     },
     async teamTrennen() {
       if (!confirm("Teamdatei trennen? Die Daten bleiben auf diesem Gerät und in der Datei erhalten.")) return;
-      handle = null; basis = null;
+      ablage = null; basis = null;
       localStorage.removeItem(BASIS);
       await idbSetzen(HANDLE, undefined).catch(() => {});
-      Object.assign(this.team, { verbunden: false, brauchtFreigabe: false, name: "", zeit: null, status: "" });
+      if (this.geraet.cloud) { delete this.geraet.cloud; this.geraetSpeichern(); }
+      Object.assign(this.team, { verbunden: false, brauchtFreigabe: false, anmelden: false, name: "", art: "", zeit: null, status: "", fehler: "" });
     },
     teamAnstossen() { if (!this.team.verbunden) return; clearTimeout(timer); timer = setTimeout(() => this.abgleichen(), 1200); },
-    async abgleichen(erzwingen = false) {
-      if (!handle || !this.team.verbunden || laeuft) return;
+    /** erzwingen: Datei auf jeden Fall lesen. frisch: Wartezeit der Ablage (Microsoft 365) überspringen. */
+    async abgleichen(erzwingen = false, frisch = false) {
+      if (!ablage || !this.team.verbunden || laeuft) return;
       laeuft = true;
+      let nochmal = false;
       try {
-        const datei = await handle.getFile();
-        const lokal = stempeln(basis, teamStand(this.db));
-        if (!erzwingen && basis && datei.lastModified === gesehen && kanon(lokal) === kanon(basis)) return;
-        const text = await datei.text();
+        // Ohne gemerkten Abgleichsstand gilt bei Unterschieden die Teamdatei (Stempel 0), Neues von hier bleibt erhalten.
+        const lokal = stempeln(basis, teamStand(this.db), basis ? Date.now() : 0);
+        const unveraendert = basis && kanon(lokal) === kanon(basis);
+        if (!erzwingen && !frisch && unveraendert && Date.now() - zuletzt < (ablage.takt || 0)) return;
+        zuletzt = Date.now();
+        const marke = await ablage.marke();
+        if (!erzwingen && unveraendert && marke === gesehen) { this.team.status = "ok"; this.team.zeit = new Date().toISOString(); return; }
+        const text = await ablage.lesen();
         let fern = null;
         if (text.trim()) fern = JSON.parse(text); // unvollständig synchronisierte Datei: Fehler, nächster Versuch
         const ziel = fern ? zusammenfuehren(lokal, fern) : lokal;
         if (fern) uebernehmen(this.db, ziel);
-        if (!fern || kanon(ziel) !== kanon(fern)) {
-          const w = await handle.createWritable();
-          await w.write(JSON.stringify(ziel));
-          await w.close();
-          gesehen = (await handle.getFile()).lastModified;
-        } else gesehen = datei.lastModified;
+        gesehen = !fern || kanon(ziel) !== kanon(fern) ? await ablage.schreiben(JSON.stringify(ziel)) : marke;
         basis = ziel;
         try { localStorage.setItem(BASIS, JSON.stringify(ziel)); } catch { /* voll: Basis nur im Arbeitsspeicher */ }
-        this.team.zeit = new Date().toISOString();
-        this.team.status = "ok";
+        Object.assign(this.team, { zeit: new Date().toISOString(), status: "ok", fehler: "", anmelden: false });
       } catch (e) {
-        this.team.status = "fehler";
-        if (e.name === "NotAllowedError" || e.name === "SecurityError") { this.team.verbunden = false; this.team.brauchtFreigabe = true; }
+        if (e.konflikt) nochmal = true; // jemand anderes hat gerade geschrieben: neu lesen und zusammenführen
+        else {
+          this.team.status = "fehler";
+          this.team.fehler = String(e.message || e);
+          if (e.anmelden) this.team.anmelden = true;
+          if (e.name === "NotAllowedError" || e.name === "SecurityError") { this.team.verbunden = false; this.team.brauchtFreigabe = true; }
+        }
       } finally { laeuft = false; }
+      if (nochmal) setTimeout(() => this.abgleichen(true), 400 + Math.random() * 600);
     },
     teamText() {
       if (this.team.brauchtFreigabe) return "Teamdatei freigeben";
+      if (this.team.anmelden) return "Bei Microsoft anmelden";
       if (!this.team.verbunden) return this.gespeichert ? "Auf diesem Gerät gespeichert" : "Speichert …";
-      if (this.team.status === "fehler") return "Teamdatei nicht erreichbar";
+      if (this.team.status === "fehler") return navigator.onLine === false ? "Offline, wird nachgeholt" : "Teamdatei nicht erreichbar";
       return "Team abgeglichen" + (this.team.zeit ? " " + new Date(this.team.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "");
     },
 

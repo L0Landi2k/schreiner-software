@@ -200,7 +200,7 @@ export function standard() {
     rechnungen: [],
     lieferscheine: [],
     post: [],
-    outlook: { clientId: "", tenantId: "", postfach: "", kategorien: false },
+    outlook: { clientId: "", tenantId: "", postfach: "", kategorien: false, teamLink: "" },
     termine: [],
     pinHash: "",
     lagerbuch: [],
