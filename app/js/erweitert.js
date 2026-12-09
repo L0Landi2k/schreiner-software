@@ -227,6 +227,8 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
       this.verlauf(p, `Status: ${s}`);
       // beim Auftrag festhalten, was beauftragt wurde: spätere Änderungen werden Nachträge
       if (this.db.status.indexOf(s) >= 2 && !p.auftragStand && (p.positionen || []).length) auftragFesthalten(this.db, p, heute());
+      // zurück vor den Auftrag (z. B. versehentlich weitergeschaltet): wieder frei kalkulieren, solange kein Nachtrag ausgewiesen ist
+      if (this.db.status.indexOf(s) < 2 && p.auftragStand && !(p.positionen || []).some((x) => x.nachtrag)) delete p.auftragStand;
       if (s === this.db.status.at(-1)) this.auftragAbschliessen(p);
     },
     stundenAlsPosition(p) {

@@ -124,6 +124,12 @@
         <div class="card hinweis" x-show="team.anmelden">
           <div class="card-body reihe zwischen"><span><b>Nicht mit dem Betrieb verbunden.</b> Deine Zeiten und Scans bleiben auf diesem Gerät, bis du dich bei Microsoft anmeldest. Es geht nichts verloren.</span><button class="btn klein primary" @click="cloudAnmelden()">Bei Microsoft anmelden</button></div>
         </div>
+        <div class="card hinweis warn" x-show="speicherKnapp()">
+          <div class="card-body reihe zwischen">
+            <span><b>Der Speicher dieses Geräts wird knapp.</b> Meist liegt es an vielen Fotos. Bitte jetzt sichern und in abgeschlossenen Aufträgen Fotos entfernen, sonst können neue Eingaben verloren gehen.</span>
+            <button class="btn klein nur-buero" @click="sichern()"><svg class="icon"><use href="#i-download"/></svg>Jetzt sichern</button>
+          </div>
+        </div>
         <div class="card hinweis warn nur-buero" x-show="sicherungFaellig() && !istDemo()">
           <div class="card-body reihe zwischen">
             <span>Die letzte Datensicherung ist älter als eine Woche. Deine Daten liegen nur auf diesem Gerät.</span>
@@ -445,7 +451,7 @@
         <template x-if="schrittFuerMich(projekt)">
           <div class="naechster" :class="{ dringend: schritt(projekt).dringend, ruht: schritt(projekt).ruht }" x-data="{ get s() { return schritt(projekt) } }">
             <div class="naechster-text"><small>Nächster Schritt</small><b x-text="s.text"></b><span x-text="s.unter"></span></div>
-            <button class="btn primary gross" @click="schrittAusfuehren(projekt, s)"><span x-text="schrittKnopf(s)"></span><svg class="icon"><use href="#i-arrow"/></svg></button>
+            <button class="btn primary gross" x-show="schrittKnopfZeigen(s)" @click="schrittAusfuehren(projekt, s)"><span x-text="schrittKnopf(s)"></span><svg class="icon"><use href="#i-arrow"/></svg></button>
           </div>
         </template>
 
@@ -489,15 +495,15 @@
         <!-- Abnahme -->
         <div x-show="tab === 'abnahme'" class="stapel schmal-spalte">
           <template x-if="tab === 'abnahme'">
-            <div class="stapel" x-data="{ get ab() { return abnahmeVon(projekt) } }">
+            <div class="stapel" x-data="{ get ab() { return abnahmeVon(projekt) } }" @input="abnahmeHalten(projekt)" @change="abnahmeHalten(projekt)">
               <div class="card">
-                <div class="card-head"><h2>Abnahmeprotokoll</h2><span class="badge" :class="ab.unterschrieben ? 'ok' : 'warn'" x-text="ab.unterschrieben ? 'unterschrieben ' + datum(ab.datum) : 'offen'"></span></div>
+                <div class="card-head"><h2>Abnahmeprotokoll</h2><span class="badge" :class="ab.unterschrieben && ab.ergebnis !== 'nein' ? 'ok' : 'warn'" x-text="ab.unterschrieben ? (ab.ergebnis === 'nein' ? 'verweigert ' : 'unterschrieben ') + datum(ab.datum) : 'offen'"></span></div>
                 <div class="card-body felder zwei">
                   <label class="feld"><span>Datum</span><input type="date" x-model="ab.datum" :disabled="ab.unterschrieben"></label>
                   <label class="feld"><span>Für den Kunden anwesend</span><input x-model="ab.anwesend" :disabled="ab.unterschrieben"></label>
                   <label class="feld"><span>Für uns</span><input x-model="ab.fuerUns" :disabled="ab.unterschrieben"></label>
                   <div class="feld"><span>Ergebnis</span>
-                    <div class="umschalter breit"><template x-for="e in [['ohne', 'Ohne Mängel'], ['mit', 'Mit Mängeln'], ['nein', 'Verweigert']]" :key="e[0]"><button :class="{ an: ab.ergebnis === e[0] }" :disabled="ab.unterschrieben" @click="ab.ergebnis = e[0]" x-text="e[1]"></button></template></div>
+                    <div class="umschalter breit"><template x-for="e in [['ohne', 'Ohne Mängel'], ['mit', 'Mit Mängeln'], ['nein', 'Verweigert']]" :key="e[0]"><button :class="{ an: ab.ergebnis === e[0] }" :disabled="ab.unterschrieben" @click="abnahmeHalten(projekt); ab.ergebnis = e[0]" x-text="e[1]"></button></template></div>
                   </div>
                   <div class="feld ganz"><span>Abgenommene Leistungen</span><div class="festwert" x-text="projekt.positionen.map(p => (p.stueck > 1 ? p.stueck + ' × ' : '') + p.titel).join(', ') || '–'"></div></div>
                   <label class="feld ganz"><span>Bemerkungen</span><textarea rows="2" x-model="ab.bemerkung" :disabled="ab.unterschrieben" placeholder="z. B. Restarbeiten, Absprachen"></textarea></label>
@@ -518,24 +524,24 @@
               </div>
               <div class="card">
                 <div class="card-head"><h2>Fotos</h2><label class="btn klein"><svg class="icon"><use href="#i-camera"/></svg>Foto<input type="file" accept="image/*" capture="environment" multiple hidden @change="fotoHinzu($event, ab.fotos)"></label></div>
-                <div class="card-body fotos-mini gross" x-show="ab.fotos.length"><template x-for="(f, i) in ab.fotos" :key="i"><img :src="f" alt="" @click="fotoZeigen(f)"></template></div>
+                <div class="card-body fotos-mini gross" x-show="ab.fotos.length"><template x-for="(f, i) in ab.fotos" :key="i"><span class="foto-rahmen"><img :src="f" alt="" @click="fotoZeigen(f)"><button x-show="!ab.unterschrieben" @click="ab.fotos.splice(i, 1)" aria-label="Foto entfernen">×</button></span></template></div>
               </div>
               <div class="card">
                 <div class="card-head"><h2>Unterschriften</h2></div>
                 <div class="card-body unterschriften">
                   <div x-data="zeichnen(() => ab.kunde, 1000, 300)" class="unterschrift">
-                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && runter($event)" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
+                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
                     <div class="reihe zwischen"><small x-text="'Kunde' + (ab.anwesend ? ': ' + ab.anwesend : '')"></small><button class="link" x-show="!ab.unterschrieben && !leer()" @click="leeren()">Neu</button></div>
                   </div>
                   <div x-data="zeichnen(() => ab.firma, 1000, 300)" class="unterschrift">
-                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && runter($event)" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
+                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
                     <div class="reihe zwischen"><small x-text="'Für ' + db.firma.name + (ab.fuerUns ? ': ' + ab.fuerUns : '')"></small><button class="link" x-show="!ab.unterschrieben && !leer()" @click="leeren()">Neu</button></div>
                   </div>
                 </div>
                 <div class="card-body reihe">
                   <button class="btn primary gross" x-show="!ab.unterschrieben" @click="abnahmeFertig(projekt)"><svg class="icon"><use href="#i-check"/></svg>Abnahme abschließen</button>
                   <button class="btn" x-show="ab.unterschrieben" @click="abnahmeDruck(projekt)"><svg class="icon"><use href="#i-printer"/></svg>Protokoll drucken / PDF</button>
-                  <button class="link" x-show="ab.unterschrieben && !werkstatt()" @click="ab.unterschrieben = false">Wieder bearbeiten</button>
+                  <button class="link" x-show="ab.unterschrieben && !werkstatt()" @click="abnahmeOeffnen(projekt)" x-text="ab.ergebnis === 'nein' ? 'Erneut abnehmen' : 'Wieder öffnen'"></button>
                 </div>
               </div>
             </div>
@@ -545,8 +551,8 @@
         <!-- Kalkulation -->
         <div x-show="tab === 'kalkulation'" class="sp-raster">
           <div class="stapel">
-            <div class="card hinweis warn" x-show="projekt.auftragStand && nachtrag(projekt).differenz !== 0">
-              <div class="card-body reihe zwischen"><span><b x-text="'Seit dem Auftrag geändert: ' + (nachtrag(projekt).differenz > 0 ? '+' : '') + euro(nachtrag(projekt).differenz)"></b><br><span class="klein-text">Damit sich der Preis nicht still ändert, weise die Änderung als Nachtrag aus. Der beauftragte Preis bleibt dann stehen.</span></span><button class="btn klein primary" @click="nachtragAusweisen(projekt)">Als Nachtrag ausweisen</button></div>
+            <div class="card hinweis warn" x-show="projekt.auftragStand && nachtrag(projekt).offen">
+              <div class="card-body reihe zwischen"><span><b x-text="'Seit dem Auftrag geändert: ' + (nachtrag(projekt).differenz > 0 ? '+' : '') + euro(nachtrag(projekt).differenz) + (nachtrag(projekt).entfallen.length ? ' · ' + nachtrag(projekt).entfallen.length + (nachtrag(projekt).entfallen.length === 1 ? ' Position entfallen' : ' Positionen entfallen') : '')"></b><br><span class="klein-text">Damit sich der Preis nicht still ändert, weise die Änderung als Nachtrag aus. Der beauftragte Preis bleibt dann stehen.</span></span><button class="btn klein primary" @click="nachtragAusweisen(projekt)">Als Nachtrag ausweisen</button></div>
             </div>
             <template x-for="(pos, pi) in projekt.positionen" :key="pos.id">
               <div class="card position">
@@ -1866,7 +1872,7 @@
 
   <template x-if="dialog?.art === 'nachfassen'">
     <div class="dialog schmal" role="dialog" aria-modal="true" x-data="{ get p() { return dialog?.projekt || { positionen: [] } } }">
-      <div class="dialog-kopf"><h2>Beim Kunden nachfassen</h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-kopf"><h2 x-text="angebotStand(p).stand === 'faellig' ? 'Beim Kunden nachfassen' : 'Angebot: Wie steht es?'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt stapel">
         <p><b x-text="p.titel"></b><br><span class="dim" x-text="kundeName(p.kundeId) + ' · ' + euro(rech(p).brutto) + ' brutto · ' + angebotStand(p).text"></span></p>
         <div class="wahl-raster">
@@ -1875,8 +1881,10 @@
         </div>
         <div class="trenner"><span>Antwort vom Kunden</span></div>
         <div class="reihe">
-          <button class="btn primary" @click="auftragErteilt(p)"><svg class="icon"><use href="#i-check"/></svg>Beauftragt</button>
-          <input class="wachsen" x-model="dialog.grund" placeholder="Grund bei Absage (z. B. zu teuer, später)">
+          <button class="btn primary gross wachsen" @click="auftragErteilt(p)"><svg class="icon"><use href="#i-check"/></svg>Kunde hat beauftragt</button>
+        </div>
+        <div class="reihe absage">
+          <input class="wachsen" x-model="dialog.grund" placeholder="Grund bei Absage (z. B. zu teuer, später)" aria-label="Grund der Absage">
           <button class="btn ghost gefahr" @click="angebotAbgelehnt(p, dialog.grund)">Abgelehnt</button>
         </div>
       </div>
@@ -2243,7 +2251,7 @@
   </div>
 </template>
 
-<div class="toast" x-show="meldung" x-cloak x-transition.opacity x-text="meldung" role="status"></div>
+<div class="toast" x-show="meldung" x-cloak x-transition.opacity x-text="meldung" role="status" @click="meldung = ''"></div>
 <noscript><p style="padding:2rem">Diese Anwendung benötigt JavaScript.</p></noscript>
 </body>
 </html>

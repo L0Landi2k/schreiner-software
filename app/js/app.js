@@ -98,6 +98,7 @@ document.addEventListener("alpine:init", () => {
     meldung: "",
     _meldungTimer: null,
     gespeichert: true,
+    speicherZeichen: 0,
     // Ansichts-Zustände
     sp: null,
     spZiel: "",
@@ -124,10 +125,11 @@ document.addEventListener("alpine:init", () => {
       Alpine.effect(() => {
         const text = JSON.stringify(this.db);
         this.gespeichert = false;
+        this.speicherZeichen = text.length;
         clearTimeout(timer);
         timer = setTimeout(() => {
           try { localStorage.setItem(SCHLUESSEL, text); this.gespeichert = true; this.teamAnstossen(); }
-          catch (e) { this.melde("Speichern fehlgeschlagen – bitte Sicherung herunterladen."); }
+          catch (e) { this.melde("Speicher dieses Geräts ist voll: Die letzte Änderung ist nicht gesichert. Bitte Sicherung herunterladen und Fotos entfernen."); }
         }, 250);
       });
       window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));

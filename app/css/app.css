@@ -720,3 +720,17 @@ label.btn.aus { opacity: .6; pointer-events: none; }
   .projekt-rechts { grid-auto-flow: column; justify-content: space-between; align-items: center; justify-items: start; }
   .projekt-rechts .summe-kopf { text-align: left; }
 }
+
+/* Feinschliff: Bestellvorschlag und Dialoge am Handy lesbar, Hauptaktion deutlich */
+.vorschlag .liste-zeile b, .vorschlag .liste-zeile small { white-space: normal; overflow: visible; text-overflow: clip; }
+.reihe.absage { flex-wrap: nowrap; }
+.reihe.absage input { min-width: 0; }
+.naechster .btn.gross { box-shadow: 0 2px 8px rgba(0, 0, 0, .14); }
+.todo .btn.primary { min-width: 132px; justify-content: center; }
+@media screen and (max-width: 860px) {
+  .todo .btn.primary { min-width: 0; }
+  .vorschlag .card-body.reihe .btn { flex: 1 1 auto; justify-content: center; }
+  .vorschlag .card-body.reihe .btn.primary { flex-basis: 100%; min-height: 46px; }
+}
+.liste-zeile.kompakt > .rechts { flex: none; }
+.toast { cursor: pointer; }
