@@ -172,7 +172,7 @@ export function moebelZeilen(db, eingabe) {
     const tuerB = tueren > 0 ? b / tueren : 0;
     let kante = (n * 2 * h + (n * 2 + boeden) * kb) / 1000;
     kante += (tueren * 2 * (tuerB + tuerH) + schub * 2 * (kb + schubH)) / 1000;
-    mat(R.kante, kante);
+    mat(findeMaterial(db, eingabe.korpusMat)?.kante || R.kante, kante); // passende Kante zur Platte, sonst Standardkante
     // Beschläge
     mat(R.band, tueren * baenderJeTuer(db, tuerH));
     mat(eingabe.grifflos ? R.tipOn : R.griff, (tueren + schub) * zahl(R.griffJeFront));

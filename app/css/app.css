@@ -444,3 +444,49 @@ select.zufuegen { width: auto; max-width: 100%; height: 36px; font-size: 13.5px;
   .felder.zwei .feld, .felder.vier .feld { grid-column: 1 / -1; }
   .kopf-aktion .btn { flex: 1; }
 }
+
+/* ---------- Posteingang, Kundenordner, Suche ---------- */
+.nav-suche { position: relative; display: flex; align-items: center; margin: 0 2px 12px; }
+.nav-suche .icon { position: absolute; left: 11px; width: 16px; height: 16px; color: var(--muted); pointer-events: none; }
+.nav-suche input { height: 38px; padding-left: 34px; font-size: 14px; background: var(--surface-2); }
+.suchfeld.gross { max-width: 640px; }
+.suchfeld.gross input { height: 50px; font-size: 16px; }
+.ablage { display: flex; align-items: center; gap: 16px; padding: 22px 24px; border: 1.5px dashed var(--line-strong); border-radius: 16px; background: var(--surface); cursor: pointer; transition: background .15s, border-color .15s; }
+.ablage:hover, .ablage.zieht { background: var(--oak-soft); border-color: var(--oak); }
+.ablage > .icon { width: 28px; height: 28px; color: var(--oak); flex: none; }
+.ablage b { display: block; font-weight: 620; }
+.ablage small { color: var(--muted); }
+.liste-zeile.kompakt { justify-content: flex-start; padding: 10px 18px; gap: 12px; }
+.liste-zeile.kompakt > .icon:first-child { flex: none; }
+.liste-zeile.kompakt > div { flex: 1; min-width: 0; }
+.kennzahlen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.kennzahlen > div { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 14px 18px; display: grid; gap: 2px; }
+.kennzahlen small { color: var(--muted); }
+.kennzahlen b { font-size: 22px; font-weight: 640; font-variant-numeric: tabular-nums; }
+.werkstatt .kennzahlen { grid-template-columns: minmax(0, 1fr); }
+.tagliste { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.tag { display: inline-flex; align-items: center; height: 30px; border-radius: 999px; background: var(--oak-soft); color: var(--oak); font-size: 13px; font-weight: 600; overflow: hidden; }
+.tag button { border: 0; background: none; color: inherit; font: inherit; cursor: pointer; height: 100%; padding: 0 9px 0 4px; }
+.tag button.tag-text { padding: 0 4px 0 11px; }
+.tag.auto { background: var(--surface-3); color: var(--ink-2); }
+.tag.auto button.tag-text { padding-right: 11px; }
+.tag button:hover { text-decoration: underline; }
+input.tag-neu { width: 130px; height: 30px; border-radius: 999px; font-size: 13px; padding: 0 12px; }
+.ls-zeilen { display: grid; gap: 8px; }
+.ls-zeile { display: grid; grid-template-columns: 136px minmax(0, 1.2fr) minmax(0, 1fr) 40px; gap: 10px; align-items: center; padding: 10px; border: 1px solid var(--line); border-radius: 12px; }
+.ls-zeile.unsicher { border-color: var(--warn); background: var(--warn-soft); }
+.ls-zeile .ls-text { grid-column: 1 / -1; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ls-zeile select, .ls-zeile input { min-width: 0; }
+.ls-zeile .mit-einheit { width: 100%; max-width: none; }
+.schritte { margin: 0; padding-left: 20px; display: grid; gap: 8px; }
+.schritte code, .card code { background: var(--surface); border: 1px solid var(--line); border-radius: 6px; padding: 1px 6px; font-size: 13px; word-break: break-all; }
+.ok-text { color: var(--ok); }
+@media screen and (max-width: 860px) {
+  .ls-zeile { grid-template-columns: minmax(0, 1fr) 40px; }
+  .ls-zeile .mit-einheit, .ls-zeile select { grid-column: 1; }
+  .ls-zeile > button { grid-column: 2; grid-row: 2; }
+  .kennzahlen b { font-size: 18px; }
+  .ablage { padding: 16px; }
+}
+a.tag { text-decoration: none; padding: 0 11px; }
+a.tag:hover { text-decoration: underline; }

@@ -40,3 +40,6 @@ pytest
 - `app/js/abgleich.js` = Teamdatei-Abgleich (Zeitstempel je Datensatz, Löschvermerke; nie aus bloßem Fehlen auf Löschen schließen). `app/js/erweitert.js` = Team, Rechnungen, Kalender, Werkstatt-Ansicht (nur Methoden, keine Getter).
 - Rechnungen sind nach dem Erstellen unveränderlich (Snapshot in `db.rechnungen`), nur Storno. Preise in Elementen mit `.nur-buero` oder `.betrag` (Werkstatt-Ansicht blendet sie aus).
 - Browser-Tests laufen mit `?profil=x&opfs=datei` (eigener Speicher je Profil, Teamdatei im OPFS).
+- `app/js/erkennen.js` = reine Funktionen für Lieferschein-Erkennung, Zuordnung, Lieferstand, Mail-Vorsortierung und Suche (Tests in `app/tests/erkennen.test.mjs`). `app/js/post.js` = Oberfläche dazu: Posteingang, Outlook über Microsoft Graph (PKCE, Token nur in sessionStorage), Kundenordner, Suche, Schlagworte.
+- Lieferscheine liegen in `db.lieferscheine` (Status `offen`/`zugeordnet`); gebucht wird über `lieferscheinBuchen`, das `geliefert` an der Bestellzeile erhöht und ins Lager bucht. Nur eindeutige Zuordnungen automatisch buchen, alles andere bleibt zur Prüfung.
+- Keine Client-Secrets oder Tokens ins Repo oder in `db` (Teamdatei). Outlook-Client-ID und Tenant-ID sind keine Geheimnisse und stehen in `db.outlook`.

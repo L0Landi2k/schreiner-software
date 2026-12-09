@@ -26,6 +26,18 @@ diese Datei bzw. die Einstellungen in der App anzupassen.
 **Teamdatei** in einem geteilten Ordner (z. B. OneDrive/SharePoint). Die App gleicht alle 15 Sekunden ab,
 je Datensatz gilt der neueste Stand (`app/js/abgleich.js`, mit Tests). Handys arbeiten mit dem Stand des Geräts.
 
+**Posteingang und Lieferscheine:** Unter *Posteingang* werden Lieferscheine gelesen (PDF, gespeicherte E-Mail,
+Text; Scans und Fotos mit eigenem KI-Schlüssel), über Artikelnummer, Bezeichnung, Bestell- oder Kommissionsangabe
+dem richtigen Auftrag zugeordnet und ins Lager gebucht. Im Projekt zeigt der Reiter *Material* je Position, ob die
+Ware geliefert, bestellt oder noch offen ist. Unklare Lieferscheine bleiben zur Prüfung liegen. Das Outlook-Postfach
+lässt sich direkt im Browser anbinden (Microsoft 365, Anmeldung mit PKCE, kein Server, kein Geheimnis); die
+einmalige Einrichtung durch die IT steht in [docs/OUTLOOK_EINRICHTEN.md](docs/OUTLOOK_EINRICHTEN.md).
+
+**Kundenordner und Suche:** Jeder Kunde hat einen Ordner mit allen Projekten, Rechnungen, Bestellungen,
+Lieferscheinen, Terminen und E-Mails. Die Suche oben links findet über alles hinweg: „Meier“ zeigt den ganzen
+Ordner, „Meier 2026“ oder „Küche Meier“ grenzt ein, Schreibweisen wie Meier/Meyer/Maier gelten als gleich.
+Projekte tragen Schlagworte (eigene und automatische), die Akte zeigt alle Verknüpfungen.
+
 **Daten und Datenschutz:** Kunden, Projekte, Lager und ein optionaler KI-Schlüssel liegen nur im Browser des
 jeweiligen Geräts (localStorage), niemals in diesem öffentlichen Repository. Sicherung und Übertragung auf ein
 anderes Gerät über *Einstellungen → Daten*. Der KI-Schlüssel wird nicht in die Sicherungsdatei geschrieben.
@@ -36,7 +48,7 @@ cd app && python3 -m http.server 8765      # http://localhost:8765
 node --test app/tests/*.test.mjs           # Rechenkern
 ```
 
-Was einen Server braucht (Outlook-Posteingang, E-Rechnung/DATEV-Export, echte Benutzerkonten mit Rechten,
+Was einen Server braucht (E-Rechnung/DATEV-Export, echte Benutzerkonten mit Rechten,
 gemeinsame Datenbank auch für Handys), ist in der Server-Version unten umgesetzt.
 
 ---
