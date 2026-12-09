@@ -590,3 +590,133 @@ label.btn.aus { opacity: .6; pointer-events: none; }
 /* Einrichtungslink als QR-Code (immer schwarz auf weiß, damit Handykameras ihn lesen) */
 .qr { align-self: flex-start; width: min(260px, 100%); padding: 10px; background: #fff; border: 1px solid var(--line, #ddd); border-radius: 12px; }
 .qr svg { display: block; width: 100%; height: auto; }
+
+/* ---------- Heute, nächster Schritt, Aufmaß, Abnahme, Bibliothek ---------- */
+.heute-raster { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+.todo { display: flex; align-items: center; gap: 12px; padding: 12px 18px; border-bottom: 1px solid var(--line); }
+.todo:last-child { border-bottom: 0; }
+.todo-text { flex: 1; min-width: 0; display: grid; gap: 2px; text-decoration: none; color: inherit; background: none; border: 0; padding: 0; font: inherit; text-align: left; cursor: pointer; }
+.todo-text b { font-weight: 640; }
+.todo-text small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; }
+.todo-text.durch b { text-decoration: line-through; color: var(--muted); }
+.haken { flex: none; width: 28px; height: 28px; border-radius: 50%; border: 2px solid var(--line-strong); background: var(--surface); display: grid; place-items: center; cursor: pointer; padding: 0; color: transparent; }
+.haken .icon { width: 16px; height: 16px; stroke-width: 3; }
+.haken:hover { border-color: var(--ok); color: var(--ok); }
+.haken.an { background: var(--ok); border-color: var(--ok); color: #fff; }
+.mini-foto { width: 44px; height: 44px; object-fit: cover; border-radius: 8px; cursor: zoom-in; flex: none; }
+.liste-titel { padding: 10px 18px 4px; font-size: 11.5px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--faint); }
+.abschnitt { font-size: 13px; font-weight: 650; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); margin: 6px 2px -4px; }
+.warnung { color: var(--warn) !important; }
+
+.umschalter { display: inline-flex; background: var(--surface-3); border-radius: 10px; padding: 3px; gap: 2px; }
+.umschalter button { height: 34px; padding: 0 12px; white-space: nowrap; border: 0; border-radius: 8px; background: none; font: inherit; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.umschalter button.an { background: var(--surface); color: var(--ink); box-shadow: 0 1px 2px rgba(0, 0, 0, .08); }
+.umschalter button:disabled { cursor: default; }
+.umschalter.breit { display: flex; }
+.umschalter.breit button { flex: 1; }
+
+.naechster { display: flex; align-items: center; gap: 16px; justify-content: space-between; padding: 14px 16px 14px 20px; margin: 4px 0 14px; border-radius: var(--r); background: var(--surface); border: 1px solid var(--line); border-left: 5px solid var(--line-strong); }
+.naechster.dringend { background: var(--oak-soft); border-color: var(--oak-line); border-left-color: var(--oak); }
+.naechster.ruht { opacity: .8; }
+.naechster-text { display: grid; gap: 1px; min-width: 0; }
+.naechster-text small { font-size: 11.5px; font-weight: 650; letter-spacing: .05em; text-transform: uppercase; color: var(--oak); }
+.naechster-text b { font-size: 18px; font-weight: 680; }
+.naechster-text span { color: var(--muted); font-size: 13.5px; }
+.naechster .btn { flex: none; min-width: 200px; }
+.tab-zahl { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--surface-3); color: var(--ink-2); font-size: 11px; font-style: normal; font-weight: 700; }
+.tab-zahl.warn { background: var(--warn-soft); color: var(--warn); }
+
+.angebot-stand { display: flex; justify-content: space-between; align-items: end; gap: 16px; padding: 14px 16px; margin: 14px 0; border-radius: var(--r-sm); background: var(--surface-2); border: 1px solid var(--line); flex-wrap: wrap; }
+.angebot-stand > div { display: grid; gap: 2px; }
+.angebot-stand small { font-size: 11.5px; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; font-weight: 650; }
+.angebot-stand b { font-size: 16px; }
+.angebot-stand.st-faellig { background: var(--warn-soft); border-color: transparent; }
+.angebot-stand.st-faellig b { color: var(--warn); }
+.angebot-stand.st-angenommen { background: var(--ok-soft); border-color: transparent; }
+.angebot-stand.st-angenommen b { color: var(--ok); }
+.angebot-stand.st-abgelehnt b { color: var(--bad); }
+.angebot-stand .feld { min-width: 170px; }
+
+.schritte { display: grid; gap: 10px; }
+.schritt-zeile { display: flex; align-items: center; gap: 12px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; }
+.schritt-zeile > div { flex: 1; display: grid; gap: 2px; }
+.schritt-zeile small { color: var(--muted); }
+.schritt-zeile i { flex: none; width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: var(--oak-soft); color: var(--oak); font-style: normal; font-weight: 700; font-size: 13px; }
+.wahl-raster { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.wahl-raster .wahl-karte { flex-direction: column; align-items: flex-start; gap: 4px; text-decoration: none; }
+.wahl-raster .wahl-karte small { color: var(--muted); }
+.trenner { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+.trenner::before, .trenner::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+
+.liste-zeile.baustein { cursor: default; }
+.liste-zeile.baustein small { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.liste-zeile.baustein .rechts { flex: none; }
+.baustein-pflege summary { list-style: none; cursor: pointer; }
+.baustein-pflege summary::-webkit-details-marker { display: none; }
+.baustein-pflege[open] summary { background: var(--surface-2); }
+.vorschlag .card-head small { display: block; margin-top: 2px; }
+
+.aufmass-raster { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.aufmass-karte { overflow: hidden; }
+.aufmass-karte .card-body { display: grid; gap: 6px; }
+.aufmass-bild { display: grid; place-items: center; width: 100%; aspect-ratio: 5 / 3; background: var(--surface-2); border: 0; border-bottom: 1px solid var(--line); padding: 0; cursor: pointer; }
+.aufmass-bild svg, .skizze-mini svg, .druck-unterschriften svg { width: 100%; height: 100%; }
+.aufmass-bild img { width: 100%; height: 100%; object-fit: cover; }
+.aufmass-bild path, .skizze-mini path, .zeichenflaeche path, .druck-unterschriften path { fill: none; stroke: var(--ink); stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.masse-zeile { display: flex; gap: 12px; font-variant-numeric: tabular-nums; font-weight: 640; font-size: 15px; }
+.masse-zeile em { color: var(--muted); font-style: normal; font-weight: 500; }
+.masse-eingabe { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.masse-eingabe input { font-size: 18px; font-weight: 600; }
+.fotos-mini { display: flex; flex-wrap: wrap; gap: 6px; }
+.fotos-mini img { width: 52px; height: 52px; object-fit: cover; border-radius: 8px; cursor: zoom-in; }
+.fotos-mini.gross img, .foto-neu { width: 84px; height: 84px; }
+.foto-rahmen { position: relative; }
+.foto-rahmen button { position: absolute; top: -6px; right: -6px; width: 22px; height: 22px; border-radius: 50%; border: 0; background: var(--ink); color: #fff; cursor: pointer; line-height: 1; }
+.foto-neu { display: grid; place-items: center; align-content: center; gap: 2px; border: 1.5px dashed var(--line-strong); border-radius: 8px; color: var(--muted); font-size: 12px; cursor: pointer; }
+.foto-gross { position: fixed; inset: 0; z-index: 90; background: rgba(0, 0, 0, .86); display: grid; place-items: center; cursor: zoom-out; padding: 20px; }
+.foto-gross img { max-width: 100%; max-height: 100%; border-radius: 8px; }
+.zeichenflaeche { display: block; width: 100%; background: var(--surface); border: 1.5px dashed var(--line-strong); border-radius: 12px; touch-action: none; cursor: crosshair; }
+.zeichenflaeche.skizze { aspect-ratio: 5 / 3; background-image: radial-gradient(var(--line) 1px, transparent 1px); background-size: 20px 20px; }
+.zeichenflaeche line { stroke: var(--line-strong); stroke-width: 2; }
+.zeichenflaeche.gesperrt { border-style: solid; cursor: default; }
+.unterschriften { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.unterschrift { display: grid; gap: 6px; }
+.unterschrift small { color: var(--muted); }
+.skizzen { display: flex; gap: 10px; flex-wrap: wrap; padding-top: 0; }
+.skizze-mini { width: 150px; display: grid; gap: 4px; padding: 6px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2); cursor: pointer; font: inherit; }
+.skizze-mini svg, .skizze-mini img { aspect-ratio: 5 / 3; width: 100%; object-fit: cover; border-radius: 6px; }
+.skizze-mini small { color: var(--muted); text-align: left; }
+.tagesplan .card-head small { display: block; margin-top: 2px; }
+
+.druck-unterschriften { display: grid; grid-template-columns: 1fr 1fr; gap: 30px; margin-top: 30px; }
+.druck-unterschriften > div { display: grid; gap: 4px; border-top: 0; }
+.druck-unterschriften svg { height: 70px; border-bottom: 1px solid #333; }
+.druck-unterschriften path { stroke: #111; }
+.druck-unterschriften span { font-size: 9pt; color: #555; }
+.druck-fotos { display: flex; flex-wrap: wrap; gap: 8px; margin: 10px 0; }
+.druck-fotos img { width: 31%; aspect-ratio: 4 / 3; object-fit: cover; }
+.brief-daten.protokoll { display: grid; grid-template-columns: 1fr 1fr; gap: 6px 20px; margin-bottom: 16px; }
+
+.tab-punkt { position: absolute; top: 2px; left: 55%; min-width: 17px; height: 17px; padding: 0 4px; border-radius: 9px; background: var(--oak); color: #fff; font-size: 10.5px; font-style: normal; font-weight: 700; display: grid; place-items: center; }
+
+@media (max-width: 1080px) { .heute-raster { grid-template-columns: minmax(0, 1fr); } }
+@media screen and (max-width: 860px) {
+  .tabbar { grid-template-columns: repeat(4, 1fr); }
+  .tabbar a, .tabbar button { position: relative; display: grid; justify-items: center; gap: 2px; font: inherit; font-size: 11px; font-weight: 560; color: var(--muted); text-decoration: none; padding: 5px 0; border: 0; background: none; border-radius: 10px; cursor: pointer; }
+  .tabbar .icon { width: 24px; height: 24px; }
+  .naechster { flex-direction: column; align-items: stretch; gap: 10px; padding: 14px 16px; }
+  .naechster .btn { min-width: 0; width: 100%; }
+  .unterschriften { grid-template-columns: 1fr; }
+  .todo { padding: 12px 14px; }
+  .liste-zeile.baustein { flex-wrap: wrap; }
+  .liste-zeile.baustein .rechts { width: 100%; justify-content: flex-end; }
+  .kopf-aktion .umschalter { flex: 1 1 100%; }
+  .kopf-aktion .umschalter button { flex: 1; }
+}
+.tagesplan .liste-zeile b, .tagesplan .liste-zeile small { white-space: normal; overflow: visible; text-overflow: clip; }
+@media screen and (max-width: 860px) {
+  .projektkopf { flex-direction: column; align-items: stretch; gap: 8px; }
+  .projektkopf .wachsen { width: 100%; }
+  .projekt-rechts { grid-auto-flow: column; justify-content: space-between; align-items: center; justify-items: start; }
+  .projekt-rechts .summe-kopf { text-align: left; }
+}

@@ -217,20 +217,24 @@ export function team() {
 
     // ---------- Einführung je Benutzer ----------
     tourKarten() {
+      // 5-Minuten-Einführung: ein Auftrag von der Anfrage bis zur Rechnung, je Rolle
       const buero = [
-        { icon: "zap", titel: "Schnellpreis", text: "Maße eingeben, Preis ablesen. Daraus wird mit einem Klick ein Projekt mit Kalkulation.", link: "#/schnellpreis" },
-        { icon: "folder", titel: "Projekt", text: "Jede Kommission hat Kalkulation, Angebot, Material, Zeiten, Rechnung und Akte. Oben siehst du, in welcher Phase sie steht.", link: "#/projekte" },
-        { icon: "inbox", titel: "Posteingang", text: "Lieferscheine hineinziehen oder mit dem Handy scannen. Die Ware wird dem Auftrag zugeordnet, im Projekt siehst du, was noch fehlt.", link: "#/posteingang" },
-        { icon: "calendar", titel: "Kalender", text: "Die Wochenansicht zeigt, wer wann verplant ist und wie viele Stunden noch frei sind.", link: "#/kalender" },
+        { icon: "home", titel: "Heute", text: "Die Startseite sagt dir, was heute dran ist: Angebote nachfassen, Material bestellen, Montage planen, Mängel beheben. Jede Zeile hat einen Knopf für den nächsten Schritt.", link: "#/start" },
+        { icon: "camera", titel: "Aufmaß beim Kunden", text: "Im Projekt unter „Aufmaß“: Maße eintippen, Fotos machen, mit dem Finger skizzieren. Im Büro wird daraus mit „Kalkulieren“ die Position.", link: "#/projekte" },
+        { icon: "zap", titel: "Schnellpreis und Bibliothek", text: "Maße eingeben, Preis ablesen. Oder fertige Bausteine wie Unterschrank, Innentür und Fensterbank mit Text aus der Bibliothek einfügen. Alle Werte änderst du unter Kalkulationswerte.", link: "#/schnellpreis" },
+        { icon: "mail", titel: "Angebot senden und nachfassen", text: "„Angebot senden“ erstellt das PDF und die E-Mail und setzt eine Wiedervorlage. Meldet sich der Kunde nicht, steht er nach einer Woche auf „Heute“, mit fertiger Nachfass-Mail.", link: "#/projekte" },
+        { icon: "truck", titel: "Bestellvorschlag", text: "Sobald beauftragt ist, rechnet die Plattform aus, was über alle Aufträge fehlt, abzüglich Lager, je Lieferant als fertige Bestell-Mail mit Kommission.", link: "#/bestellungen" },
+        { icon: "check", titel: "Abnahme und Rechnung", text: "Bei der Montage unterschreibt der Kunde am Handy. Mängel werden Aufgaben mit Frist. Danach schlägt die Plattform die Schlussrechnung vor. Änderungen nach dem Auftrag werden Nachträge, nie stille Preisänderungen.", link: "#/projekte" },
         { icon: "search", titel: "Suche", text: "Oben links findest du alles: ein Name zeigt den ganzen Kundenordner, „Küche Meier“ nur diesen Auftrag.", link: "#/suche" },
       ];
       const werkstatt = [
-        { icon: "clock", titel: "Zeit starten", text: "Auf der Startseite den Auftrag wählen und auf „Zeit starten“ drücken. Pause und Beenden mit einem Tipp, die Stunden landen von selbst im Projekt.", link: "#/start" },
-        { icon: "package", titel: "Material", text: "Im Projekt unter Material siehst du, was geliefert ist und was noch aussteht.", link: "#/projekte" },
-        { icon: "inbox", titel: "Lieferschein scannen", text: "Im Posteingang auf „Scannen“ tippen, Lieferschein fotografieren, fertig. Die Zuordnung zum Auftrag macht die Plattform.", link: "#/posteingang" },
+        { icon: "home", titel: "Dein Tagesplan", text: "Die Startseite zeigt, was heute in Werkstatt und Montage dran ist: Möbel mit Maßen, Skizzen vom Aufmaß und ob die Ware da ist. Ohne Preise.", link: "#/start" },
+        { icon: "clock", titel: "Zeit starten", text: "Beim Auftrag auf „Zeit starten“ tippen. Pause und Beenden mit einem Tipp, die Stunden landen von selbst im Projekt.", link: "#/start" },
+        { icon: "camera", titel: "Aufmaß und Lieferschein", text: "Beim Kunden: im Projekt „Aufmaß“ mit Fotos und Skizze. Lieferschein: unten auf „Scannen“, fotografieren, fertig.", link: "#/posteingang" },
+        { icon: "check", titel: "Abnahme", text: "Nach der Montage im Projekt „Abnahme“: Kunde unterschreibt am Handy, Mängel mit Foto erfassen. Sie erscheinen als Aufgaben mit Frist.", link: "#/projekte" },
         { icon: "calendar", titel: "Kalender", text: "Hier stehen deine Termine und alles, was das ganze Team betrifft.", link: "#/kalender" },
       ];
-      return this.werkstatt() ? werkstatt : [buero[0], buero[1], { ...werkstatt[0], text: "Auf der Startseite Auftrag wählen und Zeit starten. Die Stunden fließen in die Nachkalkulation." }, ...buero.slice(2)];
+      return this.werkstatt() ? werkstatt : buero;
     },
     tourStart() { this.tour = { schritt: 0 }; },
     tourEnde(link = "") {

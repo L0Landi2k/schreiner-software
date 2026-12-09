@@ -1,0 +1,407 @@
+// Oberfläche für den Ablauf eines Auftrags: Startseite „Heute“, nächster Schritt, Angebot senden und
+// nachfassen, Nachträge, Bauteil-Bibliothek, Bestellvorschlag, Aufmaß mit Fotos und Skizze,
+// Abnahmeprotokoll mit Unterschrift, Mängel als Aufgaben, Tagesplan, Excel-Import und Demo-Betrieb.
+// Nur Methoden (keine Getter). Rechenlogik in ablauf.js.
+import * as R from "./rechnen.js";
+import * as A from "./ablauf.js";
+import { tabelleLesen } from "./tabelle.js";
+
+const heute = () => A.isoTag(new Date());
+const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+
+/** Foto für die Akte verkleinern: kurze Kante passend fürs Handy, JPEG, damit die Teamdatei klein bleibt. */
+async function fotoKlein(datei, max = 900, qualitaet = 0.6) {
+  const bild = await createImageBitmap(datei);
+  const f = Math.min(1, max / Math.max(bild.width, bild.height));
+  const c = document.createElement("canvas");
+  c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
+  c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
+  return c.toDataURL("image/jpeg", qualitaet);
+}
+
+/** Zeichenfläche für Skizze und Unterschrift (Striche als Zahlenlisten, angezeigt als SVG-Pfad). */
+export function zeichnen(hole, breite = 1000, hoehe = 600) {
+  return {
+    breite, hoehe, aktiv: null,
+    daten() { return hole() || { striche: [] }; },
+    d() { return A.pfad(this.daten().striche); },
+    punkt(ev) {
+      const r = this.$refs.flaeche.getBoundingClientRect();
+      return [Math.round(((ev.clientX - r.left) / r.width) * this.breite), Math.round(((ev.clientY - r.top) / r.height) * this.hoehe)];
+    },
+    runter(ev) { ev.preventDefault(); this.$refs.flaeche.setPointerCapture?.(ev.pointerId); this.daten().striche.push(this.punkt(ev)); this.aktiv = this.daten().striche.length - 1; },
+    zug(ev) { if (this.aktiv === null) return; ev.preventDefault(); const s = this.daten().striche[this.aktiv]; const [x, y] = this.punkt(ev); if (Math.abs(x - s.at(-2)) + Math.abs(y - s.at(-1)) >= 3) s.push(x, y); },
+    hoch() { this.aktiv = null; },
+    zurueck() { this.daten().striche.pop(); },
+    leeren() { this.daten().striche.splice(0); },
+    leer() { return !this.daten().striche.length; },
+  };
+}
+
+export function vorgang() {
+  return {
+    heuteAnsicht: "",
+    bausteinWahl: { suche: "", gruppe: "" },
+    importStand: null,
+
+    // ---------- Nächster Schritt ----------
+    zuBestellen(p) { return this.bestellVorschlag().flatMap((g) => g.zeilen).filter((z) => z.projekte.some((x) => x.id === p.id)).length; },
+    aufgabenVon(p) { return this.db.aufgaben.filter((a) => a.projektId === p.id); },
+    ablaufKontext(p) {
+      return { heute: heute(), bestellungen: this.projektBestellungen(p), rechnungen: this.rechnungenVon(p).filter((r) => !r.storniert && r.art !== "Stornorechnung"), lieferQuote: A.phase(this.db, p) === 3 ? this.lieferQuote(p) : null, aufgaben: this.aufgabenVon(p), zuBestellen: A.phase(this.db, p) === 2 ? this.zuBestellen(p) : 0 };
+    },
+    schritt(p) { return A.naechsterSchritt(this.db, p, this.ablaufKontext(p)); },
+    /** Schritte, die Preise oder Büroarbeit betreffen, sieht die Werkstatt nicht. */
+    schrittFuerMich(p) {
+      const s = this.schritt(p);
+      if (!this.werkstatt()) return s;
+      return ["aufmass", "abnahme", "material"].includes(s.tab) && !["bestellen", "bestellungSenden"].includes(s.aktion) ? s : null;
+    },
+    schrittAusfuehren(p, s = this.schritt(p)) {
+      switch (s.aktion) {
+        case "aufmassKalk": return this.aufmassKalkulieren(p, p.aufmass[0]);
+        case "angebotSenden": return this.angebotSendenDialog(p);
+        case "nachfassen": return this.nachfassenDialog(p);
+        case "beauftragt": return this.angebotSendenDialog(p);
+        case "bestellen": this.bestellungenAusBedarf(p); return this.gehe("projekt", p.id, "material");
+        case "bestellungSenden": { const b = this.projektBestellungen(p).find((x) => x.art === "Bestellung" && x.status === "offen"); return b ? this.bestOeffnen(b) : null; }
+        case "status": this.statusSetzen(p, s.status); return this.melde(`${p.titel}: ${s.status}`);
+        case "termin": this.terminNeu(p); Object.assign(this.dialog.daten, { art: "Montage", titel: "Montage: " + p.titel, projektId: p.id }); this.dialog.montage = true; return;
+        default: return this.gehe("projekt", p.id, s.tab);
+      }
+    },
+    schrittKnopf(s) {
+      if (s.aktion === "tab") return ({ aufmass: "Aufmaß erfassen", abnahme: "Zur Abnahme", rechnung: "Rechnung stellen", material: "Zum Material", angebot: "Zum Angebot", nachkalkulation: "Ansehen" })[s.tab] || "Öffnen";
+      return ({ aufmassKalk: "Kalkulieren", angebotSenden: "Angebot senden", nachfassen: "Nachfassen", beauftragt: "Antwort eintragen", bestellen: "Bestellungen anlegen", bestellungSenden: "Bestellung öffnen", termin: "Termin eintragen", status: s.status === this.db.status.at(-1) ? "Abschließen" : "Weiter: " + s.status })[s.aktion] || "Öffnen";
+    },
+
+    // ---------- Heute ----------
+    laufendeProjekte() { return this.db.projekte.filter((p) => A.phase(this.db, p) < this.db.status.length - 1); },
+    heuteListe() {
+      const liste = [];
+      for (const p of this.laufendeProjekte()) {
+        const s = this.schritt(p);
+        if (s.dringend && !s.ruht) liste.push({ p, s, rang: { nachfassen: 0, angebotSenden: 1, bestellen: 2, bestellungSenden: 2, termin: 3 }[s.aktion] ?? 4 });
+      }
+      return liste.sort((a, b) => a.rang - b.rang || a.p.nr.localeCompare(b.p.nr));
+    },
+    wartenListe() { return this.laufendeProjekte().map((p) => ({ p, s: this.schritt(p) })).filter((x) => x.s.wartet); },
+    termineHeute() { const h = heute(); return this.termineSichtbar().filter((t) => t.datum <= h && (t.bis || t.datum) >= h); },
+    termineMorgen() { const m = A.plusTage(heute(), 1); return this.termineSichtbar().filter((t) => t.datum <= m && (t.bis || t.datum) >= m); },
+    offeneAufgaben(nurMeine = false) {
+      const ich = this.ich()?.name;
+      return this.db.aufgaben.filter((a) => !a.erledigt && (!nurMeine || !a.person || a.person === ich)).sort((a, b) => (a.frist || "9").localeCompare(b.frist || "9"));
+    },
+    ueberfaellige() { return this.db.rechnungen.filter((r) => this.rechnungStatus(r) === "überfällig"); },
+    heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.ueberfaellige().length; },
+    zeigeTagesplan() { return this.werkstatt() || this.heuteAnsicht === "werkstatt"; },
+
+    // ---------- Tagesplan Werkstatt und Montage (ohne Preise) ----------
+    tagesplanProjekte() {
+      const h = heute(), ich = this.ich()?.name;
+      const meineTermine = new Set(this.termineSichtbar().filter((t) => t.projektId && t.datum <= A.plusTage(h, 1) && (t.bis || t.datum) >= h && (!t.person || t.person === ich)).map((t) => t.projektId));
+      return this.db.projekte.filter((p) => { const ph = A.phase(this.db, p); return ph === 3 || ph === 4 || meineTermine.has(p.id) || (ph === 2 && p.montageTermin); })
+        .map((p) => ({ p, montage: A.phase(this.db, p) === 4 || (p.montageTermin && p.montageTermin <= A.plusTage(h, 1)), termin: meineTermine.has(p.id) }))
+        .sort((a, b) => Number(b.termin) - Number(a.termin) || Number(b.montage) - Number(a.montage) || (a.p.montageTermin || "9").localeCompare(b.p.montageTermin || "9"));
+    },
+    masse(pos) {
+      const e = pos.eingabe;
+      if (!e || !R.zahl(e.breite)) return "";
+      return [e.breite, e.hoehe, e.tiefe].filter((x) => R.zahl(x) > 0).map((x) => this.fmt(x)).join(" × ") + " mm";
+    },
+    posDetails(pos) {
+      const e = pos.eingabe;
+      if (!e) return "";
+      const teile = [];
+      if (R.zahl(e.tueren)) teile.push(e.tueren + " Türen");
+      if (R.zahl(e.schubkaesten)) teile.push(e.schubkaesten + " Schubkästen");
+      if (R.zahl(e.fachboeden)) teile.push(e.fachboeden + " Fachböden");
+      const k = this.material(e.korpusMat), f = this.material(e.frontMat), o = this.leistung(e.oberflaeche);
+      if (k) teile.push("Korpus " + k.name);
+      if (f) teile.push("Front " + f.name);
+      if (o) teile.push(o.name);
+      if (e.grifflos) teile.push("grifflos");
+      return teile.join(" · ");
+    },
+
+    // ---------- Angebot senden, nachfassen, Ergebnis ----------
+    angebotStand(p) { return A.angebotsStand(this.db, p, heute()); },
+    mailText(schluessel, p) {
+      const k = this.kunde(p.kundeId);
+      return (this.db.texte[schluessel] || "").replaceAll("{anrede}", this.anrede(p, k)).replaceAll("{angebot}", p.angebotNr || "").replaceAll("{betreff}", p.betreff || p.titel) + "\n\n" + this.db.texte.gruss + "\n" + (this.ich()?.name ? this.ich().name + "\n" : "") + this.db.firma.name + (this.db.firma.telefon ? "\nTel. " + this.db.firma.telefon : "");
+    },
+    kundenMail(p, schluessel, betreff) {
+      const k = this.kunde(p.kundeId);
+      location.href = `mailto:${encodeURIComponent(k?.email || "")}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(this.mailText(schluessel, p))}`;
+    },
+    angebotSendenDialog(p) { this.angebotErstellen(p); this.dialog = { art: "angebotSenden", projekt: p }; },
+    angebotMailOeffnen(p) { this.kundenMail(p, "angebotMail", `Angebot ${p.angebotNr}: ${p.betreff || p.titel}`); },
+    angebotAlsGesendet(p) {
+      A.angebotGesendet(this.db, p, heute());
+      if (A.phase(this.db, p) < 1) this.statusSetzen(p, this.db.status[1]);
+      this.verlauf(p, `Angebot ${p.angebotNr} gesendet, Wiedervorlage ${this.datum(p.angebotInfo.wiedervorlage)}`);
+      this.dialog = null;
+      this.melde(`Gesendet. Wiedervorlage am ${this.datum(p.angebotInfo.wiedervorlage)}.`);
+    },
+    nachfassenDialog(p) { this.dialog = { art: "nachfassen", projekt: p, grund: "" }; },
+    nachfassMail(p) { this.kundenMail(p, "nachfassen", `Unser Angebot ${p.angebotNr}: ${p.betreff || p.titel}`); this.nachgefasstVermerken(p, "per E-Mail"); },
+    nachgefasstVermerken(p, wie) {
+      A.nachgefasst(this.db, p, heute());
+      this.verlauf(p, `Nachgefasst ${wie}, nächste Wiedervorlage ${this.datum(p.angebotInfo.wiedervorlage)}`);
+      this.melde(`Vermerkt. Nächste Wiedervorlage am ${this.datum(p.angebotInfo.wiedervorlage)}.`);
+      this.dialog = null;
+    },
+    auftragErteilt(p) {
+      p.angebotInfo = { ...(p.angebotInfo || {}), ergebnis: "angenommen", angenommen: heute() };
+      if (A.phase(this.db, p) < 2) this.statusSetzen(p, this.db.status[2]);
+      this.dialog = null;
+      this.melde("Auftrag erteilt. Als Nächstes: Material bestellen.");
+      this.gehe("projekt", p.id, "material");
+    },
+    angebotAbgelehnt(p, grund) {
+      p.angebotInfo = { ...(p.angebotInfo || {}), ergebnis: "abgelehnt", grund: grund || "" };
+      this.verlauf(p, "Angebot abgelehnt" + (grund ? ": " + grund : ""));
+      this.dialog = null;
+    },
+    angebotWiederOeffnen(p) { p.angebotInfo = { ...(p.angebotInfo || {}), ergebnis: "" }; this.verlauf(p, "Angebot wieder offen"); },
+
+    // ---------- Nachträge ----------
+    nachtrag(p) { return A.nachtragPruefen(this.db, p); },
+    nachtragAusweisen(p) {
+      const n = A.nachtragAusweisen(this.db, p, heute(), id);
+      this.verlauf(p, `${n} Nachtrags-Position${n === 1 ? "" : "en"} angelegt`);
+      this.melde("Als Nachtrag ausgewiesen. Das Nachtragsangebot findest du unter Angebot.");
+    },
+    hatNachtrag(p) { return (p.positionen || []).some((x) => x.nachtrag); },
+    /** Neue Position anhängen; nach Auftragserteilung automatisch als Nachtrag. */
+    posHinzu(p, pos) { if (p.auftragStand) pos.nachtrag = heute(); p.positionen.push(pos); return pos; },
+    nachtragZeigen(p) { this.druck = { art: "angebot", id: p.id, nachtrag: true }; },
+    druckPositionen() {
+      const p = this.druckProjekt;
+      if (!p) return null;
+      return this.druck.nachtrag ? { ...p, positionen: p.positionen.filter((x) => x.nachtrag) } : p;
+    },
+
+    // ---------- Bauteil-Bibliothek ----------
+    bausteinGruppen() { return [...new Set(this.db.bausteine.map((b) => b.gruppe || "Eigene"))]; },
+    bausteineGefiltert() {
+      const q = this.bausteinWahl.suche.trim().toLowerCase();
+      return this.db.bausteine.filter((b) => (!this.bausteinWahl.gruppe || b.gruppe === this.bausteinWahl.gruppe) && (!q || (b.name + " " + b.beschreibung + " " + b.gruppe).toLowerCase().includes(q)));
+    },
+    bausteinPreis(b) { return R.positionRechnen(this.db, A.positionAusBaustein(this.db, b, id)).gesamt; },
+    bibliothekOeffnen(p) { this.bausteinWahl = { suche: "", gruppe: "" }; this.dialog = { art: "bausteine", projekt: p, anzahl: {} }; },
+    bausteinEinfuegen(p, b, stueck = 1) {
+      const pos = this.posHinzu(p, A.positionAusBaustein(this.db, b, id));
+      pos.stueck = Math.max(1, R.zahl(stueck) || 1);
+      this.melde(`„${b.name}“ eingefügt${pos.nachtrag ? " (als Nachtrag)" : ""}.`);
+    },
+    alsBaustein(pos) {
+      const gruppe = prompt("In welche Gruppe der Bibliothek? (z. B. Küche, Schränke, Türen)", "Eigene");
+      if (gruppe === null) return;
+      this.db.bausteine.push(A.bausteinAusPosition(pos, gruppe.trim() || "Eigene", id));
+      this.melde(`„${pos.titel}“ liegt jetzt in der Bibliothek.`);
+    },
+    bausteinLoeschen(b) { if (confirm(`Baustein „${b.name}“ aus der Bibliothek löschen?`)) this.db.bausteine = this.db.bausteine.filter((x) => x.id !== b.id); },
+
+    // ---------- Bestellvorschlag über alle Aufträge ----------
+    bestellVorschlag() { return A.bestellvorschlag(this.db); },
+    vorschlagText(g) {
+      const f = this.db.firma, l = this.lieferant(g.lieferantId);
+      const zeilen = g.zeilen.map((z, i) => {
+        const m = z.material;
+        const menge = z.platten ? `${z.platten} ${z.platten === 1 ? "Platte" : "Platten"} ${m.formatL} × ${m.formatB} mm` : `${this.fmt(z.menge)} ${m.einheit}`;
+        const kom = z.projekte.length ? `  – Kommission ${z.projekte.map((x) => x.nr).join(", ")}` : "";
+        return `${i + 1}. ${menge}  ${m.name}${m.artnr ? "  (Art.-Nr. " + m.artnr + ")" : ""}${kom}`;
+      });
+      return [this.db.texte.bestellung, "", ...zeilen, "", l?.kundennr ? `Unsere Kundennummer: ${l.kundennr}` : null, "Bitte bestätigen Sie uns kurz den Liefertermin.", "", this.db.texte.gruss, this.ich()?.name || null, f.name, `${f.strasse}, ${f.plz} ${f.ort}`, f.telefon ? `Tel. ${f.telefon}` : null].filter((x) => x !== null).join("\n");
+    },
+    /** Vorschlag eines Lieferanten bestellen: je Kommission eine Bestellung (für Lieferstand und Zuordnung), eine Mail. */
+    vorschlagBestellen(g, mail = true) {
+      const text = this.vorschlagText(g);
+      const jeProjekt = new Map();
+      for (const z of g.zeilen) {
+        let rest = z.menge;
+        for (const x of z.projekte) {
+          const teil = Math.min(rest, x.menge);
+          if (teil <= 0) continue;
+          rest = Math.round((rest - teil) * 100) / 100;
+          if (!jeProjekt.has(x.id)) jeProjekt.set(x.id, []);
+          jeProjekt.get(x.id).push(this.bestellZeile(z.material, Math.round(teil * 100) / 100));
+        }
+        if (rest > 0.001) { if (!jeProjekt.has("")) jeProjekt.set("", []); jeProjekt.get("").push(this.bestellZeile(z.material, rest, z.projekte.length ? null : z.platten)); }
+      }
+      const nrn = [];
+      for (const [pid, zeilen] of jeProjekt) {
+        const b = this.bestellungAnlegen(g.lieferantId, zeilen, "Bestellung", this.db.projekte.find((p) => p.id === pid) || null);
+        if (mail) b.status = "bestellt";
+        b.notiz = "Sammelbestellung " + this.lieferantName(g.lieferantId) + " vom " + this.datum(heute());
+        nrn.push(b.nr);
+      }
+      if (mail) {
+        const l = this.lieferant(g.lieferantId);
+        location.href = `mailto:${encodeURIComponent(l?.email || "")}?subject=${encodeURIComponent("Bestellung " + nrn[0] + (nrn.length > 1 ? " ff." : ""))}&body=${encodeURIComponent(text)}`;
+      }
+      this.melde(`${nrn.length} Bestellung${nrn.length === 1 ? "" : "en"} angelegt${mail ? " und als bestellt vermerkt" : ""}.`);
+    },
+    async vorschlagKopieren(g) {
+      try { await navigator.clipboard.writeText(this.vorschlagText(g)); this.melde("Bestelltext kopiert."); } catch { this.melde("Kopieren nicht möglich."); }
+    },
+
+    // ---------- Aufmaß ----------
+    aufmassNeu(p) {
+      this.dialog = { art: "aufmass", projekt: p, neu: true, daten: { id: id(), raum: "", typId: "", breite: "", hoehe: "", tiefe: "", notiz: "", fotos: [], skizze: { striche: [] }, datum: heute(), person: this.ich()?.name || "" } };
+    },
+    aufmassBearbeiten(p, a) { a.skizze ||= { striche: [] }; a.fotos ||= []; this.dialog = { art: "aufmass", projekt: p, neu: false, daten: a }; },
+    aufmassSpeichern() {
+      const d = this.dialog, p = d.projekt;
+      if (!d.daten.raum.trim() && !R.zahl(d.daten.breite) && !d.daten.fotos.length && !d.daten.skizze.striche.length) return this.melde("Bitte mindestens eine Bezeichnung, ein Maß, ein Foto oder eine Skizze erfassen.");
+      if (d.neu) {
+        (p.aufmass ||= []).push(d.daten);
+        this.verlauf(p, `Aufmaß „${d.daten.raum || "ohne Bezeichnung"}“ erfasst${p.auftragStand ? " (nach Auftrag: Änderungen werden Nachtrag)" : ""}`);
+      }
+      this.dialog = null;
+    },
+    aufmassLoeschen(p, a) { if (confirm("Dieses Aufmaß löschen?")) { p.aufmass = p.aufmass.filter((x) => x.id !== a.id); this.dialog = null; } },
+    async fotoHinzu(ev, liste) {
+      const dateien = [...ev.target.files];
+      ev.target.value = "";
+      for (const f of dateien) { try { liste.push(await fotoKlein(f)); } catch { this.melde("Foto konnte nicht gelesen werden."); } }
+    },
+    skizzePfad(s) { return A.pfad(s?.striche); },
+    fotoZeigen(src) { this.dialog = { ...(this.dialog || {}), foto: src }; },
+    aufmassKalkulieren(p, a) {
+      if (this.werkstatt()) return this.gehe("projekt", p.id, "aufmass");
+      this.spNeu();
+      const typ = this.db.moebeltypen.find((t) => t.id === a?.typId) || this.db.moebeltypen.find((t) => (a?.raum || "").toLowerCase().includes(t.name.toLowerCase()));
+      if (typ) this.spTyp(typ.id);
+      if (a) {
+        for (const f of ["breite", "hoehe", "tiefe"]) if (R.zahl(a[f]) > 0) this.sp[f] = R.zahl(a[f]);
+        this.sp.titel = a.raum ? `${typ?.name || a.raum} ${a.raum && typ ? "(" + a.raum + ")" : ""}`.trim() : "";
+        this.spAuto();
+      }
+      this.spZiel = p.id;
+      this.gehe("schnellpreis");
+    },
+
+    // ---------- Abnahme ----------
+    abnahmeVon(p) {
+      if (!p.abnahme) p.abnahme = { datum: heute(), ort: "", anwesend: this.kundeName(p.kundeId) !== "Kein Kunde" ? this.kundeName(p.kundeId) : "", fuerUns: this.ich()?.name || "", ergebnis: this.aufgabenVon(p).length ? "mit" : "ohne", bemerkung: "", fotos: [], kunde: { striche: [] }, firma: { striche: [] }, unterschrieben: false };
+      return p.abnahme;
+    },
+    mangelNeu(p) { this.dialog = { art: "mangel", projekt: p, daten: { id: id(), projektId: p.id, art: "Mangel", text: "", person: "", frist: A.plusTage(heute(), 14), foto: "", erledigt: false, erstellt: heute() } }; },
+    async mangelFoto(ev) { const f = ev.target.files[0]; ev.target.value = ""; if (f) this.dialog.daten.foto = await fotoKlein(f); },
+    mangelSpeichern() {
+      const d = this.dialog;
+      if (!d.daten.text.trim()) return this.melde("Bitte den Mangel kurz beschreiben.");
+      this.db.aufgaben.push(d.daten);
+      this.verlauf(d.projekt, "Mangel erfasst: " + d.daten.text);
+      const ab = this.abnahmeVon(d.projekt);
+      if (ab.ergebnis === "ohne") ab.ergebnis = "mit";
+      this.dialog = null;
+    },
+    aufgabeErledigt(a) {
+      a.erledigt = !a.erledigt;
+      a.erledigtAm = a.erledigt ? heute() : "";
+      const p = this.db.projekte.find((x) => x.id === a.projektId);
+      if (p) this.verlauf(p, (a.erledigt ? "Erledigt: " : "Wieder offen: ") + a.text);
+    },
+    abnahmeFertig(p) {
+      const ab = this.abnahmeVon(p);
+      if (!ab.kunde.striche.length) return this.melde("Bitte zuerst vom Kunden unterschreiben lassen.");
+      if (ab.ergebnis === "ohne" && this.aufgabenVon(p).some((a) => !a.erledigt)) ab.ergebnis = "mit";
+      if (ab.ergebnis === "mit" && !this.aufgabenVon(p).length) return this.melde("Bitte die Mängel erfassen oder „ohne Mängel“ wählen.");
+      ab.unterschrieben = true;
+      ab.zeit = new Date().toISOString();
+      this.verlauf(p, "Abnahme " + ({ ohne: "ohne Mängel", mit: "mit Mängeln", nein: "verweigert" })[ab.ergebnis]);
+      this.melde("Abnahme gespeichert. Das Protokoll kannst du jetzt drucken oder als PDF senden.");
+    },
+    abnahmeDruck(p) { this.druck = { art: "abnahme", id: p.id }; },
+    druckAbnahme() { return this.druck?.art === "abnahme" ? this.db.projekte.find((p) => p.id === this.druck.id) : null; },
+    aufgabenProjekt(a) { return this.db.projekte.find((p) => p.id === a.projektId) || null; },
+
+    // ---------- Import aus Excel oder CSV ----------
+    async kundenImport(ev) {
+      const datei = ev.target.files[0];
+      ev.target.value = "";
+      if (!datei) return;
+      try {
+        const zeilen = await tabelleLesen(datei);
+        const r = A.kundenAusTabelle(zeilen, this.db.kunden);
+        if (r.fehler) return this.melde(r.fehler);
+        this.importStand = { datei: datei.name, ...r };
+        this.dialog = { art: "import" };
+      } catch (e) { this.melde("Datei nicht lesbar: " + String(e.message || e).slice(0, 80)); }
+    },
+    kundenImportAnwenden() {
+      const r = this.importStand;
+      for (const k of r.kunden) {
+        const { altNr, ...rest } = k;
+        this.db.kunden.push({ id: id(), nr: this.nummer("kunde"), ...rest, notiz: [rest.notiz, altNr ? "Alte Kundennr. " + altNr : ""].filter(Boolean).join(" · ") });
+      }
+      this.melde(`${r.kunden.length} Kunden übernommen.`);
+      this.importStand = null;
+      this.dialog = null;
+    },
+    async materialImport(ev) {
+      const datei = ev.target.files[0];
+      ev.target.value = "";
+      if (!datei) return;
+      try { this.materialZeilenLesen(await tabelleLesen(datei)); } catch (e) { this.melde("Datei nicht lesbar: " + String(e.message || e).slice(0, 80)); }
+    },
+
+    // ---------- Demo-Betrieb ----------
+    istDemo() { return !!this.db.meta.demo; },
+    demoOeffnen() { window.open(location.pathname + "?profil=demo&demo=1#/start", "_blank", "noopener"); },
+    demoZuruecksetzen() {
+      if (!confirm("Demo-Daten auf den Anfang zurücksetzen?")) return;
+      localStorage.removeItem(this.speicherSchluessel);
+      location.reload();
+    },
+    demoLaden() {
+      this.beispielLaden();
+      const h = heute(), [p1, p2, p3] = this.db.projekte.slice().reverse(); // Einbauschrank (Auftrag), Theke (Angebot), Tisch (Anfrage)
+      // Angebot vor 10 Tagen gesendet → nachfassen fällig
+      p2.angebotDatum = A.plusTage(h, -10);
+      p2.angebotInfo = { gesendet: A.plusTage(h, -10), wiedervorlage: A.plusTage(h, -3) };
+      // Anfrage mit Aufmaß, noch nicht kalkuliert
+      const k3 = this.db.kunden[0];
+      const p4 = this.projektAnlegen("Garderobe Diele");
+      p4.kundeId = k3.id;
+      p4.aufmass = [{ id: id(), raum: "Garderobe Diele", typId: "garderobe", breite: 1600, hoehe: 2400, tiefe: 400, notiz: "Nische zwischen Tür und Wand, Steckdose links bei 300 mm. Sockelleiste 60 mm.", fotos: [], skizze: { striche: [[120, 480, 120, 120, 880, 120, 880, 480], [120, 480, 880, 480], [500, 120, 500, 480], [300, 520, 700, 520], [140, 420, 180, 420, 180, 460, 140, 460, 140, 420]] }, datum: h, person: this.ich()?.name || "" }];
+      // Küche in Fertigung, Montage nächste Woche
+      const k2 = this.db.kunden[1];
+      const p5 = this.projektAnlegen("Teeküche Praxis");
+      p5.kundeId = k2.id;
+      for (const bid of ["b-us-auszug", "b-us-auszug", "b-us-tuer", "b-haenge", "b-haenge", "b-anfahrt"]) this.posHinzu(p5, A.positionAusBaustein(this.db, this.db.bausteine.find((b) => b.id === bid), id));
+      this.angebotErstellen(p5); p5.angebotInfo = { gesendet: A.plusTage(h, -30), ergebnis: "angenommen" };
+      this.statusSetzen(p5, this.db.status[2]);
+      for (const g of A.bestellvorschlag(this.db).filter((g) => g.zeilen.some((z) => z.projekte.some((x) => x.id === p5.id)))) {
+        const gg = { ...g, zeilen: g.zeilen.filter((z) => z.projekte.some((x) => x.id === p5.id)).map((z) => ({ ...z, projekte: z.projekte.filter((x) => x.id === p5.id) })) };
+        this.vorschlagBestellen(gg, false);
+      }
+      this.db.bestellungen = this.db.bestellungen.filter((b) => b.projektId); // Lager-Nachbestellung bleibt im Vorschlag
+      this.projektBestellungen(p5).forEach((b, i) => { b.status = i === 0 ? "geliefert" : "bestellt"; if (i === 0) b.zeilen.forEach((z) => (z.geliefert = z.menge)); });
+      this.statusSetzen(p5, this.db.status[3]);
+      p5.montageTermin = A.plusTage(h, 6);
+      // Einbauschrank: Ware komplett geliefert, Montage heute, Abnahme offen, ein Mangel
+      for (const g of A.bestellvorschlag(this.db)) {
+        const zeilen = g.zeilen.filter((z) => z.projekte.some((x) => x.id === p1.id)).map((z) => this.bestellZeile(z.material, z.projekte.find((x) => x.id === p1.id).menge));
+        if (zeilen.length) { const b = this.bestellungAnlegen(g.lieferantId, zeilen, "Bestellung", p1); b.status = "geliefert"; b.zeilen.forEach((z) => (z.geliefert = z.menge)); }
+      }
+      p1.montageTermin = h;
+      this.statusSetzen(p1, this.db.status[4]);
+      this.db.aufgaben.push({ id: id(), projektId: p1.id, art: "Mangel", text: "Tür rechts oben nachstellen, Spaltmaß ungleich", person: this.db.benutzer[2]?.name || "", frist: A.plusTage(h, 2), foto: "", erledigt: false, erstellt: h });
+      this.db.termine.push({ id: id(), datum: h, zeit: "08:00", titel: "Aufmaß Familie Beispiel", art: "Aufmaß", person: this.ich()?.name || "", bis: "", stunden: "", projektId: p4.id, notiz: "" });
+      this.db.termine.push({ id: id(), datum: A.plusTage(h, 1), zeit: "", titel: "Fertigung Teeküche", art: "Fertigung", person: this.db.benutzer[3]?.name || "", bis: A.plusTage(h, 3), stunden: "", projektId: p5.id, notiz: "" });
+      for (const m of this.db.materialien) if (m.lager) { m.bestand = m.einheit === "m²" ? 12 : 40; m.mindest = m.einheit === "m²" ? 6 : 20; }
+      this.db.materialien.find((m) => m.id === "band").bestand = 8;
+      this.db.meta.demo = true;
+      this.db.meta.eingerichtet = true;
+      this.db.firma.name = "Schreinerei Muster (Demo)";
+      this.db.firma.zusatz = "Demo-Betrieb mit erfundenen Daten";
+      this.db.firma.logoUrl = "";
+      for (const f of ["strasse", "telefon", "fax", "email", "web", "ustid", "register", "inhaber", "kammer"]) this.db.firma[f] = { strasse: "Werkstattweg 1", telefon: "089 000000", email: "demo@example.org" }[f] || "";
+      this.melde("Demo-Betrieb geladen.");
+    },
+  };
+}

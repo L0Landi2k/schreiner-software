@@ -6,8 +6,12 @@ import { erweiterung } from "./erweitert.js";
 import { post } from "./post.js";
 import { team } from "./team.js";
 import { cloud } from "./cloud.js";
+import { vorgang, zeichnen } from "./vorgang.js";
+import { csvLesen } from "./tabelle.js";
 
-const PROFIL = (new URLSearchParams(location.search).get("profil") || "").replace(/[^a-z0-9]/gi, "");
+const PARAM = new URLSearchParams(location.search);
+const DEMO = PARAM.has("demo");
+const PROFIL = (PARAM.get("profil") || (DEMO ? "demo" : "")).replace(/[^a-z0-9]/gi, "");
 const SCHLUESSEL = "schreiner-plattform-v1" + (PROFIL ? "-" + PROFIL : "");
 const GERAET = SCHLUESSEL + "-geraet";
 const TEIL_OBJEKTE = ["firma", "werte", "texte", "regeln", "nummern", "meta", "ki", "outlook"];
@@ -45,26 +49,8 @@ const herunterladen = (name, inhalt, typ) => {
   setTimeout(() => URL.revokeObjectURL(a.href), 2000);
 };
 
-function csvLesen(text) {
-  text = text.replace(/^\ufeff/, "");
-  const trenner = (text.split("\n")[0].match(/;/g) || []).length >= (text.split("\n")[0].match(/,/g) || []).length ? ";" : ",";
-  const zeilen = [];
-  let zeile = [], feld = "", inQuote = false;
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i];
-    if (inQuote) { if (c === '"') { if (text[i + 1] === '"') { feld += '"'; i++; } else inQuote = false; } else feld += c; }
-    else if (c === '"') inQuote = true;
-    else if (c === trenner) { zeile.push(feld); feld = ""; }
-    else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; zeile.push(feld); feld = ""; if (zeile.some((f) => f !== "")) zeilen.push(zeile); zeile = []; }
-    else feld += c;
-  }
-  zeile.push(feld);
-  if (zeile.some((f) => f !== "")) zeilen.push(zeile);
-  return zeilen;
-}
-
 const SEITEN = [
-  { id: "start", name: "Start", icon: "home" },
+  { id: "start", name: "Heute", icon: "home" },
   { id: "schnellpreis", name: "Schnellpreis", icon: "zap", schritt: 1, buero: true },
   { id: "projekte", name: "Projekte", icon: "folder", schritt: 2 },
   { id: "lager", name: "Material & Lager", kurz: "Lager", icon: "package", schritt: 3 },
@@ -78,11 +64,14 @@ const SEITEN = [
 ];
 
 document.addEventListener("alpine:init", () => {
+  Alpine.data("zeichnen", zeichnen);
   Alpine.data("app", () => ({
     ...erweiterung(SCHLUESSEL, PROFIL),
     ...post(SCHLUESSEL),
     ...team(),
     ...cloud(),
+    ...vorgang(),
+    speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
     assistent: null,
@@ -128,6 +117,7 @@ document.addEventListener("alpine:init", () => {
 
     init() {
       this.spNeu();
+      if (DEMO && !this.db.meta.demo && !this.db.projekte.length) { this.geraet.benutzerId ||= "b2"; this.geraetSpeichern(); this.demoLaden(); }
       this.route();
       window.addEventListener("hashchange", () => this.route());
       let timer = null;
@@ -162,7 +152,9 @@ document.addEventListener("alpine:init", () => {
       const [, seite = "start", a, b] = location.hash.split("/");
       const w = this.geraet.ansicht === "werkstatt";
       if (seite === "projekt" && this.db.projekte.some((p) => p.id === a)) {
-        this.seite = "projekt"; this.projektId = a; this.tab = b || (w ? "material" : "kalkulation");
+        this.seite = "projekt"; this.projektId = a;
+        // ohne Angabe öffnet der Reiter, in dem der nächste Schritt liegt
+        this.tab = b || this.schritt(this.db.projekte.find((p) => p.id === a)).tab || (w ? "material" : "kalkulation");
         if (w && ["kalkulation", "angebot", "rechnung", "nachkalkulation"].includes(this.tab)) this.tab = "material";
       } else if (seite === "kunde" && this.db.kunden.some((k) => k.id === a)) {
         if (this.kundeId !== a) this.kundeFilter = "";
@@ -277,8 +269,8 @@ document.addEventListener("alpine:init", () => {
       if (!p) {
         p = this.projektAnlegen(this.spTitel());
       }
-      p.positionen.push(this.spPosition());
-      this.melde(`Position in Projekt ${p.nr} übernommen.`);
+      const pos = this.posHinzu(p, this.spPosition());
+      this.melde(`Position in Kommission ${p.nr} übernommen${pos.nachtrag ? " (als Nachtrag)" : ""}.`);
       this.spZiel = "";
       const pid = p.id;
       this.spNeu();
@@ -311,8 +303,8 @@ document.addEventListener("alpine:init", () => {
     },
     statusZahl(s) { return this.db.projekte.filter((p) => p.status === s).length; },
     statusSumme(s) { return this.db.projekte.filter((p) => p.status === s).reduce((n, p) => n + this.rech(p).netto, 0); },
-    posNeu(p) { const pos = { id: id(), titel: "Neue Position", beschreibung: "", stueck: 1, preisManuell: null, eingabe: null, zeilen: [] }; p.positionen.push(pos); this.offen[pos.id] = true; },
-    posKopie(p, pos) { const k = JSON.parse(JSON.stringify(pos)); k.id = id(); k.titel += " (Kopie)"; k.zeilen.forEach((z) => (z.id = id())); p.positionen.splice(p.positionen.indexOf(pos) + 1, 0, k); },
+    posNeu(p) { const pos = this.posHinzu(p, { id: id(), titel: "Neue Position", beschreibung: "", stueck: 1, preisManuell: null, eingabe: null, zeilen: [] }); this.offen[pos.id] = true; },
+    posKopie(p, pos) { const k = JSON.parse(JSON.stringify(pos)); k.id = id(); k.titel += " (Kopie)"; k.zeilen.forEach((z) => (z.id = id())); delete k.nachtrag; if (p.auftragStand) k.nachtrag = heute(); p.positionen.splice(p.positionen.indexOf(pos) + 1, 0, k); },
     posLoeschen(p, pos) { if (confirm(`Position „${pos.titel}“ löschen?`)) p.positionen = p.positionen.filter((x) => x.id !== pos.id); },
     zeileNeu(pos, wert) {
       if (!wert) return;
@@ -551,7 +543,9 @@ document.addEventListener("alpine:init", () => {
       const datei = ev.target.files[0];
       ev.target.value = "";
       if (!datei) return;
-      const zeilen = csvLesen(await datei.text());
+      this.materialZeilenLesen(csvLesen(await datei.text()));
+    },
+    materialZeilenLesen(zeilen) {
       const kopf = (zeilen.shift() || []).map((k) => k.trim().toLowerCase());
       const spalte = (name) => kopf.findIndex((k) => k.startsWith(name));
       const iName = spalte("bezeichnung"), iPreis = spalte("preis");

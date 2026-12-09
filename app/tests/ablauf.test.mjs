@@ -1,0 +1,166 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { deflateRawSync } from "node:zlib";
+import { standard } from "../js/standard.js";
+import * as R from "../js/rechnen.js";
+import * as A from "../js/ablauf.js";
+import { csvLesen, xlsxLesen } from "../js/tabelle.js";
+
+let n = 0;
+const nid = () => "x" + ++n;
+function projekt(db, status = "Anfrage", extra = {}) {
+  const b = db.bausteine.find((x) => x.id === "b-einbau-1m");
+  const p = { id: nid(), nr: "2026-001", titel: "Schrank", status, positionen: [A.positionAusBaustein(db, b, nid)], aufmass: [], ...extra };
+  db.projekte.push(p);
+  return p;
+}
+
+test("Bausteine: jeder Standard-Baustein ergibt eine Position mit Preis", () => {
+  const db = standard();
+  for (const b of db.bausteine) {
+    const pos = A.positionAusBaustein(db, b, nid);
+    assert.ok(pos.zeilen.length > 0, b.name + " hat Zeilen");
+    assert.ok(R.positionRechnen(db, pos).gesamt > 0, b.name + " hat einen Preis");
+    for (const z of pos.zeilen) assert.ok(z.typ === "frei" || (z.typ === "material" ? R.findeMaterial(db, z.ref) : R.findeLeistung(db, z.ref)), b.name + ": " + z.ref + " existiert");
+  }
+  // Rundreise: Position → Baustein → Position behält den Preis
+  const pos = A.positionAusBaustein(db, db.bausteine[0], nid);
+  pos.zeilen[0].menge += 1;
+  const b2 = A.bausteinAusPosition(pos, "Eigene", nid);
+  const pos2 = A.positionAusBaustein(db, b2, nid);
+  assert.equal(R.positionRechnen(db, pos2).gesamt, R.positionRechnen(db, pos).gesamt);
+  assert.notEqual(pos2.zeilen[0].id, pos.zeilen[0].id);
+});
+
+test("Angebot: gesendet, Wiedervorlage fällig, nachgefasst, beauftragt", () => {
+  const db = standard();
+  const p = projekt(db, "Angebot", { angebotNr: "AN-2026-0001" });
+  assert.equal(A.angebotsStand(db, p, "2026-12-01").stand, "entwurf");
+  A.angebotGesendet(db, p, "2026-12-01");
+  assert.equal(p.angebotInfo.wiedervorlage, "2026-12-08");
+  assert.equal(A.angebotsStand(db, p, "2026-12-05").stand, "gesendet");
+  const f = A.angebotsStand(db, p, "2026-12-10");
+  assert.equal(f.stand, "faellig");
+  assert.match(f.text, /2 Tagen/);
+  A.nachgefasst(db, p, "2026-12-10");
+  assert.equal(p.angebotInfo.wiedervorlage, "2026-12-24");
+  assert.equal(A.angebotsStand(db, p, "2026-12-11").stand, "gesendet");
+  p.status = "Auftrag";
+  assert.equal(A.angebotsStand(db, p, "2026-12-11").stand, "angenommen");
+});
+
+test("Nächster Schritt folgt dem Ablauf vom Aufmaß bis zum Abschluss", () => {
+  const db = standard();
+  const k = { heute: "2026-12-09", bestellungen: [], rechnungen: [], aufgaben: [] };
+  const p = { id: "p", nr: "1", titel: "T", status: "Anfrage", positionen: [], aufmass: [] };
+  assert.equal(A.naechsterSchritt(db, p, k).text, "Aufmaß erfassen");
+  p.aufmass.push({ id: "a" });
+  assert.equal(A.naechsterSchritt(db, p, k).aktion, "aufmassKalk");
+  p.positionen.push(A.positionAusBaustein(db, db.bausteine[5], nid));
+  assert.equal(A.naechsterSchritt(db, p, k).aktion, "angebotSenden");
+  A.angebotGesendet(db, p, "2026-12-01");
+  assert.equal(A.naechsterSchritt(db, p, k).aktion, "nachfassen");
+  p.status = "Auftrag";
+  assert.equal(A.naechsterSchritt(db, p, { ...k, zuBestellen: 3 }).aktion, "bestellen");
+  assert.equal(A.naechsterSchritt(db, p, { ...k, bestellungen: [{ art: "Bestellung", status: "offen", nr: "BE-1" }] }).aktion, "bestellungSenden");
+  db.werte.abschlagAb = 0;
+  assert.equal(A.naechsterSchritt(db, p, k).tab, "rechnung");
+  assert.equal(A.naechsterSchritt(db, p, { ...k, rechnungen: [{ art: "Abschlagsrechnung" }] }).status, "Fertigung");
+  p.status = "Fertigung";
+  assert.equal(A.naechsterSchritt(db, p, { ...k, lieferQuote: { da: 1, gesamt: 3 } }).text, "Ware fehlt noch");
+  assert.equal(A.naechsterSchritt(db, p, k).aktion, "termin");
+  p.montageTermin = "2026-12-20";
+  assert.equal(A.naechsterSchritt(db, p, k).status, "Montage");
+  p.status = "Montage";
+  assert.equal(A.naechsterSchritt(db, p, k).tab, "abnahme");
+  p.abnahme = { unterschrieben: true };
+  assert.equal(A.naechsterSchritt(db, p, { ...k, aufgaben: [{ erledigt: false }] }).text, "Mängel beheben");
+  assert.equal(A.naechsterSchritt(db, p, k).text, "Schlussrechnung stellen");
+  assert.equal(A.naechsterSchritt(db, p, { ...k, rechnungen: [{ art: "Schlussrechnung" }] }).status, "Abgeschlossen");
+});
+
+test("Nachtrag: Änderungen nach dem Auftrag werden eigene Positionen statt stiller Preisänderung", () => {
+  const db = standard();
+  const p = projekt(db, "Auftrag");
+  const vorher = R.projektRechnen(db, p).netto;
+  A.auftragFesthalten(db, p, "2026-12-01");
+  assert.equal(A.nachtragPruefen(db, p).differenz, 0);
+  p.positionen[0].zeilen.find((z) => z.typ === "leistung").menge += 2; // mehr Arbeit
+  p.positionen.push(A.positionAusBaustein(db, db.bausteine.find((b) => b.id === "b-tuer-weiss"), nid)); // neue Tür
+  const pr = A.nachtragPruefen(db, p);
+  assert.equal(pr.geaendert.length, 1);
+  assert.equal(pr.neu.length, 1);
+  assert.ok(pr.differenz > 0);
+  const nachher = R.projektRechnen(db, p).netto;
+  assert.equal(A.nachtragAusweisen(db, p, "2026-12-05", nid), 2);
+  assert.equal(A.nachtragPruefen(db, p).differenz, 0);
+  assert.equal(R.projektRechnen(db, p).netto, nachher); // Summe bleibt, aber getrennt ausgewiesen
+  assert.equal(R.positionRechnen(db, p.positionen[0]).gesamt, vorher); // ursprüngliche Position unverändert
+  assert.equal(p.positionen.filter((x) => x.nachtrag).length, 2);
+});
+
+test("Bestellvorschlag: Aufträge abzüglich Lager und schon Bestelltem, je Lieferant", () => {
+  const db = standard();
+  for (const m of db.materialien) { m.bestand = 0; m.mindest = 0; }
+  const p1 = projekt(db, "Auftrag"), p2 = projekt(db, "Fertigung");
+  projekt(db, "Angebot"); // zählt nicht
+  const v = A.bestellvorschlag(db);
+  const alle = v.flatMap((g) => g.zeilen);
+  const platte = alle.find((z) => z.material.id === "sp-weiss");
+  assert.ok(platte.platten >= 1);
+  assert.deepEqual(platte.projekte.map((x) => x.id), [p1.id, p2.id]);
+  assert.ok(v.every((g) => g.zeilen.every((z) => (z.material.lieferant || "") === g.lieferantId)));
+  // Lagerbestand deckt die Bänder → keine Bänder im Vorschlag
+  db.materialien.find((m) => m.id === "band").bestand = 1000;
+  assert.ok(!A.bestellvorschlag(db).flatMap((g) => g.zeilen).some((z) => z.material.id === "band"));
+  // p1 hat bestellt → nur noch Bedarf von p2
+  const bedarf1 = A.offenerBedarf(db, p1);
+  db.bestellungen.push({ id: "b", projektId: p1.id, art: "Bestellung", status: "bestellt", zeilen: bedarf1.map((x) => ({ materialId: x.material.id, menge: x.menge })) });
+  assert.equal(A.offenerBedarf(db, p1).length, 0);
+  const neu = A.bestellvorschlag(db).flatMap((g) => g.zeilen).find((z) => z.material.id === "sp-weiss");
+  assert.deepEqual(neu.projekte.map((x) => x.id), [p2.id]);
+  // Mindestbestand ohne Auftrag
+  db.projekte = [];
+  const m = db.materialien.find((x) => x.id === "bodentraeger"); m.mindest = 100; m.bestand = 20;
+  const z = A.bestellvorschlag(db).flatMap((g) => g.zeilen).find((x) => x.material.id === "bodentraeger");
+  assert.equal(z.menge, 180);
+  assert.equal(z.grund, "Mindestbestand");
+});
+
+test("Skizze: Striche werden zu einem SVG-Pfad", () => {
+  assert.equal(A.pfad([[1, 2, 3, 4, 5, 6], [7, 8]]), "M1 2L3 4L5 6M7 8l0.1 0.1");
+  assert.equal(A.pfad([]), "");
+});
+
+test("Import: Kunden aus Tabellen mit üblichen Überschriften, Dubletten übersprungen", () => {
+  const zeilen = csvLesen("Kd-Nr.;Anrede;Vorname;Nachname;Straße;PLZ;Ort;Telefon;E-Mail\n4711;Hr.;Hans;Meier;Hauptstr. 1;85540;Haar;089 1;h@m.de\n4712;Frau;Eva;Huber;;85540;Haar;;\n4711;Herr;Hans;Meier;Hauptstr. 1;85540;Haar;;\n");
+  const r = A.kundenAusTabelle(zeilen, [{ name: "Eva Huber", plz: "85540" }]);
+  assert.equal(r.kunden.length, 1);
+  assert.equal(r.doppelt, 2);
+  assert.deepEqual({ ...r.kunden[0] }, { altNr: "4711", anrede: "Herr", name: "Hans Meier", firma: "", strasse: "Hauptstr. 1", plz: "85540", ort: "Haar", telefon: "089 1", email: "h@m.de", notiz: "" });
+  assert.ok(A.kundenAusTabelle([["Spalte A", "Spalte B"], ["x", "y"]]).fehler);
+});
+
+/** Minimale .xlsx-Datei bauen (ZIP mit deflate), wie Excel sie schreibt. */
+function zip(dateien) {
+  const teile = [], verz = [];
+  let pos = 0;
+  for (const [name, text] of Object.entries(dateien)) {
+    const roh = Buffer.from(text), daten = deflateRawSync(roh), nb = Buffer.from(name);
+    const lokal = Buffer.alloc(30); lokal.writeUInt32LE(0x04034b50, 0); lokal.writeUInt16LE(8, 8); lokal.writeUInt32LE(daten.length, 18); lokal.writeUInt32LE(roh.length, 22); lokal.writeUInt16LE(nb.length, 26);
+    const z = Buffer.alloc(46); z.writeUInt32LE(0x02014b50, 0); z.writeUInt16LE(8, 10); z.writeUInt32LE(daten.length, 20); z.writeUInt32LE(roh.length, 24); z.writeUInt16LE(nb.length, 28); z.writeUInt32LE(pos, 42);
+    teile.push(lokal, nb, daten); verz.push(z, nb);
+    pos += 30 + nb.length + daten.length;
+  }
+  const v = Buffer.concat(verz), e = Buffer.alloc(22);
+  e.writeUInt32LE(0x06054b50, 0); e.writeUInt16LE(Object.keys(dateien).length, 8); e.writeUInt16LE(Object.keys(dateien).length, 10); e.writeUInt32LE(v.length, 12); e.writeUInt32LE(pos, 16);
+  return new Uint8Array(Buffer.concat([...teile, v, e]));
+}
+
+test("Excel: erstes Blatt mit geteilten Texten, Zahlen und Lücken", async () => {
+  const datei = zip({
+    "xl/sharedStrings.xml": `<sst><si><t>Name</t></si><si><t>Ort</t></si><si><t>Müller &amp; Söhne</t></si><si><r><t>Ha</t></r><r><t>ar</t></r></si></sst>`,
+    "xl/worksheets/sheet1.xml": `<worksheet><sheetData><row r="1"><c r="A1" t="s"><v>0</v></c><c r="C1" t="s"><v>1</v></c></row><row r="2"><c r="A2" t="s"><v>2</v></c><c r="B2"><v>42.5</v></c><c r="C2" t="s"><v>3</v></c></row><row r="3"><c r="A3" t="inlineStr"><is><t>Inline</t></is></c></row></sheetData></worksheet>`,
+  });
+  assert.deepEqual(await xlsxLesen(datei), [["Name", "", "Ort"], ["Müller & Söhne", "42.5", "Haar"], ["Inline"]]);
+});
