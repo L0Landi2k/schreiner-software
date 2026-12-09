@@ -47,6 +47,9 @@
   <symbol id="i-receipt" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M8 8h8"/><path d="M8 12h8"/><path d="M8 16h5"/></symbol>
   <symbol id="i-lock" viewBox="0 0 24 24"><rect width="18" height="11" x="3" y="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></symbol>
   <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.500.500l3-3a5 5 0 0 0-7-7l-1.700 1.700"/><path d="M14 11a5 5 0 0 0-7.500-.500l-3 3a5 5 0 0 0 7 7l1.700-1.700"/></symbol>
+  <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.100 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.500-6.900A2 2 0 0 0 16.800 4H7.200a2 2 0 0 0-1.700 1.100z"/></symbol>
+  <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.600 2.600A2 2 0 0 0 11.200 2H4a2 2 0 0 0-2 2v7.200a2 2 0 0 0 .6 1.400l8.700 8.700a2.400 2.400 0 0 0 3.400 0l6.600-6.600a2.400 2.400 0 0 0 0-3.400z"/><circle cx="7.500" cy="7.500" r=".5" fill="currentColor"/></symbol>
+  <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
 </svg>
 
@@ -57,6 +60,7 @@
       <span class="nav-zeichen"><svg class="icon"><use href="#i-home"/></svg></span>
       <span><b x-text="db.firma.name.replace(/ GmbH.*$/, '') || 'Schreiner-Plattform'"></b><small>Schreiner-Plattform</small></span>
     </a>
+    <label class="nav-suche"><svg class="icon"><use href="#i-search"/></svg><input type="search" placeholder="Alles durchsuchen" x-model="sucheText" @input="sucheStart()" @keydown.enter="sucheStart()" aria-label="Alles durchsuchen"></label>
     <nav>
       <template x-for="s in navSeiten('')" :key="s.id">
         <a class="nav-link" :class="{ an: aktiv(s) }" :href="'#/' + s.id">
@@ -68,7 +72,7 @@
         <div class="nav-gruppe" x-show="navSeiten(g).length">
           <div class="nav-titel" x-text="g"></div>
           <template x-for="s in navSeiten(g)" :key="s.id">
-            <a class="nav-link" :class="{ an: aktiv(s) }" :href="'#/' + s.id"><svg class="icon"><use :href="'#i-' + s.icon"/></svg><span x-text="s.name"></span></a>
+            <a class="nav-link" :class="{ an: aktiv(s) }" :href="'#/' + s.id"><svg class="icon"><use :href="'#i-' + s.icon"/></svg><span x-text="s.name"></span><i class="nav-schritt" x-show="s.id === 'posteingang' && lieferscheineOffen()" x-text="lieferscheineOffen()"></i></a>
           </template>
         </div>
       </template>
@@ -84,8 +88,8 @@
   <main class="haupt">
     <div class="mobilkopf">
       <button class="btn icon-btn ghost" @click="menuOffen = true" aria-label="Menü"><svg class="icon"><use href="#i-menu"/></svg></button>
-      <b x-text="seite === 'projekt' ? 'Projekt' : (seiten.find(s => s.id === seite)?.name || '')"></b>
-      <span style="width:40px"></span>
+      <b x-text="({ projekt: 'Projekt', kunde: 'Kundenordner', suche: 'Suche' })[seite] || seiten.find(s => s.id === seite)?.name || ''"></b>
+      <a class="btn icon-btn ghost" href="#/suche" aria-label="Suche"><svg class="icon"><use href="#i-search"/></svg></a>
     </div>
 
     <!-- ============ START ============ -->
@@ -143,7 +147,7 @@
               <template x-for="p in db.projekte.slice(0, 6)" :key="p.id">
                 <a class="liste-zeile" :href="'#/projekt/' + p.id">
                   <div><b x-text="p.titel || 'Ohne Titel'"></b><small x-text="p.nr + ' · ' + kundeName(p.kundeId)"></small></div>
-                  <div class="rechts"><span class="badge" :class="'s-' + db.status.indexOf(p.status)" x-text="p.status"></span><b class="betrag nur-buero" x-text="euro0(rech(p).netto)"></b></div>
+                  <div class="rechts"><span class="badge nur-breit" x-show="wartetAufWare(p)" :class="lieferQuote(p).da === lieferQuote(p).gesamt ? 'ok' : 'warn'" x-text="lieferQuote(p).da === lieferQuote(p).gesamt ? 'Ware da' : 'Ware ' + lieferQuote(p).da + ' von ' + lieferQuote(p).gesamt"></span><span class="badge" :class="'s-' + db.status.indexOf(p.status)" x-text="p.status"></span><b class="betrag nur-buero" x-text="euro0(rech(p).netto)"></b></div>
                 </a>
               </template>
               <div class="leer" x-show="!db.projekte.length">Noch keine Projekte. Starte mit einem Schnellpreis.</div>
@@ -338,7 +342,8 @@
                 <option value="">Kunde wählen …</option>
                 <template x-for="k in db.kunden" :key="k.id"><option :value="k.id" :selected="k.id === projekt.kundeId" x-text="(k.name || k.firma) + (k.ort ? ', ' + k.ort : '')"></option></template>
               </select>
-              <button class="link" @click="kundeNeu(projekt)">+ Neuer Kunde</button>
+              <a class="link" x-show="projekt.kundeId" :href="'#/kunde/' + projekt.kundeId">Kundenordner</a>
+              <button class="link" x-show="!projekt.kundeId" @click="kundeNeu(projekt)">+ Neuer Kunde</button>
             </div>
           </div>
           <div class="summe-kopf nur-buero"><small>Netto</small><b x-text="euro(rech(projekt).netto)"></b></div>
@@ -477,15 +482,24 @@
             </div>
             <div class="tabelle-rahmen">
               <table class="tabelle">
-                <thead><tr><th>Material</th><th class="nur-breit">Lieferant</th><th class="r">Bedarf<span class="nur-breit"> inkl. Verschnitt</span></th><th class="r nur-breit">Im Lager</th><th class="r">Zu bestellen</th></tr></thead>
+                <thead><tr><th>Material</th><th class="nur-breit">Lieferant</th><th class="r">Bedarf<span class="nur-breit"> inkl. Verschnitt</span></th><th class="r nur-breit">Im Lager</th><th class="r nur-breit">Zu bestellen</th><th class="r">Lieferung</th></tr></thead>
                 <tbody>
-                  <template x-for="b in bedarf(projekt)" :key="b.material.id">
+                  <template x-for="b in lieferstand(projekt)" :key="b.material.id">
                     <tr><td><b x-text="b.material.name"></b></td><td class="nur-breit" x-text="lieferantName(b.material.lieferant)"></td><td class="r" x-text="fmt(b.bedarf) + ' ' + b.material.einheit"></td><td class="r nur-breit" x-text="fmt(b.bestand) + ' ' + b.material.einheit"></td>
-                      <td class="r"><b x-show="b.bestellen > 0" x-text="b.platten ? b.platten + (b.platten === 1 ? ' Platte' : ' Platten') : fmt(b.bestellen) + ' ' + b.material.einheit"></b><span class="badge ok" x-show="b.bestellen <= 0">vorrätig</span></td></tr>
+                      <td class="r nur-breit"><span x-show="b.bestellen > 0" x-text="b.platten ? b.platten + (b.platten === 1 ? ' Platte' : ' Platten') : fmt(b.bestellen) + ' ' + b.material.einheit"></span><span class="dim" x-show="b.bestellen <= 0">–</span></td>
+                      <td class="r"><span class="badge" :class="lieferKlasse(b)" x-text="lieferText(b)"></span></td></tr>
                   </template>
                 </tbody>
               </table>
               <div class="leer" x-show="!bedarf(projekt).length">Die Kalkulation enthält noch kein Material.</div>
+            </div>
+          </div>
+          <div class="card" x-show="projektLieferscheine(projekt).length">
+            <div class="card-head"><h2>Lieferscheine zu diesem Projekt</h2></div>
+            <div class="liste">
+              <template x-for="l in projektLieferscheine(projekt)" :key="l.id">
+                <button class="liste-zeile" @click="lieferscheinOeffnen(l)"><div><b x-text="'Lieferschein ' + (l.nummer || '') + ' · ' + lieferantName(l.lieferantId)"></b><small x-text="datum(l.datum) + ' · ' + l.zeilen.filter(z => z.projektId === projekt.id).length + ' Artikel für dieses Projekt · ' + l.quelle"></small></div><div class="rechts"><span class="badge" :class="l.status === 'zugeordnet' ? 'ok' : 'warn'" x-text="l.status === 'zugeordnet' ? 'gebucht' : 'bitte prüfen'"></span></div></button>
+              </template>
             </div>
           </div>
           <div class="card" x-show="projektBestellungen(projekt).length">
@@ -565,10 +579,27 @@
               <div class="card-head"><h2>Termin und Notizen</h2><button class="btn klein" @click="terminNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Termin</button></div>
               <div class="card-body felder">
                 <label class="feld"><span>Montagetermin</span><input type="date" x-model="projekt.montageTermin"></label>
+                <div class="feld ganz"><span>Schlagworte</span>
+                  <div class="tagliste">
+                    <template x-for="t in (projekt.tags || [])" :key="t"><span class="tag"><button class="tag-text" @click="tagSuchen(t)" x-text="'#' + t"></button><button @click="tagWeg(projekt, t)" aria-label="Schlagwort entfernen">×</button></span></template>
+                    <template x-for="t in autoTags(projekt)" :key="'a' + t"><span class="tag auto" title="automatisch aus der Kalkulation"><button class="tag-text" @click="tagSuchen(t)" x-text="'#' + t"></button></span></template>
+                    <input class="tag-neu" x-model="neuerTag" @keydown.enter.prevent="tagNeu(projekt)" @blur="tagNeu(projekt)" placeholder="+ Schlagwort" aria-label="Neues Schlagwort">
+                  </div>
+                </div>
                 <label class="feld ganz"><span>Notizen zum Projekt</span><textarea rows="8" x-model="projekt.notizen" placeholder="Absprachen, Aufmaß, Besonderheiten …"></textarea></label>
               </div>
             </div>
             <div class="nur-buero"><button class="btn ghost gefahr" @click="projektLoeschen(projekt)"><svg class="icon"><use href="#i-trash"/></svg>Projekt löschen</button></div>
+          </div>
+          <div class="stapel">
+          <div class="card">
+            <div class="card-head"><h2>Verknüpft mit</h2></div>
+            <div class="liste">
+              <template x-for="(v, i) in verknuepfungen(projekt)" :key="i">
+                <a class="liste-zeile kompakt" :href="v.link"><svg class="icon dim"><use :href="'#i-' + typKlasse(v.typ)"/></svg><div><b x-text="v.titel"></b><small x-text="v.unter"></small></div></a>
+              </template>
+              <div class="leer" x-show="!verknuepfungen(projekt).length">Noch keine Verknüpfungen. Sie entstehen automatisch über Kunde, Bestellungen, Lieferscheine, Rechnungen und Termine.</div>
+            </div>
           </div>
           <div class="card">
             <div class="card-head"><h2>Verlauf</h2></div>
@@ -576,6 +607,7 @@
               <template x-for="(v, i) in (projekt.verlauf || [])" :key="i"><div><i></i><b x-text="v.text"></b><small x-text="new Date(v.zeit).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })"></small></div></template>
               <div class="leer" x-show="!(projekt.verlauf || []).length">Noch keine Einträge.</div>
             </div>
+          </div>
           </div>
         </div>
       </section>
@@ -700,19 +732,170 @@
     <template x-if="seite === 'kunden'">
       <section class="seite">
         <header class="kopf">
-          <div><h1>Kunden</h1><p class="sub" x-text="db.kunden.length + ' Kunden'"></p></div>
+          <div><h1>Kunden</h1><p class="sub" x-text="db.kunden.length + ' Kunden. Jeder Kunde hat einen Ordner mit allen Projekten und Belegen.'"></p></div>
           <div class="kopf-aktion"><button class="btn primary" @click="kundeNeu()"><svg class="icon"><use href="#i-plus"/></svg>Kunde</button></div>
         </header>
         <div class="werkzeug"><div class="suchfeld"><svg class="icon"><use href="#i-search"/></svg><input type="search" placeholder="Name, Firma, Ort oder E-Mail suchen" x-model="suche.kunden"></div></div>
         <div class="card">
           <div class="liste">
             <template x-for="k in kundenGefiltert()" :key="k.id">
-              <button class="liste-zeile" @click="kundeBearbeiten(k)">
+              <a class="liste-zeile" :href="'#/kunde/' + k.id">
                 <div><b x-text="k.name || k.firma"></b><small x-text="[k.nr, k.name && k.firma, [k.plz, k.ort].filter(Boolean).join(' '), k.telefon].filter(Boolean).join(' · ')"></small></div>
                 <div class="rechts"><span class="dim" x-text="kundenProjekte(k).length + (kundenProjekte(k).length === 1 ? ' Projekt' : ' Projekte')"></span><svg class="icon dim"><use href="#i-chevron"/></svg></div>
-              </button>
+              </a>
             </template>
             <div class="leer" x-show="!kundenGefiltert().length">Keine Kunden gefunden.</div>
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <!-- ============ KUNDENORDNER ============ -->
+    <template x-if="seite === 'kunde' && kundeAkt()">
+      <section class="seite" x-data="{ get k() { return kundeAkt() || {} }, get o() { return kundenordner(kundeAkt() || {}) } }">
+        <a class="zurueck" href="#/kunden"><svg class="icon"><use href="#i-back"/></svg>Kunden</a>
+        <header class="kopf">
+          <div><h1 x-text="k.name || k.firma"></h1><p class="sub" x-text="['Kunde ' + k.nr, k.name && k.firma, [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '), k.telefon, k.email].filter(Boolean).join(' · ')"></p></div>
+          <div class="kopf-aktion"><button class="btn" @click="kundeBearbeiten(k)">Bearbeiten</button><button class="btn primary nur-buero" @click="projektFuerKunde(k)"><svg class="icon"><use href="#i-plus"/></svg>Projekt</button></div>
+        </header>
+        <div class="kennzahlen">
+          <div><small>Projekte</small><b x-text="o.projekte.length"></b></div>
+          <div class="nur-buero"><small>Aufträge netto</small><b class="betrag" x-text="euro0(kundeUmsatz(k))"></b></div>
+          <div class="nur-buero"><small>Offene Rechnungen</small><b class="betrag" x-text="euro0(o.rechnungen.filter(r => rechnungStatus(r) !== 'bezahlt' && r.art !== 'Stornorechnung' && !r.storniert).reduce((s, r) => s + rechnungOffen(r), 0))"></b></div>
+        </div>
+        <div class="chips schmal" x-show="o.projekte.length > 1">
+          <button class="chip" :class="{ an: !kundeFilter }" @click="kundeFilter = ''">Alles</button>
+          <template x-for="p in o.projekte" :key="p.id"><button class="chip" :class="{ an: kundeFilter === p.id }" @click="kundeFilter = p.id" x-text="p.titel + ' ' + (p.erstellt || '').slice(0, 4)"></button></template>
+        </div>
+        <div class="spalten">
+          <div class="stapel">
+            <div class="card">
+              <div class="card-head"><h2>Projekte</h2></div>
+              <div class="liste">
+                <template x-for="p in o.gezeigt" :key="p.id">
+                  <a class="liste-zeile" :href="'#/projekt/' + p.id">
+                    <div><b x-text="p.titel || 'Ohne Titel'"></b><small x-text="[p.nr, datum(p.erstellt), ...(p.tags || []).map(t => '#' + t)].join(' · ')"></small></div>
+                    <div class="rechts"><span class="badge nur-breit" x-show="wartetAufWare(p)" :class="lieferQuote(p).da === lieferQuote(p).gesamt ? 'ok' : 'warn'" x-text="lieferQuote(p).da === lieferQuote(p).gesamt ? 'Ware da' : 'Ware ' + lieferQuote(p).da + ' von ' + lieferQuote(p).gesamt"></span><span class="badge" :class="'s-' + db.status.indexOf(p.status)" x-text="p.status"></span><b class="betrag nur-buero" x-text="euro0(rech(p).netto)"></b><svg class="icon dim"><use href="#i-chevron"/></svg></div>
+                  </a>
+                </template>
+                <div class="leer" x-show="!o.gezeigt.length">Noch kein Projekt für diesen Kunden.</div>
+              </div>
+            </div>
+            <div class="card nur-buero" x-show="o.rechnungen.length">
+              <div class="card-head"><h2>Rechnungen</h2></div>
+              <div class="liste">
+                <template x-for="r in o.rechnungen" :key="r.id">
+                  <a class="liste-zeile" :href="'#/projekt/' + r.projektId + '/rechnung'"><div><b x-text="r.art + ' ' + r.nr"></b><small x-text="datum(r.datum) + ' · ' + r.betreff"></small></div><div class="rechts"><span class="badge" :class="'r-' + rechnungStatus(r)" x-text="rechnungStatus(r)"></span><b class="betrag" x-text="euro(r.brutto)"></b></div></a>
+                </template>
+              </div>
+            </div>
+            <div class="card" x-show="o.bestellungen.length || o.lieferscheine.length">
+              <div class="card-head"><h2>Material: Bestellungen und Lieferscheine</h2></div>
+              <div class="liste">
+                <template x-for="b in o.bestellungen" :key="b.id">
+                  <button class="liste-zeile" @click="bestOeffnen(b)"><div><b x-text="b.art + ' ' + b.nr + ' · ' + lieferantName(b.lieferantId)"></b><small x-text="datum(b.datum) + ' · ' + (bestProjekt(b)?.titel || '')"></small></div><div class="rechts"><span class="badge" :class="'b-' + b.status" x-text="b.status"></span></div></button>
+                </template>
+                <template x-for="l in o.lieferscheine" :key="l.id">
+                  <button class="liste-zeile" @click="lieferscheinOeffnen(l)"><div><b x-text="'Lieferschein ' + (l.nummer || '') + ' · ' + lieferantName(l.lieferantId)"></b><small x-text="datum(l.datum) + ' · ' + lieferscheinZiel(l)"></small></div><div class="rechts"><span class="badge" :class="l.status === 'zugeordnet' ? 'ok' : 'warn'" x-text="l.status === 'zugeordnet' ? 'gebucht' : 'bitte prüfen'"></span></div></button>
+                </template>
+              </div>
+            </div>
+          </div>
+          <div class="stapel">
+            <div class="card" x-show="o.termine.length">
+              <div class="card-head"><h2>Termine</h2></div>
+              <div class="liste"><template x-for="t in o.termine" :key="t.id"><a class="liste-zeile kompakt" href="#/kalender"><svg class="icon dim"><use href="#i-calendar"/></svg><div><b x-text="t.titel"></b><small x-text="datum(t.datum)"></small></div></a></template></div>
+            </div>
+            <div class="card nur-buero" x-show="o.mails.length">
+              <div class="card-head"><h2>E-Mails</h2></div>
+              <div class="liste"><template x-for="m in o.mails.slice(0, 8)" :key="m.id"><a class="liste-zeile kompakt" :href="m.link || '#/posteingang'" :target="m.link ? '_blank' : null" rel="noopener"><svg class="icon dim"><use href="#i-mail"/></svg><div><b x-text="m.betreff"></b><small x-text="datum(m.datum) + ' · ' + m.art"></small></div></a></template></div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>Notiz zum Kunden</h2></div>
+              <div class="card-body"><textarea rows="5" x-model="k.notiz" placeholder="Ansprechpartner, Zugang, Besonderheiten …" aria-label="Notiz zum Kunden"></textarea></div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </template>
+
+    <!-- ============ SUCHE ============ -->
+    <template x-if="seite === 'suche'">
+      <section class="seite">
+        <header class="kopf"><div><h1>Suche</h1><p class="sub">Findet Kunden, Projekte, Belege, Lieferscheine, Termine und Material. Mehrere Wörter grenzen ein.</p></div></header>
+        <div class="suchfeld gross"><svg class="icon"><use href="#i-search"/></svg><input type="search" x-model="sucheText" x-init="innerWidth < 860 && $nextTick(() => $el.focus())" placeholder="Name, Projekt, Jahr, Schlagwort, Material …" aria-label="Suchbegriff"></div>
+        <div class="chips schmal" x-show="!sucheText.trim()">
+          <span class="dim">Zum Beispiel:</span>
+          <template x-for="i in [0, 1, 2]" :key="i"><button class="chip" @click="sucheText = sucheBeispiel(i)" x-text="sucheBeispiel(i)"></button></template>
+        </div>
+        <template x-for="(g, gi) in sucheErgebnis()" :key="(g.kunde?.id || 'ohne') + gi">
+          <div class="card">
+            <div class="card-head"><h2 x-text="g.kunde ? (g.kunde.name || g.kunde.firma) : 'Ohne Kundenbezug'"></h2><a class="btn klein" x-show="g.kunde" :href="'#/kunde/' + g.kunde?.id"><svg class="icon"><use href="#i-folder"/></svg>Kundenordner</a></div>
+            <div class="liste">
+              <template x-for="t in g.treffer.filter(t => !(werkstatt() && t.typ === 'Rechnung'))" :key="t.typ + t.id">
+                <a class="liste-zeile kompakt" :href="t.link"><svg class="icon dim"><use :href="'#i-' + typKlasse(t.typ)"/></svg><div><b x-text="t.titel"></b><small x-text="t.typ + (t.unter ? ' · ' + t.unter : '')"></small></div><svg class="icon dim"><use href="#i-chevron"/></svg></a>
+              </template>
+            </div>
+          </div>
+        </template>
+        <div class="leer" x-show="sucheText.trim() && !sucheErgebnis().length">Nichts gefunden. Schreibweisen wie Meier und Meyer werden gleich behandelt, jedes Wort muss aber irgendwo vorkommen.</div>
+      </section>
+    </template>
+
+    <!-- ============ POSTEINGANG ============ -->
+    <template x-if="seite === 'posteingang'">
+      <section class="seite">
+        <header class="kopf">
+          <div><h1>Posteingang</h1><p class="sub">Lieferscheine werden gelesen, dem richtigen Auftrag zugeordnet und ins Lager gebucht.</p></div>
+          <div class="kopf-aktion nur-buero">
+            <button class="btn" x-show="outlookBereit()" @click="outlookAbrufen()" :disabled="postStatus.laeuft"><svg class="icon"><use href="#i-mail"/></svg><span x-text="postStatus.laeuft ? 'Lese …' : (postStatus.angemeldet ? 'Outlook abrufen' : 'Bei Outlook anmelden')"></span></button>
+            <button class="btn" x-show="!outlookBereit()" @click="einstTab = 'outlook'; gehe('einstellungen')"><svg class="icon"><use href="#i-mail"/></svg>Outlook verbinden</button>
+          </div>
+        </header>
+        <div class="card hinweis warn" x-show="postStatus.fehler"><div class="card-body"><b>Outlook meldet einen Fehler</b><p x-text="postStatus.fehler"></p></div></div>
+
+        <label class="ablage" :class="{ zieht: postStatus.zieht }" @dragover.prevent="postStatus.zieht = true" @dragleave="postStatus.zieht = false" @drop.prevent="postStatus.zieht = false; postDateien($event.dataTransfer.files)">
+          <input type="file" multiple accept=".pdf,.eml,.txt,image/*" hidden @change="postDateien($event.target.files); $event.target.value = ''">
+          <svg class="icon"><use href="#i-upload"/></svg>
+          <div><b x-text="postStatus.laeuft ? 'Lieferschein wird gelesen …' : 'Lieferschein hierher ziehen oder auswählen'"></b><small>PDF vom Lieferanten, gespeicherte E-Mail (.eml) oder Foto vom Papier-Lieferschein</small></div>
+        </label>
+        <div class="reihe">
+          <button class="link" @click="postStatus.textOffen = !postStatus.textOffen">Text einfügen</button>
+          <button class="link" @click="postBeispiel()">Mit einem Beispiel ausprobieren</button>
+        </div>
+        <div class="card" x-show="postStatus.textOffen">
+          <div class="card-body felder">
+            <textarea rows="7" x-model="postStatus.text" placeholder="Text des Lieferscheins hier einfügen" aria-label="Text des Lieferscheins"></textarea>
+            <div><button class="btn primary" @click="postText()">Lesen und zuordnen</button></div>
+          </div>
+        </div>
+
+        <div class="card">
+          <div class="card-head"><h2>Lieferscheine</h2><span class="badge warn" x-show="lieferscheineOffen()" x-text="lieferscheineOffen() + ' zu prüfen'"></span></div>
+          <div class="liste">
+            <template x-for="l in lieferscheineSortiert()" :key="l.id">
+              <button class="liste-zeile" @click="lieferscheinOeffnen(l)">
+                <div><b x-text="lieferantName(l.lieferantId) + (l.nummer ? ' · ' + l.nummer : '')"></b><small x-text="datum(l.datum) + ' · ' + l.zeilen.length + ' Artikel · ' + lieferscheinZiel(l)"></small></div>
+                <div class="rechts"><span class="badge" :class="l.status === 'zugeordnet' ? 'ok' : 'warn'" x-text="l.status === 'zugeordnet' ? 'zugeordnet' : 'bitte prüfen'"></span><svg class="icon dim"><use href="#i-chevron"/></svg></div>
+              </button>
+            </template>
+            <div class="leer" x-show="!db.lieferscheine.length">Noch keine Lieferscheine. Zieh einen hinein oder verbinde das Outlook-Postfach.</div>
+          </div>
+        </div>
+
+        <div class="card nur-buero" x-show="db.post.length">
+          <div class="card-head"><h2>E-Mails, vorsortiert</h2><small class="dim" x-show="postStatus.zuletzt" x-text="'abgerufen ' + new Date(postStatus.zuletzt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })"></small></div>
+          <div class="card-body"><div class="chips schmal">
+            <button class="chip" :class="{ an: !postStatus.filter }" @click="postStatus.filter = ''">Alle</button>
+            <template x-for="a in postArten()" :key="a"><button class="chip" :class="{ an: postStatus.filter === a }" @click="postStatus.filter = a" x-text="a + ' ' + postZahl(a)"></button></template>
+          </div></div>
+          <div class="liste">
+            <template x-for="m in postGefiltert()" :key="m.id">
+              <div class="liste-zeile">
+                <div><b x-text="m.betreff"></b><small x-text="(m.vonName || m.von) + ' · ' + datum(m.datum) + (m.vorschau ? ' · ' + m.vorschau : '')"></small></div>
+                <div class="rechts"><a class="link nur-breit" x-show="postBezug(m)" :href="postBezug(m)?.link" x-text="postBezug(m)?.text"></a><span class="badge" :class="{ ok: m.art === 'Lieferschein', info: m.art === 'Kunde', warn: m.art === 'Rechnung' }" x-text="m.art"></span><a class="btn icon-btn ghost" x-show="m.link" :href="m.link" target="_blank" rel="noopener" aria-label="In Outlook öffnen"><svg class="icon"><use href="#i-arrow"/></svg></a></div>
+              </div>
+            </template>
           </div>
         </div>
       </section>
@@ -844,7 +1027,7 @@
       <section class="seite">
         <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div></header>
         <div class="tabs">
-          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ['ki', 'KI-Texte'], ['daten', 'Daten']]" :key="t[0]">
+          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ['outlook', 'Outlook'], ['ki', 'KI'], ['daten', 'Daten']]" :key="t[0]">
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]" x-text="t[1]"></button>
           </template>
         </div>
@@ -956,11 +1139,41 @@
           </div>
         </div>
 
+        <div x-show="einstTab === 'outlook'" class="stapel schmal-spalte">
+          <div class="card">
+            <div class="card-head"><h2>Outlook-Postfach verbinden</h2><span class="badge" :class="postStatus.angemeldet ? 'ok' : ''" x-text="postStatus.angemeldet ? 'angemeldet' : 'nicht angemeldet'"></span></div>
+            <div class="card-body felder">
+              <p>Die Plattform liest den Posteingang direkt in diesem Browser über Microsoft 365, sortiert die Mails vor und liest Lieferscheine aus den Anhängen. Es läuft kein eigener Server, und es wird kein Passwort gespeichert. Die Anmeldung gilt, bis der Browser geschlossen wird.</p>
+              <label class="feld ganz"><span>Anwendungs-ID (Client-ID)</span><input x-model="db.outlook.clientId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
+              <label class="feld ganz"><span>Verzeichnis-ID (Tenant-ID)</span><input x-model="db.outlook.tenantId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
+              <label class="feld ganz"><span>Gemeinsames Postfach <small class="dim">leer lassen für das eigene Postfach</small></span><input type="email" x-model="db.outlook.postfach" placeholder="z. B. bestellung@firma.de" autocomplete="off"></label>
+              <label class="schalter"><input type="checkbox" x-model="db.outlook.kategorien"><i></i><span>Sortierung auch in Outlook als Kategorie setzen (braucht das Recht Mail.ReadWrite)</span></label>
+              <div class="reihe">
+                <button class="btn primary" :disabled="!outlookBereit()" @click="outlookAnmelden()" x-text="postStatus.angemeldet ? 'Neu anmelden' : 'Bei Microsoft anmelden'"></button>
+                <button class="btn" x-show="postStatus.angemeldet" @click="outlookAbmelden()">Abmelden</button>
+              </div>
+              <p class="klein-text" x-show="postStatus.fehler" x-text="'Fehler: ' + postStatus.fehler"></p>
+            </div>
+          </div>
+          <div class="card hinweis">
+            <div class="card-head"><h2>Einmalig durch die IT einzurichten</h2></div>
+            <div class="card-body">
+              <ol class="schritte">
+                <li>Im <b>Microsoft Entra Admin Center</b> unter <b>App-Registrierungen</b> eine neue Registrierung anlegen, Name zum Beispiel „Schreiner-Plattform“, Kontotyp „Nur Konten in diesem Organisationsverzeichnis“.</li>
+                <li>Als Plattform <b>Single-Page-Anwendung</b> wählen und diese Umleitungs-URI eintragen: <code x-text="outlookAdresse()"></code></li>
+                <li>Unter <b>API-Berechtigungen</b> bei Microsoft Graph die delegierten Rechte <code x-text="outlookRechte().split(' ').filter(r => r.startsWith('Mail')).join(', ')"></code> sowie <code>offline_access</code> hinzufügen und die <b>Administratorzustimmung</b> erteilen.</li>
+                <li>Auf der Übersichtsseite die <b>Anwendungs-ID</b> und die <b>Verzeichnis-ID</b> kopieren und oben eintragen. Ein geheimer Schlüssel wird nicht gebraucht und darf nicht angelegt werden.</li>
+                <li>Für ein gemeinsames Postfach brauchen die Benutzer dort Vollzugriff, so wie in Outlook auch.</li>
+              </ol>
+              <p class="klein-text">Die beiden IDs sind keine Geheimnisse. Sie werden mit der Teamdatei an die anderen Arbeitsplätze verteilt, anmelden muss sich jeder selbst.</p>
+            </div>
+          </div>
+        </div>
         <div x-show="einstTab === 'ki'" class="stapel schmal-spalte">
           <div class="card">
-            <div class="card-head"><h2>Angebotstexte mit KI</h2></div>
+            <div class="card-head"><h2>KI für Angebotstexte und gescannte Lieferscheine</h2></div>
             <div class="card-body felder">
-              <p>Mit einem eigenen Claude-API-Schlüssel formuliert die Plattform die Beschreibung einer Position im Angebot. Der Schlüssel bleibt nur in diesem Browser und wird nicht in die Sicherungsdatei geschrieben.</p>
+              <p>Mit einem eigenen Claude-API-Schlüssel formuliert die Plattform die Beschreibung einer Position im Angebot und liest Lieferscheine, die nur als Scan oder Foto vorliegen. Digitale PDF-Lieferscheine werden ohne KI gelesen. Der Schlüssel bleibt nur in diesem Browser und wird nicht in die Sicherungsdatei geschrieben.</p>
               <label class="feld ganz"><span>API-Schlüssel</span><input type="password" autocomplete="off" x-model="db.ki.schluessel" placeholder="sk-ant-…"></label>
               <label class="feld ganz"><span>Modell</span><input x-model="db.ki.modell"></label>
               <label class="feld ganz"><span>Vorgabe für den Stil</span><textarea rows="3" x-model="db.ki.stil"></textarea></label>
@@ -1027,12 +1240,16 @@
         <label class="feld"><span>Einkaufspreis netto</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.preis"><em x-text="'€ / ' + dialog.daten.einheit"></em></div></label>
         <label class="feld"><span>Verschnitt</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.verschnitt"><em>%</em></div></label>
         <label class="feld"><span>Lieferant</span><select x-model="dialog.daten.lieferant"><option value="">–</option><template x-for="l in db.lieferanten" :key="l.id"><option :value="l.id" :selected="l.id === dialog.daten.lieferant" x-text="l.name"></option></template></select></label>
-        <label class="feld"><span>Artikelnummer</span><input x-model="dialog.daten.artnr"></label>
+        <label class="feld"><span>Artikelnummer <small class="dim">des Lieferanten</small></span><input x-model="dialog.daten.artnr"></label>
+        <label class="feld" x-show="dialog.daten.art === 'Platte'"><span>Passende Kante</span><select x-model="dialog.daten.kante"><option value="">Standardkante</option><template x-for="k in db.materialien.filter(m => m.art === 'Kante')" :key="k.id"><option :value="k.id" :selected="k.id === dialog.daten.kante" x-text="k.name"></option></template></select></label>
         <label class="feld" x-show="dialog.daten.einheit === 'm²'"><span>Plattenlänge</span><div class="mit-einheit"><input type="number" step="10" min="0" x-model.number="dialog.daten.formatL"><em>mm</em></div></label>
         <label class="feld" x-show="dialog.daten.einheit === 'm²'"><span>Plattenbreite</span><div class="mit-einheit"><input type="number" step="10" min="0" x-model.number="dialog.daten.formatB"><em>mm</em></div></label>
         <label class="feld"><span>Bestand</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.bestand"><em x-text="dialog.daten.einheit"></em></div></label>
         <label class="feld"><span>Mindestbestand</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.mindest"><em x-text="dialog.daten.einheit"></em></div></label>
         <div class="feld ganz preis-info"><span>Preis in der Kalkulation</span><b x-text="euro(mPreis(dialog.daten)) + ' / ' + dialog.daten.einheit"></b><small>Einkauf + Verschnitt + Materialzuschlag</small></div>
+        <div class="feld ganz" x-show="!dialog.neu && verwendetIn(dialog.daten).length"><span>Verwendet in</span>
+          <div class="tagliste"><template x-for="p in verwendetIn(dialog.daten)" :key="p.id"><a class="tag auto" :href="'#/projekt/' + p.id + '/material'"><span class="tag-link" x-text="p.titel + ' · ' + kundeName(p.kundeId)"></span></a></template></div>
+        </div>
       </div>
       <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="matLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="matSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
     </div>
@@ -1059,6 +1276,38 @@
     </div>
   </template>
 
+  <template x-if="dialog?.art === 'lieferschein'">
+    <div class="dialog breit" role="dialog" aria-modal="true" x-data="{ get l() { return dialog?.daten || { zeilen: [] } }, get fest() { return dialog?.daten?.status === 'zugeordnet' } }">
+      <div class="dialog-kopf"><div><h2 x-text="'Lieferschein ' + (l.nummer || '')"></h2><small class="dim" x-text="[lieferantName(l.lieferantId), datum(l.datum), l.quelle, l.datei || l.betreff].filter(Boolean).join(' · ')"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <div class="felder drei" x-show="!fest">
+          <label class="feld"><span>Lieferant</span><select x-model="l.lieferantId"><option value="">–</option><template x-for="x in db.lieferanten" :key="x.id"><option :value="x.id" :selected="x.id === l.lieferantId" x-text="x.name"></option></template></select></label>
+          <label class="feld"><span>Nummer</span><input x-model="l.nummer"></label>
+          <label class="feld"><span>Datum</span><input type="date" x-model="l.datum"></label>
+        </div>
+        <p class="klein-text" x-show="!fest">Bitte Material und Auftrag je Zeile prüfen. Zeilen ohne Auftrag gehen ins Lager.</p>
+        <div class="ls-zeilen">
+          <template x-for="z in l.zeilen" :key="z.id">
+            <div class="ls-zeile" :class="{ unsicher: !z.sicher && !fest }">
+              <small class="ls-text" x-show="z.text" x-text="z.text"></small>
+              <div class="mit-einheit schmal-ein"><input type="number" step="any" min="0" x-model.number="z.menge" :disabled="fest" aria-label="Menge"><em x-text="material(z.materialId)?.einheit || ''"></em></div>
+              <select x-model="z.materialId" :disabled="fest" @change="z.sicher = true; z.zeileId = ''; z.bestellungId = ''" aria-label="Material"><option value="">Material wählen …</option><template x-for="m in db.materialien" :key="m.id"><option :value="m.id" :selected="m.id === z.materialId" x-text="m.name"></option></template></select>
+              <select x-model="z.projektId" :disabled="fest" @change="z.sicher = true; z.zeileId = ''; z.bestellungId = ''" aria-label="Auftrag"><option value="">Lager (kein Auftrag)</option><template x-for="p in lieferscheinProjektWahl(z)" :key="p.id"><option :value="p.id" :selected="p.id === z.projektId" x-text="p.titel + ' · ' + kundeName(p.kundeId) + ' · ' + p.nr"></option></template></select>
+              <button class="btn icon-btn ghost" x-show="!fest" @click="l.zeilen = l.zeilen.filter(x => x.id !== z.id)" aria-label="Zeile entfernen"><svg class="icon"><use href="#i-x"/></svg></button>
+            </div>
+          </template>
+        </div>
+        <button class="link" x-show="!fest" @click="lieferscheinZeileNeu(l)">+ Zeile</button>
+      </div>
+      <div class="dialog-fuss">
+        <button class="btn primary" x-show="!fest" @click="lieferscheinBuchen(l); dialog = null">Zuordnen und buchen</button>
+        <button class="btn" x-show="fest" @click="lieferscheinZurueck(l)">Korrigieren</button>
+        <template x-for="p in lieferscheinProjekte(l)" :key="p.id"><a class="btn" x-show="fest" :href="'#/projekt/' + p.id + '/material'" x-text="'Zum Projekt ' + p.titel"></a></template>
+        <span class="wachsen"></span>
+        <button class="btn ghost gefahr" @click="lieferscheinLoeschen(l)"><svg class="icon"><use href="#i-trash"/></svg>Löschen</button>
+      </div>
+    </div>
+  </template>
   <template x-if="dialog?.art === 'bestellung'">
     <div class="dialog breit" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><div><h2 x-text="(dialog.daten.art === 'Muster' ? 'Musteranfrage ' : 'Bestellung ') + dialog.daten.nr"></h2><small class="dim" x-text="datum(dialog.daten.datum) + (bestProjekt(dialog.daten) ? ' · Projekt ' + bestProjekt(dialog.daten).nr + ' ' + bestProjekt(dialog.daten).titel : '')"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
@@ -1073,7 +1322,7 @@
             <thead><tr><th>Artikel</th><th>Art.-Nr.</th><th class="r">Menge</th><th></th></tr></thead>
             <tbody>
               <template x-for="z in dialog.daten.zeilen" :key="z.id">
-                <tr><td><b x-text="z.name"></b><small x-show="z.hinweis" x-text="z.hinweis"></small></td><td><input class="kurz2" x-model="z.artnr" aria-label="Artikelnummer"></td>
+                <tr><td><b x-text="z.name"></b><small x-show="z.hinweis" x-text="z.hinweis"></small><small class="ok-text" x-show="z.geliefert > 0 && dialog.daten.art === 'Bestellung'" x-text="'geliefert: ' + fmt(z.geliefert) + ' ' + z.einheit"></small></td><td><input class="kurz2" x-model="z.artnr" aria-label="Artikelnummer"></td>
                   <td class="r"><div class="mit-einheit schmal-ein"><input type="number" step="any" min="0" x-model.number="z.menge" aria-label="Menge"><em x-text="z.einheit"></em></div></td>
                   <td class="r"><button class="btn icon-btn ghost" @click="dialog.daten.zeilen = dialog.daten.zeilen.filter(x => x.id !== z.id)" aria-label="Entfernen"><svg class="icon"><use href="#i-x"/></svg></button></td></tr>
               </template>
