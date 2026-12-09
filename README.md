@@ -8,15 +8,23 @@ Die Web-App im Ordner [`app/`](app/) läuft ohne Server direkt im Browser und wi
 automatisch über GitHub Actions veröffentlicht. Arbeitsablauf in der Reihenfolge der Navigation:
 
 1. **Schnellpreis** – Möbeltyp, Maße, Material, Oberfläche: Preis in einer Minute.
-2. **Projekte** – genaue Kalkulation je Position, Angebot als PDF, Zeiten (Soll/Ist), Notizen, Montagetermin.
+2. **Projekte** – genaue Kalkulation je Position, Angebot als PDF, Zeiten (Soll/Ist), Rechnung (Abschlag,
+   Schlussrechnung, Storno), Akte mit Verlauf, Notizen und Montagetermin.
 3. **Material & Lager** – Preise, Verschnitt, Bestand, Mindestbestand, Preisliste per CSV.
 4. **Bestellungen** – Bestellung je Lieferant aus dem Materialbedarf (ganze Platten, Lager abgezogen),
    Musteranfragen, Export als E-Mail, CSV oder Druck.
+
+Dazu **Kalender** (Montagen und eigene Termine), **Rechnungen** (offene Posten), **Kunden** und eine
+**Werkstatt-Ansicht** ohne Preise (mit PIN zurück ins Büro).
 
 Alle Zahlen stehen unter **Kalkulationswerte** (Stundensatz, Zuschläge, Minuten/Material/Verschleiß je Leistung,
 Möbeltypen, Beschlagregeln). Ein Feld ändern, alle Preise folgen. Im Code ist kein fachlicher Wert fest verdrahtet;
 die Vorbelegung steht ausschließlich in [`app/js/standard.js`](app/js/standard.js). Für einen anderen Betrieb genügt es,
 diese Datei bzw. die Einstellungen in der App anzupassen.
+
+**Gemeinsamer Datenstand:** Unter *Einstellungen → Daten* verbindet jeder Büro-PC (Edge/Chrome) dieselbe
+**Teamdatei** in einem geteilten Ordner (z. B. OneDrive/SharePoint). Die App gleicht alle 15 Sekunden ab,
+je Datensatz gilt der neueste Stand (`app/js/abgleich.js`, mit Tests). Handys arbeiten mit dem Stand des Geräts.
 
 **Daten und Datenschutz:** Kunden, Projekte, Lager und ein optionaler KI-Schlüssel liegen nur im Browser des
 jeweiligen Geräts (localStorage), niemals in diesem öffentlichen Repository. Sicherung und Übertragung auf ein
@@ -28,8 +36,8 @@ cd app && python3 -m http.server 8765      # http://localhost:8765
 node --test app/tests/*.test.mjs           # Rechenkern
 ```
 
-Was einen Server braucht (Outlook-Posteingang, festgeschriebene Rechnungen mit E-Rechnung/DATEV, Rollen und Rechte,
-gemeinsame Datenbank für mehrere Geräte), ist in der Server-Version unten umgesetzt.
+Was einen Server braucht (Outlook-Posteingang, E-Rechnung/DATEV-Export, echte Benutzerkonten mit Rechten,
+gemeinsame Datenbank auch für Handys), ist in der Server-Version unten umgesetzt.
 
 ---
 

@@ -2,8 +2,11 @@
 // und werden über „Einstellungen → Daten“ als Datei gesichert oder auf ein anderes Gerät übertragen.
 import { standard } from "./standard.js";
 import * as R from "./rechnen.js";
+import { erweiterung } from "./erweitert.js";
 
-const SCHLUESSEL = "schreiner-plattform-v1";
+const PROFIL = (new URLSearchParams(location.search).get("profil") || "").replace(/[^a-z0-9]/gi, "");
+const SCHLUESSEL = "schreiner-plattform-v1" + (PROFIL ? "-" + PROFIL : "");
+const GERAET = SCHLUESSEL + "-geraet";
 const TEIL_OBJEKTE = ["firma", "werte", "texte", "regeln", "nummern", "meta", "ki"];
 
 function ergaenzen(d) {
@@ -53,18 +56,27 @@ function csvLesen(text) {
 
 const SEITEN = [
   { id: "start", name: "Start", icon: "home" },
-  { id: "schnellpreis", name: "Schnellpreis", icon: "zap", schritt: 1 },
+  { id: "schnellpreis", name: "Schnellpreis", icon: "zap", schritt: 1, buero: true },
   { id: "projekte", name: "Projekte", icon: "folder", schritt: 2 },
   { id: "lager", name: "Material & Lager", kurz: "Lager", icon: "package", schritt: 3 },
   { id: "bestellungen", name: "Bestellungen", icon: "truck", schritt: 4 },
-  { id: "kunden", name: "Kunden", icon: "users", unten: true },
-  { id: "werte", name: "Kalkulationswerte", icon: "sliders", unten: true },
-  { id: "einstellungen", name: "Einstellungen", icon: "settings", unten: true },
+  { id: "kalender", name: "Kalender", icon: "calendar", gruppe: "Büro" },
+  { id: "rechnungen", name: "Rechnungen", icon: "receipt", gruppe: "Büro", buero: true },
+  { id: "kunden", name: "Kunden", icon: "users", gruppe: "Büro" },
+  { id: "werte", name: "Kalkulationswerte", icon: "sliders", gruppe: "Stammdaten", buero: true },
+  { id: "einstellungen", name: "Einstellungen", icon: "settings", gruppe: "Stammdaten", buero: true },
 ];
 
 document.addEventListener("alpine:init", () => {
   Alpine.data("app", () => ({
+    ...erweiterung(SCHLUESSEL, PROFIL),
     db: laden(),
+    geraet: (() => { try { return { ansicht: "buero", ...JSON.parse(localStorage.getItem(GERAET) || "{}") }; } catch { return { ansicht: "buero" }; } })(),
+    team: { unterstuetzt: false, verbunden: false, brauchtFreigabe: false, name: "", zeit: null, status: "" },
+    neueRechnung: { prozent: 40, leistungsdatum: "" },
+    kalenderAlle: false,
+    logoOk: false,
+    neuePin: "",
     seiten: SEITEN,
     seite: "start",
     projektId: null,
@@ -99,25 +111,39 @@ document.addEventListener("alpine:init", () => {
         this.gespeichert = false;
         clearTimeout(timer);
         timer = setTimeout(() => {
-          try { localStorage.setItem(SCHLUESSEL, text); this.gespeichert = true; }
+          try { localStorage.setItem(SCHLUESSEL, text); this.gespeichert = true; this.teamAnstossen(); }
           catch (e) { this.melde("Speichern fehlgeschlagen – bitte Sicherung herunterladen."); }
         }, 250);
       });
       window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));
+      this.neueRechnung.prozent = this.db.werte.abschlagProzent;
+      this.teamStart();
+      Alpine.effect(() => {
+        const quelle = this.logoQuelle();
+        this.logoOk = false;
+        if (!quelle) return;
+        const bild = new Image();
+        bild.onload = () => { if (this.logoQuelle() === quelle) this.logoOk = true; };
+        bild.src = quelle;
+      });
     },
 
     // ---------- Navigation ----------
     route() {
       const [, seite = "start", a, b] = location.hash.split("/");
+      const w = this.geraet.ansicht === "werkstatt";
       if (seite === "projekt" && this.db.projekte.some((p) => p.id === a)) {
-        this.seite = "projekt"; this.projektId = a; this.tab = b || "kalkulation";
-      } else if (SEITEN.some((s) => s.id === seite)) this.seite = seite;
+        this.seite = "projekt"; this.projektId = a; this.tab = b || (w ? "material" : "kalkulation");
+        if (w && ["kalkulation", "angebot", "rechnung"].includes(this.tab)) this.tab = "material";
+      } else if (SEITEN.some((s) => s.id === seite && !(w && s.buero))) this.seite = seite;
       else this.seite = "start";
       this.menuOffen = false;
       this.dialog = null;
       window.scrollTo(0, 0);
     },
     gehe(seite, a, b) { location.hash = "#/" + [seite, a, b].filter(Boolean).join("/"); },
+    geraetSpeichern() { localStorage.setItem(GERAET, JSON.stringify(this.geraet)); },
+    navSeiten(gruppe) { return SEITEN.filter((s) => (s.gruppe || "") === gruppe && !(this.werkstatt() && s.buero)); },
     aktiv(s) { return this.seite === s.id || (s.id === "projekte" && this.seite === "projekt"); },
     melde(text) { this.meldung = text; clearTimeout(this._meldungTimer); this._meldungTimer = setTimeout(() => (this.meldung = ""), 3200); },
 
@@ -129,7 +155,7 @@ document.addEventListener("alpine:init", () => {
       const n = (this.db.nummern[art] = R.zahl(this.db.nummern[art]) + 1);
       if (art === "kunde") return String(n);
       if (art === "projekt") return `${jahr}-${String(n).padStart(3, "0")}`;
-      return `${art === "angebot" ? "AN" : "BE"}-${jahr}-${String(n).padStart(4, "0")}`;
+      return `${{ angebot: "AN", bestellung: "BE", rechnung: "RE" }[art]}-${jahr}-${String(n).padStart(4, "0")}`;
     },
 
     // ---------- Nachschlagen ----------
@@ -228,7 +254,7 @@ document.addEventListener("alpine:init", () => {
 
     // ---------- Projekte ----------
     projektAnlegen(titel = "") {
-      const p = { id: id(), nr: this.nummer("projekt"), titel, kundeId: "", status: this.db.status[0], erstellt: heute(), rabatt: 0, positionen: [], notizen: "", montageTermin: "", angebotNr: "", angebotDatum: "", betreff: "", entnommen: false };
+      const p = { id: id(), nr: this.nummer("projekt"), titel, kundeId: "", status: this.db.status[0], erstellt: heute(), rabatt: 0, positionen: [], notizen: "", montageTermin: "", angebotNr: "", angebotDatum: "", betreff: "", entnommen: false, verlauf: [{ zeit: new Date().toISOString(), text: "Projekt angelegt" }] };
       this.db.projekte.unshift(p);
       return this.db.projekte[0];
     },
@@ -263,18 +289,19 @@ document.addEventListener("alpine:init", () => {
 
     // ---------- Angebot ----------
     angebotErstellen(p) {
-      if (!p.angebotNr) { p.angebotNr = this.nummer("angebot"); p.angebotDatum = heute(); }
+      if (!p.angebotNr) { p.angebotNr = this.nummer("angebot"); p.angebotDatum = heute(); this.verlauf(p, `Angebot ${p.angebotNr} erstellt`); }
       if (!p.betreff) p.betreff = p.titel;
-      if (p.status === this.db.status[0]) p.status = this.db.status[1] || p.status;
+      if (p.status === this.db.status[0]) this.statusSetzen(p, this.db.status[1] || p.status);
     },
     angebotZeigen(p) { this.angebotErstellen(p); this.druck = { art: "angebot", id: p.id }; },
     gueltigBis(p) { const d = new Date(p.angebotDatum || heute()); d.setDate(d.getDate() + R.zahl(this.db.werte.angebotGueltigTage)); return this.datum(d); },
     text(schluessel) {
-      return (this.db.texte[schluessel] || "").replaceAll("{zahlungsziel}", this.db.werte.zahlungszielTage).replaceAll("{gueltig}", this.db.werte.angebotGueltigTage);
+      return (this.db.texte[schluessel] || "").replaceAll("{zahlungsziel}", this.db.werte.zahlungszielTage).replaceAll("{gueltig}", this.db.werte.angebotGueltigTage).replaceAll("{faellig}", this.datum(this.druckRechnung()?.faelligAm));
     },
-    anrede(p) {
-      const k = this.kunde(p.kundeId);
+    anrede(p, kunde) {
+      const k = kunde || this.kunde(p.kundeId);
       if (!k || !k.name) return "Sehr geehrte Damen und Herren,";
+      if (k.anrede !== "Herr" && k.anrede !== "Frau" && k.firma) return "Sehr geehrte Damen und Herren,";
       if (k.anrede === "Herr") return `Sehr geehrter Herr ${k.name.split(" ").pop()},`;
       if (k.anrede === "Frau") return `Sehr geehrte Frau ${k.name.split(" ").pop()},`;
       return `Guten Tag ${k.name},`;
@@ -322,6 +349,7 @@ document.addEventListener("alpine:init", () => {
       if (!confirm(`${liste.length} Material(ien) für Projekt ${p.nr} aus dem Lager ausbuchen?`)) return;
       for (const b of liste) this.buchen(b.material, -b.ausLager, `Entnahme Projekt ${p.nr}`);
       p.entnommen = true;
+      this.verlauf(p, "Material aus dem Lager entnommen");
       this.melde("Material aus dem Lager ausgebucht.");
     },
 
@@ -329,6 +357,7 @@ document.addEventListener("alpine:init", () => {
     bestellungAnlegen(lieferantId, zeilen, art = "Bestellung", projekt = null) {
       const b = { id: id(), nr: this.nummer("bestellung"), art, lieferantId, projektId: projekt?.id || "", datum: heute(), status: "offen", notiz: "", zeilen };
       this.db.bestellungen.unshift(b);
+      if (projekt) this.verlauf(projekt, `${art} ${b.nr} an ${this.lieferantName(lieferantId)} angelegt`);
       return b;
     },
     bestellungenAusBedarf(p) {
@@ -369,6 +398,8 @@ document.addEventListener("alpine:init", () => {
           for (const z of b.zeilen) { const m = this.material(z.materialId); if (m) this.buchen(m, R.zahl(z.menge), `Lieferung ${b.nr}`); }
           this.melde("Lieferung ins Lager gebucht.");
         }
+        const p = this.bestProjekt(b);
+        if (p) this.verlauf(p, `${b.art} ${b.nr} geliefert`);
       }
     },
     bestLoeschen(b) { if (confirm(`${b.art} ${b.nr} löschen?`)) { this.db.bestellungen = this.db.bestellungen.filter((x) => x.id !== b.id); this.dialog = null; } },
@@ -446,6 +477,7 @@ document.addEventListener("alpine:init", () => {
       return this.db.projekte.filter((p) => p.montageTermin && p.status !== this.db.status.at(-1)).sort((a, b) => a.montageTermin.localeCompare(b.montageTermin)).slice(0, 5);
     },
     sicherungFaellig() {
+      if (this.team.verbunden) return false;
       const hatDaten = this.db.projekte.length + this.db.kunden.length > 0;
       const l = this.db.meta.letzteSicherung || this.db.meta.erstellt;
       return hatDaten && (!l || Date.now() - new Date(l).getTime() > 7 * 864e5);
@@ -558,6 +590,7 @@ document.addEventListener("alpine:init", () => {
       const datei = ev.target.files[0];
       ev.target.value = "";
       if (!datei) return;
+      if (this.team.verbunden || this.team.brauchtFreigabe) return this.melde("Bitte zuerst die Teamdatei trennen, sonst wird die Sicherung ins ganze Team übertragen.");
       try {
         const d = JSON.parse(await datei.text());
         if (!d || !Array.isArray(d.materialien) || !d.werte) throw new Error("Format");
@@ -577,6 +610,7 @@ document.addEventListener("alpine:init", () => {
       this.melde("Kalkulationswerte zurückgesetzt.");
     },
     allesLoeschen() {
+      if (this.team.verbunden || this.team.brauchtFreigabe) return this.melde("Bitte zuerst die Teamdatei trennen, sonst wird im ganzen Team gelöscht.");
       if (!confirm("Wirklich ALLE Daten auf diesem Gerät löschen und neu beginnen?")) return;
       this.db = standard();
       this.db.meta.erstellt = new Date().toISOString();
@@ -593,7 +627,7 @@ document.addEventListener("alpine:init", () => {
         p.kundeId = kunde.id; p.montageTermin = termin;
         for (const e of eingaben) { this.spNeu(); this.spTyp(e.typId); Object.assign(this.sp, e, { auto: false }); p.positionen.push(this.spPosition()); }
         if (status !== this.db.status[0]) this.angebotErstellen(p);
-        p.status = status;
+        this.statusSetzen(p, status);
         return p;
       };
       const in14 = new Date(Date.now() + 14 * 864e5).toISOString().slice(0, 10);

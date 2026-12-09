@@ -37,3 +37,6 @@ pytest
 - Keine fachlichen Zahlen im Code: alles kommt aus `db.werte`, `db.leistungen`, `db.materialien`, `db.regeln` und ist in der App änderbar.
 - Daten nur im Browser (localStorage, Schlüssel `schreiner-plattform-v1`). Nie Kundendaten oder Schlüssel ins Repo (öffentlich!).
 - Neue Felder in `standard()` ergänzen; `ergaenzen()` in `app.js` füllt sie bei bestehenden Nutzern nach.
+- `app/js/abgleich.js` = Teamdatei-Abgleich (Zeitstempel je Datensatz, Löschvermerke; nie aus bloßem Fehlen auf Löschen schließen). `app/js/erweitert.js` = Team, Rechnungen, Kalender, Werkstatt-Ansicht (nur Methoden, keine Getter).
+- Rechnungen sind nach dem Erstellen unveränderlich (Snapshot in `db.rechnungen`), nur Storno. Preise in Elementen mit `.nur-buero` oder `.betrag` (Werkstatt-Ansicht blendet sie aus).
+- Browser-Tests laufen mit `?profil=x&opfs=datei` (eigener Speicher je Profil, Teamdatei im OPFS).
