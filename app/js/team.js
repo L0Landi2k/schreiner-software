@@ -4,7 +4,7 @@ import * as R from "./rechnen.js";
 import * as E from "./erkennen.js";
 import * as P from "./planung.js";
 
-const heute = () => new Date().toISOString().slice(0, 10);
+const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
 

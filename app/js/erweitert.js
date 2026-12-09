@@ -6,7 +6,7 @@ import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon } from "./abgl
 import { auftragFesthalten } from "./ablauf.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
-const heute = () => new Date().toISOString().slice(0, 10);
+const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
 // kleiner Schlüssel-Wert-Speicher für das Datei-Handle (lässt sich nicht in localStorage ablegen)
@@ -163,7 +163,7 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
       const faellig = new Date(); faellig.setDate(faellig.getDate() + R.zahl(this.db.werte.zahlungszielTage));
       const r = {
         id: id(), nr: this.nummer("rechnung"), art, projektId: p.id, projektNr: p.nr, betreff: p.betreff || p.titel, angebotNr: p.angebotNr || "",
-        datum: heute(), leistungsdatum: this.neueRechnung.leistungsdatum || heute(), faelligAm: faellig.toISOString().slice(0, 10), bezahltAm: "", storniert: false, stornoVon: "",
+        datum: heute(), leistungsdatum: this.neueRechnung.leistungsdatum || heute(), faelligAm: `${faellig.getFullYear()}-${String(faellig.getMonth() + 1).padStart(2, "0")}-${String(faellig.getDate()).padStart(2, "0")}`, bezahltAm: "", storniert: false, stornoVon: "",
         kunde: k ? JSON.parse(JSON.stringify(k)) : null, mwstSatz: R.zahl(this.db.werte.mwst), abzuege: [], ...daten,
       };
       r.restNetto = r2(r.netto - r.abzuege.reduce((s, a) => s + a.netto, 0));

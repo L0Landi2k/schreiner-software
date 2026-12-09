@@ -212,7 +212,7 @@ export function bestellvorschlag(db) {
     let fehl = projektMenge - bestand;
     let grund = e ? "Aufträge" : "";
     const mindest = zahl(m.mindest);
-    if (mindest > 0 && bestand - projektMenge < mindest) { fehl = mindest * 2 - (bestand - projektMenge); grund = e ? "Aufträge und Mindestbestand" : "Mindestbestand"; }
+    if (mindest > 0 && bestand - projektMenge < mindest) { fehl = mindest * (zahl(db.werte.nachbestellFaktor) || 2) - (bestand - projektMenge); grund = e ? "Aufträge und Mindestbestand" : "Mindestbestand"; }
     if (fehl <= 0.001) continue;
     const pf = plattenFlaeche(m);
     let menge, platten = null;
