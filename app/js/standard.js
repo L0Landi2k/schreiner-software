@@ -54,7 +54,8 @@ export function standard() {
       abschlagProzent: 40, zeitRundung: 5, arbeitstage: 5,
       abschlagAb: 5000, // Abschlagsrechnung als nächster Schritt erst ab diesem Nettobetrag
       nachfassTage: 7, // Wiedervorlage nach dem Senden eines Angebots
-      nachfassTage2: 14, // nächste Wiedervorlage nach dem Nachfassen
+      nachfassTage2: 14,
+      nachbestellFaktor: 2, // unter Mindestbestand auf dieses Vielfache des Mindestbestands auffüllen // nächste Wiedervorlage nach dem Nachfassen
     },
     texte: {
       angebotEinleitung: "vielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen die folgenden Leistungen an:",

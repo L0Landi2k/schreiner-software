@@ -38,7 +38,7 @@ function laden() {
   return d;
 }
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-const heute = () => new Date().toISOString().slice(0, 10);
+const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
 const herunterladen = (name, inhalt, typ) => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([inhalt], { type: typ }));
@@ -407,7 +407,7 @@ document.addEventListener("alpine:init", () => {
     nachbestellen() {
       const gruppen = {};
       for (const m of this.knappe()) {
-        let menge = R.zahl(m.mindest) * 2 - R.zahl(m.bestand), platten = null;
+        let menge = R.zahl(m.mindest) * (R.zahl(this.db.werte.nachbestellFaktor) || 2) - R.zahl(m.bestand), platten = null;
         const pf = R.plattenFlaeche(m);
         if (pf > 0) { platten = Math.max(1, Math.ceil(menge / pf)); menge = Math.round(platten * pf * 100) / 100; }
         (gruppen[m.lieferant || ""] ||= []).push(this.bestellZeile(m, menge, platten));

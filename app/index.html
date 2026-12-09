@@ -195,7 +195,7 @@
                 <template x-for="a in offeneAufgaben(zeigeTagesplan()).slice(0, 8)" :key="a.id">
                   <div class="todo">
                     <button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" aria-label="Erledigt"><svg class="icon"><use href="#i-check"/></svg></button>
-                    <a class="todo-text" :href="'#/projekt/' + a.projektId + '/abnahme'"><b x-text="a.text"></b><small x-text="[aufgabenProjekt(a)?.titel, a.person, a.frist ? 'bis ' + datum(a.frist) : ''].filter(Boolean).join(' · ')" :class="{ warnung: a.frist && a.frist < new Date().toISOString().slice(0, 10) }"></small></a>
+                    <a class="todo-text" :href="'#/projekt/' + a.projektId + '/abnahme'"><b x-text="a.text"></b><small x-text="[aufgabenProjekt(a)?.titel, a.person, a.frist ? 'bis ' + datum(a.frist) : ''].filter(Boolean).join(' · ')" :class="{ warnung: a.frist && a.frist < heuteIso() }"></small></a>
                     <img class="mini-foto" x-show="a.foto" :src="a.foto" alt="" @click="fotoZeigen(a.foto)">
                   </div>
                 </template>
@@ -1244,6 +1244,7 @@
             <label class="kachel"><span>Nachfassen nach</span><div class="mit-einheit gross"><input type="number" step="1" min="1" x-model.number="db.werte.nachfassTage"><em>Tage</em></div><small>Wiedervorlage, wenn sich der Kunde nach dem Angebot nicht meldet.</small></label>
             <label class="kachel"><span>Erneut nachfassen nach</span><div class="mit-einheit gross"><input type="number" step="1" min="1" x-model.number="db.werte.nachfassTage2"><em>Tage</em></div></label>
             <label class="kachel"><span>Abschlag ab Auftragswert</span><div class="mit-einheit gross"><input type="number" step="100" min="0" x-model.number="db.werte.abschlagAb"><em>€ netto</em></div><small>Darunter schlägt die Plattform keine Abschlagsrechnung vor.</small></label>
+            <label class="kachel"><span>Nachbestellen auf</span><div class="mit-einheit gross"><input type="number" step="0.5" min="1" x-model.number="db.werte.nachbestellFaktor"><em>× Mindestbestand</em></div><small>Fällt Lagermaterial unter den Mindestbestand, schlägt der Bestellvorschlag so viel vor.</small></label>
           </div>
           <p class="klein-text">Üblicher Abschlag bei Auftragserteilung: <span class="mit-einheit mini"><input type="number" min="0" max="100" step="any" x-model.number="db.werte.abschlagProzent" aria-label="Abschlag in Prozent"><em>%</em></span></p>
           <p class="klein-text">Materialpreise und Verschnitt je Material pflegst du unter <a href="#/lager">Material &amp; Lager</a>.</p>

@@ -48,6 +48,8 @@ export function vorgang() {
     bausteinWahl: { suche: "", gruppe: "" },
     importStand: null,
 
+    heuteIso() { return heute(); },
+
     // ---------- Nächster Schritt ----------
     zuBestellen(p) { return this.bestellVorschlag().flatMap((g) => g.zeilen).filter((z) => z.projekte.some((x) => x.id === p.id)).length; },
     aufgabenVon(p) { return this.db.aufgaben.filter((a) => a.projektId === p.id); },
