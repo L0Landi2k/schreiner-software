@@ -9,6 +9,8 @@ const M = (id, name, art, einheit, preis, verschnitt, lieferant, extra = {}) =>
 const L = (id, gruppe, name, einheit, minuten, material = 0, verschleiss = 0, fremd = 0) =>
   ({ id, gruppe, name, einheit, minuten, material, verschleiss, fremd });
 const P = { formatL: 2800, formatB: 2070 };
+const B = (id, gruppe, name, beschreibung, masse, zeilen = []) =>
+  ({ id, gruppe, name, titel: name, beschreibung, stueck: 1, zeilen, eingabe: masse ? { titel: "", grifflos: false, montage: false, planung: false, stueck: 1, auto: false, ...masse } : null });
 
 export const STANDARD_VERSION = 1;
 
@@ -50,6 +52,9 @@ export function standard() {
       angebotGueltigTage: 30,
       zahlungszielTage: 14,
       abschlagProzent: 40, zeitRundung: 5, arbeitstage: 5,
+      abschlagAb: 5000, // Abschlagsrechnung als nächster Schritt erst ab diesem Nettobetrag
+      nachfassTage: 7, // Wiedervorlage nach dem Senden eines Angebots
+      nachfassTage2: 14, // nächste Wiedervorlage nach dem Nachfassen
     },
     texte: {
       angebotEinleitung: "vielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen die folgenden Leistungen an:",
@@ -62,6 +67,9 @@ export function standard() {
       rechnungSchluss: "Vielen Dank für Ihren Auftrag.",
       rechnungHinweis: "Bitte überweisen Sie den Betrag bis zum {faellig} ohne Abzug unter Angabe der Rechnungsnummer. Privatkunden sind verpflichtet, diese Rechnung zwei Jahre aufzubewahren (§ 14b UStG).",
       gruss: "Mit freundlichen Grüßen",
+      angebotMail: "{anrede}\n\nanbei erhalten Sie unser Angebot {angebot} für „{betreff}“.\n\nWenn Sie Fragen haben oder etwas anpassen möchten, rufen Sie uns gerne an.",
+      nachfassen: "{anrede}\n\nvor einigen Tagen haben wir Ihnen unser Angebot {angebot} für „{betreff}“ geschickt. Passt alles für Sie, oder sollen wir noch etwas anpassen?\n\nGerne besprechen wir die Details auch persönlich oder bei einem Termin bei Ihnen vor Ort.",
+      abnahme: "Die oben genannten Leistungen wurden heute gemeinsam besichtigt und abgenommen. Festgestellte Mängel sind im Protokoll aufgeführt und werden von uns innerhalb der vereinbarten Frist behoben.",
     },
     personen: [],
     // Rollen steuern nur die Ansicht je Gerät (kein Passwortschutz): Preise sichtbar, alle Termine sichtbar
@@ -86,6 +94,24 @@ export function standard() {
     ],
     uhren: [],
     belege: [],
+    aufgaben: [], // Mängel aus der Abnahme und andere Aufgaben je Auftrag
+    // Bauteil-Bibliothek: fertige Positionen mit Text. Mit „eingabe“ (Schnellpreis-Maße) wird mit den
+    // aktuellen Regeln und Preisen gerechnet, mit „zeilen“ werden feste Kalkulationszeilen übernommen.
+    bausteine: [
+      B("b-us-auszug", "Küche", "Unterschrank 60 cm mit 3 Auszügen", "Unterschrank 600 mm mit drei Vollauszügen (Blum Legrabox), Korpus Spanplatte weiß, Fronten MDF lackiert, mit Sockelfüßen.", { typId: "kueche", breite: 600, hoehe: 720, tiefe: 560, korpusMat: "sp-weiss", frontMat: "mdf-lack", oberflaeche: "farbe3", oberflaecheUmfang: "fronten", tueren: 0, schubkaesten: 3, fachboeden: 0 }),
+      B("b-us-tuer", "Küche", "Unterschrank 60 cm mit Tür", "Unterschrank 600 mm mit einer Drehtür und einem verstellbaren Fachboden, Fronten MDF lackiert.", { typId: "kueche", breite: 600, hoehe: 720, tiefe: 560, korpusMat: "sp-weiss", frontMat: "mdf-lack", oberflaeche: "farbe3", oberflaecheUmfang: "fronten", tueren: 1, schubkaesten: 0, fachboeden: 1 }),
+      B("b-haenge", "Küche", "Hängeschrank 80 cm", "Hängeschrank 800 mm mit zwei Türen und zwei Fachböden, Fronten MDF lackiert.", { typId: "haengeschrank", breite: 800, hoehe: 700, tiefe: 350, korpusMat: "sp-weiss", frontMat: "mdf-lack", oberflaeche: "farbe3", oberflaecheUmfang: "fronten", tueren: 2, schubkaesten: 0, fachboeden: 2 }),
+      B("b-hoch", "Küche", "Hochschrank 60 cm", "Hochschrank 600 mm, 2.100 mm hoch, mit zwei Türen und vier Fachböden, Fronten MDF lackiert.", { typId: "kueche", breite: 600, hoehe: 2100, tiefe: 560, korpusMat: "sp-weiss", frontMat: "mdf-lack", oberflaeche: "farbe3", oberflaecheUmfang: "fronten", tueren: 2, schubkaesten: 0, fachboeden: 4 }),
+      B("b-kuechenmontage", "Küche", "Küchenmontage je Schrank", "Aufstellen, Ausrichten und Verbinden der Küchenschränke vor Ort.", null, [{ typ: "leistung", ref: "montage", menge: 0.5 }]),
+      B("b-einbau-1m", "Schränke", "Einbauschrank 1 m mit Drehtüren", "Einbauschrank nach Maß, 1.000 mm breit, raumhoch bis 2.500 mm, zwei Drehtüren mit Topfbändern und Dämpfung, fünf verstellbare Fachböden, Fronten MDF lackiert.", { typId: "einbauschrank", breite: 1000, hoehe: 2500, tiefe: 600, korpusMat: "sp-weiss", frontMat: "mdf-lack", oberflaeche: "farbe3", oberflaecheUmfang: "fronten", tueren: 2, schubkaesten: 0, fachboeden: 5 }),
+      B("b-kleider-2m", "Schränke", "Kleiderschrank 2 m", "Kleiderschrank 2.000 mm breit mit vier Drehtüren, Fachböden und Kleiderstange.", { typId: "kleiderschrank", breite: 2000, hoehe: 2300, tiefe: 600, korpusMat: "sp-weiss", frontMat: "", oberflaeche: "", oberflaecheUmfang: "fronten", tueren: 4, schubkaesten: 0, fachboeden: 6 }),
+      B("b-sideboard", "Schränke", "Sideboard 1,8 m Eiche", "Sideboard 1.800 mm in Eiche-Dekor mit zwei Türen und drei Schubkästen, grifflos mit Tip-On.", { typId: "sideboard", breite: 1800, hoehe: 750, tiefe: 450, korpusMat: "sp-eiche", frontMat: "", oberflaeche: "", oberflaecheUmfang: "fronten", tueren: 2, schubkaesten: 3, fachboeden: 2, grifflos: true }),
+      B("b-tuer-weiss", "Türen", "Innentür Weißlack", "Innentür Weißlack mit Zarge, Standardmaß, inklusive Drückergarnitur Edelstahl, geliefert und fachgerecht eingebaut.", null, [{ typ: "material", ref: "tuer-weiss", menge: 1 }, { typ: "material", ref: "druecker", menge: 1 }, { typ: "leistung", ref: "tuer-einbau", menge: 1 }]),
+      B("b-tuer-eiche", "Türen", "Innentür Eiche furniert", "Innentür Eiche furniert mit Zarge, Standardmaß, inklusive Drückergarnitur Edelstahl, geliefert und fachgerecht eingebaut.", null, [{ typ: "material", ref: "tuer-eiche", menge: 1 }, { typ: "material", ref: "druecker", menge: 1 }, { typ: "leistung", ref: "tuer-einbau", menge: 1 }]),
+      B("b-fensterbank", "Platten", "Fensterbank Eiche 1 m", "Fensterbank Eiche Leimholz 26 mm, 1.000 × 300 mm, Kanten gefast, zweifach geölt, montiert.", { typId: "platte", breite: 1000, hoehe: 0, tiefe: 300, korpusMat: "leimholz-eiche", frontMat: "", oberflaeche: "oel2", oberflaecheUmfang: "fronten", tueren: 0, schubkaesten: 0, fachboeden: 0 }),
+      B("b-anfahrt", "Service", "Lieferung und Anfahrt", "Verpacken, Verladen, Lieferung und Anfahrt mit zwei Monteuren.", null, [{ typ: "leistung", ref: "verpacken", menge: 1 }, { typ: "leistung", ref: "anfahrt", menge: 1 }]),
+      B("b-wartung", "Service", "Reparatur vor Ort (2 Std.)", "Reparatur- und Einstellarbeiten vor Ort, Abrechnung nach Aufwand. Inklusive Anfahrt.", null, [{ typ: "leistung", ref: "montagestunde", menge: 2 }, { typ: "leistung", ref: "anfahrt", menge: 1 }]),
+    ],
     lieferanten: [
       { id: "kloepfer", name: "Klöpfer Holz", sortiment: "Platten, Massivholz, Kanten", email: "", telefon: "", kundennr: "" },
       { id: "roggemann", name: "Roggemann", sortiment: "Türen, Platten, Massivholz", email: "", telefon: "", kundennr: "" },

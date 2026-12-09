@@ -1,0 +1,255 @@
+// Ablauf eines Auftrags: nächster Schritt, Aufgaben für heute, Angebotsstatus mit Wiedervorlage,
+// Nachträge nach Auftragserteilung, Bestellvorschlag über alle Aufträge, Bausteine, Skizzen und Import.
+// Reine Funktionen, ohne Oberfläche (Tests in app/tests/ablauf.test.mjs).
+import { zahl, projektRechnen, positionRechnen, findeMaterial, plattenFlaeche, moebelZeilen } from "./rechnen.js";
+
+const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
+export const isoTag = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
+export function plusTage(tag, n) { const d = new Date(tag + "T12:00:00"); d.setDate(d.getDate() + zahl(n)); return isoTag(d); }
+const tageZwischen = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
+
+/** Index der Phase im Status-Ablauf (Anfrage 0, Angebot 1, Auftrag 2, Fertigung 3, Montage 4, Abgeschlossen 5). */
+export const phase = (db, p) => Math.max(0, db.status.indexOf(p.status));
+
+// ---------- Angebot: gesendet, Wiedervorlage, Ergebnis ----------
+/** Stand des Angebots: entwurf | gesendet | faellig | angenommen | abgelehnt. */
+export function angebotsStand(db, p, heute) {
+  const a = p.angebotInfo || {};
+  if (a.ergebnis === "abgelehnt") return { stand: "abgelehnt", text: "Abgelehnt" + (a.grund ? ": " + a.grund : "") };
+  if (a.ergebnis === "angenommen" || phase(db, p) >= 2) return { stand: "angenommen", text: "Beauftragt" };
+  if (!a.gesendet) return { stand: "entwurf", text: p.angebotNr ? "Noch nicht gesendet" : "Noch kein Angebot" };
+  const wv = a.wiedervorlage || plusTage(a.gesendet, db.werte.nachfassTage);
+  const tage = tageZwischen(wv, heute);
+  const nachgefasst = (a.nachgefasst || []).length;
+  if (tage >= 0) return { stand: "faellig", wiedervorlage: wv, nachgefasst, text: tage === 0 ? "Heute nachfassen" : `Nachfassen seit ${tage} ${tage === 1 ? "Tag" : "Tagen"} fällig` };
+  return { stand: "gesendet", wiedervorlage: wv, nachgefasst, text: `Gesendet, Wiedervorlage in ${-tage} ${tage === -1 ? "Tag" : "Tagen"}` };
+}
+/** Angebot als gesendet vermerken und Wiedervorlage setzen. Verändert p. */
+export function angebotGesendet(db, p, heute) {
+  p.angebotInfo = { ...(p.angebotInfo || {}), gesendet: heute, wiedervorlage: plusTage(heute, db.werte.nachfassTage), ergebnis: "" };
+  return p.angebotInfo;
+}
+/** Nachgefasst: vermerken und nächste Wiedervorlage setzen (zweiter Abstand aus den Werten). */
+export function nachgefasst(db, p, heute) {
+  const a = (p.angebotInfo ||= {});
+  a.nachgefasst = [...(a.nachgefasst || []), heute];
+  a.wiedervorlage = plusTage(heute, db.werte.nachfassTage2 || db.werte.nachfassTage);
+  return a;
+}
+
+// ---------- Nachtrag: Änderungen nach Auftragserteilung ----------
+/** Beim Auftrag festhalten, was beauftragt wurde (je Position der Preis). */
+export function auftragFesthalten(db, p, heute) {
+  const r = projektRechnen(db, p);
+  p.auftragStand = { datum: heute, netto: r.netto, positionen: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.gesamt])) };
+  return p.auftragStand;
+}
+/** Abweichungen zum Auftrag: geänderte Positionen (ohne Nachtragsvermerk) und neue Positionen ohne Nachtragsvermerk. */
+export function nachtragPruefen(db, p) {
+  const st = p.auftragStand;
+  if (!st) return { geaendert: [], neu: [], differenz: 0 };
+  const geaendert = [], neu = [];
+  for (const pos of p.positionen || []) {
+    if (pos.nachtrag) continue;
+    const jetzt = positionRechnen(db, pos).gesamt;
+    if (!(pos.id in st.positionen)) neu.push({ pos, betrag: jetzt });
+    else if (Math.abs(jetzt - st.positionen[pos.id]) >= 0.01) geaendert.push({ pos, alt: st.positionen[pos.id], neu: jetzt, differenz: r2(jetzt - st.positionen[pos.id]) });
+  }
+  const differenz = r2(geaendert.reduce((s, g) => s + g.differenz, 0) + neu.reduce((s, n) => s + n.betrag, 0));
+  return { geaendert, neu, differenz };
+}
+/**
+ * Abweichungen als Nachtrag ausweisen: Geänderte Positionen bleiben beim beauftragten Preis,
+ * die Differenz wird eine eigene Nachtrags-Position; neue Positionen bekommen den Nachtragsvermerk.
+ * Gibt die Zahl der Nachtrags-Positionen zurück. Verändert p.
+ */
+export function nachtragAusweisen(db, p, heute, neueId) {
+  const { geaendert, neu } = nachtragPruefen(db, p);
+  let n = 0;
+  for (const g of geaendert) {
+    const stueck = Math.max(1, zahl(g.pos.stueck) || 1);
+    g.pos.preisManuell = r2(g.alt / stueck);
+    const i = p.positionen.indexOf(g.pos);
+    p.positionen.splice(i + 1, 0, { id: neueId(), titel: `Nachtrag zu „${g.pos.titel}“`, beschreibung: "Änderung gegenüber dem Auftrag vom " + heute.split("-").reverse().join(".") + ".", stueck: 1, preisManuell: g.differenz, eingabe: null, zeilen: [], nachtrag: heute });
+    n++;
+  }
+  for (const x of neu) { x.pos.nachtrag = heute; n++; }
+  return n;
+}
+
+// ---------- Nächster Schritt je Auftrag ----------
+/**
+ * Der eine nächste Schritt für einen Auftrag, damit nichts liegen bleibt.
+ * k = { heute, bestellungen (des Projekts), rechnungen (des Projekts, ohne Stornos), lieferQuote {da, gesamt}, aufgaben (offene des Projekts) }
+ * Ergebnis: { text, unter, aktion, tab, dringend }
+ */
+export function naechsterSchritt(db, p, k) {
+  const ph = phase(db, p), st = db.status;
+  const pos = (p.positionen || []).length;
+  const ang = angebotsStand(db, p, k.heute);
+  const offeneMaengel = (k.aufgaben || []).filter((a) => !a.erledigt);
+  if (ang.stand === "abgelehnt") return { text: "Angebot abgelehnt", unter: ang.text, aktion: "tab", tab: "angebot", dringend: false, ruht: true };
+  if (ph === 0 || ph === 1) {
+    if (!pos && !(p.aufmass || []).length) return { text: "Aufmaß erfassen", unter: "Maße, Fotos und Skizze vom Kunden", aktion: "tab", tab: "aufmass", dringend: false };
+    if (!pos) return { text: "Aufmaß kalkulieren", unter: `${p.aufmass.length} Aufmaß${p.aufmass.length === 1 ? "" : "e"} vorhanden`, aktion: "aufmassKalk", tab: "aufmass", dringend: true };
+    if (ang.stand === "entwurf") return { text: "Angebot senden", unter: p.angebotNr ? "Angebot " + p.angebotNr + " ist fertig" : "Kalkulation steht", aktion: "angebotSenden", tab: "angebot", dringend: true };
+    if (ang.stand === "faellig") return { text: "Beim Kunden nachfassen", unter: ang.text, aktion: "nachfassen", tab: "angebot", dringend: true };
+    return { text: "Kunde hat beauftragt", unter: ang.text, aktion: "beauftragt", tab: "angebot", dringend: false, wartet: true };
+  }
+  if (ph === 2) {
+    const zuBestellen = k.zuBestellen || 0;
+    if (zuBestellen > 0) return { text: "Material bestellen", unter: `${zuBestellen} Material${zuBestellen === 1 ? "" : "ien"} noch nicht bestellt`, aktion: "bestellen", tab: "material", dringend: true };
+    const offen = (k.bestellungen || []).filter((b) => b.art === "Bestellung" && b.status === "offen");
+    if (offen.length) return { text: "Bestellung absenden", unter: offen.map((b) => b.nr).join(", ") + " noch nicht verschickt", aktion: "bestellungSenden", tab: "material", dringend: true };
+    if (zahl(db.werte.abschlagProzent) > 0 && !(k.rechnungen || []).length && projektRechnen(db, p).netto >= zahl(db.werte.abschlagAb)) return { text: "Abschlagsrechnung stellen", unter: `${db.werte.abschlagProzent} % bei Auftrag`, aktion: "tab", tab: "rechnung", dringend: true };
+    return { text: "Fertigung starten", unter: "Material ist bestellt", aktion: "status", status: st[3], dringend: false };
+  }
+  if (ph === 3) {
+    const q = k.lieferQuote || { da: 0, gesamt: 0 };
+    if (q.gesamt && q.da < q.gesamt) return { text: "Ware fehlt noch", unter: `${q.da} von ${q.gesamt} Materialien geliefert`, aktion: "tab", tab: "material", dringend: false, wartet: true };
+    if (!p.montageTermin) return { text: "Montage einplanen", unter: "Noch kein Montagetermin", aktion: "termin", dringend: true };
+    return { text: "Zur Montage", unter: "Montage am " + p.montageTermin.split("-").reverse().join("."), aktion: "status", status: st[4], dringend: false };
+  }
+  if (ph === 4) {
+    const ab = p.abnahme || {};
+    if (!ab.unterschrieben) return { text: "Abnahme mit dem Kunden", unter: "Protokoll mit Unterschrift und Fotos", aktion: "tab", tab: "abnahme", dringend: true };
+    if (offeneMaengel.length) return { text: "Mängel beheben", unter: `${offeneMaengel.length} offen aus der Abnahme`, aktion: "tab", tab: "abnahme", dringend: true };
+    if (!(k.rechnungen || []).some((r) => r.art === "Schlussrechnung")) return { text: "Schlussrechnung stellen", unter: "Abnahme ist erfolgt", aktion: "tab", tab: "rechnung", dringend: true };
+    return { text: "Auftrag abschließen", unter: "Schlussrechnung ist gestellt", aktion: "status", status: st[5], dringend: false };
+  }
+  return { text: "Nachkalkulation ansehen", unter: "Auftrag ist abgeschlossen", aktion: "tab", tab: "nachkalkulation", dringend: false, ruht: true };
+}
+
+// ---------- Bestellvorschlag über alle laufenden Aufträge ----------
+/** Schon bestellte Mengen je Material für ein Projekt (Bestellungen der Art „Bestellung“). */
+export function bestelltFuer(db, projektId) {
+  const m = new Map();
+  for (const b of db.bestellungen || []) if (b.projektId === projektId && b.art === "Bestellung") for (const z of b.zeilen) m.set(z.materialId, (m.get(z.materialId) || 0) + zahl(z.menge));
+  return m;
+}
+/** Bedarf eines Projekts, der noch weder bestellt noch aus dem Lager entnommen ist (inkl. Verschnitt). */
+export function offenerBedarf(db, p) {
+  if (p.entnommen) return [];
+  const bestellt = bestelltFuer(db, p.id), map = new Map();
+  for (const pos of p.positionen || []) {
+    const stueck = Math.max(1, zahl(pos.stueck) || 1);
+    for (const z of pos.zeilen || []) {
+      if (z.typ !== "material") continue;
+      const m = findeMaterial(db, z.ref);
+      if (m) map.set(m.id, (map.get(m.id) || 0) + zahl(z.menge) * stueck * (1 + zahl(m.verschnitt) / 100));
+    }
+  }
+  return [...map.entries()].map(([id, menge]) => ({ material: findeMaterial(db, id), menge: r2(Math.max(0, menge - (bestellt.get(id) || 0))) })).filter((x) => x.menge > 0.001);
+}
+/**
+ * Bestellvorschlag: Bedarf aller Aufträge in Phase Auftrag/Fertigung, die noch nichts bestellt haben,
+ * abzüglich Lagerbestand, plus Nachbestellung für Lagermaterial unter Mindestbestand. Gruppiert je Lieferant.
+ */
+export function bestellvorschlag(db) {
+  const bedarf = new Map(); // materialId → { material, menge, projekte: [{id, nr, menge}] }
+  for (const p of db.projekte || []) {
+    const ph = phase(db, p);
+    if (ph < 2 || ph > 3) continue;
+    for (const x of offenerBedarf(db, p)) {
+      const e = bedarf.get(x.material.id) || { material: x.material, menge: 0, projekte: [] };
+      e.menge += x.menge; e.projekte.push({ id: p.id, nr: p.nr, titel: p.titel, menge: r2(x.menge) });
+      bedarf.set(x.material.id, e);
+    }
+  }
+  const zeilen = [];
+  const offenBestellt = new Map(); // bereits bestellte, noch nicht gelieferte Lagermengen ohne Projekt
+  for (const b of db.bestellungen || []) if (!b.projektId && b.art === "Bestellung" && b.status !== "geliefert") for (const z of b.zeilen) offenBestellt.set(z.materialId, (offenBestellt.get(z.materialId) || 0) + zahl(z.menge) - zahl(z.geliefert));
+  for (const m of db.materialien || []) {
+    const e = bedarf.get(m.id);
+    const projektMenge = e ? e.menge : 0;
+    const bestand = zahl(m.bestand) + (offenBestellt.get(m.id) || 0);
+    let fehl = projektMenge - bestand;
+    let grund = e ? "Aufträge" : "";
+    const mindest = zahl(m.mindest);
+    if (mindest > 0 && bestand - projektMenge < mindest) { fehl = mindest * 2 - (bestand - projektMenge); grund = e ? "Aufträge und Mindestbestand" : "Mindestbestand"; }
+    if (fehl <= 0.001) continue;
+    const pf = plattenFlaeche(m);
+    let menge, platten = null;
+    if (pf > 0) { platten = Math.max(1, Math.ceil(fehl / pf - 1e-9)); menge = r2(platten * pf); }
+    else menge = m.einheit === "Stk" || m.einheit === "Set" ? Math.ceil(fehl - 1e-9) : Math.ceil(fehl * 10 - 1e-9) / 10;
+    zeilen.push({ material: m, menge, platten, grund, projekte: e ? e.projekte : [], wert: r2(menge * zahl(m.preis)) });
+  }
+  const gruppen = new Map();
+  for (const z of zeilen) { const l = z.material.lieferant || ""; if (!gruppen.has(l)) gruppen.set(l, []); gruppen.get(l).push(z); }
+  return [...gruppen.entries()].map(([lieferantId, liste]) => ({ lieferantId, zeilen: liste, wert: r2(liste.reduce((s, z) => s + z.wert, 0)) }))
+    .sort((a, b) => (a.lieferantId ? 0 : 1) - (b.lieferantId ? 0 : 1) || b.wert - a.wert);
+}
+
+// ---------- Bausteine (Bauteil-Bibliothek) ----------
+/** Baustein aus einer kalkulierten Position machen (ohne IDs der Zeilen). */
+export function bausteinAusPosition(pos, gruppe, neueId) {
+  return { id: neueId(), gruppe: gruppe || "Eigene", name: pos.titel, titel: pos.titel, beschreibung: pos.beschreibung || "", stueck: 1, eingabe: pos.eingabe ? JSON.parse(JSON.stringify(pos.eingabe)) : null, zeilen: (pos.zeilen || []).map(({ id, ...z }) => ({ ...z })) };
+}
+/**
+ * Neue Position aus einem Baustein. Bausteine mit Möbel-Eingabe (Schnellpreis-Maße) werden mit den
+ * aktuellen Regeln und Preisen neu berechnet, Bausteine mit festen Zeilen übernehmen diese.
+ */
+export function positionAusBaustein(db, b, neueId) {
+  const eingabe = b.eingabe ? JSON.parse(JSON.stringify(b.eingabe)) : null;
+  const zeilen = (b.zeilen || []).length ? b.zeilen : eingabe ? moebelZeilen(db, eingabe) : [];
+  return { id: neueId(), titel: b.titel || b.name, beschreibung: b.beschreibung || "", stueck: Math.max(1, zahl(b.stueck) || 1), preisManuell: null, eingabe, zeilen: zeilen.map(({ id, ...z }) => ({ ...z, id: neueId() })), baustein: b.id };
+}
+
+// ---------- Skizze und Unterschrift (Striche statt Bild, klein in der Teamdatei) ----------
+/** SVG-Pfad aus Strichen [[x,y,x,y,…], …] (Koordinaten gerundet). */
+export function pfad(striche) {
+  return (striche || []).filter((s) => s.length >= 2).map((s) => {
+    let d = `M${s[0]} ${s[1]}`;
+    for (let i = 2; i < s.length; i += 2) d += `L${s[i]} ${s[i + 1]}`;
+    if (s.length === 2) d += `l0.1 0.1`;
+    return d;
+  }).join("");
+}
+
+// ---------- Import aus Excel/CSV ----------
+const SYN = {
+  name: ["name", "kunde", "kundenname", "nachname", "ansprechpartner", "kontakt"],
+  vorname: ["vorname"],
+  firma: ["firma", "firmenname", "unternehmen", "company"],
+  anrede: ["anrede"],
+  strasse: ["strasse", "straße", "str", "adresse", "anschrift"],
+  plz: ["plz", "postleitzahl"],
+  ort: ["ort", "stadt", "wohnort"],
+  telefon: ["telefon", "tel", "telefonnummer", "mobil", "handy", "phone"],
+  email: ["email", "e-mail", "mail"],
+  nr: ["kundennummer", "kundennr", "kd-nr", "kdnr", "nr", "nummer"],
+  notiz: ["notiz", "bemerkung", "info", "hinweis"],
+};
+const normKopf = (s) => String(s || "").toLowerCase().replace(/[.:_]/g, "").replace(/\s+/g, " ").trim();
+/** Spalten anhand üblicher Überschriften zuordnen: { feld: spaltenIndex }. */
+export function spaltenErkennen(kopf, syn = SYN) {
+  const k = kopf.map(normKopf), out = {};
+  for (const [feld, namen] of Object.entries(syn)) {
+    let i = k.findIndex((x) => namen.includes(x));
+    if (i < 0) i = k.findIndex((x) => namen.some((n) => n.length > 3 && x.startsWith(n)));
+    if (i >= 0 && !Object.values(out).includes(i)) out[feld] = i;
+  }
+  return out;
+}
+/** Kunden aus Tabellenzeilen (erste Zeile = Überschriften). Doppelte (gleicher Name + PLZ) werden übersprungen. */
+export function kundenAusTabelle(zeilen, vorhandene = []) {
+  const [kopf = [], ...rest] = zeilen;
+  const s = spaltenErkennen(kopf);
+  if (s.name === undefined && s.firma === undefined) return { kunden: [], fehler: "Keine Spalte „Name“ oder „Firma“ gefunden.", spalten: s };
+  const hole = (r, f) => (s[f] === undefined ? "" : String(r[s[f]] ?? "").trim());
+  const schon = new Set(vorhandene.map((k) => normKopf((k.name || k.firma) + "|" + (k.plz || ""))));
+  const kunden = [];
+  let doppelt = 0;
+  for (const r of rest) {
+    const name = [hole(r, "vorname"), hole(r, "name")].filter(Boolean).join(" ");
+    const firma = hole(r, "firma");
+    if (!name && !firma) continue;
+    const schluessel = normKopf((name || firma) + "|" + hole(r, "plz"));
+    if (schon.has(schluessel)) { doppelt++; continue; }
+    schon.add(schluessel);
+    let anrede = hole(r, "anrede");
+    if (anrede && !["Herr", "Frau"].includes(anrede)) anrede = /^h/i.test(anrede) ? "Herr" : /^f/i.test(anrede) ? "Frau" : "";
+    kunden.push({ altNr: hole(r, "nr"), anrede, name, firma, strasse: hole(r, "strasse"), plz: hole(r, "plz"), ort: hole(r, "ort"), telefon: hole(r, "telefon"), email: hole(r, "email"), notiz: hole(r, "notiz") });
+  }
+  return { kunden, doppelt, spalten: s };
+}

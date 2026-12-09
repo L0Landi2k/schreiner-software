@@ -3,6 +3,7 @@
 // Alpine-Komponente einmischen lassen.
 import * as R from "./rechnen.js";
 import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon } from "./abgleich.js";
+import { auftragFesthalten } from "./ablauf.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const heute = () => new Date().toISOString().slice(0, 10);
@@ -220,7 +221,14 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
 
     // =============== Verlauf, Aufwand ===============
     verlauf(p, text) { (p.verlauf ||= []).unshift({ zeit: new Date().toISOString(), text }); if (p.verlauf.length > 200) p.verlauf.length = 200; },
-    statusSetzen(p, s) { if (p.status === s) return; p.status = s; this.verlauf(p, `Status: ${s}`); if (s === this.db.status.at(-1)) this.auftragAbschliessen(p); },
+    statusSetzen(p, s) {
+      if (p.status === s) return;
+      p.status = s;
+      this.verlauf(p, `Status: ${s}`);
+      // beim Auftrag festhalten, was beauftragt wurde: spätere Änderungen werden Nachträge
+      if (this.db.status.indexOf(s) >= 2 && !p.auftragStand && (p.positionen || []).length) auftragFesthalten(this.db, p, heute());
+      if (s === this.db.status.at(-1)) this.auftragAbschliessen(p);
+    },
     stundenAlsPosition(p) {
       const std = this.istStunden(p);
       if (!std) return this.melde("Es sind noch keine Stunden gebucht.");
@@ -235,7 +243,9 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
     terminSpeichern() {
       const d = this.dialog;
       if (!d.daten.titel.trim() || !d.daten.datum) return this.melde("Bitte Titel und Datum eintragen.");
-      if (d.neu) this.db.termine.push(d.daten);
+      const p = d.montage ? this.db.projekte.find((x) => x.id === d.daten.projektId) : null;
+      if (p) { p.montageTermin = d.daten.datum; this.verlauf(p, `Montage geplant am ${this.datum(d.daten.datum)}`); if (d.daten.person || d.daten.bis) this.db.termine.push({ ...d.daten, art: "Montage" }); }
+      else if (d.neu) this.db.termine.push(d.daten);
       this.dialog = null;
     },
     terminLoeschen(t) { this.db.termine = this.db.termine.filter((x) => x.id !== t.id); this.dialog = null; },

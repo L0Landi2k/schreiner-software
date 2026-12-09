@@ -70,7 +70,7 @@
       <template x-for="s in navSeiten('')" :key="s.id">
         <a class="nav-link" :class="{ an: aktiv(s) }" :href="'#/' + s.id">
           <svg class="icon"><use :href="'#i-' + s.icon"/></svg><span x-text="s.name"></span>
-          <i class="nav-schritt" x-show="s.schritt && !werkstatt()" x-text="s.schritt"></i>
+          <i class="nav-schritt" x-show="s.id === 'start' && !werkstatt() && heuteListe().length" x-text="heuteListe().length"></i><i class="nav-schritt" x-show="s.id === 'bestellungen' && !werkstatt() && bestellVorschlag().length" x-text="bestellVorschlag().length"></i>
         </a>
       </template>
       <template x-for="g in ['Büro', 'Stammdaten']" :key="g">
@@ -97,110 +97,170 @@
       <a class="btn icon-btn ghost" href="#/suche" aria-label="Suche"><svg class="icon"><use href="#i-search"/></svg></a>
     </div>
 
-    <!-- ============ START ============ -->
+    <!-- ============ HEUTE ============ -->
     <template x-if="seite === 'start'">
       <section class="seite">
+        <div class="card hinweis demo-band" x-show="istDemo()">
+          <div class="card-body reihe zwischen"><span><b>Demo-Betrieb.</b> Alle Kunden und Aufträge sind erfunden. Probier alles aus, es geht nichts kaputt.</span><span class="reihe"><button class="btn klein" @click="tourStart()">5-Minuten-Einführung</button><button class="btn klein ghost" @click="demoZuruecksetzen()">Demo zurücksetzen</button></span></div>
+        </div>
         <header class="kopf">
-          <div><h1>Übersicht</h1><p class="sub" x-text="new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' })"></p></div>
+          <div><h1 x-text="'Guten ' + (new Date().getHours() < 11 ? 'Morgen' : new Date().getHours() < 18 ? 'Tag' : 'Abend') + (ich() ? ', ' + ich().name.split(' ')[0] : '')"></h1><p class="sub" x-text="new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (zeigeTagesplan() ? ' · Tagesplan' : (heuteZahl() ? ' · ' + heuteZahl() + ' Dinge zu tun' : ' · Alles erledigt'))"></p></div>
           <div class="kopf-aktion">
-            <button class="btn nur-buero" @click="projektNeu()"><svg class="icon"><use href="#i-plus"/></svg>Neues Projekt</button>
+            <div class="umschalter nur-buero" role="tablist" aria-label="Ansicht"><button :class="{ an: heuteAnsicht !== 'werkstatt' }" @click="heuteAnsicht = ''">Büro</button><button :class="{ an: heuteAnsicht === 'werkstatt' }" @click="heuteAnsicht = 'werkstatt'">Werkstatt</button></div>
+            <button class="btn nur-buero nur-breit" @click="projektNeu()"><svg class="icon"><use href="#i-plus"/></svg>Neue Anfrage</button>
             <button class="btn primary nur-buero" @click="gehe('schnellpreis')"><svg class="icon"><use href="#i-zap"/></svg>Schnellpreis</button>
           </div>
         </header>
 
-        <!-- Stempeluhr -->
-        <div class="card uhr-karte" :class="{ laeuft: meineUhr() && !meineUhr().pauseSeit }">
-          <template x-if="!meineUhr()">
-            <div class="card-body uhr-start">
-              <div class="uhr-kopf"><svg class="icon"><use href="#i-clock"/></svg><div><b>Zeiterfassung</b><small x-text="ich() ? ich().name + (heuteStunden() ? ' · heute ' + fmt(heuteStunden()) + ' Std.' : '') : 'Wähle den Auftrag und starte die Zeit.'"></small></div></div>
-              <select x-model="uhr.projektId" aria-label="Auftrag"><option value="">Ohne Auftrag (Werkstatt allgemein)</option><template x-for="p in uhrProjekte()" :key="p.id"><option :value="p.id" :selected="p.id === uhr.projektId" x-text="p.titel + ' · ' + kundeName(p.kundeId) + ' · ' + p.nr"></option></template></select>
-              <div class="chips schmal"><template x-for="g in db.leistungsgruppen" :key="g"><button class="chip" :class="{ an: uhr.gruppe === g }" @click="uhr.gruppe = uhr.gruppe === g ? '' : g" x-text="g"></button></template></div>
-              <button class="btn primary gross" @click="uhrStart()"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
-            </div>
-          </template>
-          <template x-if="meineUhr()">
-            <div class="card-body uhr-start">
-              <div class="uhr-kopf"><span class="punkt" :class="{ ok: !meineUhr().pauseSeit }"></span><div><b x-text="uhrTitel(meineUhr())"></b><small x-text="[meineUhr().person, meineUhr().gruppe, meineUhr().pauseSeit ? 'Pause' : 'läuft'].filter(Boolean).join(' · ')"></small></div></div>
-              <div class="uhr-zeit" x-text="uhrText(meineUhr())"></div>
-              <div class="reihe uhr-tasten">
-                <button class="btn gross" @click="uhrPause()"><svg class="icon"><use :href="meineUhr().pauseSeit ? '#i-play' : '#i-pause'"/></svg><span x-text="meineUhr().pauseSeit ? 'Weiter' : 'Pause'"></span></button>
-                <button class="btn primary gross" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg>Beenden</button>
-              </div>
-            </div>
-          </template>
-          <div class="liste" x-show="teamUhren().length">
-            <template x-for="u in teamUhren()" :key="u.id"><div class="liste-zeile kompakt"><span class="punkt" :class="{ ok: !u.pauseSeit }"></span><div><b x-text="u.person + ' · ' + uhrTitel(u)"></b><small x-text="(u.gruppe || 'Arbeit') + (u.pauseSeit ? ' · Pause' : '')"></small></div><span class="dim zahl" x-text="uhrText(u)"></span></div></template>
-          </div>
-        </div>
-
-        <div class="card hinweis nur-buero" x-show="ersteSchritte()">
+        <div class="card hinweis nur-buero" x-show="ersteSchritte() && !istDemo()">
           <div class="card-body reihe zwischen">
             <span><b>Noch nicht eingerichtet.</b> Der Assistent führt in fünf kurzen Schritten durch Firma, Team und Kalkulationswerte.</span>
-            <span class="reihe"><button class="btn klein primary" @click="assistentStart()">Einrichtung starten</button><button class="btn klein" @click="beispielLaden()" x-show="!db.projekte.length">Beispieldaten laden</button><a class="btn klein" x-show="db.firma.checkliste" :href="db.firma.checkliste" target="_blank" rel="noopener">Checkliste bis zum Live-Gang</a><button class="btn klein ghost" @click="db.meta.eingerichtet = true">Ausblenden</button></span>
+            <span class="reihe"><button class="btn klein primary" @click="assistentStart()">Einrichtung starten</button><button class="btn klein" @click="demoOeffnen()">Demo ansehen</button><a class="btn klein" x-show="db.firma.checkliste" :href="db.firma.checkliste" target="_blank" rel="noopener">Checkliste bis zum Live-Gang</a><button class="btn klein ghost" @click="db.meta.eingerichtet = true">Ausblenden</button></span>
           </div>
         </div>
-
         <div class="card hinweis" x-show="team.brauchtFreigabe">
           <div class="card-body reihe zwischen"><span>Die Teamdatei <b x-text="team.name"></b> muss für diese Sitzung freigegeben werden, damit der Abgleich läuft.</span><button class="btn klein primary" @click="teamFreigeben()">Teamdatei freigeben</button></div>
         </div>
         <div class="card hinweis" x-show="team.anmelden">
           <div class="card-body reihe zwischen"><span><b>Nicht mit dem Betrieb verbunden.</b> Deine Zeiten und Scans bleiben auf diesem Gerät, bis du dich bei Microsoft anmeldest. Es geht nichts verloren.</span><button class="btn klein primary" @click="cloudAnmelden()">Bei Microsoft anmelden</button></div>
         </div>
-        <div class="card hinweis warn nur-buero" x-show="sicherungFaellig()">
+        <div class="card hinweis warn nur-buero" x-show="sicherungFaellig() && !istDemo()">
           <div class="card-body reihe zwischen">
             <span>Die letzte Datensicherung ist älter als eine Woche. Deine Daten liegen nur auf diesem Gerät.</span>
             <button class="btn klein" @click="sichern()"><svg class="icon"><use href="#i-download"/></svg>Jetzt sichern</button>
           </div>
         </div>
 
-        <div class="ablauf">
-          <a class="ablauf-karte nur-buero" href="#/schnellpreis"><i>1</i><b>Schnellpreis</b><span>Preis in einer Minute</span></a>
-          <a class="ablauf-karte" href="#/projekte"><i>2</i><b>Kalkulation &amp; Angebot</b><span x-text="db.projekte.length + ' Projekte'"></span></a>
-          <a class="ablauf-karte" href="#/lager"><i>3</i><b>Material &amp; Lager</b><span x-text="knappe().length ? knappe().length + ' unter Mindestbestand' : 'Bestand in Ordnung'" :class="{ warnung: knappe().length }"></span></a>
-          <a class="ablauf-karte" href="#/bestellungen"><i>4</i><b>Bestellung &amp; Muster</b><span x-text="offeneBestellungen().length + ' offen'"></span></a>
-        </div>
+        <div class="heute-raster">
+          <div class="stapel">
+            <!-- Büro: was heute zu tun ist -->
+            <template x-if="!zeigeTagesplan()">
+              <div class="card">
+                <div class="card-head"><h2>Zu tun</h2><span class="badge" :class="heuteListe().length ? 'warn' : 'ok'" x-text="heuteListe().length ? heuteListe().length + ' offen' : 'alles erledigt'"></span></div>
+                <div class="liste">
+                  <template x-for="x in heuteListe()" :key="x.p.id">
+                    <div class="todo">
+                      <a class="todo-text" :href="'#/projekt/' + x.p.id + '/' + (x.s.tab || '')"><b x-text="x.s.text"></b><small x-text="x.p.titel + ' · ' + kundeName(x.p.kundeId) + ' · ' + x.s.unter"></small></a>
+                      <button class="btn klein primary" @click="schrittAusfuehren(x.p, x.s)" x-text="schrittKnopf(x.s)"></button>
+                    </div>
+                  </template>
+                  <template x-for="r in ueberfaellige()" :key="r.id">
+                    <div class="todo"><button class="todo-text" @click="rechnungOeffnen(r)"><b>Zahlung anmahnen</b><small x-text="r.nr + ' · ' + (r.kunde?.name || r.kunde?.firma || '') + ' · fällig seit ' + datum(r.faelligAm) + ' · ' + euro(r.brutto)"></small></button><button class="btn klein" @click="rechnungOeffnen(r)">Öffnen</button></div>
+                  </template>
+                  <div class="leer" x-show="!heuteListe().length && !ueberfaellige().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
+                </div>
+              </div>
+            </template>
 
-        <div class="spalten">
-          <div class="card">
-            <div class="card-head"><h2>Projekte</h2><a class="link" href="#/projekte">Alle anzeigen</a></div>
-            <div class="status-leiste">
-              <template x-for="s in db.status.slice(0, -1)" :key="s">
-                <button class="status-feld" @click="filter.status = s; gehe('projekte')"><b x-text="statusZahl(s)"></b><span x-text="s"></span><small class="nur-buero" x-text="euro0(statusSumme(s))"></small></button>
-              </template>
+            <!-- Werkstatt und Montage: Tagesplan ohne Preise -->
+            <template x-if="zeigeTagesplan()">
+              <div class="stapel">
+                <template x-for="x in tagesplanProjekte()" :key="x.p.id">
+                  <div class="card tagesplan">
+                    <div class="card-head">
+                      <div><h2 x-text="x.p.titel"></h2><small class="dim" x-text="'Kommission ' + x.p.nr + ' · ' + kundeName(x.p.kundeId) + (kunde(x.p.kundeId)?.ort ? ', ' + kunde(x.p.kundeId).ort : '')"></small></div>
+                      <div class="reihe"><span class="badge" :class="x.montage ? 's-4' : 's-3'" x-text="x.montage ? 'Montage' + (x.p.montageTermin ? ' ' + tagName(x.p.montageTermin) : '') : 'Werkstatt'"></span><span class="badge" :class="lieferQuote(x.p).da === lieferQuote(x.p).gesamt ? 'ok' : 'warn'" x-show="lieferQuote(x.p).gesamt" x-text="lieferQuote(x.p).da === lieferQuote(x.p).gesamt ? 'Ware komplett' : 'Ware ' + lieferQuote(x.p).da + ' von ' + lieferQuote(x.p).gesamt"></span></div>
+                    </div>
+                    <div class="liste">
+                      <template x-for="pos in x.p.positionen.filter(pos => pos.zeilen.length || !pos.nachtrag)" :key="pos.id">
+                        <div class="liste-zeile kompakt"><div><b x-text="(pos.stueck > 1 ? pos.stueck + ' × ' : '') + pos.titel"></b><small x-text="[masse(pos), posDetails(pos)].filter(Boolean).join(' · ') || pos.beschreibung"></small></div></div>
+                      </template>
+                    </div>
+                    <div class="card-body skizzen" x-show="(x.p.aufmass || []).length">
+                      <template x-for="a in (x.p.aufmass || [])" :key="a.id">
+                        <button class="skizze-mini" @click="gehe('projekt', x.p.id, 'aufmass')"><svg viewBox="0 0 1000 600" x-show="a.skizze?.striche?.length"><path :d="skizzePfad(a.skizze)"/></svg><img x-show="!a.skizze?.striche?.length && a.fotos?.length" :src="a.fotos?.[0]" alt=""><small x-text="a.raum || 'Aufmaß'"></small></button>
+                      </template>
+                    </div>
+                    <div class="card-body reihe" >
+                      <button class="btn primary" x-show="meineUhr()?.projektId !== x.p.id" @click="uhrStart(x.p.id, x.montage ? 'Montage' : 'Werkstatt')"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
+                      <button class="btn primary" x-show="meineUhr()?.projektId === x.p.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button>
+                      <a class="btn" :href="'#/projekt/' + x.p.id + '/material'"><svg class="icon"><use href="#i-package"/></svg>Material</a>
+                      <a class="btn" x-show="x.montage" :href="'#/projekt/' + x.p.id + '/abnahme'"><svg class="icon"><use href="#i-check"/></svg>Abnahme</a>
+                    </div>
+                  </div>
+                </template>
+                <div class="card leer-karte" x-show="!tagesplanProjekte().length"><b>Heute ist nichts eingeplant.</b><span>Aufträge in Fertigung und Montage erscheinen hier automatisch, ohne Preise.</span></div>
+              </div>
+            </template>
+
+            <div class="card" x-show="offeneAufgaben(zeigeTagesplan()).length">
+              <div class="card-head"><h2>Mängel und Aufgaben</h2><span class="badge warn" x-text="offeneAufgaben(zeigeTagesplan()).length"></span></div>
+              <div class="liste">
+                <template x-for="a in offeneAufgaben(zeigeTagesplan()).slice(0, 8)" :key="a.id">
+                  <div class="todo">
+                    <button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" aria-label="Erledigt"><svg class="icon"><use href="#i-check"/></svg></button>
+                    <a class="todo-text" :href="'#/projekt/' + a.projektId + '/abnahme'"><b x-text="a.text"></b><small x-text="[aufgabenProjekt(a)?.titel, a.person, a.frist ? 'bis ' + datum(a.frist) : ''].filter(Boolean).join(' · ')" :class="{ warnung: a.frist && a.frist < new Date().toISOString().slice(0, 10) }"></small></a>
+                    <img class="mini-foto" x-show="a.foto" :src="a.foto" alt="" @click="fotoZeigen(a.foto)">
+                  </div>
+                </template>
+              </div>
             </div>
-            <div class="liste">
-              <template x-for="p in db.projekte.slice(0, 6)" :key="p.id">
-                <a class="liste-zeile" :href="'#/projekt/' + p.id">
-                  <div><b x-text="p.titel || 'Ohne Titel'"></b><small x-text="p.nr + ' · ' + kundeName(p.kundeId)"></small></div>
-                  <div class="rechts"><span class="badge nur-breit" x-show="wartetAufWare(p)" :class="lieferQuote(p).da === lieferQuote(p).gesamt ? 'ok' : 'warn'" x-text="lieferQuote(p).da === lieferQuote(p).gesamt ? 'Ware da' : 'Ware ' + lieferQuote(p).da + ' von ' + lieferQuote(p).gesamt"></span><span class="badge" :class="'s-' + db.status.indexOf(p.status)" x-text="p.status"></span><b class="betrag nur-buero" x-text="euro0(rech(p).netto)"></b></div>
-                </a>
-              </template>
-              <div class="leer" x-show="!db.projekte.length">Noch keine Projekte. Starte mit einem Schnellpreis.</div>
+
+            <div class="card nur-buero" x-show="!zeigeTagesplan() && wartenListe().length">
+              <div class="card-head"><h2>Wartet auf andere</h2></div>
+              <div class="liste">
+                <template x-for="x in wartenListe()" :key="x.p.id">
+                  <a class="liste-zeile kompakt" :href="'#/projekt/' + x.p.id + '/' + (x.s.tab || '')"><div><b x-text="x.p.titel + ' · ' + kundeName(x.p.kundeId)"></b><small x-text="x.s.unter"></small></div><div class="rechts"><span class="badge" :class="'s-' + db.status.indexOf(x.p.status)" x-text="x.p.status"></span><b class="betrag" x-text="euro0(rech(x.p).netto)"></b></div></a>
+                </template>
+              </div>
             </div>
           </div>
+
           <div class="stapel">
+            <!-- Stempeluhr -->
+            <div class="card uhr-karte" :class="{ laeuft: meineUhr() && !meineUhr().pauseSeit }">
+              <template x-if="!meineUhr()">
+                <div class="card-body uhr-start">
+                  <div class="uhr-kopf"><svg class="icon"><use href="#i-clock"/></svg><div><b>Zeiterfassung</b><small x-text="ich() ? ich().name + (heuteStunden() ? ' · heute ' + fmt(heuteStunden()) + ' Std.' : '') : 'Wähle den Auftrag und starte die Zeit.'"></small></div></div>
+                  <select x-model="uhr.projektId" aria-label="Auftrag"><option value="">Ohne Auftrag (Werkstatt allgemein)</option><template x-for="p in uhrProjekte()" :key="p.id"><option :value="p.id" :selected="p.id === uhr.projektId" x-text="p.titel + ' · ' + kundeName(p.kundeId) + ' · ' + p.nr"></option></template></select>
+                  <div class="chips schmal"><template x-for="g in db.leistungsgruppen" :key="g"><button class="chip" :class="{ an: uhr.gruppe === g }" @click="uhr.gruppe = uhr.gruppe === g ? '' : g" x-text="g"></button></template></div>
+                  <button class="btn primary gross" @click="uhrStart()"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
+                </div>
+              </template>
+              <template x-if="meineUhr()">
+                <div class="card-body uhr-start">
+                  <div class="uhr-kopf"><span class="punkt" :class="{ ok: !meineUhr().pauseSeit }"></span><div><b x-text="uhrTitel(meineUhr())"></b><small x-text="[meineUhr().person, meineUhr().gruppe, meineUhr().pauseSeit ? 'Pause' : 'läuft'].filter(Boolean).join(' · ')"></small></div></div>
+                  <div class="uhr-zeit" x-text="uhrText(meineUhr())"></div>
+                  <div class="reihe uhr-tasten">
+                    <button class="btn gross" @click="uhrPause()"><svg class="icon"><use :href="meineUhr().pauseSeit ? '#i-play' : '#i-pause'"/></svg><span x-text="meineUhr().pauseSeit ? 'Weiter' : 'Pause'"></span></button>
+                    <button class="btn primary gross" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg>Beenden</button>
+                  </div>
+                </div>
+              </template>
+              <div class="liste" x-show="teamUhren().length">
+                <template x-for="u in teamUhren()" :key="u.id"><div class="liste-zeile kompakt"><span class="punkt" :class="{ ok: !u.pauseSeit }"></span><div><b x-text="u.person + ' · ' + uhrTitel(u)"></b><small x-text="(u.gruppe || 'Arbeit') + (u.pauseSeit ? ' · Pause' : '')"></small></div><span class="dim zahl" x-text="uhrText(u)"></span></div></template>
+              </div>
+            </div>
+
             <div class="card">
-              <div class="card-head"><h2>Nächste Termine</h2><a class="link" href="#/kalender">Kalender</a></div>
+              <div class="card-head"><h2>Termine</h2><a class="link" href="#/kalender">Kalender</a></div>
               <div class="liste">
-                <template x-for="t in alleTermine().filter(t => t.datum >= new Date().toISOString().slice(0, 10)).slice(0, 5)" :key="t.id">
-                  <button class="liste-zeile" @click="terminBearbeiten(t)"><div><b x-text="t.titel"></b><small x-text="tagName(t.datum) + (t.zeit ? ', ' + t.zeit + ' Uhr' : '') + (t.person ? ' · ' + t.person : '')"></small></div></button>
+                <div class="liste-titel" x-show="termineHeute().length">Heute</div>
+                <template x-for="t in termineHeute()" :key="'h' + t.id">
+                  <button class="liste-zeile kompakt" @click="terminBearbeiten(t)"><div><b x-text="t.titel"></b><small x-text="[t.zeit ? t.zeit + ' Uhr' : '', t.person, t.art].filter(Boolean).join(' · ')"></small></div></button>
                 </template>
-                <div class="leer" x-show="!alleTermine().filter(t => t.datum >= new Date().toISOString().slice(0, 10)).length">Keine Termine eingetragen.</div>
+                <div class="liste-titel" x-show="termineMorgen().length">Morgen</div>
+                <template x-for="t in termineMorgen()" :key="'m' + t.id">
+                  <button class="liste-zeile kompakt" @click="terminBearbeiten(t)"><div><b x-text="t.titel"></b><small x-text="[t.zeit ? t.zeit + ' Uhr' : '', t.person, t.art].filter(Boolean).join(' · ')"></small></div></button>
+                </template>
+                <div class="leer" x-show="!termineHeute().length && !termineMorgen().length">Heute und morgen keine Termine.</div>
               </div>
             </div>
-            <div class="card nur-buero" x-show="db.rechnungen.some(r => rechnungOffen(r))">
-              <div class="card-head"><h2>Offene Rechnungen</h2><a class="link" href="#/rechnungen" x-text="euro0(offeneSumme())"></a></div>
-              <div class="liste">
-                <template x-for="r in db.rechnungen.filter(r => rechnungOffen(r)).slice(0, 4)" :key="r.id">
-                  <button class="liste-zeile" @click="rechnungOeffnen(r)"><div><b x-text="r.nr + ' · ' + (r.kunde?.name || r.kunde?.firma || '')"></b><small x-text="'fällig ' + datum(r.faelligAm)"></small></div><div class="rechts"><span class="badge" :class="'r-' + rechnungStatus(r)" x-text="rechnungStatus(r)"></span></div></button>
+
+            <div class="card nur-buero" x-show="!zeigeTagesplan()">
+              <div class="card-head"><h2>Aufträge</h2><a class="link" href="#/projekte">Alle anzeigen</a></div>
+              <div class="status-leiste">
+                <template x-for="s in db.status.slice(0, -1)" :key="s">
+                  <button class="status-feld" @click="filter.status = s; gehe('projekte')"><b x-text="statusZahl(s)"></b><span x-text="s"></span><small x-text="euro0(statusSumme(s))"></small></button>
                 </template>
               </div>
             </div>
-            <div class="card" x-show="knappe().length">
-              <div class="card-head"><h2>Nachbestellen</h2><button class="btn klein" @click="nachbestellen()">Bestellung anlegen</button></div>
+
+            <div class="card nur-buero" x-show="!zeigeTagesplan() && bestellVorschlag().length">
+              <div class="card-head"><h2>Zu bestellen</h2><a class="link" href="#/bestellungen">Bestellvorschlag</a></div>
               <div class="liste">
-                <template x-for="m in knappe().slice(0, 5)" :key="m.id">
-                  <div class="liste-zeile"><div><b x-text="m.name"></b><small x-text="'Bestand ' + fmt(m.bestand) + ' ' + m.einheit + ' · Mindestbestand ' + fmt(m.mindest)"></small></div></div>
+                <template x-for="g in bestellVorschlag()" :key="g.lieferantId">
+                  <a class="liste-zeile kompakt" href="#/bestellungen"><div><b x-text="lieferantName(g.lieferantId)"></b><small x-text="g.zeilen.length + ' Artikel · ' + g.zeilen.slice(0, 3).map(z => z.material.name.split(' ').slice(0, 2).join(' ')).join(', ')"></small></div><b class="betrag" x-text="euro0(g.wert)"></b></a>
                 </template>
               </div>
             </div>
@@ -362,7 +422,7 @@
           <div class="wachsen">
             <input class="titel-eingabe" x-model="projekt.titel" placeholder="Projekttitel" aria-label="Projekttitel">
             <div class="reihe meta">
-              <span class="dim" x-text="'Projekt ' + projekt.nr"></span>
+              <span class="dim" x-text="'Kommission ' + projekt.nr"></span>
               <select class="schlicht" x-model="projekt.kundeId" aria-label="Kunde">
                 <option value="">Kunde wählen …</option>
                 <template x-for="k in db.kunden" :key="k.id"><option :value="k.id" :selected="k.id === projekt.kundeId" x-text="(k.name || k.firma) + (k.ort ? ', ' + k.ort : '')"></option></template>
@@ -382,20 +442,117 @@
           </template>
         </div>
 
+        <template x-if="schrittFuerMich(projekt)">
+          <div class="naechster" :class="{ dringend: schritt(projekt).dringend, ruht: schritt(projekt).ruht }" x-data="{ get s() { return schritt(projekt) } }">
+            <div class="naechster-text"><small>Nächster Schritt</small><b x-text="s.text"></b><span x-text="s.unter"></span></div>
+            <button class="btn primary gross" @click="schrittAusfuehren(projekt, s)"><span x-text="schrittKnopf(s)"></span><svg class="icon"><use href="#i-arrow"/></svg></button>
+          </div>
+        </template>
+
         <div class="tabs">
-          <template x-for="t in [['kalkulation', 'Kalkulation', 1], ['angebot', 'Angebot', 1], ['material', 'Material'], ['zeiten', 'Zeiten'], ['rechnung', 'Rechnung', 1], ['nachkalkulation', 'Nachkalkulation', 1], ['akte', 'Akte']].filter(t => !(werkstatt() && t[2]))" :key="t[0]">
-            <a class="tab" :class="{ an: tab === t[0] }" :href="'#/projekt/' + projekt.id + '/' + t[0]" x-text="t[1]"></a>
+          <template x-for="t in [['aufmass', 'Aufmaß'], ['kalkulation', 'Kalkulation', 1], ['angebot', 'Angebot', 1], ['material', 'Material'], ['zeiten', 'Zeiten'], ['abnahme', 'Abnahme'], ['rechnung', 'Rechnung', 1], ['nachkalkulation', 'Nachkalkulation', 1], ['akte', 'Akte']].filter(t => !(werkstatt() && t[2]))" :key="t[0]">
+            <a class="tab" :class="{ an: tab === t[0] }" :href="'#/projekt/' + projekt.id + '/' + t[0]"><span x-text="t[1]"></span><i class="tab-zahl" x-show="t[0] === 'aufmass' && (projekt.aufmass || []).length" x-text="(projekt.aufmass || []).length"></i><i class="tab-zahl warn" x-show="t[0] === 'abnahme' && aufgabenVon(projekt).filter(a => !a.erledigt).length" x-text="aufgabenVon(projekt).filter(a => !a.erledigt).length"></i></a>
+          </template>
+        </div>
+
+        <!-- Aufmaß -->
+        <div x-show="tab === 'aufmass'" class="stapel">
+          <div class="reihe zwischen">
+            <p class="sub">Maße, Fotos und Skizze direkt beim Kunden erfassen. Das Büro kalkuliert daraus mit einem Tipp<span x-show="projekt.auftragStand">; nach dem Auftrag wird jede Änderung ein Nachtrag</span>.</p>
+            <button class="btn primary" @click="aufmassNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Neues Aufmaß</button>
+          </div>
+          <div class="aufmass-raster">
+            <template x-for="a in (projekt.aufmass || [])" :key="a.id">
+              <div class="card aufmass-karte">
+                <button class="aufmass-bild" @click="aufmassBearbeiten(projekt, a)">
+                  <svg viewBox="0 0 1000 600" x-show="a.skizze?.striche?.length"><path :d="skizzePfad(a.skizze)"/></svg>
+                  <img x-show="!a.skizze?.striche?.length && a.fotos?.length" :src="a.fotos?.[0]" alt="">
+                  <span class="dim" x-show="!a.skizze?.striche?.length && !a.fotos?.length">Keine Skizze</span>
+                </button>
+                <div class="card-body">
+                  <b x-text="a.raum || 'Aufmaß'"></b>
+                  <div class="masse-zeile" x-show="a.breite || a.hoehe || a.tiefe"><span x-show="a.breite" x-text="'B ' + fmt(a.breite)"></span><span x-show="a.hoehe" x-text="'H ' + fmt(a.hoehe)"></span><span x-show="a.tiefe" x-text="'T ' + fmt(a.tiefe)"></span><em>mm</em></div>
+                  <small class="dim" x-text="[datum(a.datum), a.person, (a.fotos || []).length ? a.fotos.length + ' Foto' + (a.fotos.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ')"></small>
+                  <p class="klein-text" x-show="a.notiz" x-text="a.notiz"></p>
+                  <div class="fotos-mini" x-show="(a.fotos || []).length"><template x-for="(f, i) in (a.fotos || [])" :key="i"><img :src="f" alt="" @click="fotoZeigen(f)"></template></div>
+                  <div class="reihe">
+                    <button class="btn klein primary nur-buero" @click="aufmassKalkulieren(projekt, a)"><svg class="icon"><use href="#i-zap"/></svg>Kalkulieren</button>
+                    <button class="btn klein" @click="aufmassBearbeiten(projekt, a)">Bearbeiten</button>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+          <div class="card leer-karte" x-show="!(projekt.aufmass || []).length"><b>Noch kein Aufmaß</b><span>Am Handy: „Neues Aufmaß“, Maße eintippen, Fotos machen und mit dem Finger skizzieren.</span></div>
+        </div>
+
+        <!-- Abnahme -->
+        <div x-show="tab === 'abnahme'" class="stapel schmal-spalte">
+          <template x-if="tab === 'abnahme'">
+            <div class="stapel" x-data="{ get ab() { return abnahmeVon(projekt) } }">
+              <div class="card">
+                <div class="card-head"><h2>Abnahmeprotokoll</h2><span class="badge" :class="ab.unterschrieben ? 'ok' : 'warn'" x-text="ab.unterschrieben ? 'unterschrieben ' + datum(ab.datum) : 'offen'"></span></div>
+                <div class="card-body felder zwei">
+                  <label class="feld"><span>Datum</span><input type="date" x-model="ab.datum" :disabled="ab.unterschrieben"></label>
+                  <label class="feld"><span>Für den Kunden anwesend</span><input x-model="ab.anwesend" :disabled="ab.unterschrieben"></label>
+                  <label class="feld"><span>Für uns</span><input x-model="ab.fuerUns" :disabled="ab.unterschrieben"></label>
+                  <div class="feld"><span>Ergebnis</span>
+                    <div class="umschalter breit"><template x-for="e in [['ohne', 'Ohne Mängel'], ['mit', 'Mit Mängeln'], ['nein', 'Verweigert']]" :key="e[0]"><button :class="{ an: ab.ergebnis === e[0] }" :disabled="ab.unterschrieben" @click="ab.ergebnis = e[0]" x-text="e[1]"></button></template></div>
+                  </div>
+                  <div class="feld ganz"><span>Abgenommene Leistungen</span><div class="festwert" x-text="projekt.positionen.map(p => (p.stueck > 1 ? p.stueck + ' × ' : '') + p.titel).join(', ') || '–'"></div></div>
+                  <label class="feld ganz"><span>Bemerkungen</span><textarea rows="2" x-model="ab.bemerkung" :disabled="ab.unterschrieben" placeholder="z. B. Restarbeiten, Absprachen"></textarea></label>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2>Mängel</h2><button class="btn klein" @click="mangelNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Mangel erfassen</button></div>
+                <div class="liste">
+                  <template x-for="a in aufgabenVon(projekt)" :key="a.id">
+                    <div class="todo">
+                      <button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" aria-label="Erledigt"><svg class="icon"><use href="#i-check"/></svg></button>
+                      <div class="todo-text" :class="{ durch: a.erledigt }"><b x-text="a.text"></b><small x-text="[a.person, a.frist ? 'bis ' + datum(a.frist) : '', a.erledigt ? 'erledigt ' + datum(a.erledigtAm) : ''].filter(Boolean).join(' · ')"></small></div>
+                      <img class="mini-foto" x-show="a.foto" :src="a.foto" alt="" @click="fotoZeigen(a.foto)">
+                    </div>
+                  </template>
+                  <div class="leer" x-show="!aufgabenVon(projekt).length">Keine Mängel erfasst. Jeder Mangel wird eine Aufgabe mit Frist auf der Startseite.</div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2>Fotos</h2><label class="btn klein"><svg class="icon"><use href="#i-camera"/></svg>Foto<input type="file" accept="image/*" capture="environment" multiple hidden @change="fotoHinzu($event, ab.fotos)"></label></div>
+                <div class="card-body fotos-mini gross" x-show="ab.fotos.length"><template x-for="(f, i) in ab.fotos" :key="i"><img :src="f" alt="" @click="fotoZeigen(f)"></template></div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2>Unterschriften</h2></div>
+                <div class="card-body unterschriften">
+                  <div x-data="zeichnen(() => ab.kunde, 1000, 300)" class="unterschrift">
+                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && runter($event)" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
+                    <div class="reihe zwischen"><small x-text="'Kunde' + (ab.anwesend ? ': ' + ab.anwesend : '')"></small><button class="link" x-show="!ab.unterschrieben && !leer()" @click="leeren()">Neu</button></div>
+                  </div>
+                  <div x-data="zeichnen(() => ab.firma, 1000, 300)" class="unterschrift">
+                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && runter($event)" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
+                    <div class="reihe zwischen"><small x-text="'Für ' + db.firma.name + (ab.fuerUns ? ': ' + ab.fuerUns : '')"></small><button class="link" x-show="!ab.unterschrieben && !leer()" @click="leeren()">Neu</button></div>
+                  </div>
+                </div>
+                <div class="card-body reihe">
+                  <button class="btn primary gross" x-show="!ab.unterschrieben" @click="abnahmeFertig(projekt)"><svg class="icon"><use href="#i-check"/></svg>Abnahme abschließen</button>
+                  <button class="btn" x-show="ab.unterschrieben" @click="abnahmeDruck(projekt)"><svg class="icon"><use href="#i-printer"/></svg>Protokoll drucken / PDF</button>
+                  <button class="link" x-show="ab.unterschrieben && !werkstatt()" @click="ab.unterschrieben = false">Wieder bearbeiten</button>
+                </div>
+              </div>
+            </div>
           </template>
         </div>
 
         <!-- Kalkulation -->
         <div x-show="tab === 'kalkulation'" class="sp-raster">
           <div class="stapel">
+            <div class="card hinweis warn" x-show="projekt.auftragStand && nachtrag(projekt).differenz !== 0">
+              <div class="card-body reihe zwischen"><span><b x-text="'Seit dem Auftrag geändert: ' + (nachtrag(projekt).differenz > 0 ? '+' : '') + euro(nachtrag(projekt).differenz)"></b><br><span class="klein-text">Damit sich der Preis nicht still ändert, weise die Änderung als Nachtrag aus. Der beauftragte Preis bleibt dann stehen.</span></span><button class="btn klein primary" @click="nachtragAusweisen(projekt)">Als Nachtrag ausweisen</button></div>
+            </div>
             <template x-for="(pos, pi) in projekt.positionen" :key="pos.id">
               <div class="card position">
                 <div class="pos-kopf" @click="offen[pos.id] = !offen[pos.id]">
                   <span class="pos-nr" x-text="pi + 1"></span>
-                  <div class="wachsen"><b x-text="pos.titel"></b><small x-text="fmt(posRech(pos).stundenGesamt, 1) + ' Std. · ' + pos.zeilen.length + ' Zeilen' + (posRech(pos).manuell ? ' · Preis von Hand' : '')"></small></div>
+                  <div class="wachsen"><b x-text="pos.titel"></b> <span class="badge warn" x-show="pos.nachtrag">Nachtrag</span><small x-text="fmt(posRech(pos).stundenGesamt, 1) + ' Std. · ' + pos.zeilen.length + ' Zeilen' + (posRech(pos).manuell ? ' · Preis von Hand' : '')"></small></div>
                   <div class="rechts"><span class="dim" x-show="pos.stueck > 1" x-text="pos.stueck + ' ×'"></span><b class="betrag" x-text="euro(posRech(pos).gesamt)"></b><svg class="icon dim dreh" :class="{ auf: offen[pos.id] }"><use href="#i-down"/></svg></div>
                 </div>
                 <div class="pos-inhalt" x-show="offen[pos.id]">
@@ -434,6 +591,7 @@
                       <template x-for="g in materialNachArt()" :key="'m' + g.art"><optgroup :label="'Material · ' + g.art"><template x-for="m in g.liste" :key="m.id"><option :value="'material:' + m.id" x-text="m.name"></option></template></optgroup></template>
                     </select>
                     <div class="reihe">
+                      <button class="btn klein ghost" @click="alsBaustein(pos)"><svg class="icon"><use href="#i-folder"/></svg>In Bibliothek</button>
                       <button class="btn klein ghost" @click="posKopie(projekt, pos)"><svg class="icon"><use href="#i-copy"/></svg>Kopieren</button>
                       <button class="btn klein ghost gefahr" @click="posLoeschen(projekt, pos)"><svg class="icon"><use href="#i-trash"/></svg>Löschen</button>
                     </div>
@@ -442,11 +600,12 @@
               </div>
             </template>
             <div class="card leer-karte" x-show="!projekt.positionen.length">
-              <b>Noch keine Positionen</b><span>Am schnellsten geht es über den Schnellpreis: Maße eingeben und übernehmen.</span>
+              <b>Noch keine Positionen</b><span>Am schnellsten: Schnellpreis (Maße eingeben) oder ein fertiger Baustein aus der Bibliothek<span x-show="(projekt.aufmass || []).length">, oder direkt aus dem Aufmaß</span>.</span>
             </div>
             <div class="reihe">
               <button class="btn primary" @click="posAusSchnellpreis(projekt)"><svg class="icon"><use href="#i-zap"/></svg>Möbel über Schnellpreis</button>
-              <button class="btn" @click="posNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Leere Position</button>
+              <button class="btn" @click="bibliothekOeffnen(projekt)"><svg class="icon"><use href="#i-folder"/></svg>Aus der Bibliothek</button>
+              <button class="btn ghost" @click="posNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Leere Position</button>
             </div>
           </div>
           <aside class="sp-ergebnis">
@@ -487,9 +646,17 @@
                   </tbody>
                   <tfoot><tr><td colspan="3">Angebotssumme brutto</td><td class="r" x-text="euro(rech(projekt).brutto)"></td></tr></tfoot>
                 </table>
+                <div class="angebot-stand" :class="'st-' + angebotStand(projekt).stand">
+                  <div><small>Stand</small><b x-text="angebotStand(projekt).text"></b>
+                    <span class="klein-text" x-show="projekt.angebotInfo?.gesendet" x-text="'Gesendet am ' + datum(projekt.angebotInfo?.gesendet) + ((projekt.angebotInfo?.nachgefasst || []).length ? ' · nachgefasst am ' + projekt.angebotInfo.nachgefasst.map(d => datum(d)).join(', ') : '')"></span></div>
+                  <template x-if="['gesendet', 'faellig'].includes(angebotStand(projekt).stand)"><label class="feld"><span>Wiedervorlage</span><input type="date" x-model="projekt.angebotInfo.wiedervorlage"></label></template>
+                </div>
                 <div class="reihe">
-                  <button class="btn primary" @click="angebotZeigen(projekt)"><svg class="icon"><use href="#i-file"/></svg>Angebot ansehen und drucken</button>
-                  <button class="btn" x-show="projekt.status === db.status[1]" @click="statusSetzen(projekt, db.status[2]); melde('Als Auftrag markiert.'); gehe('projekt', projekt.id, 'material')"><svg class="icon"><use href="#i-check"/></svg>Kunde hat beauftragt</button>
+                  <button class="btn primary" x-show="angebotStand(projekt).stand === 'entwurf'" @click="angebotSendenDialog(projekt)"><svg class="icon"><use href="#i-mail"/></svg>Angebot senden</button>
+                  <button class="btn primary" x-show="['gesendet', 'faellig'].includes(angebotStand(projekt).stand)" @click="nachfassenDialog(projekt)"><svg class="icon"><use href="#i-mail"/></svg>Nachfassen oder Antwort eintragen</button>
+                  <button class="btn" :class="{ primary: angebotStand(projekt).stand === 'angenommen' }" @click="angebotZeigen(projekt)"><svg class="icon"><use href="#i-file"/></svg>Angebot ansehen und drucken</button>
+                  <button class="btn" x-show="hatNachtrag(projekt)" @click="nachtragZeigen(projekt)"><svg class="icon"><use href="#i-file"/></svg>Nachtragsangebot</button>
+                  <button class="link" x-show="angebotStand(projekt).stand === 'abgelehnt'" @click="angebotWiederOeffnen(projekt)">Wieder öffnen</button>
                 </div>
                 <p class="klein-text">Die Texte des Angebots änderst du unter <a href="#/einstellungen">Einstellungen</a>. Über „Drucken“ kannst du das Angebot auch als PDF speichern.</p>
               </div>
@@ -726,7 +893,7 @@
         </div>
         <div class="reihe nur-buero">
           <button class="btn klein ghost" @click="materialCsv()"><svg class="icon"><use href="#i-download"/></svg>Materialliste als CSV</button>
-          <label class="btn klein ghost"><svg class="icon"><use href="#i-plus"/></svg>Preisliste (CSV) einlesen<input type="file" accept=".csv,text/csv" hidden @change="materialCsvLesen($event)"></label>
+          <label class="btn klein ghost"><svg class="icon"><use href="#i-upload"/></svg>Preisliste aus Excel/CSV<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden @change="materialImport($event)"></label>
         </div>
       </section>
     </template>
@@ -735,12 +902,31 @@
     <template x-if="seite === 'bestellungen'">
       <section class="seite">
         <header class="kopf">
-          <div><h1>Bestellungen</h1><p class="sub">Materialbestellungen und Musteranfragen je Lieferant.</p></div>
+          <div><h1>Bestellungen</h1><p class="sub">Was alle laufenden Aufträge brauchen, abzüglich Lager und schon Bestelltem, fertig je Lieferant.</p></div>
           <div class="kopf-aktion">
             <button class="btn" @click="musterOeffnen()"><svg class="icon"><use href="#i-swatch"/></svg>Muster anfragen</button>
-            <button class="btn" x-show="knappe().length" @click="nachbestellen()"><svg class="icon"><use href="#i-package"/></svg>Lager auffüllen</button>
           </div>
         </header>
+        <div class="stapel" x-show="bestellVorschlag().length">
+          <h2 class="abschnitt">Bestellvorschlag</h2>
+          <template x-for="g in bestellVorschlag()" :key="g.lieferantId">
+            <div class="card vorschlag">
+              <div class="card-head"><div><h2 x-text="lieferantName(g.lieferantId)"></h2><small class="dim" x-text="(lieferant(g.lieferantId)?.email || 'keine E-Mail-Adresse hinterlegt') + ' · ' + g.zeilen.length + ' Artikel'"></small></div><b class="betrag nur-buero" x-text="euro(g.wert)"></b></div>
+              <div class="liste">
+                <template x-for="z in g.zeilen" :key="z.material.id">
+                  <div class="liste-zeile kompakt"><div><b x-text="z.material.name"></b><small x-text="z.grund + (z.projekte.length ? ' · Kommission ' + z.projekte.map(x => x.nr).join(', ') : '')"></small></div><div class="rechts"><b class="zahl" x-text="z.platten ? z.platten + (z.platten === 1 ? ' Platte' : ' Platten') : fmt(z.menge) + ' ' + z.material.einheit"></b></div></div>
+                </template>
+              </div>
+              <div class="card-body reihe">
+                <button class="btn primary" @click="vorschlagBestellen(g)"><svg class="icon"><use href="#i-mail"/></svg>Bestell-Mail öffnen</button>
+                <button class="btn" @click="vorschlagKopieren(g)"><svg class="icon"><use href="#i-copy"/></svg>Text kopieren</button>
+                <button class="btn ghost" @click="vorschlagBestellen(g, false)">Nur anlegen</button>
+                <a class="link" x-show="!lieferant(g.lieferantId)?.email && g.lieferantId" href="#/einstellungen" @click="einstTab = 'lieferanten'">E-Mail des Lieferanten eintragen</a>
+              </div>
+            </div>
+          </template>
+        </div>
+        <h2 class="abschnitt" x-show="db.bestellungen.length">Bestellungen</h2>
         <div class="card">
           <div class="liste">
             <template x-for="b in db.bestellungen" :key="b.id">
@@ -749,7 +935,7 @@
                 <div class="rechts"><span class="badge" :class="'b-' + b.status" x-text="b.status"></span><b class="betrag nur-buero" x-show="b.art !== 'Muster'" x-text="euro(bestWert(b))"></b><svg class="icon dim"><use href="#i-chevron"/></svg></div>
               </button>
             </template>
-            <div class="leer" x-show="!db.bestellungen.length">Noch keine Bestellungen. Sie entstehen im Projekt unter „Material“ oder hier über „Muster anfragen“.</div>
+            <div class="leer" x-show="!db.bestellungen.length">Noch keine Bestellungen. Sobald ein Angebot beauftragt ist, erscheint oben der Bestellvorschlag.</div>
           </div>
         </div>
       </section>
@@ -836,7 +1022,7 @@
       <section class="seite">
         <header class="kopf">
           <div><h1>Kunden</h1><p class="sub" x-text="db.kunden.length + ' Kunden. Jeder Kunde hat einen Ordner mit allen Projekten und Belegen.'"></p></div>
-          <div class="kopf-aktion"><button class="btn primary" @click="kundeNeu()"><svg class="icon"><use href="#i-plus"/></svg>Kunde</button></div>
+          <div class="kopf-aktion"><label class="btn"><svg class="icon"><use href="#i-upload"/></svg>Aus Excel importieren<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden @change="kundenImport($event)"></label><button class="btn primary" @click="kundeNeu()"><svg class="icon"><use href="#i-plus"/></svg>Kunde</button></div>
         </header>
         <div class="werkzeug"><div class="suchfeld"><svg class="icon"><use href="#i-search"/></svg><input type="search" placeholder="Name, Firma, Ort oder E-Mail suchen" x-model="suche.kunden"></div></div>
         <div class="card">
@@ -1030,7 +1216,7 @@
           <div><h1>Kalkulationswerte</h1><p class="sub">Hier steht jede Zahl, mit der gerechnet wird. Ein Feld ändern, alle Preise folgen sofort.</p></div>
         </header>
         <div class="tabs">
-          <template x-for="t in [['saetze', 'Sätze und Zuschläge'], ['leistungen', 'Zeiten und Oberflächen'], ['moebel', 'Möbeltypen'], ['regeln', 'Beschläge und Standards']]" :key="t[0]">
+          <template x-for="t in [['saetze', 'Sätze und Zuschläge'], ['leistungen', 'Zeiten und Oberflächen'], ['moebel', 'Möbeltypen'], ['bausteine', 'Bibliothek'], ['regeln', 'Beschläge und Standards']]" :key="t[0]">
             <button class="tab" :class="{ an: werteTab === t[0] }" @click="werteTab = t[0]" x-text="t[1]"></button>
           </template>
         </div>
@@ -1049,9 +1235,34 @@
             <label class="kachel"><span>Angebot gültig</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.angebotGueltigTage"><em>Tage</em></div></label>
             <label class="kachel"><span>Zeiterfassung rundet auf</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.zeitRundung"><em>Min.</em></div><small>Die Stempeluhr rundet jede Buchung auf volle Schritte. 0 bucht minutengenau.</small></label>
             <label class="kachel"><span>Zahlungsziel</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.zahlungszielTage"><em>Tage</em></div></label>
+            <label class="kachel"><span>Nachfassen nach</span><div class="mit-einheit gross"><input type="number" step="1" min="1" x-model.number="db.werte.nachfassTage"><em>Tage</em></div><small>Wiedervorlage, wenn sich der Kunde nach dem Angebot nicht meldet.</small></label>
+            <label class="kachel"><span>Erneut nachfassen nach</span><div class="mit-einheit gross"><input type="number" step="1" min="1" x-model.number="db.werte.nachfassTage2"><em>Tage</em></div></label>
+            <label class="kachel"><span>Abschlag ab Auftragswert</span><div class="mit-einheit gross"><input type="number" step="100" min="0" x-model.number="db.werte.abschlagAb"><em>€ netto</em></div><small>Darunter schlägt die Plattform keine Abschlagsrechnung vor.</small></label>
           </div>
           <p class="klein-text">Üblicher Abschlag bei Auftragserteilung: <span class="mit-einheit mini"><input type="number" min="0" max="100" step="any" x-model.number="db.werte.abschlagProzent" aria-label="Abschlag in Prozent"><em>%</em></span></p>
           <p class="klein-text">Materialpreise und Verschnitt je Material pflegst du unter <a href="#/lager">Material &amp; Lager</a>.</p>
+        </div>
+
+        <div x-show="werteTab === 'bausteine'" class="stapel">
+          <p class="sub">Fertige Bauteile mit Text für Angebote. Bausteine mit Maßen rechnen mit den aktuellen Preisen und Regeln; eigene Bausteine entstehen im Projekt über „In Bibliothek“.</p>
+          <template x-for="g in bausteinGruppen()" :key="g">
+            <div class="card">
+              <div class="card-head"><h2 x-text="g"></h2></div>
+              <div class="liste">
+                <template x-for="b in db.bausteine.filter(b => (b.gruppe || 'Eigene') === g)" :key="b.id">
+                  <details class="baustein-pflege">
+                    <summary class="liste-zeile kompakt"><div><b x-text="b.name"></b><small x-text="(b.eingabe ? 'rechnet mit Maßen ' + [b.eingabe.breite, b.eingabe.hoehe, b.eingabe.tiefe].filter(x => x > 0).join(' × ') + ' mm' : b.zeilen.length + ' feste Zeilen')"></small></div><b class="betrag" x-text="euro(bausteinPreis(b))"></b></summary>
+                    <div class="card-body felder zwei">
+                      <label class="feld"><span>Name</span><input x-model="b.name" @input="b.titel = b.name"></label>
+                      <label class="feld"><span>Gruppe</span><input x-model="b.gruppe"></label>
+                      <label class="feld ganz"><span>Text im Angebot</span><textarea rows="3" x-model="b.beschreibung"></textarea></label>
+                      <div class="reihe ganz"><button class="btn klein ghost gefahr" @click="bausteinLoeschen(b)"><svg class="icon"><use href="#i-trash"/></svg>Löschen</button></div>
+                    </div>
+                  </details>
+                </template>
+              </div>
+            </div>
+          </template>
         </div>
 
         <div x-show="werteTab === 'leistungen'" class="stapel">
@@ -1222,7 +1433,15 @@
               <label class="feld ganz"><span>Text Musteranfrage</span><textarea rows="3" x-model="db.texte.muster"></textarea></label>
             </div>
           </div>
-          <p class="klein-text">{zahlungsziel} und {gueltig} werden durch die Tage aus den Kalkulationswerten ersetzt, {faellig} durch das Fälligkeitsdatum der Rechnung.</p>
+          <div class="card">
+            <div class="card-head"><h2>E-Mails an Kunden</h2></div>
+            <div class="card-body felder">
+              <label class="feld ganz"><span>Angebot senden</span><textarea rows="4" x-model="db.texte.angebotMail"></textarea></label>
+              <label class="feld ganz"><span>Nachfassen</span><textarea rows="5" x-model="db.texte.nachfassen"></textarea></label>
+              <label class="feld ganz"><span>Abnahmeprotokoll (Schlusstext)</span><textarea rows="3" x-model="db.texte.abnahme"></textarea></label>
+            </div>
+          </div>
+          <p class="klein-text">{zahlungsziel} und {gueltig} werden durch die Tage aus den Kalkulationswerten ersetzt, {faellig} durch das Fälligkeitsdatum der Rechnung. In E-Mails stehen {anrede}, {angebot} und {betreff} für Anrede, Angebotsnummer und Betreff.</p>
         </div>
 
         <div x-show="einstTab === 'lieferanten'" class="stapel">
@@ -1399,8 +1618,20 @@
             </div>
           </div>
           <div class="card">
+            <div class="card-head"><h2>Daten übernehmen</h2></div>
+            <div class="card-body stapel">
+              <p>Kundenlisten und Preislisten aus Excel (.xlsx) oder CSV. Überschriften wie „Name“, „Firma“, „Straße“, „PLZ“, „Ort“, „Telefon“, „E-Mail“ werden erkannt; doppelte Kunden werden übersprungen.</p>
+              <div class="reihe">
+                <label class="btn"><svg class="icon"><use href="#i-users"/></svg>Kunden importieren<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden @change="kundenImport($event)"></label>
+                <label class="btn"><svg class="icon"><use href="#i-package"/></svg>Preisliste importieren<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden @change="materialImport($event)"></label>
+              </div>
+            </div>
+          </div>
+          <div class="card">
             <div class="card-head"><h2>Ausprobieren und Zurücksetzen</h2></div>
             <div class="card-body reihe">
+              <button class="btn primary" @click="demoOeffnen()">Demo-Betrieb öffnen</button>
+              <button class="btn" @click="tourStart()">5-Minuten-Einführung</button>
               <button class="btn" @click="beispielLaden()">Beispieldaten laden</button>
               <button class="btn ghost gefahr" @click="allesLoeschen()">Alle Daten löschen</button>
             </div>
@@ -1412,10 +1643,11 @@
 
   <!-- Navigation am Handy -->
   <nav class="tabbar">
-    <template x-for="s in navSeiten('')" :key="s.id">
-      <a :class="{ an: aktiv(s) }" :href="'#/' + s.id"><svg class="icon"><use :href="'#i-' + s.icon"/></svg><span x-text="s.kurz || s.name"></span></a>
-    </template>
-    <a :class="{ an: seite === 'posteingang' }" href="#/posteingang"><svg class="icon"><use href="#i-camera"/></svg><span>Scannen</span></a>
+    <a :class="{ an: seite === 'start' }" href="#/start"><svg class="icon"><use href="#i-home"/></svg><span>Heute</span><i class="tab-punkt" x-show="!werkstatt() && heuteListe().length" x-text="heuteListe().length"></i></a>
+    <a :class="{ an: seite === 'projekte' || seite === 'projekt' }" href="#/projekte"><svg class="icon"><use href="#i-folder"/></svg><span>Projekte</span></a>
+    <a x-show="!werkstatt()" :class="{ an: seite === 'schnellpreis' }" href="#/schnellpreis"><svg class="icon"><use href="#i-zap"/></svg><span>Schnellpreis</span></a>
+    <a x-show="werkstatt()" :class="{ an: seite === 'posteingang' }" href="#/posteingang"><svg class="icon"><use href="#i-camera"/></svg><span>Scannen</span></a>
+    <button @click="menuOffen = true"><svg class="icon"><use href="#i-menu"/></svg><span>Mehr</span></button>
   </nav>
 </div>
 
@@ -1618,6 +1850,125 @@
       <div class="dialog-fuss"><span class="dim" x-text="musterAnzahl() + ' ausgewählt'"></span><span class="wachsen"></span><button class="btn primary" @click="musterAnlegen()">Anfrage anlegen</button></div>
     </div>
   </template>
+  <template x-if="dialog?.art === 'angebotSenden'">
+    <div class="dialog schmal" role="dialog" aria-modal="true" x-data="{ get p() { return dialog?.projekt || { positionen: [] } } }">
+      <div class="dialog-kopf"><h2 x-text="'Angebot ' + p.angebotNr + ' senden'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
+        <div class="schritte">
+          <div class="schritt-zeile"><i>1</i><div><b>Angebot als PDF speichern</b><small>Im Druckfenster „Als PDF speichern“ wählen.</small></div><button class="btn klein" @click="dialog = null; angebotZeigen(p)">PDF</button></div>
+          <div class="schritt-zeile"><i>2</i><div><b>E-Mail an den Kunden</b><small x-text="kunde(p.kundeId)?.email || 'Beim Kunden ist keine E-Mail hinterlegt.'"></small></div><button class="btn klein" @click="angebotMailOeffnen(p)">E-Mail öffnen</button></div>
+          <div class="schritt-zeile"><i>3</i><div><b>Als gesendet vermerken</b><small x-text="'Wiedervorlage in ' + db.werte.nachfassTage + ' Tagen, falls der Kunde sich nicht meldet.'"></small></div></div>
+        </div>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost" x-show="p.angebotInfo?.gesendet" @click="auftragErteilt(p)">Kunde hat schon beauftragt</button><span class="wachsen"></span><button class="btn primary" @click="angebotAlsGesendet(p)"><svg class="icon"><use href="#i-check"/></svg>Gesendet</button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'nachfassen'">
+    <div class="dialog schmal" role="dialog" aria-modal="true" x-data="{ get p() { return dialog?.projekt || { positionen: [] } } }">
+      <div class="dialog-kopf"><h2>Beim Kunden nachfassen</h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
+        <p><b x-text="p.titel"></b><br><span class="dim" x-text="kundeName(p.kundeId) + ' · ' + euro(rech(p).brutto) + ' brutto · ' + angebotStand(p).text"></span></p>
+        <div class="wahl-raster">
+          <button class="wahl-karte" @click="nachfassMail(p)"><svg class="icon"><use href="#i-mail"/></svg><b>Nachfass-Mail</b><small>Fertiger Text, nur noch senden</small></button>
+          <a class="wahl-karte" :href="'tel:' + (kunde(p.kundeId)?.telefon || '').replace(/[^0-9+]/g, '')" x-show="kunde(p.kundeId)?.telefon" @click="setTimeout(() => nachgefasstVermerken(p, 'telefonisch'), 300)"><svg class="icon"><use href="#i-user"/></svg><b>Anrufen</b><small x-text="kunde(p.kundeId)?.telefon"></small></a>
+        </div>
+        <div class="trenner"><span>Antwort vom Kunden</span></div>
+        <div class="reihe">
+          <button class="btn primary" @click="auftragErteilt(p)"><svg class="icon"><use href="#i-check"/></svg>Beauftragt</button>
+          <input class="wachsen" x-model="dialog.grund" placeholder="Grund bei Absage (z. B. zu teuer, später)">
+          <button class="btn ghost gefahr" @click="angebotAbgelehnt(p, dialog.grund)">Abgelehnt</button>
+        </div>
+      </div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'bausteine'">
+    <div class="dialog breit" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><h2>Bauteil-Bibliothek</h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
+        <div class="reihe">
+          <div class="suchfeld wachsen"><svg class="icon"><use href="#i-search"/></svg><input type="search" placeholder="z. B. Unterschrank, Tür, Fensterbank" x-model="bausteinWahl.suche" x-init="$nextTick(() => $el.focus())"></div>
+        </div>
+        <div class="chips"><button class="chip" :class="{ an: !bausteinWahl.gruppe }" @click="bausteinWahl.gruppe = ''">Alle</button><template x-for="g in bausteinGruppen()" :key="g"><button class="chip" :class="{ an: bausteinWahl.gruppe === g }" @click="bausteinWahl.gruppe = g" x-text="g"></button></template></div>
+        <div class="liste rand hoch">
+          <template x-for="b in bausteineGefiltert()" :key="b.id">
+            <div class="liste-zeile baustein">
+              <div><b x-text="b.name"></b><small x-text="b.gruppe + ' · ' + b.beschreibung"></small></div>
+              <div class="rechts">
+                <b class="betrag" x-text="euro(bausteinPreis(b))"></b>
+                <div class="mit-einheit mini"><input type="number" min="1" step="1" x-model.number="dialog.anzahl[b.id]" placeholder="1" aria-label="Anzahl"><em>×</em></div>
+                <button class="btn klein primary" @click="bausteinEinfuegen(dialog.projekt, b, dialog.anzahl[b.id] || 1); dialog.anzahl[b.id] = ''">Einfügen</button>
+              </div>
+            </div>
+          </template>
+          <div class="leer" x-show="!bausteineGefiltert().length">Nichts gefunden. Eigene Bausteine legst du an, indem du eine Position mit „In Bibliothek“ speicherst.</div>
+        </div>
+      </div>
+      <div class="dialog-fuss"><span class="dim" x-text="dialog.projekt.positionen.length + ' Positionen im Projekt · ' + euro(rech(dialog.projekt).netto) + ' netto'"></span><span class="wachsen"></span><button class="btn primary" @click="dialog = null">Fertig</button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'aufmass'">
+    <div class="dialog breit" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neues Aufmaß' : 'Aufmaß'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
+        <div class="felder zwei">
+          <label class="feld"><span>Was und wo</span><input x-model="dialog.daten.raum" placeholder="z. B. Einbauschrank Schlafzimmer"></label>
+          <label class="feld"><span>Möbel</span><select x-model="dialog.daten.typId"><option value="">–</option><template x-for="t in db.moebeltypen" :key="t.id"><option :value="t.id" :selected="t.id === dialog.daten.typId" x-text="t.name"></option></template></select></label>
+        </div>
+        <div class="masse-eingabe">
+          <label class="feld"><span>Breite</span><div class="mit-einheit"><input type="number" inputmode="numeric" x-model.number="dialog.daten.breite"><em>mm</em></div></label>
+          <label class="feld"><span>Höhe</span><div class="mit-einheit"><input type="number" inputmode="numeric" x-model.number="dialog.daten.hoehe"><em>mm</em></div></label>
+          <label class="feld"><span>Tiefe</span><div class="mit-einheit"><input type="number" inputmode="numeric" x-model.number="dialog.daten.tiefe"><em>mm</em></div></label>
+        </div>
+        <div class="feld"><span>Skizze <small class="dim">mit dem Finger oder der Maus zeichnen</small></span>
+          <div x-data="zeichnen(() => dialog.daten.skizze, 1000, 600)">
+            <svg x-ref="flaeche" viewBox="0 0 1000 600" class="zeichenflaeche skizze" @pointerdown="runter($event)" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><path :d="d()"/></svg>
+            <div class="reihe"><button class="btn klein ghost" @click="zurueck()" :disabled="leer()">Rückgängig</button><button class="btn klein ghost" @click="leeren()" :disabled="leer()">Leeren</button></div>
+          </div>
+        </div>
+        <div class="feld"><span>Fotos</span>
+          <div class="fotos-mini gross"><template x-for="(f, i) in dialog.daten.fotos" :key="i"><span class="foto-rahmen"><img :src="f" alt="" @click="fotoZeigen(f)"><button @click="dialog.daten.fotos.splice(i, 1)" aria-label="Foto entfernen">×</button></span></template>
+            <label class="foto-neu"><svg class="icon"><use href="#i-camera"/></svg><span>Foto</span><input type="file" accept="image/*" capture="environment" multiple hidden @change="fotoHinzu($event, dialog.daten.fotos)"></label></div>
+        </div>
+        <label class="feld"><span>Notiz</span><textarea rows="3" x-model="dialog.daten.notiz" placeholder="Steckdosen, Sockelleisten, Schrägen, Besonderheiten"></textarea></label>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="aufmassLoeschen(dialog.projekt, dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn nur-buero" x-show="!dialog.neu" @click="const p = dialog.projekt, a = dialog.daten; dialog = null; aufmassKalkulieren(p, a)">Kalkulieren</button><button class="btn primary" @click="aufmassSpeichern()">Speichern</button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'mangel'">
+    <div class="dialog schmal" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><h2>Mangel erfassen</h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder zwei">
+        <label class="feld ganz"><span>Was ist zu tun?</span><textarea rows="2" x-model="dialog.daten.text" x-init="$nextTick(() => $el.focus())" placeholder="z. B. Tür rechts nachstellen"></textarea></label>
+        <label class="feld"><span>Wer</span><select x-model="dialog.daten.person"><option value="">offen</option><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :selected="b.name === dialog.daten.person" x-text="b.name"></option></template></select></label>
+        <label class="feld"><span>Bis</span><input type="date" x-model="dialog.daten.frist"></label>
+        <div class="feld ganz"><span>Foto</span><div class="reihe"><img class="mini-foto" x-show="dialog.daten.foto" :src="dialog.daten.foto" alt=""><label class="btn klein"><svg class="icon"><use href="#i-camera"/></svg><span x-text="dialog.daten.foto ? 'Anderes Foto' : 'Foto machen'"></span><input type="file" accept="image/*" capture="environment" hidden @change="mangelFoto($event)"></label></div></div>
+      </div>
+      <div class="dialog-fuss"><span class="wachsen"></span><button class="btn primary" @click="mangelSpeichern()">Speichern</button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'import' && importStand">
+    <div class="dialog" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><h2>Kunden importieren</h2><button class="btn icon-btn ghost" @click="dialog = null; importStand = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
+        <p><b x-text="importStand.kunden.length + ' neue Kunden'"></b> in <span x-text="importStand.datei"></span><span x-show="importStand.doppelt" x-text="', ' + importStand.doppelt + ' schon vorhanden (übersprungen)'"></span>. Erkannte Spalten: <span class="dim" x-text="Object.keys(importStand.spalten).join(', ')"></span>.</p>
+        <div class="tabelle-rahmen hoch"><table class="tabelle kompakt"><thead><tr><th>Name</th><th>Firma</th><th>Adresse</th><th>Kontakt</th></tr></thead><tbody>
+          <template x-for="(k, i) in importStand.kunden.slice(0, 50)" :key="i"><tr><td x-text="[k.anrede, k.name].filter(Boolean).join(' ')"></td><td x-text="k.firma"></td><td x-text="[k.strasse, (k.plz + ' ' + k.ort).trim()].filter(Boolean).join(', ')"></td><td x-text="[k.telefon, k.email].filter(Boolean).join(' · ')"></td></tr></template>
+        </tbody></table></div>
+        <small class="dim" x-show="importStand.kunden.length > 50" x-text="'… und ' + (importStand.kunden.length - 50) + ' weitere'"></small>
+      </div>
+      <div class="dialog-fuss"><span class="wachsen"></span><button class="btn primary" :disabled="!importStand.kunden.length" @click="kundenImportAnwenden()" x-text="importStand.kunden.length + ' Kunden übernehmen'"></button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.foto">
+    <div class="foto-gross" @click="dialog.art ? dialog.foto = null : dialog = null"><img :src="dialog.foto" alt=""></div>
+  </template>
+
 </div>
 
 <!-- ============ DRUCKANSICHT ============ -->
@@ -1643,35 +1994,62 @@
               <template x-if="kunde(druckProjekt.kundeId)"><div><span x-text="kunde(druckProjekt.kundeId).firma"></span><span x-text="[kunde(druckProjekt.kundeId).anrede, kunde(druckProjekt.kundeId).name].filter(Boolean).join(' ')"></span><span x-text="kunde(druckProjekt.kundeId).strasse"></span><span x-text="kunde(druckProjekt.kundeId).plz + ' ' + kunde(druckProjekt.kundeId).ort"></span></div></template>
             </address>
             <dl class="brief-daten">
-              <div><dt>Angebot</dt><dd x-text="druckProjekt.angebotNr"></dd></div>
+              <div><dt>Angebot</dt><dd x-text="druckProjekt.angebotNr + (druck.nachtrag ? '-N' : '')"></dd></div>
               <div><dt>Datum</dt><dd x-text="datum(druckProjekt.angebotDatum)"></dd></div>
               <div><dt>Gültig bis</dt><dd x-text="gueltigBis(druckProjekt)"></dd></div>
               <div><dt>Kommission</dt><dd x-text="druckProjekt.nr"></dd></div>
               <template x-if="kunde(druckProjekt.kundeId)"><div><dt>Kundennr.</dt><dd x-text="kunde(druckProjekt.kundeId).nr"></dd></div></template>
             </dl>
           </div>
-          <h1 x-text="'Angebot: ' + (druckProjekt.betreff || druckProjekt.titel)"></h1>
+          <h1 x-text="(druck.nachtrag ? 'Nachtragsangebot' : 'Angebot') + ': ' + (druckProjekt.betreff || druckProjekt.titel)"></h1>
+          <p x-show="druck.nachtrag" x-text="'Zu unserem Auftrag vom ' + datum(druckProjekt.auftragStand?.datum) + ' bieten wir Ihnen folgende zusätzliche bzw. geänderte Leistungen an:'"></p>
           <p x-text="anrede(druckProjekt)"></p>
           <p x-text="text('angebotEinleitung')"></p>
           <table class="brief-tabelle">
             <thead><tr><th>Pos.</th><th>Leistung</th><th class="r">Menge</th><th class="r">Einzelpreis</th><th class="r">Gesamt</th></tr></thead>
             <tbody>
-              <template x-for="(p, i) in rech(druckProjekt).positionen" :key="p.position.id">
+              <template x-for="(p, i) in rech(druckPositionen()).positionen" :key="p.position.id">
                 <tr><td x-text="i + 1"></td><td><b x-text="p.position.titel"></b><span x-text="p.position.beschreibung"></span></td><td class="r" x-text="p.stueck + ' Stk.'"></td><td class="r" x-text="euro(p.einzel)"></td><td class="r" x-text="euro(p.gesamt)"></td></tr>
               </template>
             </tbody>
           </table>
           <dl class="brief-summe">
-            <template x-if="rech(druckProjekt).rabatt > 0"><div><dt>Summe</dt><dd x-text="euro(rech(druckProjekt).summe)"></dd></div></template>
-            <template x-if="rech(druckProjekt).rabatt > 0"><div><dt x-text="'Nachlass ' + fmt(druckProjekt.rabatt) + ' %'"></dt><dd x-text="'− ' + euro(rech(druckProjekt).rabatt)"></dd></div></template>
-            <div><dt>Nettobetrag</dt><dd x-text="euro(rech(druckProjekt).netto)"></dd></div>
-            <div><dt x-text="'zzgl. ' + fmt(db.werte.mwst) + ' % Mehrwertsteuer'"></dt><dd x-text="euro(rech(druckProjekt).mwst)"></dd></div>
-            <div class="gesamt"><dt>Gesamtbetrag</dt><dd x-text="euro(rech(druckProjekt).brutto)"></dd></div>
+            <template x-if="rech(druckPositionen()).rabatt > 0"><div><dt>Summe</dt><dd x-text="euro(rech(druckPositionen()).summe)"></dd></div></template>
+            <template x-if="rech(druckPositionen()).rabatt > 0"><div><dt x-text="'Nachlass ' + fmt(druckProjekt.rabatt) + ' %'"></dt><dd x-text="'− ' + euro(rech(druckPositionen()).rabatt)"></dd></div></template>
+            <div><dt>Nettobetrag</dt><dd x-text="euro(rech(druckPositionen()).netto)"></dd></div>
+            <div><dt x-text="'zzgl. ' + fmt(db.werte.mwst) + ' % Mehrwertsteuer'"></dt><dd x-text="euro(rech(druckPositionen()).mwst)"></dd></div>
+            <div class="gesamt"><dt>Gesamtbetrag</dt><dd x-text="euro(rech(druckPositionen()).brutto)"></dd></div>
           </dl>
           <p x-text="text('zahlung')"></p>
           <p x-text="text('hinweis')"></p>
           <p x-text="text('angebotSchluss')"></p>
           <p class="gruss"><span x-text="db.texte.gruss"></span><br><br><span x-text="db.firma.name"></span></p>
+        </div>
+      </template>
+
+      <!-- Abnahmeprotokoll -->
+      <template x-if="druckAbnahme()">
+        <div x-data="{ get p() { return druckAbnahme() }, get ab() { return druckAbnahme().abnahme || {} } }">
+          <h1 x-text="'Abnahmeprotokoll: ' + p.titel"></h1>
+          <dl class="brief-daten protokoll">
+            <div><dt>Kommission</dt><dd x-text="p.nr"></dd></div>
+            <div><dt>Auftraggeber</dt><dd x-text="kundeName(p.kundeId) + (kunde(p.kundeId) ? ', ' + [kunde(p.kundeId).strasse, kunde(p.kundeId).plz + ' ' + kunde(p.kundeId).ort].filter(Boolean).join(', ') : '')"></dd></div>
+            <div><dt>Datum der Abnahme</dt><dd x-text="datum(ab.datum)"></dd></div>
+            <div><dt>Anwesend</dt><dd x-text="[ab.anwesend, ab.fuerUns].filter(Boolean).join(', ')"></dd></div>
+          </dl>
+          <p><b>Abgenommene Leistungen</b></p>
+          <ul><template x-for="pos in p.positionen" :key="pos.id"><li x-text="(pos.stueck > 1 ? pos.stueck + ' × ' : '') + pos.titel"></li></template></ul>
+          <p><b>Ergebnis: </b><span x-text="({ ohne: 'Abgenommen ohne Mängel', mit: 'Abgenommen mit folgenden Mängeln', nein: 'Abnahme verweigert' })[ab.ergebnis]"></span></p>
+          <table class="brief-tabelle" x-show="aufgabenVon(p).length"><thead><tr><th>Nr.</th><th>Mangel</th><th>Frist</th><th>Erledigt</th></tr></thead><tbody>
+            <template x-for="(a, i) in aufgabenVon(p)" :key="a.id"><tr><td x-text="i + 1"></td><td x-text="a.text"></td><td x-text="datum(a.frist)"></td><td x-text="a.erledigt ? datum(a.erledigtAm) : ''"></td></tr></template>
+          </tbody></table>
+          <p x-show="ab.bemerkung"><b>Bemerkungen: </b><span x-text="ab.bemerkung"></span></p>
+          <p x-text="db.texte.abnahme"></p>
+          <div class="druck-fotos" x-show="(ab.fotos || []).length"><template x-for="(f, i) in (ab.fotos || [])" :key="i"><img :src="f" alt=""></template></div>
+          <div class="druck-unterschriften">
+            <div><svg viewBox="0 0 1000 300"><path :d="skizzePfad(ab.kunde)"/></svg><span x-text="'Auftraggeber' + (ab.anwesend ? ': ' + ab.anwesend : '')"></span></div>
+            <div><svg viewBox="0 0 1000 300"><path :d="skizzePfad(ab.firma)"/></svg><span x-text="db.firma.name + (ab.fuerUns ? ': ' + ab.fuerUns : '')"></span></div>
+          </div>
         </div>
       </template>
 
