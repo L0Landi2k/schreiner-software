@@ -16,6 +16,7 @@ export function standard() {
   return {
     version: STANDARD_VERSION,
     firma: {
+      checkliste: "https://claude.ai/artifact/3j4U2NKUcscmLhhzHEqvN6", // Schritt-für-Schritt-Liste bis zum Live-Gang (nur für Berechtigte lesbar)
       name: "Schreinerei Anton Rauscher GmbH",
       zusatz: "Möbel nach Maß. Räume zum Wohlfühlen.",
       inhaber: "Geschäftsführer: Anton Rauscher",
