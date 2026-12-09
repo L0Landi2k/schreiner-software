@@ -22,9 +22,13 @@ Möbeltypen, Beschlagregeln). Ein Feld ändern, alle Preise folgen. Im Code ist 
 die Vorbelegung steht ausschließlich in [`app/js/standard.js`](app/js/standard.js). Für einen anderen Betrieb genügt es,
 diese Datei bzw. die Einstellungen in der App anzupassen.
 
-**Gemeinsamer Datenstand:** Unter *Einstellungen → Daten* verbindet jeder Büro-PC (Edge/Chrome) dieselbe
-**Teamdatei** in einem geteilten Ordner (z. B. OneDrive/SharePoint). Die App gleicht alle 15 Sekunden ab,
-je Datensatz gilt der neueste Stand (`app/js/abgleich.js`, mit Tests). Handys arbeiten mit dem Stand des Geräts.
+**Gemeinsamer Datenstand:** Alle Geräte gleichen dieselbe **Teamdatei** ab, je Datensatz gilt der neueste
+Stand (`app/js/abgleich.js`, mit Tests). Zwei Wege unter *Einstellungen → Daten*:
+- **Über Microsoft 365** (PCs und Handys, jeder Browser): Die Datei liegt in OneDrive/SharePoint, jede Person
+  meldet sich mit ihrem Microsoft-Konto an. Handys werden über einen Einrichtungslink oder QR-Code verbunden.
+  So kommen gestempelte Zeiten und Scans von der Baustelle im Büro an. Ohne Netz arbeitet das Gerät weiter und
+  trägt nach. Einmalige Einrichtung durch die IT: [`docs/OUTLOOK_EINRICHTEN.md`](docs/OUTLOOK_EINRICHTEN.md).
+- **Als Datei im geteilten Ordner** (nur PCs mit Edge/Chrome), ohne Microsoft-Anmeldung.
 
 **Posteingang und Lieferscheine:** Unter *Posteingang* werden Lieferscheine gelesen (PDF, gespeicherte E-Mail,
 Text; Scans und Fotos mit eigenem KI-Schlüssel), über Artikelnummer, Bezeichnung, Bestell- oder Kommissionsangabe
@@ -57,8 +61,7 @@ cd app && python3 -m http.server 8765      # http://localhost:8765
 node --test app/tests/*.test.mjs           # Rechenkern
 ```
 
-Was einen Server braucht (E-Rechnung/DATEV-Export, echte Benutzerkonten mit Rechten,
-gemeinsame Datenbank auch für Handys), ist in der Server-Version unten umgesetzt.
+Was einen Server braucht (E-Rechnung/DATEV-Export, echte Benutzerkonten mit Rechten), ist in der Server-Version unten umgesetzt.
 
 ---
 

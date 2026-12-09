@@ -191,6 +191,7 @@ export function team() {
 
     // ---------- Einrichtungsassistent ----------
     assistentPruefen() { if (!this.db.meta.eingerichtet && !this.geraet.assistent && !this.db.projekte.length) this.assistentStart(); },
+    assistentBei(schritt) { this.assistent = { weg: "dabei", schritt: Math.max(1, WEGE.dabei.indexOf(schritt)) }; },
     assistentStart() { this.assistent = { weg: "neu", schritt: 0 }; },
     assistentSchritt() { return WEGE[this.assistent.weg][this.assistent.schritt]; },
     assistentAnzahl() { return WEGE[this.assistent.weg].length; },

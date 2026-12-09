@@ -238,17 +238,27 @@ export function post(SCHLUESSEL) {
       return (daten.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
     },
 
-    // ---------- Outlook (Microsoft 365, Anmeldung im Browser) ----------
+    // ---------- Microsoft 365 (Anmeldung im Browser, für Outlook und die Teamdatei) ----------
     outlookAdresse() { return adresse(); },
     outlookBereit() { return !!(this.db.outlook.clientId && this.db.outlook.tenantId); },
-    outlookRechte() { return ["openid", "profile", "offline_access", this.db.outlook.kategorien ? "Mail.ReadWrite" : "Mail.Read", ...(this.db.outlook.postfach ? [this.db.outlook.kategorien ? "Mail.ReadWrite.Shared" : "Mail.Read.Shared"] : [])].join(" "); },
-    async outlookAnmelden() {
+    /** Wofür dieses Gerät Microsoft braucht: "mail" (Posteingang) und/oder "datei" (Teamdatei). */
+    msZwecke() { return this.geraet.ms?.length ? this.geraet.ms : ["mail"]; },
+    msToken(zweck) { const t = token(); return !!t && (!zweck || (t.zwecke || ["mail"]).includes(zweck)); },
+    outlookRechte(zwecke = this.msZwecke()) {
+      const o = this.db.outlook, mail = o.kategorien ? "Mail.ReadWrite" : "Mail.Read";
+      return ["openid", "profile", "offline_access", ...(zwecke.includes("mail") ? [mail, ...(o.postfach ? [mail + ".Shared"] : [])] : []), ...(zwecke.includes("datei") ? ["Files.ReadWrite.All"] : [])].join(" ");
+    },
+    /** still: ohne Rückfrage versuchen (klappt, solange das Gerät bei Microsoft noch angemeldet ist). */
+    async outlookAnmelden(zweck = "mail", still = false) {
       const o = this.db.outlook;
       if (!this.outlookBereit()) { this.einstTab = "outlook"; return this.gehe("einstellungen"); }
+      if (!(this.geraet.ms || []).includes(zweck)) { this.geraet.ms = [...new Set([...(this.geraet.ms || (token() ? ["mail"] : [])), zweck])]; this.geraetSpeichern(); }
       const pruef = b64url(crypto.getRandomValues(new Uint8Array(48))), status = b64url(crypto.getRandomValues(new Uint8Array(12)));
       const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pruef))));
-      sessionStorage.setItem(PKCE, JSON.stringify({ pruef, status, suche: location.search }));
-      const q = new URLSearchParams({ client_id: o.clientId.trim(), response_type: "code", redirect_uri: adresse(), response_mode: "query", scope: this.outlookRechte(), state: status, code_challenge: challenge, code_challenge_method: "S256", prompt: "select_account" });
+      sessionStorage.setItem(PKCE, JSON.stringify({ pruef, status, suche: location.search, zweck, still, ziel: zweck === "mail" ? "#/posteingang" : location.hash }));
+      const q = new URLSearchParams({ client_id: o.clientId.trim(), response_type: "code", redirect_uri: adresse(), response_mode: "query", scope: this.outlookRechte(), state: status, code_challenge: challenge, code_challenge_method: "S256" });
+      if (still) q.set("prompt", "none"); else if (!this.geraet.msKonto) q.set("prompt", "select_account");
+      if (this.geraet.msKonto) q.set("login_hint", this.geraet.msKonto);
       location.href = `${LOGIN}${encodeURIComponent(o.tenantId.trim())}/oauth2/v2.0/authorize?${q}`;
     },
     async outlookToken(felder) {
@@ -256,7 +266,11 @@ export function post(SCHLUESSEL) {
       const antwort = await fetch(`${LOGIN}${encodeURIComponent(o.tenantId.trim())}/oauth2/v2.0/token`, { method: "POST", headers: { "content-type": "application/x-www-form-urlencoded" }, body: new URLSearchParams({ client_id: o.clientId.trim(), scope: this.outlookRechte(), ...felder }) });
       const d = await antwort.json();
       if (!antwort.ok) throw new Error(d.error_description?.split("\n")[0] || d.error || antwort.status);
-      sessionStorage.setItem(TOKEN, JSON.stringify({ zugriff: d.access_token, neu: d.refresh_token || token()?.neu || "", bis: Date.now() + (d.expires_in - 60) * 1000 }));
+      sessionStorage.setItem(TOKEN, JSON.stringify({ zugriff: d.access_token, neu: d.refresh_token || token()?.neu || "", bis: Date.now() + (d.expires_in - 60) * 1000, zwecke: this.msZwecke() }));
+      try { // Kontoname merken (nur auf diesem Gerät), damit die nächste Anmeldung ohne Auswahl klappt
+        const konto = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(d.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)))).preferred_username;
+        if (konto && konto !== this.geraet.msKonto) { this.geraet.msKonto = konto; this.geraetSpeichern(); }
+      } catch { /* ohne Kontoname geht es auch */ }
       this.postStatus.angemeldet = true;
     },
     /** Beim Start: Rückkehr von der Microsoft-Anmeldung abschließen. */
@@ -266,32 +280,43 @@ export function post(SCHLUESSEL) {
       const merk = JSON.parse(sessionStorage.getItem(PKCE) || "null");
       if (!merk || !(q.get("code") || q.get("error")) || q.get("state") !== merk.status) return;
       // Test-Profile hängen als Parameter an der Adresse; Microsoft leitet ohne sie zurück
-      if (merk.suche && !location.search.includes(merk.suche.slice(1))) return location.replace(`${location.pathname}${merk.suche}&${q}`);
+      if (merk.suche && !location.search.includes(merk.suche.slice(1))) { location.replace(`${location.pathname}${merk.suche}&${q}`); return new Promise(() => {}); }
       sessionStorage.removeItem(PKCE);
-      history.replaceState(null, "", location.pathname + (merk.suche || "") + "#/posteingang");
+      history.replaceState(null, "", location.pathname + (merk.suche || "") + (merk.ziel || "#/posteingang"));
       this.route();
-      if (q.get("error")) { this.postStatus.fehler = q.get("error_description")?.split("\n")[0] || q.get("error"); return; }
-      try { await this.outlookToken({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: adresse(), code_verifier: merk.pruef }); this.postStatus.fehler = ""; await this.outlookAbrufen(); }
-      catch (e) { this.postStatus.fehler = String(e.message || e); }
+      const zeige = (text) => { this.postStatus.fehler = text; if (merk.zweck === "datei" && !merk.still) this.melde("Anmeldung bei Microsoft fehlgeschlagen: " + text); };
+      if (q.get("error")) { if (!merk.still) zeige(q.get("error_description")?.split("\n")[0] || q.get("error")); return; }
+      try {
+        await this.outlookToken({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: adresse(), code_verifier: merk.pruef });
+        this.postStatus.fehler = "";
+        if (merk.zweck === "mail") await this.outlookAbrufen();
+      } catch (e) { zeige(String(e.message || e)); }
     },
     outlookAbmelden() { sessionStorage.removeItem(TOKEN); this.postStatus.angemeldet = false; },
-    async graph(pfad, opt = {}) {
+    /** Aufruf bei Microsoft Graph mit gültiger Anmeldung; liefert die rohe Antwort. */
+    async graphAntwort(pfad, opt = {}) {
+      const weg = (text) => Object.assign(new Error(text), { anmelden: true });
       let t = token();
-      if (!t) throw new Error("Bitte bei Outlook anmelden.");
+      if (!t) throw weg("Bitte bei Microsoft anmelden.");
       if (Date.now() > t.bis) {
-        if (!t.neu) { this.outlookAbmelden(); throw new Error("Die Anmeldung ist abgelaufen. Bitte neu anmelden."); }
-        await this.outlookToken({ grant_type: "refresh_token", refresh_token: t.neu });
+        if (!t.neu) { this.outlookAbmelden(); throw weg("Die Anmeldung ist abgelaufen. Bitte neu anmelden."); }
+        try { await this.outlookToken({ grant_type: "refresh_token", refresh_token: t.neu }); }
+        catch (e) { if (navigator.onLine === false || e instanceof TypeError) throw e; this.outlookAbmelden(); throw weg("Die Anmeldung ist abgelaufen. Bitte neu anmelden."); }
         t = token();
       }
       const antwort = await fetch(pfad.startsWith("http") ? pfad : GRAPH + pfad, { ...opt, headers: { authorization: "Bearer " + t.zugriff, ...(opt.body ? { "content-type": "application/json" } : {}), ...(opt.headers || {}) } });
-      if (antwort.status === 401) { this.outlookAbmelden(); throw new Error("Die Anmeldung ist abgelaufen. Bitte neu anmelden."); }
-      const d = antwort.status === 204 ? {} : await antwort.json();
-      if (!antwort.ok) throw new Error(d.error?.message || antwort.status);
+      if (antwort.status === 401) { this.outlookAbmelden(); throw weg("Die Anmeldung ist abgelaufen. Bitte neu anmelden."); }
+      return antwort;
+    },
+    async graph(pfad, opt = {}) {
+      const antwort = await this.graphAntwort(pfad, opt);
+      const d = antwort.status === 204 ? {} : await antwort.json().catch(() => ({}));
+      if (!antwort.ok) throw Object.assign(new Error(d.error?.message || "Microsoft meldet Fehler " + antwort.status), { status: antwort.status, code: d.error?.code });
       return d;
     },
     /** Neue Mails holen, vorsortieren und Lieferscheine darin automatisch lesen. */
     async outlookAbrufen() {
-      if (!token()) return this.outlookAnmelden();
+      if (!this.msToken("mail")) return this.outlookAnmelden("mail");
       const o = this.db.outlook, s = this.postStatus;
       const basis = o.postfach.trim() ? `users/${encodeURIComponent(o.postfach.trim())}/` : "me/";
       s.laeuft = true; s.fehler = "";

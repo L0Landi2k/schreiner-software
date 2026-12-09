@@ -46,4 +46,5 @@ pytest
 - `app/js/planung.js` = reine Funktionen für Stempeluhr, Wochenplan/Auslastung, Sichtbarkeit je Rolle und Nachkalkulation (Tests in `app/tests/planung.test.mjs`). `app/js/team.js` = Oberfläche dazu: Benutzerwahl je Gerät (`geraet.benutzerId`), Stempeluhr (`db.uhren` → `db.zeiten`), Scanner, Belege (`db.belege`), Einrichtungsassistent, Einführung.
 - Benutzer in `db.benutzer` (Rolle aus `db.rollen`: `preise`, `kalender` = alle/eigene). Zeiten und Termine tragen den Namen der Person. `werkstatt()` bleibt die eine Abfrage für „ohne Preise“. Rollen sind Sichtschutz, keine Sicherheit.
 - `lokal.stempel` gehört dem Teamabgleich (Zeitstempel), nicht als Datenliste verwenden.
-
+- `app/js/cloud.js` = Teamdatei über Microsoft 365 (OneDrive/SharePoint per Graph) für Handys und PCs. Der Abgleich in `erweitert.js` arbeitet gegen eine „Ablage“ mit `marke()`, `lesen()`, `schreiben()` (Datei am PC oder Graph); Zusammenführen bleibt in `abgleich.js`. Verbindung je Gerät in `geraet.cloud`, Freigabe-Link in `db.outlook.teamLink`, Einladung als `?team=`-Parameter (nur IDs und Link). Anmeldung mit Zwecken `geraet.ms` (`mail`, `datei`); Token weiter nur in sessionStorage.
+- Browser-Test dazu stellt Microsoft per Playwright-Routen nach (Anmeldung, Graph, Download-Adresse); gegen einen echten Mandanten ist es nicht geprüft.

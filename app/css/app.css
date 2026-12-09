@@ -586,3 +586,7 @@ label.btn.aus { opacity: .6; pointer-events: none; }
 @media print { .assistent { display: none !important; } }
 .nav-status { min-width: 0; max-width: 100%; }
 .nav-status > span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+
+/* Einrichtungslink als QR-Code (immer schwarz auf weiß, damit Handykameras ihn lesen) */
+.qr { align-self: flex-start; width: min(260px, 100%); padding: 10px; background: #fff; border: 1px solid var(--line, #ddd); border-radius: 12px; }
+.qr svg { display: block; width: 100%; height: auto; }
