@@ -136,7 +136,7 @@
         <div class="card hinweis nur-buero" x-show="ersteSchritte()">
           <div class="card-body reihe zwischen">
             <span><b>Noch nicht eingerichtet.</b> Der Assistent führt in fünf kurzen Schritten durch Firma, Team und Kalkulationswerte.</span>
-            <span class="reihe"><button class="btn klein primary" @click="assistentStart()">Einrichtung starten</button><button class="btn klein" @click="beispielLaden()" x-show="!db.projekte.length">Beispieldaten laden</button><button class="btn klein ghost" @click="db.meta.eingerichtet = true">Ausblenden</button></span>
+            <span class="reihe"><button class="btn klein primary" @click="assistentStart()">Einrichtung starten</button><button class="btn klein" @click="beispielLaden()" x-show="!db.projekte.length">Beispieldaten laden</button><a class="btn klein" x-show="db.firma.checkliste" :href="db.firma.checkliste" target="_blank" rel="noopener">Checkliste bis zum Live-Gang</a><button class="btn klein ghost" @click="db.meta.eingerichtet = true">Ausblenden</button></span>
           </div>
         </div>
 
@@ -956,6 +956,12 @@
             <button class="btn nur-buero" x-show="!outlookBereit()" @click="einstTab = 'outlook'; gehe('einstellungen')"><svg class="icon"><use href="#i-mail"/></svg>Outlook verbinden</button>
           </div>
         </header>
+        <div class="card hinweis" x-show="!db.ki.schluessel">
+          <div class="card-body stapel eng">
+            <span><b>Scannen einrichten.</b> Zum Lesen von Fotos braucht dieses Gerät einmal den KI-Schlüssel eures Betriebs. Den bekommst du im Büro.</span>
+            <span class="reihe"><input class="wachsen" type="password" autocomplete="off" x-model="kiEingabe" placeholder="sk-ant-…" aria-label="KI-Schlüssel"><button class="btn primary" :disabled="!kiEingabe.trim()" @click="db.ki.schluessel = kiEingabe.trim(); kiEingabe = ''; melde('Schlüssel gespeichert. Scannen ist bereit.')">Speichern</button></span>
+          </div>
+        </div>
         <div class="card hinweis warn" x-show="postStatus.fehler"><div class="card-body"><b>Outlook meldet einen Fehler</b><p x-text="postStatus.fehler"></p></div></div>
 
         <label class="ablage" :class="{ zieht: postStatus.zieht }" @dragover.prevent="postStatus.zieht = true" @dragleave="postStatus.zieht = false" @drop.prevent="postStatus.zieht = false; postDateien($event.dataTransfer.files)">
@@ -1142,7 +1148,7 @@
     <!-- ============ EINSTELLUNGEN ============ -->
     <template x-if="seite === 'einstellungen'">
       <section class="seite">
-        <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div></header>
+        <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div><div class="kopf-aktion" x-show="db.firma.checkliste"><a class="btn" :href="db.firma.checkliste" target="_blank" rel="noopener"><svg class="icon"><use href="#i-check"/></svg>Checkliste bis zum Live-Gang</a></div></header>
         <div class="tabs">
           <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ['outlook', 'Microsoft 365'], ['ki', 'KI'], ['daten', 'Daten']]" :key="t[0]">
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]" x-text="t[1]"></button>

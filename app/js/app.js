@@ -124,6 +124,7 @@ document.addEventListener("alpine:init", () => {
     musterWahl: {},
     musterSuche: "",
     kiLaeuft: false,
+    kiEingabe: "",
 
     init() {
       this.spNeu();

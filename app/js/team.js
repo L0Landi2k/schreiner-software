@@ -130,7 +130,7 @@ export function team() {
       const datei = ev.target.files[0];
       ev.target.value = "";
       if (!datei) return;
-      if (!this.db.ki.schluessel) { this.melde("Zum Lesen von Fotos braucht es den KI-Schlüssel (Einstellungen, KI)."); return; }
+      if (!this.db.ki.schluessel) { this.melde("Zum Lesen von Fotos braucht es den KI-Schlüssel. Bitte oben eintragen."); return; }
       this.postStatus.laeuft = true;
       try {
         const bytes = datei.type === "application/pdf" ? new Uint8Array(await datei.arrayBuffer()) : await verkleinern(datei);
