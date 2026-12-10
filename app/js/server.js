@@ -3,16 +3,29 @@
 // Auf GitHub Pages gibt es keinen Server: dann bleibt alles wie bisher (Browser + Teamdatei).
 // Nur Methoden (keine Getter), damit sie sich in die Alpine-Komponente einmischen lassen.
 import { neueBasis, aenderungenFinden, uebernehmenVomServer, k } from "./serverabgleich.js";
-import { kanon } from "./abgleich.js";
+import { kanon, LISTEN } from "./abgleich.js";
 
 const API = "api/v1/";
 
 function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) || [])[1] || ""; }
 
-async function anfrage(pfad, { methode = "GET", daten, roh = false } = {}) {
+// Was eine Rolle ohne Verwalter-/Preisrecht überhaupt schicken darf (der Server prüft ohnehin; das hier vermeidet
+// nur sinnlose Versuche und Einträge im Protokoll)
+const OHNE_PREISE = new Set(["projekte", "materialien", "bestellungen", "zeiten", "uhren", "termine", "aufgaben", "lieferscheine", "belege", "_lagerbuch"]);
+function darfSenden(ich, l, s, neu) {
+  if (!ich || ich.verwalter) return true;
+  if (["benutzer", "rollen", "preisquellen"].includes(l)) return false;
+  if (l === "_einstellung" && /^(firma|werte|regeln|outlook)\./.test(s)) return false;
+  if (l === "_nummer" && !ich.preise) return false;
+  if (!ich.preise) return OHNE_PREISE.has(l) && (!neu || !["projekte", "materialien", "bestellungen"].includes(l));
+  return true;
+}
+const SICHERE_TYPEN = new Set(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"]);
+
+async function anfrage(pfad, { methode = "GET", daten, roh = false, sicht = "" } = {}) {
   const antwort = await fetch(API + pfad, {
     method: methode, credentials: "same-origin", cache: "no-store",
-    headers: { ...(daten !== undefined ? { "content-type": "application/json" } : {}), ...(methode !== "GET" ? { "X-CSRFToken": csrf() } : {}), "X-Geraet": navigator.userAgent.slice(0, 120) },
+    headers: { ...(daten !== undefined ? { "content-type": "application/json" } : {}), ...(methode !== "GET" ? { "X-CSRFToken": csrf() } : {}), ...(sicht ? { "X-Sicht": sicht } : {}), "X-Geraet": navigator.userAgent.slice(0, 120) },
     body: daten !== undefined ? JSON.stringify(daten) : undefined,
   });
   if (roh) return antwort;
@@ -25,7 +38,17 @@ async function anfrage(pfad, { methode = "GET", daten, roh = false } = {}) {
 export function server(SCHLUESSEL) {
   const BASIS = SCHLUESSEL + "-server", ICH = SCHLUESSEL + "-server-ich";
   let basis = null, laeuft = false, timer = null, nochmal = false;
-  const basisSpeichern = () => { try { localStorage.setItem(BASIS, JSON.stringify(basis)); } catch { /* voll: Basis nur im Arbeitsspeicher */ } };
+  // Datenstand und Basis gehören zusammen: erst den Datenstand (mit dem Server-Stand als Marke) sichern, dann die Basis.
+  // Klappt das erste nicht (Speicher voll) oder bricht es dazwischen ab, merkt der nächste Start die abweichende
+  // Marke und baut die Basis vom Server neu auf, statt aus fehlenden Datensätzen auf Löschen zu schließen.
+  let dbRef = null;
+  const basisSpeichern = () => {
+    if (!basis) return;
+    try {
+      if (dbRef) { dbRef.meta.serverStand = basis.stand; localStorage.setItem(SCHLUESSEL, JSON.stringify(dbRef)); }
+      localStorage.setItem(BASIS, JSON.stringify(basis));
+    } catch { /* voll: Basis nur im Arbeitsspeicher, beim nächsten Start Neuaufbau */ }
+  };
 
   return {
     srv: {
@@ -62,15 +85,18 @@ export function server(SCHLUESSEL) {
     async serverAngemeldet(ich, offline = false) {
       this.srv.ich = ich;
       this.srv.anmelden = false;
+      dbRef = this.db;
       try { localStorage.setItem(ICH, JSON.stringify(ich)); } catch { /* egal */ }
-      try { basis = JSON.parse(localStorage.getItem(BASIS) || "null"); } catch { basis = null; }
-      if (!basis || basis.konto !== ich.benutzername) {
-        // Anderer Zugang auf diesem Gerät: nichts vom vorigen behalten
+      if (!basis) { try { basis = JSON.parse(localStorage.getItem(BASIS) || "null"); } catch { basis = null; } }
+      if (!basis || basis.konto !== ich.benutzername || (ich.sicht && basis.sicht && basis.sicht !== ich.sicht)) {
+        // Anderer Zugang oder andere Rolle auf diesem Gerät: nichts vom vorigen behalten, alles neu vom Server
         if (basis) this.serverLeeren();
         basis = neueBasis(ich.benutzername);
         basis.erst = true;
-        basisSpeichern();
+      } else if (!basis.erst && (this.db.meta.serverStand ?? -1) !== basis.stand) {
+        basis = { ...neueBasis(ich.benutzername), neuaufbau: true }; // Datenstand und Basis passen nicht zusammen
       }
+      basis.sicht = ich.sicht || basis.sicht || "";
       // Die Rolle kommt vom Server: Person und Ansicht sind fest
       if (ich.personId) this.geraet.benutzerId = ich.personId;
       this.geraet.ansicht = ich.preise ? "buero" : "werkstatt";
@@ -90,10 +116,14 @@ export function server(SCHLUESSEL) {
       if (!offline) await this.serverAbgleich();
     },
 
+    /** Datenstand des Geräts leeren: Listen leer (nicht die Startwerte, deren feste IDs am Server Gelöschtes wieder
+     *  anlegen würden), Einstellungen auf Startwerte, bis der Server sie liefert. */
     serverLeeren() {
       const s = this.standardDaten();
-      for (const key of Object.keys(this.db)) if (!["meta"].includes(key)) delete this.db[key];
-      Object.assign(this.db, s, { meta: this.db.meta || {} });
+      for (const key of Object.keys(this.db)) if (key !== "meta") delete this.db[key];
+      for (const l of LISTEN) s[l] = [];
+      s.lagerbuch = [];
+      Object.assign(this.db, s, { meta: { ...(this.db.meta || {}), serverStand: 0 } });
       localStorage.removeItem(BASIS);
     },
 
@@ -117,6 +147,8 @@ export function server(SCHLUESSEL) {
       localStorage.removeItem(ICH);
       this.serverLeeren();
       basis = null;
+      try { localStorage.setItem(SCHLUESSEL, JSON.stringify(this.db)); } catch { /* egal */ }
+      try { for (const n of await caches.keys()) await caches.delete(n); } catch { /* ohne Zwischenspeicher */ }
       location.reload();
     },
     async serverPasswort() {
@@ -169,28 +201,29 @@ export function server(SCHLUESSEL) {
         // Erster Abgleich: erst den Stand des Servers holen. Ist er leer und bin ich Verwalter, wird der Datenstand
         // dieses Geräts der Startbestand des Betriebs (Umzug vom Browser auf den Server).
         if (basis.erst) {
-          await this.serverHolen();
-          const leer = !Object.keys(basis.d).some((key) => !key.startsWith("_"));
-          if (leer && this.srv.ich.verwalter && (this.db.projekte.length || this.db.kunden.length || this.db.materialien.length)) {
-            // alles dieses Geräts geht als neuer Stand an den Server
-          } else if (leer) {
-            basis.erst = false; basisSpeichern(); return;
-          } else {
-            // Server hat Daten: die Daten dieses Geräts werden durch den Server-Stand ersetzt
+          // Hat der Server schon Daten? (erste Seite reicht)
+          const probe = await anfrage("stand?seit=0");
+          const leer = !probe.datensaetze.some((x) => !x.l.startsWith("_"));
+          const sicht = probe.sicht || basis.sicht;
+          if (!(leer && this.srv.ich.verwalter)) {
+            // Server-Stand gilt; leerer Server ohne Verwalter-Recht: ebenfalls nichts vom Gerät übernehmen
             this.serverLeeren();
-            basis = neueBasis(this.srv.ich.benutzername);
+            basis = { ...neueBasis(this.srv.ich.benutzername), sicht };
             await this.serverHolen();
           }
+          // sonst: leerer Server, Verwalter: Der Datenstand dieses Geräts wird der Startbestand (Umzug vom Browser)
           basis.erst = false;
         }
-        const aenderungen = aenderungenFinden(basis, this.db);
+        if (basis.neuaufbau) { await this.serverHolen(true); basis.neuaufbau = false; }
+        const ich = this.srv.ich;
+        const aenderungen = aenderungenFinden(basis, this.db, Date.now(), (l, s, neu) => darfSenden(ich, l, s, neu));
         for (let i = 0; i < aenderungen.length; i += 500) {
           const teil = aenderungen.slice(i, i + 500);
           const gesendet = new Map(teil.map((x) => [k(x.l, x.s), x.d]));
-          const d = await anfrage("stand", { methode: "POST", daten: { aenderungen: teil } });
+          const d = await anfrage("stand", { methode: "POST", daten: { aenderungen: teil }, sicht: basis.sicht });
           uebernehmenVomServer(basis, this.db, d.ergebnisse, gesendet);
-          const abgelehnt = d.ergebnisse.filter((e) => e.status === "abgelehnt");
-          if (abgelehnt.length && !this.werkstatt()) this.melde(abgelehnt[0].grund || "Eine Änderung wurde vom Server abgelehnt.");
+          const abgelehnt = d.ergebnisse.filter((e) => e.status === "abgelehnt" || e.status === "verworfen");
+          if (abgelehnt.length) this.melde(abgelehnt[0].grund || "Eine Änderung wurde vom Server nicht übernommen.");
         }
         await this.serverHolen();
         basisSpeichern();
@@ -200,16 +233,26 @@ export function server(SCHLUESSEL) {
         this.team.status = "fehler";
         this.team.fehler = String(e.message || e);
         if (e.status === 401) { this.srv.anmelden = true; this.srv.ich = null; }
+        else if (e.status === 409 && e.code === "sicht_geaendert") {
+          // Rolle geändert: Gerät leeren und mit der neuen Sicht alles neu laden
+          this.serverLeeren();
+          basis = { ...neueBasis(this.srv.ich.benutzername), sicht: e.daten.sicht, erst: false };
+          this.srv.ich = { ...this.srv.ich, sicht: e.daten.sicht };
+          this.melde("Deine Rolle wurde geändert. Die Daten werden neu geladen.");
+          nochmal = true;
+        }
         else if (e.status === 403 && e.code) { this.srv.ich = { ...this.srv.ich, passwortAendern: e.code === "passwort_aendern", zweiterFaktorNoetig: e.code === "zweiter_faktor_einrichten" }; }
       } finally {
         laeuft = false;
         if (nochmal) { nochmal = false; this.serverAnstossen(); }
       }
     },
-    async serverHolen() {
+    async serverHolen(neuaufbau = false) {
       for (let runde = 0; runde < 1000; runde++) {
         const d = await anfrage(`stand?seit=${basis.stand || 0}`);
-        uebernehmenVomServer(basis, this.db, d.datensaetze.map((x) => ({ ...x, status: "ok" })));
+        if (d.sicht && basis.sicht && d.sicht !== basis.sicht) throw Object.assign(new Error("Rolle geändert"), { status: 409, code: "sicht_geaendert", daten: { sicht: d.sicht } });
+        basis.sicht ||= d.sicht || "";
+        uebernehmenVomServer(basis, this.db, d.datensaetze.map((x) => ({ ...x, status: "ok" })), new Map(), neuaufbau);
         basis.stand = d.stand;
         if (!d.weiter) break;
       }
@@ -244,8 +287,14 @@ export function server(SCHLUESSEL) {
       } finally { this._postLaeuft = false; }
     },
     async serverDatei(a) {
-      const blob = await (await anfrage(`dateien/${a.dateiId}`, { roh: true })).blob();
-      window.open(URL.createObjectURL(blob), "_blank");
+      const antwort = await anfrage(`dateien/${a.dateiId}`, { roh: true });
+      if (!antwort.ok) return this.melde("Anhang nicht verfügbar.");
+      const typ = (antwort.headers.get("content-type") || "").split(";")[0];
+      const blob = new Blob([await antwort.arrayBuffer()], { type: SICHERE_TYPEN.has(typ) ? typ : "application/octet-stream" });
+      const url = URL.createObjectURL(blob);
+      if (SICHERE_TYPEN.has(typ)) window.open(url, "_blank", "noopener");
+      else { const l = document.createElement("a"); l.href = url; l.download = a.name || "anhang"; l.click(); }
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
     },
 
     // =============== Verwaltung (nur Verwalter) ===============

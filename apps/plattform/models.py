@@ -36,6 +36,7 @@ class Mitglied(models.Model):
     totp_zuletzt = models.BigIntegerField(default=0, help_text="Letzter verwendeter Zeitschritt (gegen Wiederverwendung)")
     sitzung_generation = models.PositiveIntegerField(default=1, help_text="Erhöhen meldet alle Geräte ab")
     passwort_aendern = models.BooleanField(default=False, help_text="Startpasswort: bei nächster Anmeldung ändern")
+    oidc_kennung = models.JSONField(default=dict, blank=True, help_text="Feste Kennung je Anbieter (Microsoft tid:oid, Google sub)")
 
     class Meta:
         verbose_name = "Mitglied"

@@ -80,7 +80,8 @@ def _alles(c, seit=0):
 
 
 def _schicken(c, aenderungen):
-    r = c.post("/api/v1/stand", json.dumps({"aenderungen": aenderungen}), content_type="application/json")
+    sicht = c.get("/api/v1/ich").json()["sicht"]
+    r = c.post("/api/v1/stand", json.dumps({"aenderungen": aenderungen}), content_type="application/json", HTTP_X_SICHT=sicht)
     assert r.status_code == 200, r.content
     return r.json()
 
@@ -198,6 +199,9 @@ def test_werkstatt_schreibt_nur_erlaubte_felder_und_preise_bleiben(betrieb, djan
         e = _schicken(c, [{"l": liste, "s": s, "d": x, "b": 0}])["ergebnisse"][0]
         assert e["status"] == "abgelehnt", (liste, e)
     assert Protokoll.objects.filter(aktion="abgelehnt").count() == 4
+    for liste, s, x in [("_nummer", "rechnung", {"w": 99999}), ("_nummer", "rechnung", None), ("_lagerbuch", "2026-12-01|sp|2", None)]:
+        assert _schicken(c, [{"l": liste, "s": s, "d": x, "b": d[(liste, s)]["v"]}])["ergebnisse"][0]["status"] == "abgelehnt", (liste, x)
+    assert _schicken(c, [{"l": "_lagerbuch", "s": "neu1", "d": {"datum": "2026-12-10", "materialId": "sp", "menge": -1}, "b": 0}])["ergebnisse"][0]["status"] == "ok"
 
 
 def test_werkstatt_bucht_nur_eigene_zeiten(betrieb, django_user_model):
@@ -205,7 +209,8 @@ def test_werkstatt_bucht_nur_eigene_zeiten(betrieb, django_user_model):
     _login(c, "tom")
     e = _schicken(c, [{"l": "zeiten", "s": "z9", "d": {"id": "z9", "person": "Udo Werk", "stunden": 8}, "b": 0}])["ergebnisse"][0]
     assert e["d"]["person"] == "Tom Werk" and e["d"]["benutzerId"] == "b3"
-    e = _schicken(c, [{"l": "zeiten", "s": "z1", "d": None, "b": 0}])["ergebnisse"][0]
+    v = Datensatz.objects.get(betrieb=betrieb, liste="zeiten", schluessel="z1").version
+    e = _schicken(c, [{"l": "zeiten", "s": "z1", "d": None, "b": v}])["ergebnisse"][0]
     assert e["status"] == "abgelehnt"
 
 
@@ -301,8 +306,8 @@ def test_lieferant_spielt_preise_mit_schluessel_ein(betrieb, django_user_model):
     v, _ = _zugang(betrieb, django_user_model, "chef", "", verwalter=True)
     _login(v, "chef")
     roh = v.post("/api/v1/verwaltung/lieferanten", json.dumps({"lieferantId": "kloepfer"}), content_type="application/json").json()["schluessel"]
-    # Automatisch nur, wenn die Datei-Art der Quelle einmal von einem Menschen bestätigt wurde (lesen.quelle_signatur).
-    abgleich.system_schreiben(betrieb, [("preisquellen", "pq-kloepfer", {"id": "pq-kloepfer", "lieferantId": "kloepfer", "geprueft": "json"})], "t")
+    # Die Schlüsselvergabe legt die Preisquelle an und gilt als Bestätigung für JSON (lesen.quelle_signatur)
+    assert Datensatz.objects.get(betrieb=betrieb, liste="preisquellen", schluessel="pq-kloepfer").daten["geprueft"] == "json"
     body = json.dumps({"lieferant": "Klöpfer", "artikel": [{"artnr": "SP19", "name": "Spanplatte", "einheit": "m²", "preis": 10.2}]})
     lieferant = Client()
     assert lieferant.post("/api/v1/lieferanten/kloepfer/preise", body, content_type="application/json").status_code == 401
@@ -367,3 +372,98 @@ def test_totp_rfc6238_vektor():
     geheim = base64.b32encode(b"12345678901234567890").decode()
     assert sicherheit.totp_jetzt(geheim, 59) == "287082"
     assert sicherheit.totp_pruefen(geheim, "287082", 0, 59) == 1
+
+
+def test_werkstatt_bucht_lieferung_an_bestellung(betrieb, django_user_model):
+    abgleich.system_schreiben(betrieb, [("bestellungen", "be1", {"id": "be1", "status": "bestellt", "zeilen": [{"id": "z1", "materialId": "sp", "menge": 4, "preis": 9.5, "geliefert": 0}]})], "t")
+    c, _ = _zugang(betrieb, django_user_model, "tom", "b3")
+    _login(c, "tom")
+    d, _ = _alles(c)
+    b = d[("bestellungen", "be1")]["d"]
+    assert "preis" not in b["zeilen"][0]
+    b["zeilen"][0]["geliefert"] = 4
+    b["zeilen"][0]["menge"] = 100
+    b["status"] = "geliefert"
+    e = _schicken(c, [{"l": "bestellungen", "s": "be1", "d": b, "b": d[("bestellungen", "be1")]["v"]}])["ergebnisse"][0]
+    gespeichert = Datensatz.objects.get(betrieb=betrieb, liste="bestellungen", schluessel="be1").daten
+    assert e["status"] == "ok" and gespeichert["status"] == "geliefert"
+    assert gespeichert["zeilen"][0] == {"id": "z1", "materialId": "sp", "menge": 4, "preis": 9.5, "geliefert": 4}
+
+
+def test_rechnung_als_versendet_markieren(betrieb, django_user_model):
+    c, _ = _zugang(betrieb, django_user_model, "anna", "b1")
+    _login(c, "anna")
+    d, _ = _alles(c)
+    r = d[("rechnungen", "r1")]
+    assert _schicken(c, [{"l": "rechnungen", "s": "r1", "d": {**r["d"], "versendet": "2026-12-10"}, "b": r["v"]}])["ergebnisse"][0]["status"] == "ok"
+
+
+def test_loeschen_mit_alter_basis_wird_verworfen(betrieb, django_user_model):
+    a, _ = _zugang(betrieb, django_user_model, "anna", "b1")
+    _login(a, "anna")
+    d, _ = _alles(a)
+    p, v = d[("projekte", "p1")]["d"], d[("projekte", "p1")]["v"]
+    _schicken(a, [{"l": "projekte", "s": "p1", "d": {**p, "notizen": "neu"}, "b": v}])
+    e = _schicken(a, [{"l": "projekte", "s": "p1", "d": None, "b": v}])["ergebnisse"][0]
+    assert e["status"] == "verworfen" and e["d"]["notizen"] == "neu"
+
+
+def test_viele_loeschungen_auf_einmal_werden_gebremst(betrieb, django_user_model):
+    abgleich.system_schreiben(betrieb, [("kunden", f"k{i}", {"id": f"k{i}"}) for i in range(60)], "t")
+    a, _ = _zugang(betrieb, django_user_model, "anna", "b1")
+    _login(a, "anna")
+    d, _ = _alles(a)
+    erg = _schicken(a, [{"l": "kunden", "s": f"k{i}", "d": None, "b": d[("kunden", f"k{i}")]["v"]} for i in range(60)])["ergebnisse"]
+    assert all(e["status"] == "verworfen" for e in erg)
+    assert Datensatz.objects.filter(betrieb=betrieb, liste="kunden", geloescht=False).count() == 60
+
+
+def test_rollenwechsel_erzwingt_neuladen(betrieb, django_user_model):
+    c, m = _zugang(betrieb, django_user_model, "tom", "b3")
+    _login(c, "tom")
+    alt = c.get("/api/v1/ich").json()["sicht"]
+    abgleich.system_schreiben(betrieb, [("benutzer", "b3", {"id": "b3", "name": "Tom Werk", "rolle": "leitung"})], "t")
+    r = c.post("/api/v1/stand", json.dumps({"aenderungen": []}), content_type="application/json", HTTP_X_SICHT=alt)
+    assert r.status_code == 409 and r.json()["code"] == "sicht_geaendert" and r.json()["sicht"] != alt
+
+
+def test_mail_anhang_typ_am_inhalt_erkannt(betrieb, settings, tmp_path):
+    from apps.plattform import imap
+
+    settings.MEDIA_ROOT = tmp_path
+    p = Postfach.objects.create(betrieb=betrieb, name="X", server="x", benutzername="x")
+    n = EmailMessage()
+    n["From"] = "a@b.de"
+    n["Subject"] = "Angriff"
+    n.set_content("x")
+    n.add_attachment(b"<html><script>alert(1)</script></html>", maintype="text", subtype="html", filename="Rechnung.pdf")
+    n.add_attachment(b"<svg onload=alert(1)>", maintype="image", subtype="svg+xml", filename="bild.svg")
+    n.add_attachment(b"%PDF-1.4 echt", maintype="application", subtype="octet-stream", filename="../../etc/LS.pdf")
+    _, d = imap.mail_zu_datensatz(betrieb, p, 1, n.as_bytes())
+    assert [(a["name"], a["typ"]) for a in d["anhaenge"]] == [("LS.pdf", "application/pdf")]
+
+
+def test_alte_oberflaeche_im_internet_aus(betrieb, settings, client):
+    settings.ALT_OBERFLAECHE = False
+    assert client.get("/login/").status_code == 404
+    assert client.get("/system/").status_code == 404
+    assert client.get("/api/v1/ich").status_code == 401
+
+
+def test_microsoft_nur_mit_festem_mandanten(monkeypatch):
+    from apps.plattform import oidc
+
+    monkeypatch.setenv("OIDC_MICROSOFT_CLIENT_ID", "x")
+    monkeypatch.setenv("OIDC_MICROSOFT_CLIENT_SECRET", "y")
+    monkeypatch.setenv("OIDC_MICROSOFT_TENANT", "organizations")
+    assert oidc.anbieter_liste() == []
+    monkeypatch.setenv("OIDC_MICROSOFT_TENANT", "11111111-2222-3333-4444-555555555555")
+    assert oidc.anbieter_liste() == [{"id": "microsoft", "name": "Microsoft"}]
+
+
+def test_unbestaetigte_preisdatei_wird_nicht_uebernommen(betrieb):
+    from apps.plattform import preise
+
+    erg = preise.preise_einspielen(betrieb, "kloepfer", "Artikelnummer;Bezeichnung;Einheit;Preis\nSP19;Spanplatte;m²;9,90\n".encode(), dateiname="p.csv")
+    assert erg["geaendert"] == 0 and erg["offen"] == 1 and "bestätigen" in erg["hinweis"]
+    assert Datensatz.objects.get(betrieb=betrieb, liste="materialien", schluessel="sp").daten["preis"] == 9.5

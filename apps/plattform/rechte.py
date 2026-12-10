@@ -41,16 +41,21 @@ FREI_OHNE_PREISE = {"aufgaben", "lieferscheine", LAGERBUCH}
 FELDER_OHNE_PREISE = {
     "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "notizen", "aufmass", "abnahme"},
     "materialien": {"bestand"},
+    "bestellungen": {"status"},  # dazu zeilen[].geliefert, siehe unten
 }
 # Nur Verwalter
-NUR_VERWALTER_LISTEN = {"benutzer", "rollen"}
+NUR_VERWALTER_LISTEN = {"benutzer", "rollen", "preisquellen"}
 NUR_VERWALTER_EINSTELLUNG = ("firma.", "werte.", "regeln.", "outlook.")
 # Rechnungen: nach dem Anlegen nur diese Änderungen
-RECHNUNG_AENDERBAR = {"bezahltAm"}
+RECHNUNG_AENDERBAR = {"bezahltAm", "versendet"}
+# Nummernkreise: höchstens so weit auf einmal vorstellen (Schutz vor Verstellen)
+NUMMER_SPRUNG = 50
 
 
 @dataclass
 class Sicht:
+    """Was eine Person sehen und tun darf. ``kennung`` ändert sich bei jedem Rollenwechsel."""
+
     verwalter: bool
     preise: bool
     alle_termine: bool
@@ -60,6 +65,10 @@ class Sicht:
     @property
     def voll(self):
         return self.verwalter or self.preise
+
+    @property
+    def kennung(self):
+        return f"{int(self.verwalter)}{int(self.voll)}{int(self.alle_termine or self.verwalter)}:{self.person_id}"
 
 
 def sicht_fuer(mitglied):
@@ -159,6 +168,21 @@ def schreiben(sicht, liste, schluessel, alt, neu):
                 raise Abgelehnt("Rechnungen sind festgeschrieben (geändert: " + ", ".join(sorted(unterschiede)[:5]) + ")")
             return erlaubt
         return neu
+    if liste == NUMMER:
+        if neu is None:
+            raise Abgelehnt("Nummernkreise können nicht gelöscht werden")
+        if not sicht.voll:
+            raise Abgelehnt("Nummernkreise ändert das Büro")
+        alt_w, neu_w = _zahl((alt or {}).get("w")), _zahl(neu.get("w"))
+        if neu_w < alt_w:
+            return alt
+        if alt is not None and neu_w > alt_w + NUMMER_SPRUNG and not sicht.verwalter:
+            raise Abgelehnt("Nummernkreis zu weit vorgestellt")
+        return {"w": neu_w}
+    if liste == LAGERBUCH and not sicht.verwalter:
+        if alt is not None or neu is None:
+            raise Abgelehnt("Lagerbuch-Einträge sind unveränderlich")
+        return neu
     if sicht.verwalter:
         return neu
     if liste in NUR_VERWALTER_LISTEN:
@@ -175,7 +199,7 @@ def schreiben(sicht, liste, schluessel, alt, neu):
     if sicht.preise:
         return neu
     # Ab hier: Rollen ohne Preise
-    if liste in FREI_OHNE_PREISE or liste == NUMMER:
+    if liste in FREI_OHNE_PREISE:
         return neu
     if liste == "belege":
         if alt is None:
@@ -191,5 +215,17 @@ def schreiben(sicht, liste, schluessel, alt, neu):
         for k in FELDER_OHNE_PREISE[liste]:
             if k in neu:
                 aus[k] = neu[k]
+        if liste == "bestellungen":
+            geliefert = {z.get("id"): z.get("geliefert") for z in neu.get("zeilen") or [] if isinstance(z, dict)}
+            for z in aus.get("zeilen") or []:
+                if isinstance(z, dict) and z.get("id") in geliefert and geliefert[z["id"]] is not None:
+                    z["geliefert"] = geliefert[z["id"]]
         return aus
     raise Abgelehnt("Keine Berechtigung für " + liste)
+
+
+def _zahl(x):
+    try:
+        return int(float(x))
+    except (TypeError, ValueError):
+        return 0

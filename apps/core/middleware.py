@@ -44,3 +44,20 @@ class LoginErforderlichMiddleware:
                 return antwort
             return redirect(f"{reverse(settings.LOGIN_URL)}?next={request.get_full_path()}")
         return self.get_response(request)
+
+
+class AlteOberflaecheMiddleware:
+    """Im Server-Betrieb mit öffentlicher Adresse ist nur die Web-App erreichbar (Schnittstelle /api/v1/ und
+    Gesundheitsprüfung). Die frühere Server-Oberfläche und /system/ antworten dann mit 404."""
+
+    OFFEN = ("/api/v1/", "/gesund")
+
+    def __init__(self, get_response):
+        self.get_response = get_response
+
+    def __call__(self, request):
+        if not settings.ALT_OBERFLAECHE and not request.path.startswith(self.OFFEN):
+            from django.http import Http404
+
+            raise Http404
+        return self.get_response(request)

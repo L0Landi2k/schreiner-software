@@ -10,6 +10,7 @@ from .models import Betrieb, Datensatz, Protokoll
 
 SEITE = 2000
 MAX_BYTES = 3_000_000
+MAX_LOESCHEN = {False: 50, True: 500}  # je Anfrage: sonst Verdacht auf Fehler am Gerät
 LISTE_RE = re.compile(r"^_?[a-z][a-zA-Z0-9]{0,39}$")
 RECHNUNG_RE = re.compile(r"^(.*?)(\d+)$")
 
@@ -93,6 +94,8 @@ def _speichern(betrieb, alt_obj, liste, schluessel, daten, benutzer, zeit, aktio
 def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet=""):
     """aenderungen: [{l, s, d (None = löschen), b (Basis-Version), z (Zeit am Gerät, ms)}]"""
     ergebnisse = []
+    loeschungen = sum(1 for a in aenderungen if isinstance(a, dict) and a.get("d") is None)
+    zu_viele = loeschungen > MAX_LOESCHEN[sicht.verwalter]
     with transaction.atomic():
         betrieb = Betrieb.objects.select_for_update().get(pk=betrieb_id)
         for a in aenderungen:
@@ -121,20 +124,19 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet=""):
             if alt is None and neu is None:
                 ergebnisse.append(antwort())
                 continue
+            if neu is None and zu_viele:
+                ergebnisse.append(antwort("verworfen", f"Zu viele Löschungen auf einmal ({loeschungen}). Bitte im Büro prüfen."))
+                continue
             # Zusammenführen, wenn der Server-Stand neuer ist als die Basis der Änderung
             if obj and obj.version != basis_v and alt is not None and neu is not None and liste != "rechnungen":
-                if liste == NUMMER:
-                    neu = {"w": max(_zahl(alt.get("w")), _zahl(neu.get("w")))}
-                else:
+                if liste != NUMMER:
                     basis = _basis(betrieb, liste, schluessel, basis_v)
                     b = rechte.lesbar(sicht, liste, schluessel, basis) if basis is not None else None
                     neu = mischen_datensatz(b, neu, rechte.lesbar(sicht, liste, schluessel, alt), zeit >= obj.geaendert_zeit)
-            elif obj and obj.version != basis_v and neu is None and alt is not None and obj.geaendert_zeit > zeit:
-                # Gelöscht auf einem Gerät, aber später woanders geändert: Änderung bleibt
+            elif obj and obj.version != basis_v and neu is None and alt is not None:
+                # Gelöscht auf einem Gerät, das den neuesten Stand nicht kannte: Änderung bleibt
                 ergebnisse.append(antwort("verworfen", "Inzwischen geändert, nicht gelöscht"))
                 continue
-            elif liste == NUMMER and alt is not None and neu is not None:
-                neu = {"w": max(_zahl(alt.get("w")), _zahl(neu.get("w")))}
             try:
                 ziel = rechte.schreiben(sicht, liste, schluessel, alt, neu)
             except rechte.Abgelehnt as e:

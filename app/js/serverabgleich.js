@@ -14,17 +14,22 @@ export const k = (l, s) => l + "\u0001" + s;
 export const teile = (key) => key.split("\u0001");
 export const lagerSchluessel = (e) => e.id || `${e.datum}|${e.materialId}|${e.menge}`;
 
-/** Datenstand → Map(key → daten). Entspricht zerlegen() in mischen.py. */
+/** Datenstand → Map(key → daten). Entspricht zerlegen() in mischen.py.
+ *  out.unvollstaendig = Listen mit Einträgen ohne id: aus ihnen wird nie auf Löschen geschlossen. */
 export function zerlegen(db) {
   const out = new Map();
+  out.unvollstaendig = new Set();
   for (const [name, v] of Object.entries(db)) {
     if (NIE.has(name) || name.startsWith("_")) continue;
     if (OBJEKTE.includes(name) && istObj(v)) { for (const [f, w] of Object.entries(v)) if (w !== undefined) out.set(k(EINSTELLUNG, `${name}.${f}`), { w }); }
     else if (EINFACH.includes(name)) { if (v !== undefined) out.set(k(EINSTELLUNG, name), { w: v }); }
     else if (name === "nummern" && istObj(v)) { for (const [n, w] of Object.entries(v)) out.set(k(NUMMER, n), { w }); }
     else if (name === "lagerbuch" && Array.isArray(v)) { for (const e of v) if (istObj(e)) out.set(k(LAGERBUCH, lagerSchluessel(e)), e); }
-    else if (Array.isArray(v) && v.every((x) => istObj(x) && x.id != null)) {
-      for (const x of v) { const { _g, ...rest } = x; out.set(k(name, String(x.id)), rest); }
+    else if (Array.isArray(v) && v.some((x) => istObj(x) && x.id != null)) {
+      for (const x of v) {
+        if (!istObj(x) || x.id == null) { out.unvollstaendig.add(name); continue; }
+        const { _g, ...rest } = x; out.set(k(name, String(x.id)), rest);
+      }
     }
   }
   return out;
@@ -37,19 +42,22 @@ export const neueBasis = (konto = "") => ({ konto, stand: 0, v: {}, d: {}, abgel
  * Was hat sich auf dem Gerät seit der Basis geändert? Liefert Änderungen im Format des Servers.
  * Abgelehnte Änderungen werden nicht wiederholt, solange sich ihr Inhalt nicht ändert.
  */
-export function aenderungenFinden(basis, db, jetzt = Date.now()) {
+export function aenderungenFinden(basis, db, jetzt = Date.now(), darf = () => true) {
   const jetztStand = zerlegen(db), aus = [];
   for (const [key, d] of jetztStand) {
     const text = kanon(d);
     if (basis.d[key] !== undefined && kanon(basis.d[key]) === text) continue;
     if (basis.abgelehnt[key] === text) continue;
     const [l, s] = teile(key);
+    if (!darf(l, s, basis.d[key] === undefined || basis.d[key] === null)) continue;
     aus.push({ l, s, d, b: basis.v[key] || 0, z: jetzt });
   }
   for (const key of Object.keys(basis.d)) {
     if (jetztStand.has(key) || basis.d[key] === null) continue;
     const [l, s] = teile(key);
     if (l === EINSTELLUNG || l === NUMMER) continue; // Einstellungen werden nie durch Fehlen gelöscht
+    if (jetztStand.unvollstaendig.has(l) || !Array.isArray(db[l]) && l !== LAGERBUCH) continue; // Liste kaputt oder fehlt: nichts löschen
+    if (!darf(l, s, false)) continue;
     if (basis.abgelehnt[key] === "null") continue;
     aus.push({ l, s, d: null, b: basis.v[key] || 0, z: jetzt });
   }
@@ -103,7 +111,7 @@ export function einsetzen(db, l, s, d) {
  * bleibt die lokale Fassung stehen; sie geht mit der neuen Basis-Version beim nächsten Mal an den Server.
  * Liefert true, wenn sich am Datenstand etwas geändert hat.
  */
-export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map()) {
+export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map(), neuaufbau = false) {
   let geaendert = false;
   for (const e of eintraege) {
     const key = k(e.l, e.s);
@@ -119,6 +127,8 @@ export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map())
     if (lokalText !== erwartet && lokalText !== kanon(e.d ?? null)) continue; // inzwischen lokal geändert: lokale Fassung bleibt
     if (e.status === "abgelehnt" && e.d === null && lokal !== undefined && (e.l === EINSTELLUNG || e.l === NUMMER)) continue; // verborgene Einstellung: lokal lassen
     if (lokalText === kanon(e.d ?? null)) continue;
+    if (neuaufbau && lokal !== undefined) continue; // Neuaufbau der Basis: Stand des Geräts bleibt und wird zusammengeführt
+    if (neuaufbau && e.d === null) continue;
     einsetzen(db, e.l, e.s, e.d);
     geaendert = true;
   }
