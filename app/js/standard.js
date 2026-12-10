@@ -56,6 +56,9 @@ export function standard() {
       nachfassTage: 7, // Wiedervorlage nach dem Senden eines Angebots
       nachfassTage2: 14,
       nachbestellFaktor: 2, // unter Mindestbestand auf dieses Vielfache des Mindestbestands auffüllen // nächste Wiedervorlage nach dem Nachfassen
+      preisPruefenAb: 15, // Preissprünge über diesem Prozentsatz werden beim Preisimport nicht automatisch übernommen
+      preisVerlaufAnzahl: 12, // so viele frühere Preise bleiben je Material im Verlauf
+      preisProtokollAnzahl: 30, // so viele Preisimporte bleiben im Protokoll
     },
     texte: {
       angebotEinleitung: "vielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen die folgenden Leistungen an:",
@@ -122,6 +125,15 @@ export function standard() {
       { id: "seefelder", name: "Seefelder", sortiment: "Beschläge, Blum", email: "", telefon: "", kundennr: "", shopUrl: "https://www.seefelder.net/de_DE", shopArtikel: "" },
       { id: "wuerth", name: "Würth", sortiment: "Kleinmaterial, Befestigung", email: "", telefon: "", kundennr: "", shopUrl: "https://eshop.wuerth.de/", shopArtikel: "" },
     ],
+    // Preisdaten je Lieferant: woher die Datei kommt (Hinweis), Format, Rhythmus in Tagen (0 = nur von Hand).
+    // Zugangsdaten gehören NICHT hierher (Teamdatei), sondern in den Server bzw. den Browser des Lieferanten-Shops.
+    preisquellen: [
+      { id: "pq-kloepfer", lieferantId: "kloepfer", format: "auto", url: "", rhythmusTage: 7, preisart: "netto", rabatt: 0, rabattgruppen: {}, zuordnung: {}, datanormVersion: 0, letzterAbruf: "", aktiv: true, hinweis: "Keine öffentliche Schnittstelle bekannt. Beim Außendienst eine Kundenpreisliste (CSV/Excel oder DATANORM) anfragen, am besten als fester Download-Link." },
+      { id: "pq-roggemann", lieferantId: "roggemann", format: "csv", url: "", rhythmusTage: 7, preisart: "netto", rabatt: 0, rabattgruppen: {}, zuordnung: {}, datanormVersion: 0, letzterAbruf: "", aktiv: true, hinweis: "RogShop: Mein Konto › Download Artikeldaten (einmal freischalten lassen), CSV je Produktbereich. DATANORM auf Anfrage über das Kontaktformular." },
+      { id: "pq-seefelder", lieferantId: "seefelder", format: "datanorm", url: "", rhythmusTage: 7, preisart: "netto", rabatt: 0, rabattgruppen: {}, zuordnung: {}, datanormVersion: 0, letzterAbruf: "", aktiv: true, hinweis: "Webshop-Kundenkonto: eigene Einkaufspreise als CSV, DATANORM 4 oder DATANORM 5 herunterladen." },
+      { id: "pq-wuerth", lieferantId: "wuerth", format: "datanorm", url: "", rhythmusTage: 30, preisart: "netto", rabatt: 0, rabattgruppen: {}, zuordnung: {}, datanormVersion: 0, letzterAbruf: "", aktiv: true, hinweis: "DATANORM, BMEcat oder CSV/Excel beim Würth-Verkäufer oder über „Schnittstelle anfragen“ auf wuerth.de bestellen." },
+    ],
+    preisabrufe: [],
     materialarten: ["Platte", "Massivholz", "Kante", "Beschlag", "Schubkasten", "Tür", "Glas", "Sonstiges"],
     materialien: [
       M("sp-weiss", "Spanplatte Weiß 19 mm (Egger W1000 ST9)", "Platte", "m²", 9.5, 30, "kloepfer", { ...P, lager: true }),

@@ -1094,6 +1094,21 @@ input[type="checkbox"] { border-radius: 5px; cursor: pointer; }
   .druck-leiste::before { display: none; }
 }
 
+/* ---------- Preisdaten der Lieferanten ---------- */
+.preisquelle { padding: 14px 20px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
+.preisquelle:first-child { border-top: 0; }
+.pq-kopf { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+.pq-kopf > div:first-child { display: grid; gap: 2px; min-width: 0; }
+.pq-kopf small { color: var(--muted); font-size: 13px; }
+.pq-felder { padding-top: 6px; }
+.pq-aenderungen { padding-top: 8px; display: grid; gap: 2px; }
+.pq-verlauf { display: flex; flex-wrap: wrap; gap: 6px; }
+.pq-verlauf .tag { padding: 0 11px; }
+tr.pq-pruefen td { background: var(--warn-soft); }
+.pq-katalog { box-shadow: none; }
+.pq-katalog h3 { font-size: 15px; margin: 0; }
+.hinweis-zeile { padding: 10px 14px; border-radius: 10px; background: var(--warn-soft); font-size: 14px; display: grid; gap: 2px; }
+
 /* ---------- Ruhe für alle, die Bewegung reduziert haben ---------- */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
