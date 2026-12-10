@@ -243,10 +243,17 @@ export function post(SCHLUESSEL) {
     outlookBereit() { return !!(this.db.outlook.clientId && this.db.outlook.tenantId); },
     /** Wofür dieses Gerät Microsoft braucht: "mail" (Posteingang) und/oder "datei" (Teamdatei). */
     msZwecke() { return this.geraet.ms?.length ? this.geraet.ms : ["mail"]; },
+    /** Rechte (scp) der aktuellen Anmeldung; null, wenn sie sich nicht auslesen lassen. */
+    msRechte() {
+      try {
+        const teil = token().zugriff.split(".")[1];
+        return String(JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(teil.replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)))).scp || "").split(" ");
+      } catch { return null; }
+    },
     msToken(zweck) { const t = token(); return !!t && (!zweck || (t.zwecke || ["mail"]).includes(zweck)); },
     outlookRechte(zwecke = this.msZwecke()) {
       const o = this.db.outlook, mail = o.kategorien ? "Mail.ReadWrite" : "Mail.Read";
-      return ["openid", "profile", "offline_access", ...(zwecke.includes("mail") ? [mail, ...(o.postfach ? [mail + ".Shared"] : [])] : []), ...(zwecke.includes("datei") ? ["Files.ReadWrite.All"] : [])].join(" ");
+      return ["openid", "profile", "offline_access", ...(zwecke.includes("mail") ? [mail, ...(o.postfach ? [mail + ".Shared"] : [])] : []), ...(zwecke.includes("datei") ? ["Files.ReadWrite.All"] : []), ...(o.senden && (zwecke.includes("mail") || zwecke.includes("senden")) ? ["Mail.Send"] : [])].join(" ");
     },
     /** still: ohne Rückfrage versuchen (klappt, solange das Gerät bei Microsoft noch angemeldet ist). */
     async outlookAnmelden(zweck = "mail", still = false) {
@@ -270,6 +277,7 @@ export function post(SCHLUESSEL) {
       try { // Kontoname merken (nur auf diesem Gerät), damit die nächste Anmeldung ohne Auswahl klappt
         const konto = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(d.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)))).preferred_username;
         if (konto && konto !== this.geraet.msKonto) { this.geraet.msKonto = konto; this.geraetSpeichern(); }
+        this.kontoUebernehmen?.();
       } catch { /* ohne Kontoname geht es auch */ }
       this.postStatus.angemeldet = true;
     },

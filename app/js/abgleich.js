@@ -46,8 +46,64 @@ export function stempeln(basis, lokal, jetzt = Date.now()) {
   return lokal;
 }
 
-/** Zwei gestempelte Stände zusammenführen. Ergebnis ist unabhängig von der Reihenfolge der Abgleiche. */
-export function zusammenfuehren(lokal, fern) {
+const istObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const mitIds = (a) => Array.isArray(a) && a.length > 0 && a.every((x) => istObj(x) && x.id != null);
+const nurTexte = (a) => Array.isArray(a) && a.every((x) => typeof x === "string") && new Set(a).size === a.length;
+
+/**
+ * Drei-Wege-Zusammenführung eines Werts: b = gemeinsamer Stand beim letzten Abgleich, l/f = beide Seiten.
+ * Was nur eine Seite geändert hat, wird übernommen; ändern beide dasselbe Feld, gilt die neuere Seite (lGewinnt).
+ * Listen mit IDs (Positionen, Zeilen, Aufmaße) werden je Eintrag zusammengeführt, Textlisten (Fotos, Schlagworte)
+ * als Menge. Reine Funktion.
+ */
+export function mischen(b, l, f, lGewinnt) {
+  if (gleich(l, f)) return l;
+  if (b !== undefined && gleich(l, b)) return f;
+  if (b !== undefined && gleich(f, b)) return l;
+  if (istObj(l) && istObj(f)) {
+    const out = {}, bo = istObj(b) ? b : {};
+    for (const k of new Set([...Object.keys(l), ...Object.keys(f)])) {
+      if (k === "_g") continue;
+      const lk = l[k], fk = f[k], bk = bo[k];
+      // Feld nur auf einer Seite: neu hinzugekommen (behalten) oder auf der anderen Seite entfernt
+      if (lk === undefined && fk === undefined) continue;
+      if (lk === undefined) { if (bk === undefined || !gleich(fk, bk)) out[k] = fk; continue; }
+      if (fk === undefined) { if (bk === undefined || !gleich(lk, bk)) out[k] = lk; continue; }
+      out[k] = mischen(bk, lk, fk, lGewinnt);
+    }
+    return out;
+  }
+  if ((mitIds(l) || mitIds(f)) && Array.isArray(l) && Array.isArray(f) && [...l, ...f].every((x) => istObj(x) && x.id != null)) {
+    const bm = new Map((Array.isArray(b) ? b : []).filter((x) => istObj(x)).map((x) => [x.id, x]));
+    const fm = new Map(f.map((x) => [x.id, x])), lm = new Map(l.map((x) => [x.id, x]));
+    const behalten = (x, alt) => !alt || !gleich(x, alt); // auf der anderen Seite gelöscht: nur behalten, wenn hier geändert
+    const out = [];
+    for (const x of l) {
+      if (fm.has(x.id)) out.push(mischen(bm.get(x.id), x, fm.get(x.id), lGewinnt));
+      else if (behalten(x, bm.get(x.id))) out.push(x);
+    }
+    // Neues von der anderen Seite hinter seinem Vorgänger einsortieren
+    f.forEach((y, i) => {
+      if (lm.has(y.id) || !behalten(y, bm.get(y.id))) return;
+      let pos = 0;
+      for (let j = i - 1; j >= 0; j--) { const k = out.findIndex((z) => z.id === f[j].id); if (k >= 0) { pos = k + 1; break; } }
+      out.splice(pos, 0, y);
+    });
+    return out;
+  }
+  if (nurTexte(l) && nurTexte(f) && (b === undefined || nurTexte(b))) {
+    const bs = new Set(b || []), ls = new Set(l), fs = new Set(f);
+    const out = l.filter((x) => fs.has(x) || !bs.has(x));
+    for (const x of f) if (!ls.has(x) && !bs.has(x)) out.push(x);
+    return out;
+  }
+  return lGewinnt ? l : f;
+}
+
+/** Zwei gestempelte Stände zusammenführen. Ergebnis ist unabhängig von der Reihenfolge der Abgleiche.
+ *  Mit `basis` (Stand beim letzten Abgleich dieses Geräts) werden gleichzeitige Änderungen am selben Datensatz
+ *  feldweise zusammengeführt statt dass der neuere Datensatz ganz gewinnt. */
+export function zusammenfuehren(lokal, fern, basis = null) {
   const out = { version: Math.max(lokal.version || 1, fern.version || 1), geloescht: {}, stempel: {} };
   for (const k of LISTEN) {
     const tot = { ...(fern.geloescht?.[k] || {}) };
@@ -58,9 +114,15 @@ export function zusammenfuehren(lokal, fern) {
     const liste = [];
     for (const x of fern[k] || []) if (!l.has(x.id) && lebt(x)) liste.push(x); // neu im Team: nach vorn
     const f = new Map((fern[k] || []).map((x) => [x.id, x]));
+    const bm = new Map((basis?.[k] || []).map((x) => [x.id, x]));
     for (const x of lokal[k] || []) {
       const y = f.get(x.id);
-      const sieger = y && (y._g || 0) > (x._g || 0) ? y : x;
+      let sieger = y && (y._g || 0) > (x._g || 0) ? y : x;
+      const b = bm.get(x.id);
+      // Beide Seiten haben seit dem letzten gemeinsamen Stand geändert: feldweise zusammenführen
+      if (y && b && kern(x) !== kern(y) && kern(x) !== kern(b) && kern(y) !== kern(b) && k !== "rechnungen") {
+        sieger = { ...mischen(b, x, y, sieger === x), _g: Math.max(x._g || 0, y._g || 0) };
+      }
       if (lebt(sieger)) liste.push(sieger);
     }
     out[k] = liste;

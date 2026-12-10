@@ -8,6 +8,8 @@ import { team } from "./team.js";
 import { cloud } from "./cloud.js";
 import { vorgang, zeichnen } from "./vorgang.js";
 import { csvLesen } from "./tabelle.js";
+import { fotos } from "./fotos.js";
+import { versand } from "./versand.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -76,6 +78,8 @@ document.addEventListener("alpine:init", () => {
     ...team(),
     ...cloud(),
     ...vorgang(),
+    ...fotos(PROFIL),
+    ...versand(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -139,9 +143,10 @@ document.addEventListener("alpine:init", () => {
       });
       window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));
       this.neueRechnung.prozent = this.db.werte.abschlagProzent;
+      this.fotosUmziehen();
       this.einladungStart();
       this.teamStart();
-      this.outlookStart().finally(() => this.cloudStart());
+      this.outlookStart().finally(() => { this.kontoUebernehmen(); this.cloudStart(); });
       setInterval(() => { if (this.db.uhren.length) this.jetzt = Date.now(); }, 1000);
       this.assistentPruefen();
       Alpine.effect(() => {
@@ -520,7 +525,7 @@ document.addEventListener("alpine:init", () => {
       return hatDaten && (!l || Date.now() - new Date(l).getTime() > 7 * 864e5);
     },
     ersteSchritte() { return !this.db.meta.eingerichtet; },
-    geraetBenutzer(bid) { this.geraet.benutzerId = bid; this.geraetSpeichern(); },
+    geraetBenutzer(bid) { const b = this.db.benutzer.find((x) => x.id === bid); if (b) this.benutzerSetzen(b); else { this.geraet.benutzerId = ""; this.geraetSpeichern(); } },
 
     // ---------- Stammdaten-Tabellen ----------
     leistungNeu(gruppe) { this.db.leistungen.push({ id: id(), gruppe, name: "Neue Leistung", einheit: gruppe === "Oberfläche" ? "m²" : "Stk", minuten: 0, material: 0, verschleiss: 0, fremd: 0 }); },
@@ -619,9 +624,10 @@ document.addEventListener("alpine:init", () => {
       leser.readAsDataURL(datei);
       ev.target.value = "";
     },
-    sichern() {
+    async sichern() {
       this.db.meta.letzteSicherung = new Date().toISOString();
       const kopie = JSON.parse(JSON.stringify(this.db));
+      kopie.fotoDateien = await this.fotosFuerSicherung(kopie); // Fotos liegen im Gerätespeicher, nicht im Datenstand
       kopie.ki.schluessel = ""; // Geheimnisse gehören nicht in Dateien
       kopie.post = []; // E-Mails bleiben im Postfach, nicht in der Sicherung
       herunterladen(`schreiner-plattform_sicherung_${heute()}.json`, JSON.stringify(kopie, null, 1), "application/json");
@@ -637,6 +643,8 @@ document.addEventListener("alpine:init", () => {
         if (!d || !Array.isArray(d.materialien) || !d.werte) throw new Error("Format");
         if (!confirm("Alle Daten auf diesem Gerät durch die Sicherung ersetzen?")) return;
         const schluessel = this.db.ki.schluessel;
+        await this.fotosAusSicherung(d.fotoDateien);
+        delete d.fotoDateien;
         this.db = ergaenzen(d);
         if (!this.db.ki.schluessel) this.db.ki.schluessel = schluessel;
         this.spNeu();

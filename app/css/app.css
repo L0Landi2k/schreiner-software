@@ -734,3 +734,19 @@ label.btn.aus { opacity: .6; pointer-events: none; }
 }
 .liste-zeile.kompakt > .rechts { flex: none; }
 .toast { cursor: pointer; }
+
+/* Anmeldung über Microsoft, Fotos, PDF-Versand */
+.rand-oben { border-top: 1px solid var(--line); }
+.schalter small { display: block; font-weight: 400; margin-top: 2px; }
+.anhang { display: flex; align-items: center; gap: 8px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--surface-2, var(--bg)); font-size: 14px; }
+.anhang span { font-weight: 560; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.anhang .link { margin-left: auto; }
+.wahl-karte.gross { width: 100%; text-align: left; }
+.pruefliste { list-style: none; margin: 0 0 12px; padding: 0; display: grid; gap: 8px; }
+.pruefliste li { display: flex; gap: 10px; align-items: flex-start; }
+.pruefliste li > .icon { flex: none; margin-top: 2px; }
+.pruefliste li.ok > .icon { color: var(--ok); }
+.pruefliste li.fehler > .icon { color: var(--bad); }
+.pruefliste li.hinweis > .icon { color: var(--faint); }
+.pruefliste small { display: block; color: var(--muted); }
+.tabelle.eingabe .schmal-ein { min-width: 96px; }

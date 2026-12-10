@@ -9,18 +9,7 @@ import { tabelleLesen } from "./tabelle.js";
 const heute = () => A.isoTag(new Date());
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 
-// Fotos liegen im Datenstand (Browser-Speicher und Teamdatei) und der ist auf wenige MB begrenzt:
-// deshalb klein rechnen und je Aufmaß bzw. Abnahme nur eine Handvoll zulassen.
-const FOTOS_MAX = 6;
-/** Foto für die Akte verkleinern: lange Kante passend fürs Handy, JPEG, damit die Teamdatei klein bleibt. */
-async function fotoKlein(datei, max = 720, qualitaet = 0.55) {
-  const bild = await createImageBitmap(datei);
-  const f = Math.min(1, max / Math.max(bild.width, bild.height));
-  const c = document.createElement("canvas");
-  c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
-  c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
-  return c.toDataURL("image/jpeg", qualitaet);
-}
+const FOTOS_MAX = 20; // Fotos liegen im Gerätespeicher und in OneDrive, nicht in der Teamdatei
 
 /** Zeichenfläche für Skizze und Unterschrift (Striche als Zahlenlisten, angezeigt als SVG-Pfad). */
 export function zeichnen(hole, breite = 1000, hoehe = 600) {
@@ -293,8 +282,8 @@ export function vorgang() {
       const dateien = [...ev.target.files];
       ev.target.value = "";
       for (const f of dateien) {
-        if (liste.length >= FOTOS_MAX) { this.melde(`Höchstens ${FOTOS_MAX} Fotos je Aufmaß oder Abnahme, damit der Speicher reicht. Bitte ein altes Foto entfernen.`); break; }
-        try { liste.push(await fotoKlein(f)); } catch { this.melde("Foto konnte nicht gelesen werden."); }
+        if (liste.length >= FOTOS_MAX) { this.melde(`Höchstens ${FOTOS_MAX} Fotos je Aufmaß oder Abnahme.`); break; }
+        try { liste.push(await this.fotoAblegen(f)); } catch { this.melde("Foto konnte nicht gelesen werden."); }
       }
     },
     skizzePfad(s) { return A.pfad(s?.striche); },
@@ -343,7 +332,7 @@ export function vorgang() {
       const f = ev.target.files[0];
       ev.target.value = "";
       if (!f) return;
-      try { this.dialog.daten.foto = await fotoKlein(f); } catch { this.melde("Foto konnte nicht gelesen werden."); }
+      try { this.dialog.daten.foto = await this.fotoAblegen(f); } catch { this.melde("Foto konnte nicht gelesen werden."); }
     },
     mangelSpeichern() {
       const d = this.dialog;

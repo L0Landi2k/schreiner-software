@@ -103,7 +103,7 @@ export function cloud() {
         let d;
         try { d = await this.graph(`${ort}/content?@microsoft.graph.conflictBehavior=fail`, { method: "PUT", body: JSON.stringify(teamStand(this.db)) }); }
         catch (e) { if (e.status !== 409) throw e; d = await this.graph(`${ort}?select=id,name,parentReference`); } // gibt es schon: verbinden
-        const c = { drive: d.parentReference.driveId, id: d.id, name: d.name };
+        const c = { drive: d.parentReference.driveId, id: d.id, name: d.name, ordner: d.parentReference.id };
         if (!(await this.teamVerbinden(this.cloudAblage(c)))) return;
         this.geraet.cloud = c; this.geraetSpeichern();
         await this.cloudFreigeben();
@@ -115,7 +115,8 @@ export function cloud() {
       const c = this.geraet.cloud;
       if (!c) return;
       try {
-        const d = await this.graph(`drives/${c.drive}/items/${c.id}/createLink`, { method: "POST", body: JSON.stringify({ type: "edit", scope: "organization" }) });
+        // Den Ordner freigeben, nicht nur die Datei: darin liegen auch die Fotos (Unterordner „Fotos“)
+        const d = await this.graph(`drives/${c.drive}/items/${c.ordner || c.id}/createLink`, { method: "POST", body: JSON.stringify({ type: "edit", scope: "organization" }) });
         if (d.link?.webUrl) this.db.outlook.teamLink = d.link.webUrl;
       } catch (e) { this.melde("Die Freigabe für den Betrieb hat nicht geklappt. Bitte die Datei in OneDrive teilen und den Link unten einfügen."); }
     },
@@ -128,12 +129,14 @@ export function cloud() {
       try {
         let d = await this.graph(`shares/u!${b64url(link)}/driveItem?select=id,name,folder,parentReference`, { headers: { Prefer: "redeemSharingLink" } });
         const drive = d.parentReference?.driveId;
+        let ordner = d.parentReference?.id;
         if (d.folder) {
+          ordner = d.id;
           const kinder = await this.graph(`drives/${drive}/items/${d.id}/children?select=id,name,file&top=200`);
           d = (kinder.value || []).find((k) => k.name === DATEI) || (kinder.value || []).find((k) => /team.*\.json$/i.test(k.name));
           if (!d) return this.melde("In diesem Ordner liegt keine Teamdatei (" + DATEI + ").");
         } else if (!/\.json$/i.test(d.name || "")) return this.melde("Der Link zeigt nicht auf eine Teamdatei (.json).");
-        const c = { drive, id: d.id, name: d.name };
+        const c = { drive, id: d.id, name: d.name, ordner };
         if (!(await this.teamVerbinden(this.cloudAblage(c)))) return;
         this.geraet.cloud = c;
         delete this.geraet.einladung;

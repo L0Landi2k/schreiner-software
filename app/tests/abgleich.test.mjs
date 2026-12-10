@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { standard } from "../js/standard.js";
-import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon } from "../js/abgleich.js";
+import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon, mischen } from "../js/abgleich.js";
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const neu = () => { const d = standard(); d.kunden = [{ id: "k1", name: "Anna" }, { id: "k2", name: "Bernd" }]; d.projekte = [{ id: "p1", titel: "Schrank", positionen: [] }]; return d; };
@@ -10,7 +10,7 @@ function geraet(db) {
   const g = { db, basis: null };
   g.sync = (datei, jetzt) => {
     const lokal = stempeln(g.basis, teamStand(g.db), jetzt);
-    const ziel = datei.inhalt ? zusammenfuehren(lokal, kopie(datei.inhalt)) : lokal;
+    const ziel = datei.inhalt ? zusammenfuehren(lokal, kopie(datei.inhalt), g.basis) : lokal;
     uebernehmen(g.db, ziel);
     datei.inhalt = kopie(ziel);
     g.basis = kopie(ziel);
@@ -89,4 +89,33 @@ test("Ohne Änderungen bleibt alles stabil und Objekte bleiben dieselben", () =>
   a.sync(datei, 200); a.sync(datei, 300);
   assert.equal(kanon(datei.inhalt), vorher);
   assert.equal(a.db.kunden[0], anna);
+});
+
+test("Gleichzeitig im selben Projekt: Büro ändert Positionen, Handy erfasst Aufmaß – beides bleibt", () => {
+  const datei = {}, buero = geraet(neu()), handy = geraet(standard());
+  buero.db.projekte[0].positionen = [{ id: "a", titel: "Korpus", stueck: 1 }, { id: "b", titel: "Front", stueck: 2 }];
+  buero.sync(datei, 100); handy.sync(datei, 110);
+  buero.db.projekte[0].positionen[1].stueck = 3;
+  buero.db.projekte[0].positionen.push({ id: "c", titel: "Sockel", stueck: 1 });
+  buero.db.projekte[0].titel = "Schrank Diele";
+  handy.db.projekte[0].aufmass = [{ id: "m1", raum: "Diele", breite: 1600, fotos: ["foto:1"] }];
+  handy.db.projekte[0].positionen.splice(0, 1); // Handy löscht Korpus
+  buero.sync(datei, 200); handy.sync(datei, 210); buero.sync(datei, 220);
+  for (const g of [buero, handy]) {
+    const p = g.db.projekte[0];
+    assert.equal(p.titel, "Schrank Diele");
+    assert.deepEqual(p.positionen.map((x) => x.id + x.stueck), ["b3", "c1"]);
+    assert.equal(p.aufmass[0].raum, "Diele");
+  }
+});
+
+test("Mischen: dasselbe Feld auf beiden Seiten – die neuere Seite gilt; Textlisten als Menge", () => {
+  const b = { titel: "A", notiz: "x", fotos: ["1", "2"] };
+  const l = { titel: "B", notiz: "x", fotos: ["1", "2", "3"] };
+  const f = { titel: "C", notiz: "y", fotos: ["2", "4"] };
+  assert.deepEqual(mischen(b, l, f, true), { titel: "B", notiz: "y", fotos: ["2", "3", "4"] });
+  assert.equal(mischen(b, l, f, false).titel, "C");
+  // Auf einer Seite gelöscht, auf der anderen geändert: bleibt erhalten
+  const r = mischen([{ id: 1, t: "a" }], [{ id: 1, t: "geändert" }], [], true);
+  assert.deepEqual(r, [{ id: 1, t: "geändert" }]);
 });
