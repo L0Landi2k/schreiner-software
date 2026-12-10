@@ -86,7 +86,7 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
   const inhalt = [...papier.children].find((el) => sichtbar(el) && !el.matches(".brief-kopf, .brief-fuss"));
   for (const el of kinder(inhalt)) {
     if (el.matches(".brief-oben")) {
-      const start = y + 6;
+      const start = y + 4;
       y = start;
       const adr = el.querySelector("address");
       const absender = text(adr?.querySelector("small"));
@@ -99,12 +99,12 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
         schrift(9.5, "bold"); doc.text(text(d.querySelector("dd")), BREITE - MM.rechts, dy + 3.4, { align: "right" });
         dy += 5;
       }
-      y = Math.max(y, dy, start + 36) + 8;
+      y = Math.max(y, dy, start + 34) + 3;
     } else if (el.tagName === "H1") {
       platz(14); absatz(text(el), { pt: 15, art: "bold", abstand: 4 });
     } else if (el.tagName === "P") {
       const nurFett = el.children.length === 1 && el.firstElementChild.tagName === "B" && text(el) === text(el.firstElementChild);
-      if (el.classList.contains("gruss")) { platz(12); absatz(text(el), { vorformatiert: true, abstand: 4 }); }
+      if (el.classList.contains("gruss")) { platz(17); absatz(text(el), { vorformatiert: true, abstand: 4 }); }
       else absatz(text(el), { art: nurFett ? "bold" : "normal", vorformatiert: el.classList.contains("vorformatiert") });
     } else if (el.tagName === "UL") {
       for (const li of el.querySelectorAll("li")) { const vor = y; absatz(text(li), { x: MM.links + 5, breite: innen - 5, abstand: 0.8 }); schrift(10.5); doc.text("•", MM.links + 1, vor + 3.6); }
