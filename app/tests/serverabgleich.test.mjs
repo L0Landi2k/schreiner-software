@@ -29,9 +29,9 @@ test("erster Abgleich schickt alles, danach nur Geändertes und Gelöschtes", ()
   assert.equal(aenderungenFinden(b, db).length, 0);
   db.projekte[0].status = "Auftrag";
   db.kunden.push({ id: "k1", name: "Meier" });
-  db.lagerbuch = [];
+  db.lagerbuch = []; // Lagerbuch wird nie durch Fehlen gelöscht (eigener Test unten)
   const n = aenderungenFinden(b, db);
-  assert.deepEqual(n.map((x) => [x.l, x.s, x.d === null]).sort(), [["_lagerbuch", "2026-12-01|sp-weiss|2", true], ["kunden", "k1", false], ["projekte", "p1", false]]);
+  assert.deepEqual(n.map((x) => [x.l, x.s, x.d === null]).sort(), [["kunden", "k1", false], ["projekte", "p1", false]]);
   assert.ok(n.find((x) => x.l === "projekte").b > 0);
 });
 
@@ -83,4 +83,12 @@ test("Rechte-Filter: nicht erlaubte Datensätze werden gar nicht erst geschickt"
   const db = db0(), b = neueBasis();
   const nur = aenderungenFinden(b, db, 1, (l) => l === "projekte");
   assert.deepEqual(nur.map((x) => x.l), ["projekte"]);
+});
+
+test("gekürztes Lagerbuch am Gerät löscht nichts am Server", () => {
+  const db = db0(), b = neueBasis("anna");
+  const { a, erg } = server(b, db);
+  uebernehmenVomServer(b, db, erg, new Map(a.map((x) => [k(x.l, x.s), x.d])));
+  db.lagerbuch = [];
+  assert.equal(aenderungenFinden(b, db).filter((x) => x.l === "_lagerbuch").length, 0);
 });

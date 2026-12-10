@@ -4,6 +4,7 @@ from email.message import EmailMessage
 
 import pytest
 from django.test import Client
+from django.contrib.auth import get_user_model
 
 from apps.plattform import abgleich, sicherheit
 from apps.plattform.mischen import mischen_datensatz, zerlegen
@@ -467,3 +468,31 @@ def test_unbestaetigte_preisdatei_wird_nicht_uebernommen(betrieb):
     erg = preise.preise_einspielen(betrieb, "kloepfer", "Artikelnummer;Bezeichnung;Einheit;Preis\nSP19;Spanplatte;m²;9,90\n".encode(), dateiname="p.csv")
     assert erg["geaendert"] == 0 and erg["offen"] == 1 and "bestätigen" in erg["hinweis"]
     assert Datensatz.objects.get(betrieb=betrieb, liste="materialien", schluessel="sp").daten["preis"] == 9.5
+
+
+def test_loeschbremse_zaehlt_ueber_mehrere_anfragen(betrieb):
+    from apps.plattform import abgleich
+
+    admin = get_user_model().objects.create_user("bremse", password="x")
+    alle = abgleich.rechte.Sicht(True, True, True, "", "")
+    abgleich.system_schreiben(betrieb, [("kunden", f"k{i}", {"id": f"k{i}", "name": "X"}) for i in range(260)], "t")
+    def loeschen(von, bis):
+        teil = [{"l": "kunden", "s": f"k{i}", "d": None, "b": abgleich._aktuelle_version(betrieb, "kunden", f"k{i}"), "z": 1} for i in range(von, bis)]
+        return [e["status"] for e in abgleich.aenderungen_einspielen(alle, betrieb.pk, admin, teil)["ergebnisse"]]
+    assert set(loeschen(0, 150)) == {"ok"}
+    assert set(loeschen(150, 260)) == {"verworfen"}  # 150 + 110 > 200 im Zeitfenster
+
+
+def test_startpasswort_ist_stark_und_laeuft_ab(client, betrieb):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    from apps.plattform import sicherheit
+
+    pw = sicherheit.startpasswort()
+    assert len(pw.split("-")) == 4 and len(pw.replace("-", "")) >= 13
+    u = get_user_model().objects.create_user("neu.person", password=pw)
+    Mitglied.objects.create(benutzer=u, betrieb=betrieb, passwort_aendern=True, startpasswort_bis=timezone.now() - timedelta(minutes=1))
+    r = client.post("/api/v1/anmelden", data=json.dumps({"benutzername": "neu.person", "passwort": pw}), content_type="application/json")
+    assert r.status_code == 401 and "abgelaufen" in r.json()["fehler"]

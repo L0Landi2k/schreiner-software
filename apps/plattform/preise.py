@@ -119,7 +119,7 @@ def _oeffentlich(url):
         raise ValueError(f"Adresse {host} nicht gefunden.")
     for a in adressen:
         ip = ipaddress.ip_address(a.split("%")[0])
-        if ip.is_private or ip.is_loopback or ip.is_link_local or ip.is_reserved or ip.is_multicast:
+        if not ip.is_global or ip.is_multicast:
             raise ValueError("Preis-Links ins eigene Netz werden nicht abgerufen.")
 
 

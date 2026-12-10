@@ -194,9 +194,10 @@ def datei_ausliefern(request, pfad):
     from apps.projekte.models import Dokument
 
     pfad = pfad.lstrip("/")
-    if pfad.startswith("plattform/"):
-        raise Http404  # Dateien des Server-Betriebs nur über /api/v1/dateien/ (Rechte und Betrieb geprüft)
     ziel = (Path(settings.MEDIA_ROOT) / pfad).resolve()
+    wurzel = Path(settings.MEDIA_ROOT).resolve()
+    if ziel == wurzel / "plattform" or (wurzel / "plattform") in ziel.parents:
+        raise Http404  # Dateien des Server-Betriebs nur über /api/v1/dateien/ (Rechte und Betrieb geprüft)
     if not str(ziel).startswith(str(Path(settings.MEDIA_ROOT).resolve())) or not ziel.exists():
         raise Http404
     dok = Dokument.objects.filter(datei=pfad).first()

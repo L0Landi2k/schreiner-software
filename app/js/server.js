@@ -203,7 +203,7 @@ export function server(SCHLUESSEL) {
         if (basis.erst) {
           // Hat der Server schon Daten? (erste Seite reicht)
           const probe = await anfrage("stand?seit=0");
-          const leer = !probe.datensaetze.some((x) => !x.l.startsWith("_"));
+          const leer = probe.leer ?? !probe.datensaetze.some((x) => !x.l.startsWith("_"));
           const sicht = probe.sicht || basis.sicht;
           if (!(leer && this.srv.ich.verwalter)) {
             // Server-Stand gilt; leerer Server ohne Verwalter-Recht: ebenfalls nichts vom Gerät übernehmen

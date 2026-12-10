@@ -10,7 +10,8 @@ from .models import Betrieb, Datensatz, Protokoll
 
 SEITE = 2000
 MAX_BYTES = 3_000_000
-MAX_LOESCHEN = {False: 50, True: 500}  # je Anfrage: sonst Verdacht auf Fehler am Gerät
+MAX_LOESCHEN = {False: 50, True: 200}  # je Benutzer in LOESCH_FENSTER: sonst Verdacht auf Fehler am Gerät
+LOESCH_FENSTER_MIN = 10
 LISTE_RE = re.compile(r"^_?[a-z][a-zA-Z0-9]{0,39}$")
 RECHNUNG_RE = re.compile(r"^(.*?)(\d+)$")
 
@@ -38,7 +39,10 @@ def stand_holen(sicht, betrieb, seit=0):
             continue  # beim Erstabruf nichts zum Entfernen melden
         aus.append({"l": d.liste, "s": d.schluessel, "v": d.version, "d": daten})
     bis = zeilen[-1].version if (weiter and zeilen) else betrieb.stand
-    return {"stand": bis, "weiter": weiter, "datensaetze": aus}
+    aus_ = {"stand": bis, "weiter": weiter, "datensaetze": aus}
+    if seit == 0:  # für den Umzug vom Browser: hat der Betrieb überhaupt schon Daten?
+        aus_["leer"] = not Datensatz.objects.filter(betrieb=betrieb, geloescht=False).exclude(liste__startswith="_").exists()
+    return aus_
 
 
 def _geaenderte_felder(alt, neu):
@@ -91,11 +95,25 @@ def _speichern(betrieb, alt_obj, liste, schluessel, daten, benutzer, zeit, aktio
     return alt_obj
 
 
-def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet=""):
-    """aenderungen: [{l, s, d (None = löschen), b (Basis-Version), z (Zeit am Gerät, ms)}]"""
+def _loeschungen_zuletzt(betrieb_id, benutzer):
+    from datetime import timedelta
+
+    from django.utils import timezone
+
+    if benutzer is None or not getattr(benutzer, "pk", None):
+        return 0
+    seit = timezone.now() - timedelta(minutes=LOESCH_FENSTER_MIN)
+    return Protokoll.objects.filter(betrieb_id=betrieb_id, benutzer=benutzer, aktion="geloescht", zeit__gte=seit).count()
+
+
+def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", bremse=True):
+    """aenderungen: [{l, s, d (None = löschen), b (Basis-Version), z (Zeit am Gerät, ms)}]
+
+    Löschbremse: Mehr als MAX_LOESCHEN Löschungen eines Benutzers in LOESCH_FENSTER_MIN Minuten (über alle Anfragen
+    gezählt) werden verworfen. Ohne Bremse nur für bewusste Vorgänge am Server (Import mit „ersetzen“)."""
     ergebnisse = []
     loeschungen = sum(1 for a in aenderungen if isinstance(a, dict) and a.get("d") is None)
-    zu_viele = loeschungen > MAX_LOESCHEN[sicht.verwalter]
+    zu_viele = bremse and loeschungen and (loeschungen + _loeschungen_zuletzt(betrieb_id, benutzer)) > MAX_LOESCHEN[sicht.verwalter]
     with transaction.atomic():
         betrieb = Betrieb.objects.select_for_update().get(pk=betrieb_id)
         for a in aenderungen:
@@ -125,7 +143,7 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet=""):
                 ergebnisse.append(antwort())
                 continue
             if neu is None and zu_viele:
-                ergebnisse.append(antwort("verworfen", f"Zu viele Löschungen auf einmal ({loeschungen}). Bitte im Büro prüfen."))
+                ergebnisse.append(antwort("verworfen", f"Zu viele Löschungen in kurzer Zeit ({loeschungen}). Bitte im Büro prüfen."))
                 continue
             # Zusammenführen, wenn der Server-Stand neuer ist als die Basis der Änderung
             if obj and obj.version != basis_v and alt is not None and neu is not None and liste != "rechnungen":
@@ -175,13 +193,13 @@ def _nummer_mindestens(betrieb, benutzer, art, n, geraet):
     _speichern(betrieb, obj, NUMMER, art, {"w": n}, benutzer, jetzt_ms(), "geaendert" if alt else "neu", alt, geraet, "Nummer am Server vergeben")
 
 
-def system_schreiben(betrieb, aenderungen, text, benutzer=None, geraet="Server"):
+def system_schreiben(betrieb, aenderungen, text, benutzer=None, geraet="Server", bremse=True):
     """Änderungen ohne Rechteprüfung (Import, Mail-Abruf, Preisabruf). aenderungen: [(liste, schluessel, daten)]."""
     alle = rechte.Sicht(True, True, True, "", "")
     return aenderungen_einspielen(
         alle, betrieb.pk, benutzer,
         [{"l": l, "s": s, "d": d, "b": _aktuelle_version(betrieb, l, s), "z": jetzt_ms()} for l, s, d in aenderungen],
-        geraet=geraet,
+        geraet=geraet, bremse=bremse,
     )
 
 

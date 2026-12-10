@@ -72,6 +72,12 @@ def schluessel_hash(roh):
     return hashlib.sha256(roh.encode()).hexdigest()
 
 
+STARTPASSWORT_TAGE = 7
+_ZEICHEN = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"  # ohne 0/O, 1/I: am Telefon gut durchzugeben
+
+
 def startpasswort():
+    """Holzwort + 9 Zeichen aus 32 (= 45 Bit), z. B. „Eiche-7KQ-M9T-X4P“. Gilt STARTPASSWORT_TAGE Tage."""
     woerter = ["Hobel", "Leim", "Eiche", "Buche", "Kante", "Zarge", "Dübel", "Fuge", "Lack", "Platte", "Säge", "Zwinge"]
-    return "-".join(secrets.choice(woerter) for _ in range(3)) + "-" + str(secrets.randbelow(90) + 10)
+    z = "".join(secrets.choice(_ZEICHEN) for _ in range(9))
+    return f"{secrets.choice(woerter)}-{z[:3]}-{z[3:6]}-{z[6:]}"

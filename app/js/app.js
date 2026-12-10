@@ -372,7 +372,7 @@ document.addEventListener("alpine:init", () => {
       if (!menge) return;
       m.bestand = Math.max(0, Math.round((R.zahl(m.bestand) + menge) * 100) / 100);
       this.db.lagerbuch.unshift({ datum: new Date().toISOString(), materialId: m.id, name: m.name, menge, einheit: m.einheit, grund });
-      if (this.db.lagerbuch.length > 500) this.db.lagerbuch.length = 500;
+      if (!this.srv?.aktiv && this.db.lagerbuch.length > 500) this.db.lagerbuch.length = 500; // Server-Betrieb: Server hält alles
     },
     matNeu() {
       const m = { id: id(), name: "", art: this.filter.art || this.db.materialarten[0], einheit: "Stk", preis: 0, verschnitt: 0, lieferant: "", artnr: "", formatL: 0, formatB: 0, bestand: 0, mindest: 0, lager: false };

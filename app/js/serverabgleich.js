@@ -55,7 +55,7 @@ export function aenderungenFinden(basis, db, jetzt = Date.now(), darf = () => tr
   for (const key of Object.keys(basis.d)) {
     if (jetztStand.has(key) || basis.d[key] === null) continue;
     const [l, s] = teile(key);
-    if (l === EINSTELLUNG || l === NUMMER) continue; // Einstellungen werden nie durch Fehlen gelöscht
+    if (l === EINSTELLUNG || l === NUMMER || l === LAGERBUCH) continue; // nie durch Fehlen löschen (Lagerbuch wird am Gerät gekürzt)
     if (jetztStand.unvollstaendig.has(l) || !Array.isArray(db[l]) && l !== LAGERBUCH) continue; // Liste kaputt oder fehlt: nichts löschen
     if (!darf(l, s, false)) continue;
     if (basis.abgelehnt[key] === "null") continue;
