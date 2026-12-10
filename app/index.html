@@ -31,6 +31,10 @@
   <symbol id="i-trash" viewBox="0 0 24 24"><path d="M3 6h18"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6"/><path d="M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></symbol>
   <symbol id="i-printer" viewBox="0 0 24 24"><path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/><path d="M6 9V3a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v6"/><rect x="6" y="14" width="12" height="8" rx="1"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 15V3"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><path d="m7 10 5 5 5-5"/></symbol>
+  <symbol id="i-send" viewBox="0 0 24 24"><path d="M14.536 21.686a.5.5 0 0 0 .937-.024l6.5-19a.496.496 0 0 0-.635-.635l-19 6.5a.5.5 0 0 0-.024.937l7.93 3.18a2 2 0 0 1 1.112 1.11z"/><path d="m21.854 2.147-10.94 10.939"/></symbol>
+  <symbol id="i-share" viewBox="0 0 24 24"><path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><path d="m16 6-4-4-4 4"/><path d="M12 2v13"/></symbol>
+  <symbol id="i-refresh" viewBox="0 0 24 24"><path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/></symbol>
   <symbol id="i-mail" viewBox="0 0 24 24"><path d="m22 7-9 5.700a2 2 0 0 1-2 0L2 7"/><rect x="2" y="4" width="20" height="16" rx="2"/></symbol>
   <symbol id="i-search" viewBox="0 0 24 24"><path d="m21 21-4.300-4.300"/><circle cx="11" cy="11" r="8"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="m9 18 6-6-6-6"/></symbol>
@@ -174,7 +178,7 @@
                     </div>
                     <div class="card-body skizzen" x-show="(x.p.aufmass || []).length">
                       <template x-for="a in (x.p.aufmass || [])" :key="a.id">
-                        <button class="skizze-mini" @click="gehe('projekt', x.p.id, 'aufmass')"><svg viewBox="0 0 1000 600" x-show="a.skizze?.striche?.length"><path :d="skizzePfad(a.skizze)"/></svg><img x-show="!a.skizze?.striche?.length && a.fotos?.length" :src="a.fotos?.[0]" alt=""><small x-text="a.raum || 'Aufmaß'"></small></button>
+                        <button class="skizze-mini" @click="gehe('projekt', x.p.id, 'aufmass')"><svg viewBox="0 0 1000 600" x-show="a.skizze?.striche?.length"><path :d="skizzePfad(a.skizze)"/></svg><img x-show="!a.skizze?.striche?.length && a.fotos?.length" :src="fotoSrc(a.fotos?.[0])" alt=""><small x-text="a.raum || 'Aufmaß'"></small></button>
                       </template>
                     </div>
                     <div class="card-body reihe" >
@@ -196,7 +200,7 @@
                   <div class="todo">
                     <button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" aria-label="Erledigt"><svg class="icon"><use href="#i-check"/></svg></button>
                     <a class="todo-text" :href="'#/projekt/' + a.projektId + '/abnahme'"><b x-text="a.text"></b><small x-text="[aufgabenProjekt(a)?.titel, a.person, a.frist ? 'bis ' + datum(a.frist) : ''].filter(Boolean).join(' · ')" :class="{ warnung: a.frist && a.frist < heuteIso() }"></small></a>
-                    <img class="mini-foto" x-show="a.foto" :src="a.foto" alt="" @click="fotoZeigen(a.foto)">
+                    <img class="mini-foto" x-show="a.foto" :src="fotoSrc(a.foto)" alt="" @click="fotoZeigen(a.foto)">
                   </div>
                 </template>
               </div>
@@ -472,7 +476,7 @@
               <div class="card aufmass-karte">
                 <button class="aufmass-bild" @click="aufmassBearbeiten(projekt, a)">
                   <svg viewBox="0 0 1000 600" x-show="a.skizze?.striche?.length"><path :d="skizzePfad(a.skizze)"/></svg>
-                  <img x-show="!a.skizze?.striche?.length && a.fotos?.length" :src="a.fotos?.[0]" alt="">
+                  <img x-show="!a.skizze?.striche?.length && a.fotos?.length" :src="fotoSrc(a.fotos?.[0])" alt="">
                   <span class="dim" x-show="!a.skizze?.striche?.length && !a.fotos?.length">Keine Skizze</span>
                 </button>
                 <div class="card-body">
@@ -480,7 +484,7 @@
                   <div class="masse-zeile" x-show="a.breite || a.hoehe || a.tiefe"><span x-show="a.breite" x-text="'B ' + fmt(a.breite)"></span><span x-show="a.hoehe" x-text="'H ' + fmt(a.hoehe)"></span><span x-show="a.tiefe" x-text="'T ' + fmt(a.tiefe)"></span><em>mm</em></div>
                   <small class="dim" x-text="[datum(a.datum), a.person, (a.fotos || []).length ? a.fotos.length + ' Foto' + (a.fotos.length === 1 ? '' : 's') : ''].filter(Boolean).join(' · ')"></small>
                   <p class="klein-text" x-show="a.notiz" x-text="a.notiz"></p>
-                  <div class="fotos-mini" x-show="(a.fotos || []).length"><template x-for="(f, i) in (a.fotos || [])" :key="i"><img :src="f" alt="" @click="fotoZeigen(f)"></template></div>
+                  <div class="fotos-mini" x-show="(a.fotos || []).length"><template x-for="(f, i) in (a.fotos || [])" :key="i"><img :src="fotoSrc(f)" alt="" @click="fotoZeigen(f)"></template></div>
                   <div class="reihe">
                     <button class="btn klein primary nur-buero" @click="aufmassKalkulieren(projekt, a)"><svg class="icon"><use href="#i-zap"/></svg>Kalkulieren</button>
                     <button class="btn klein" @click="aufmassBearbeiten(projekt, a)">Bearbeiten</button>
@@ -516,7 +520,7 @@
                     <div class="todo">
                       <button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" aria-label="Erledigt"><svg class="icon"><use href="#i-check"/></svg></button>
                       <div class="todo-text" :class="{ durch: a.erledigt }"><b x-text="a.text"></b><small x-text="[a.person, a.frist ? 'bis ' + datum(a.frist) : '', a.erledigt ? 'erledigt ' + datum(a.erledigtAm) : ''].filter(Boolean).join(' · ')"></small></div>
-                      <img class="mini-foto" x-show="a.foto" :src="a.foto" alt="" @click="fotoZeigen(a.foto)">
+                      <img class="mini-foto" x-show="a.foto" :src="fotoSrc(a.foto)" alt="" @click="fotoZeigen(a.foto)">
                     </div>
                   </template>
                   <div class="leer" x-show="!aufgabenVon(projekt).length">Keine Mängel erfasst. Jeder Mangel wird eine Aufgabe mit Frist auf der Startseite.</div>
@@ -524,7 +528,7 @@
               </div>
               <div class="card">
                 <div class="card-head"><h2>Fotos</h2><label class="btn klein"><svg class="icon"><use href="#i-camera"/></svg>Foto<input type="file" accept="image/*" capture="environment" multiple hidden @change="fotoHinzu($event, ab.fotos)"></label></div>
-                <div class="card-body fotos-mini gross" x-show="ab.fotos.length"><template x-for="(f, i) in ab.fotos" :key="i"><span class="foto-rahmen"><img :src="f" alt="" @click="fotoZeigen(f)"><button x-show="!ab.unterschrieben" @click="ab.fotos.splice(i, 1)" aria-label="Foto entfernen">×</button></span></template></div>
+                <div class="card-body fotos-mini gross" x-show="ab.fotos.length"><template x-for="(f, i) in ab.fotos" :key="i"><span class="foto-rahmen"><img :src="fotoSrc(f)" alt="" @click="fotoZeigen(f)"><button x-show="!ab.unterschrieben" @click="ab.fotos.splice(i, 1)" aria-label="Foto entfernen">×</button></span></template></div>
               </div>
               <div class="card">
                 <div class="card-head"><h2>Unterschriften</h2></div>
@@ -1446,10 +1450,12 @@
             <div class="card-body felder">
               <label class="feld ganz"><span>Angebot senden</span><textarea rows="4" x-model="db.texte.angebotMail"></textarea></label>
               <label class="feld ganz"><span>Nachfassen</span><textarea rows="5" x-model="db.texte.nachfassen"></textarea></label>
+              <label class="feld ganz"><span>Rechnung senden</span><textarea rows="3" x-model="db.texte.rechnungMail"></textarea></label>
+              <label class="feld ganz"><span>Abnahmeprotokoll senden</span><textarea rows="3" x-model="db.texte.abnahmeMail"></textarea></label>
               <label class="feld ganz"><span>Abnahmeprotokoll (Schlusstext)</span><textarea rows="3" x-model="db.texte.abnahme"></textarea></label>
             </div>
           </div>
-          <p class="klein-text">{zahlungsziel} und {gueltig} werden durch die Tage aus den Kalkulationswerten ersetzt, {faellig} durch das Fälligkeitsdatum der Rechnung. In E-Mails stehen {anrede}, {angebot} und {betreff} für Anrede, Angebotsnummer und Betreff.</p>
+          <p class="klein-text">{zahlungsziel} und {gueltig} werden durch die Tage aus den Kalkulationswerten ersetzt, {faellig} durch das Fälligkeitsdatum der Rechnung. In E-Mails stehen {anrede}, {angebot}, {betreff} und {beleg} für Anrede, Angebotsnummer, Betreff und Belegname.</p>
         </div>
 
         <div x-show="einstTab === 'lieferanten'" class="stapel">
@@ -1475,11 +1481,12 @@
             <div class="card-head"><h2>Benutzer</h2><button class="btn klein" @click="benutzerNeu()"><svg class="icon"><use href="#i-plus"/></svg>Person</button></div>
             <div class="tabelle-rahmen">
               <table class="tabelle eingabe">
-                <thead><tr><th>Name</th><th>Rolle</th><th class="r">Wochenstunden</th><th></th></tr></thead>
+                <thead><tr><th>Name</th><th>Rolle</th><th>Microsoft-Konto</th><th class="r">Wochenstunden</th><th></th></tr></thead>
                 <tbody>
                   <template x-for="b in db.benutzer" :key="b.id">
                     <tr><td><input x-model="b.name" placeholder="Vor- und Nachname" aria-label="Name"></td>
                       <td><select x-model="b.rolle" aria-label="Rolle"><template x-for="r in db.rollen" :key="r.id"><option :value="r.id" :selected="r.id === b.rolle" x-text="r.name"></option></template></select></td>
+                      <td><input type="email" x-model.trim="b.konto" placeholder="name@firma.de" aria-label="Microsoft-Konto"></td>
                       <td class="r"><div class="mit-einheit schmal-ein"><input type="number" step="any" min="0" x-model.number="b.wochenstunden" aria-label="Wochenstunden"><em>Std.</em></div></td>
                       <td class="r"><button class="btn icon-btn ghost" @click="benutzerLoeschen(b)" aria-label="Entfernen"><svg class="icon"><use href="#i-x"/></svg></button></td></tr>
                   </template>
@@ -1489,6 +1496,10 @@
             <div class="card-body felder zwei">
               <label class="feld"><span>An diesem Gerät arbeitet</span><select @change="geraetBenutzer($event.target.value)" aria-label="Benutzer dieses Geräts"><option value="">noch niemand gewählt</option><template x-for="b in db.benutzer" :key="b.id"><option :value="b.id" :selected="b.id === geraet.benutzerId" x-text="b.name"></option></template></select></label>
               <div class="feld"><span>Einführung</span><button class="btn" @click="tourStart()">Kurze Einführung zeigen</button></div>
+            </div>
+            <div class="card-body rand-oben">
+              <label class="schalter"><input type="checkbox" x-model="db.outlook.anmeldung" :disabled="!outlookBereit()"><i></i><span><b>Anmeldung über Microsoft 365</b><small class="dim">Wer ein Microsoft-Konto eingetragen hat, wird an jedem Gerät über dieses Konto erkannt. Wechseln in eine andere Person geht dann nur mit deren Anmeldung, die Büro-PIN entfällt für sie.<template x-if="!outlookBereit()"><span> Dafür zuerst unter „Microsoft 365“ die Kennungen eintragen.</span></template></small></span></label>
+              <p class="klein-text dim" x-show="msAnmeldung() && geraet.msKonto">An diesem Gerät angemeldet: <b x-text="geraet.msKonto"></b><span x-show="!kontoBenutzer()"> (keiner Person zugeordnet)</span>. <button class="link" @click="msKontoWechseln()">Anderes Konto</button></p>
             </div>
           </div>
           <div class="card">
@@ -1536,11 +1547,20 @@
               <label class="feld ganz"><span>Verzeichnis-ID (Tenant-ID)</span><input x-model="db.outlook.tenantId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
               <label class="feld ganz"><span>Gemeinsames Postfach <small class="dim">leer lassen für das eigene Postfach</small></span><input type="email" x-model="db.outlook.postfach" placeholder="z. B. bestellung@firma.de" autocomplete="off"></label>
               <label class="schalter"><input type="checkbox" x-model="db.outlook.kategorien"><i></i><span>Sortierung auch in Outlook als Kategorie setzen (braucht das Recht Mail.ReadWrite)</span></label>
+              <label class="schalter"><input type="checkbox" x-model="db.outlook.senden"><i></i><span>Belege direkt senden: Angebote, Rechnungen und Protokolle gehen als PDF über das eigene Outlook raus und liegen dort unter „Gesendete Elemente“ (braucht das Recht Mail.Send)</span></label>
               <div class="reihe">
                 <button class="btn primary" :disabled="!outlookBereit()" @click="outlookAnmelden()" x-text="postStatus.angemeldet ? 'Neu anmelden' : 'Bei Microsoft anmelden'"></button>
                 <button class="btn" x-show="postStatus.angemeldet" @click="outlookAbmelden()">Abmelden</button>
               </div>
               <p class="klein-text" x-show="postStatus.fehler" x-text="'Fehler: ' + postStatus.fehler"></p>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Verbindung prüfen</h2><button class="btn klein" @click="msPruefen()" :disabled="!outlookBereit() || msTest?.laeuft"><svg class="icon"><use href="#i-refresh"/></svg><span x-text="msTest?.laeuft ? 'Prüft …' : 'Jetzt prüfen'"></span></button></div>
+            <div class="card-body">
+              <p class="klein-text dim" x-show="!msTest">Prüft Schritt für Schritt Anmeldung, Rechte, Posteingang, Teamdatei und Foto-Ordner mit eurem echten Microsoft 365. Es wird nichts verändert.</p>
+              <ul class="pruefliste" x-show="msTest"><template x-for="e in (msTest?.erg || [])" :key="e.name"><li :class="e.ok === true ? 'ok' : e.ok === false ? 'fehler' : 'hinweis'"><svg class="icon"><use :href="e.ok === true ? '#i-check' : e.ok === false ? '#i-x' : '#i-info'"/></svg><div><b x-text="e.name"></b><small x-text="e.text"></small></div></li></template></ul>
+              <div class="reihe" x-show="msTest && !msTest.laeuft"><button class="btn klein" @click="msTestKopieren()">Ergebnis kopieren</button><button class="btn klein" x-show="!postStatus.angemeldet" @click="outlookAnmelden(geraet.cloud ? 'datei' : 'mail')">Bei Microsoft anmelden</button></div>
             </div>
           </div>
           <div class="card hinweis">
@@ -1549,7 +1569,7 @@
               <ol class="schritte">
                 <li>Im <b>Microsoft Entra Admin Center</b> unter <b>App-Registrierungen</b> eine neue Registrierung anlegen, Name zum Beispiel „Schreiner-Plattform“, Kontotyp „Nur Konten in diesem Organisationsverzeichnis“.</li>
                 <li>Als Plattform <b>Single-Page-Anwendung</b> wählen und diese Umleitungs-URI eintragen: <code x-text="outlookAdresse()"></code></li>
-                <li>Unter <b>API-Berechtigungen</b> bei Microsoft Graph die delegierten Rechte <code x-text="outlookRechte(['mail']).split(' ').filter(r => r.startsWith('Mail')).join(', ')"></code> für den Posteingang, <code>Files.ReadWrite.All</code> für die Teamdatei sowie <code>offline_access</code> hinzufügen und die <b>Administratorzustimmung</b> erteilen.</li>
+                <li>Unter <b>API-Berechtigungen</b> bei Microsoft Graph die delegierten Rechte <code x-text="outlookRechte(['mail']).split(' ').filter(r => r.startsWith('Mail') && r !== 'Mail.Send').join(', ')"></code> für den Posteingang, <code>Mail.Send</code> für den direkten Versand von Belegen, <code>Files.ReadWrite.All</code> für die Teamdatei sowie <code>offline_access</code> hinzufügen und die <b>Administratorzustimmung</b> erteilen.</li>
                 <li>Auf der Übersichtsseite die <b>Anwendungs-ID</b> und die <b>Verzeichnis-ID</b> kopieren und oben eintragen. Ein geheimer Schlüssel wird nicht gebraucht und darf nicht angelegt werden.</li>
                 <li>Für ein gemeinsames Postfach brauchen die Benutzer dort Vollzugriff, so wie in Outlook auch.</li>
               </ol>
@@ -1716,7 +1736,14 @@
           <button class="liste-zeile" @click="benutzerSetzen(b)"><div><b x-text="b.name"></b><small x-text="rolleName(b)"></small></div><div class="rechts"><span class="badge ok" x-show="b.id === geraet.benutzerId">aktiv</span><svg class="icon dim" x-show="rolle(b)?.preise && db.pinHash && werkstatt()"><use href="#i-lock"/></svg></div></button>
         </template>
       </div>
-      <div class="dialog-fuss"><small class="klein-text nur-buero">Benutzer und Rollen pflegst du unter Einstellungen, Team.</small></div>
+      <div class="dialog-fuss"><small class="klein-text nur-buero">Benutzer und Rollen pflegst du unter Einstellungen, Team.</small><small class="klein-text dim" x-show="msAnmeldung() && geraet.msKonto">Microsoft: <span x-text="geraet.msKonto"></span></small></div>
+    </div>
+  </template>
+  <template x-if="dialog?.art === 'konto'">
+    <div class="dialog schmal" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><div><h2 x-text="(dialog.benutzer?.name || 'Person') + ' anmelden'"></h2><small class="dim">Diese Person meldet sich mit ihrem Microsoft-Konto an.</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt"><p>Weiter geht es mit der Anmeldung bei Microsoft als <b x-text="dialog.benutzer?.konto"></b>. Danach arbeitet dieses Gerät mit Namen, Rolle und Kalender dieser Person.</p></div>
+      <div class="dialog-fuss"><button class="btn" @click="dialog = null">Abbrechen</button><button class="btn primary" @click="msKontoWechseln(dialog.benutzer.konto)">Bei Microsoft anmelden</button></div>
     </div>
   </template>
   <template x-if="dialog?.art === 'beleg'">
@@ -1864,12 +1891,30 @@
       <div class="dialog-kopf"><h2 x-text="'Angebot ' + p.angebotNr + ' senden'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt stapel">
         <div class="schritte">
-          <div class="schritt-zeile"><i>1</i><div><b>Angebot als PDF speichern</b><small>Im Druckfenster „Als PDF speichern“ wählen.</small></div><button class="btn klein" @click="dialog = null; angebotZeigen(p)">PDF</button></div>
-          <div class="schritt-zeile"><i>2</i><div><b>E-Mail an den Kunden</b><small x-text="kunde(p.kundeId)?.email || 'Beim Kunden ist keine E-Mail hinterlegt.'"></small></div><button class="btn klein" @click="angebotMailOeffnen(p)">E-Mail öffnen</button></div>
-          <div class="schritt-zeile"><i>3</i><div><b>Als gesendet vermerken</b><small x-text="'Wiedervorlage in ' + db.werte.nachfassTage + ' Tagen, falls der Kunde sich nicht meldet.'"></small></div></div>
+          <button class="wahl-karte gross" @click="angebotPerMail(p)" :disabled="pdfLaeuft"><svg class="icon"><use href="#i-mail"/></svg><div><b x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Angebot als PDF per E-Mail senden'"></b><small x-text="(kunde(p.kundeId)?.email ? 'An ' + kunde(p.kundeId).email : 'Beim Kunden ist keine E-Mail hinterlegt') + '. Danach Wiedervorlage in ' + db.werte.nachfassTage + ' Tagen.'"></small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
+          <p class="klein-text dim">Schon auf anderem Weg verschickt (Post, persönlich)? Dann unten „Gesendet“ drücken. <button class="link" @click="dialog = null; angebotZeigen(p)">Angebot ansehen</button></p>
         </div>
       </div>
       <div class="dialog-fuss"><button class="btn ghost" x-show="p.angebotInfo?.gesendet" @click="auftragErteilt(p)">Kunde hat schon beauftragt</button><span class="wachsen"></span><button class="btn primary" @click="angebotAlsGesendet(p)"><svg class="icon"><use href="#i-check"/></svg>Gesendet</button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'versand'">
+    <div class="dialog" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><div><h2 x-text="dialog.info.titel + ' senden'"></h2><small class="dim">Das PDF hängt an. Text und Empfänger kannst du anpassen.</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder">
+        <label class="feld ganz"><span>An</span><input type="email" multiple x-model.trim="dialog.an" placeholder="kunde@beispiel.de"></label>
+        <label class="feld ganz"><span>Betreff</span><input x-model="dialog.betreff"></label>
+        <label class="feld ganz"><span>Text</span><textarea rows="8" x-model="dialog.text"></textarea></label>
+        <div class="anhang ganz"><svg class="icon"><use href="#i-file"/></svg><span x-text="dialog.name"></span><small class="dim" x-text="Math.max(1, Math.round(dialog.groesse / 1024)) + ' KB'"></small><button class="link" @click="pdfHerunterladen()">ansehen</button></div>
+        <p class="klein-text dim ganz" x-show="!kannOutlookSenden()">Direkt aus der Plattform senden geht, sobald unter Einstellungen, Microsoft 365 „Belege direkt senden“ eingeschaltet ist (die IT gibt dafür das Recht Mail.Send frei). Bis dahin öffnet sich dein E-Mail-Programm und das PDF wird heruntergeladen.</p>
+      </div>
+      <div class="dialog-fuss">
+        <button class="btn ghost" @click="versandAbschicken('mail')" :disabled="dialog.laeuft" x-show="kannOutlookSenden() || kannPdfTeilen()">E-Mail-Programm</button>
+        <button class="btn" :class="{ primary: !kannOutlookSenden() }" @click="versandAbschicken('teilen')" :disabled="dialog.laeuft" x-show="kannPdfTeilen()"><svg class="icon"><use href="#i-share"/></svg>Teilen</button>
+        <span class="wachsen"></span>
+        <button class="btn primary" @click="versandAbschicken(kannOutlookSenden() ? 'outlook' : 'mail')" :disabled="dialog.laeuft" x-show="kannOutlookSenden() || !kannPdfTeilen()"><svg class="icon"><use href="#i-send"/></svg><span x-text="dialog.laeuft ? 'Wird gesendet …' : kannOutlookSenden() ? 'Senden' : 'PDF laden und E-Mail öffnen'"></span></button>
+      </div>
     </div>
   </template>
 
@@ -1965,7 +2010,7 @@
           </div>
         </div>
         <div class="feld"><span>Fotos</span>
-          <div class="fotos-mini gross"><template x-for="(f, i) in dialog.daten.fotos" :key="i"><span class="foto-rahmen"><img :src="f" alt="" @click="fotoZeigen(f)"><button @click="dialog.daten.fotos.splice(i, 1)" aria-label="Foto entfernen">×</button></span></template>
+          <div class="fotos-mini gross"><template x-for="(f, i) in dialog.daten.fotos" :key="i"><span class="foto-rahmen"><img :src="fotoSrc(f)" alt="" @click="fotoZeigen(f)"><button @click="dialog.daten.fotos.splice(i, 1)" aria-label="Foto entfernen">×</button></span></template>
             <label class="foto-neu"><svg class="icon"><use href="#i-camera"/></svg><span>Foto</span><input type="file" accept="image/*" capture="environment" multiple hidden @change="fotoHinzu($event, dialog.daten.fotos)"></label></div>
         </div>
         <label class="feld"><span>Notiz</span><textarea rows="3" x-model="dialog.daten.notiz" placeholder="Steckdosen, Sockelleisten, Schrägen, Besonderheiten"></textarea></label>
@@ -1981,7 +2026,7 @@
         <label class="feld ganz"><span>Was ist zu tun?</span><textarea rows="2" x-model="dialog.daten.text" x-init="$nextTick(() => $el.focus())" placeholder="z. B. Tür rechts nachstellen"></textarea></label>
         <label class="feld"><span>Wer</span><select x-model="dialog.daten.person"><option value="">offen</option><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :selected="b.name === dialog.daten.person" x-text="b.name"></option></template></select></label>
         <label class="feld"><span>Bis</span><input type="date" x-model="dialog.daten.frist"></label>
-        <div class="feld ganz"><span>Foto</span><div class="reihe"><img class="mini-foto" x-show="dialog.daten.foto" :src="dialog.daten.foto" alt=""><label class="btn klein"><svg class="icon"><use href="#i-camera"/></svg><span x-text="dialog.daten.foto ? 'Anderes Foto' : 'Foto machen'"></span><input type="file" accept="image/*" capture="environment" hidden @change="mangelFoto($event)"></label></div></div>
+        <div class="feld ganz"><span>Foto</span><div class="reihe"><img class="mini-foto" x-show="dialog.daten.foto" :src="fotoSrc(dialog.daten.foto)" alt=""><label class="btn klein"><svg class="icon"><use href="#i-camera"/></svg><span x-text="dialog.daten.foto ? 'Anderes Foto' : 'Foto machen'"></span><input type="file" accept="image/*" capture="environment" hidden @change="mangelFoto($event)"></label></div></div>
       </div>
       <div class="dialog-fuss"><span class="wachsen"></span><button class="btn primary" @click="mangelSpeichern()">Speichern</button></div>
     </div>
@@ -2002,7 +2047,7 @@
   </template>
 
   <template x-if="dialog?.foto">
-    <div class="foto-gross" @click="dialog.art ? dialog.foto = null : dialog = null"><img :src="dialog.foto" alt=""></div>
+    <div class="foto-gross" @click="dialog.art ? dialog.foto = null : dialog = null"><img :src="fotoSrc(dialog.foto)" alt=""></div>
   </template>
 
 </div>
@@ -2012,7 +2057,9 @@
   <div class="druck-leiste">
     <button class="btn" @click="druck = null"><svg class="icon"><use href="#i-back"/></svg>Zurück</button>
     <span class="wachsen"></span>
-    <button class="btn primary" @click="drucken()"><svg class="icon"><use href="#i-printer"/></svg>Drucken oder als PDF speichern</button>
+    <button class="btn" @click="drucken()"><svg class="icon"><use href="#i-printer"/></svg>Drucken</button>
+    <button class="btn" @click="pdfHerunterladen()" :disabled="pdfLaeuft"><svg class="icon"><use href="#i-download"/></svg>PDF</button>
+    <button class="btn primary" @click="versandStart()" :disabled="pdfLaeuft" x-show="!werkstatt() || druckAbnahme()"><svg class="icon"><use href="#i-mail"/></svg><span x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Per E-Mail senden'"></span></button>
   </div>
   <template x-if="druck">
     <article class="papier">
@@ -2081,7 +2128,7 @@
           </tbody></table>
           <p x-show="ab.bemerkung"><b>Bemerkungen: </b><span x-text="ab.bemerkung"></span></p>
           <p x-text="db.texte.abnahme"></p>
-          <div class="druck-fotos" x-show="(ab.fotos || []).length"><template x-for="(f, i) in (ab.fotos || [])" :key="i"><img :src="f" alt=""></template></div>
+          <div class="druck-fotos" x-show="(ab.fotos || []).length"><template x-for="(f, i) in (ab.fotos || [])" :key="i"><img :src="fotoSrc(f)" alt=""></template></div>
           <div class="druck-unterschriften">
             <div><svg viewBox="0 0 1000 300"><path :d="skizzePfad(ab.kunde)"/></svg><span x-text="'Auftraggeber' + (ab.anwesend ? ': ' + ab.anwesend : '')"></span></div>
             <div><svg viewBox="0 0 1000 300"><path :d="skizzePfad(ab.firma)"/></svg><span x-text="db.firma.name + (ab.fuerUns ? ': ' + ab.fuerUns : '')"></span></div>

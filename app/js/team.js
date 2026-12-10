@@ -30,7 +30,32 @@ export function team() {
     rolleName(b) { return this.rolle(b)?.name || "ohne Rolle"; },
     siehtAlle() { const r = this.rolle(this.ich()); return !r || r.kalender === "alle"; },
     benutzerWahl() { this.dialog = { art: "benutzer" }; },
+    // ---------- Anmeldung über Microsoft 365 (Person = Microsoft-Konto) ----------
+    msAnmeldung() { return !!(this.db.outlook.anmeldung && this.outlookBereit()); },
+    kontoBenutzer(konto = this.geraet.msKonto) {
+      const k = String(konto || "").trim().toLowerCase();
+      return k ? this.db.benutzer.find((b) => String(b.konto || "").trim().toLowerCase() === k) || null : null;
+    },
+    /** Nach der Microsoft-Anmeldung: die Person zum Konto wird die Person dieses Geräts. */
+    kontoUebernehmen() {
+      if (!this.msAnmeldung()) return;
+      const b = this.kontoBenutzer();
+      if (b && b.id !== this.geraet.benutzerId) this.benutzerAnwenden(b);
+    },
+    msKontoWechseln(hinweis = "") {
+      if (hinweis) this.geraet.msKonto = hinweis; else delete this.geraet.msKonto;
+      this.geraetSpeichern();
+      this.outlookAbmelden();
+      this.outlookAnmelden(this.msZwecke().includes("datei") || this.geraet.cloud ? "datei" : "mail");
+    },
     benutzerSetzen(b) {
+      // Mit Microsoft-Anmeldung: Personen mit hinterlegtem Konto nur über ihr eigenes Konto
+      if (this.msAnmeldung() && String(b.konto || "").trim()) {
+        const mich = this.kontoBenutzer();
+        if (mich?.id === b.id) return this.benutzerAnwenden(b);
+        this.dialog = { art: "konto", benutzer: b };
+        return;
+      }
       // Wechsel von der Ansicht ohne Preise in eine mit Preisen nur mit der Büro-PIN
       if (this.rolle(b)?.preise && this.db.pinHash && this.werkstatt()) { this.dialog = { art: "pin", eingabe: "", benutzerId: b.id }; return; }
       this.benutzerAnwenden(b);

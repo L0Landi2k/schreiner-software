@@ -129,12 +129,13 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
         const text = await ablage.lesen();
         let fern = null;
         if (text.trim()) fern = JSON.parse(text); // unvollständig synchronisierte Datei: Fehler, nächster Versuch
-        const ziel = fern ? zusammenfuehren(lokal, fern) : lokal;
+        const ziel = fern ? zusammenfuehren(lokal, fern, basis) : lokal;
         if (fern) uebernehmen(this.db, ziel);
         gesehen = !fern || kanon(ziel) !== kanon(fern) ? await ablage.schreiben(JSON.stringify(ziel)) : marke;
         basis = ziel;
         try { localStorage.setItem(BASIS, JSON.stringify(ziel)); } catch { /* voll: Basis nur im Arbeitsspeicher */ }
         Object.assign(this.team, { zeit: new Date().toISOString(), status: "ok", fehler: "", anmelden: false });
+        this.fotosAbgleichen?.();
       } catch (e) {
         if (e.konflikt) nochmal = true; // jemand anderes hat gerade geschrieben: neu lesen und zusammenführen
         else {
