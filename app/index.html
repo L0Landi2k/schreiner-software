@@ -147,7 +147,7 @@
             <!-- Büro: was heute zu tun ist -->
             <template x-if="!zeigeTagesplan()">
               <div class="card">
-                <div class="card-head"><h2>Zu tun</h2><span class="badge" :class="heuteListe().length ? 'warn' : 'ok'" x-text="heuteListe().length ? heuteListe().length + ' offen' : 'alles erledigt'"></span></div>
+                <div class="card-head"><h2>Zu tun</h2><span class="badge" :class="heuteListe().length + preiseFaellig().length ? 'warn' : 'ok'" x-text="heuteListe().length + preiseFaellig().length ? (heuteListe().length + preiseFaellig().length) + ' offen' : 'alles erledigt'"></span></div>
                 <div class="liste">
                   <template x-for="x in heuteListe()" :key="x.p.id">
                     <div class="todo">
@@ -158,7 +158,10 @@
                   <template x-for="r in ueberfaellige()" :key="r.id">
                     <div class="todo"><button class="todo-text" @click="rechnungOeffnen(r)"><b>Zahlung anmahnen</b><small x-text="r.nr + ' · ' + (r.kunde?.name || r.kunde?.firma || '') + ' · fällig seit ' + datum(r.faelligAm) + ' · ' + euro(r.brutto)"></small></button><button class="btn klein" @click="rechnungOeffnen(r)">Öffnen</button></div>
                   </template>
-                  <div class="leer" x-show="!heuteListe().length && !ueberfaellige().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
+                  <template x-for="q in preiseFaellig()" :key="q.id">
+                    <div class="todo"><button class="todo-text" @click="preiseOeffnen()"><b x-text="'Preise von ' + lieferantName(q.lieferantId) + ' aktualisieren'"></b><small x-text="preisAlter(q) + ' · ' + (q.hinweis || 'Preisdatei einlesen')"></small></button><button class="btn klein tonal" @click="preiseOeffnen()">Aktualisieren</button></div>
+                  </template>
+                  <div class="leer" x-show="!heuteListe().length && !ueberfaellige().length && !preiseFaellig().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
                 </div>
               </div>
             </template>
@@ -904,7 +907,8 @@
         </div>
         <div class="reihe nur-buero">
           <button class="btn klein ghost" @click="materialCsv()"><svg class="icon"><use href="#i-download"/></svg>Materialliste als CSV</button>
-          <label class="btn klein ghost"><svg class="icon"><use href="#i-upload"/></svg>Preisliste aus Excel/CSV<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden @change="materialImport($event)"></label>
+          <label class="btn klein ghost"><svg class="icon"><use href="#i-upload"/></svg>Materialliste aus Excel/CSV<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden @change="materialImport($event)"></label>
+          <button class="btn klein ghost" @click="preiseOeffnen()"><svg class="icon"><use href="#i-truck"/></svg>Preise der Lieferanten<span class="badge warn" x-show="preiseFaellig().length" x-text="preiseFaellig().length + ' fällig'"></span></button>
         </div>
       </section>
     </template>
@@ -1251,6 +1255,8 @@
             <label class="kachel"><span>Erneut nachfassen nach</span><div class="mit-einheit gross"><input type="number" step="1" min="1" x-model.number="db.werte.nachfassTage2"><em>Tage</em></div></label>
             <label class="kachel"><span>Abschlag ab Auftragswert</span><div class="mit-einheit gross"><input type="number" step="100" min="0" x-model.number="db.werte.abschlagAb"><em>€ netto</em></div><small>Darunter schlägt die Plattform keine Abschlagsrechnung vor.</small></label>
             <label class="kachel"><span>Nachbestellen auf</span><div class="mit-einheit gross"><input type="number" step="0.5" min="1" x-model.number="db.werte.nachbestellFaktor"><em>× Mindestbestand</em></div><small>Fällt Lagermaterial unter den Mindestbestand, schlägt der Bestellvorschlag so viel vor.</small></label>
+            <label class="kachel"><span>Preisimport: prüfen ab</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.preisPruefenAb"><em>% Änderung</em></div><small>Größere Preissprünge aus Lieferantendateien werden nicht automatisch übernommen, sondern zur Prüfung gezeigt.</small></label>
+            <label class="kachel"><span>Preisverlauf je Material</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.preisVerlaufAnzahl"><em>frühere Preise</em></div></label>
           </div>
           <p class="klein-text">Üblicher Abschlag bei Auftragserteilung: <span class="mit-einheit mini"><input type="number" min="0" max="100" step="any" x-model.number="db.werte.abschlagProzent" aria-label="Abschlag in Prozent"><em>%</em></span></p>
           <p class="klein-text">Materialpreise und Verschnitt je Material pflegst du unter <a href="#/lager">Material &amp; Lager</a>.</p>
@@ -1475,6 +1481,49 @@
             </div>
             <div class="card-body klein-text">So landet der Bestellvorschlag mit einem Klick beim richtigen Artikel: Im Shop einen Artikel suchen, die Adresse aus der Adresszeile kopieren und die Artikelnummer darin durch <code>{artnr}</code> ersetzen (oder den Suchbegriff durch <code>{suche}</code>, das ist die Artikelnummer oder, wenn keine gepflegt ist, die Bezeichnung). Die Artikelnummer des Lieferanten steht beim Material.</div>
           </div>
+
+          <div class="card" id="preisdaten">
+            <div class="card-head"><div><h2>Preisdaten der Lieferanten</h2><small class="dim">Preisliste des Lieferanten einlesen, Änderungen prüfen, übernehmen. Zugeordnet wird nur über die Artikelnummer (oder EAN) beim Material, nie über den Namen.</small></div></div>
+            <div class="liste">
+              <template x-for="l in db.lieferanten" :key="l.id">
+                <div class="preisquelle" x-data="{ offen: false }">
+                  <div class="pq-kopf">
+                    <div><b x-text="l.name"></b>
+                      <small><span x-text="preisMitNummer(l.id) + ' von ' + preisMaterialAnzahl(l.id) + ' Materialien mit Artikelnummer'"></span> · <span :class="{ warnung: preisquelle(l.id) && preiseFaellig().includes(preisquelle(l.id)) }" x-text="preisAlter(preisquelle(l.id))"></span></small></div>
+                    <div class="reihe">
+                      <button class="btn klein tonal" x-show="preisquelle(l.id)?.url" @click="preisVonLink(l.id)"><svg class="icon"><use href="#i-download"/></svg>Vom Link holen</button>
+                      <label class="btn klein tonal"><svg class="icon"><use href="#i-upload"/></svg>Datei einlesen<input type="file" hidden @change="preisDatei(l.id, $event)"></label>
+                      <button class="btn klein ghost" @click="preisquelleSicher(l.id); offen = !offen" x-text="offen ? 'Fertig' : 'Einstellen'"></button>
+                    </div>
+                  </div>
+                  <p class="klein-text dim" x-show="preisquelle(l.id)?.hinweis" x-text="preisquelle(l.id)?.hinweis"></p>
+                  <template x-if="offen && preisquelle(l.id)">
+                    <div class="felder zwei pq-felder" x-data="{ get q() { return preisquelle(l.id) } }">
+                      <label class="feld"><span>Datanorm-Version</span><select x-model.number="q.datanormVersion"><option value="0" :selected="!q.datanormVersion">automatisch</option><option value="4" :selected="q.datanormVersion == 4">DATANORM 4</option><option value="5" :selected="q.datanormVersion == 5">DATANORM 5</option></select><small class="dim">Das Format (DATANORM, BMEcat, CSV/Excel, JSON) erkennt die Plattform am Inhalt.</small></label>
+                      <label class="feld"><span>Aktualisieren alle</span><div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="q.rhythmusTage"><em>Tage</em></div><small class="dim">0 = nur von Hand. Fällige Lieferanten erscheinen unter „Heute“.</small></label>
+                      <label class="feld ganz"><span>Link zur Preisdatei <small class="dim">ohne Passwort im Link</small></span><input type="url" x-model="q.url" placeholder="https://…/preise.csv"></label>
+                      <label class="feld"><span>Preise in der Datei sind</span><select x-model="q.preisart"><option value="netto" :selected="q.preisart === 'netto'">unsere Einkaufspreise (netto)</option><option value="liste" :selected="q.preisart === 'liste'">Listenpreise, Rabatt abziehen</option></select></label>
+                      <label class="feld"><span>Rabatt auf Listenpreise</span><div class="mit-einheit"><input type="number" min="0" max="100" step="any" x-model.number="q.rabatt"><em>%</em></div></label>
+                      <label class="feld ganz"><span>Woher kommt die Datei?</span><input x-model="q.hinweis" placeholder="z. B. Kundenkonto › Preislisten › DATANORM 5"></label>
+                    </div>
+                  </template>
+                </div>
+              </template>
+            </div>
+            <div class="card-body klein-text">Platten mit Preis je Platte rechnet die Plattform über das Plattenformat auf m² um, Rollen und Pakete über „Umrechnung“ beim Material. Preissprünge über <b x-text="db.werte.preisPruefenAb + ' %'"></b> und unklare Einheiten werden nie automatisch übernommen. Im Browser holt die Plattform Preise nur, solange sie geöffnet ist; der Abruf nach Zeitplan läuft in der Server-Version.</div>
+            <template x-if="db.preisabrufe.length">
+              <div class="liste">
+                <div class="liste-zeile kompakt"><b>Letzte Preisimporte</b></div>
+                <template x-for="a in preisProtokoll().slice(0, 8)" :key="a.id">
+                  <div class="liste-zeile kompakt" x-data="{ auf: false }" @click="auf = !auf" style="cursor:pointer; display:block">
+                    <div class="pq-kopf"><div><b x-text="lieferantName(a.lieferantId) + ' · ' + datum(a.datum.slice(0, 10))"></b><small x-text="[a.datei, a.artikel + ' Artikel in der Datei', a.person].filter(Boolean).join(' · ')"></small></div>
+                      <div class="reihe"><span class="badge ok" x-text="a.geaendert + ' übernommen'"></span><span class="badge warn" x-show="a.offen" x-text="a.offen + ' offen'"></span></div></div>
+                    <div x-show="auf" class="klein-text pq-aenderungen"><template x-for="c in a.aenderungen" :key="c.materialId"><div><span x-text="c.name"></span>: <span class="betrag" x-text="euro(c.alt) + ' → ' + euro(c.neu) + ' (' + (c.prozent > 0 ? '+' : '') + fmt(c.prozent) + ' %)'"></span></div></template></div>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
         </div>
 
         <div x-show="einstTab === 'team'" class="stapel">
@@ -1683,6 +1732,61 @@
 
 <!-- ============ DIALOGE ============ -->
 <div class="dialog-hg" x-show="dialog" x-cloak @click.self="dialog = null" @keydown.escape.window="dialog = null">
+  <template x-if="dialog?.art === 'preisimport' && preisImport">
+    <div class="dialog breit" role="dialog" aria-modal="true" x-data="{ get pi() { return preisImport } }">
+      <div class="dialog-kopf"><div><h2 x-text="'Preise prüfen · ' + lieferantName(pi.lieferantId)"></h2><small class="dim" x-text="[pi.datei, { datanorm: 'DATANORM ' + pi.version, bmecat: 'BMEcat ' + pi.version, csv: 'CSV/Excel', json: 'JSON' }[pi.format], pi.artikelAnzahl + ' Artikel in der Datei'].filter(Boolean).join(' · ')"></small></div><button class="btn icon-btn ghost" @click="preisAbbrechen()" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
+        <div class="hinweis-zeile warnung" x-show="pi.fehler.length"><template x-for="f in pi.fehler" :key="f"><div x-text="f"></div></template></div>
+        <template x-if="pi.format === 'csv'">
+          <div class="felder zwei">
+            <template x-for="f in [['artnr', 'Artikelnummer'], ['preis', 'Preis'], ['einheit', 'Einheit'], ['preiseinheit', 'Preis gilt je (Menge)'], ['name', 'Bezeichnung']]" :key="f[0]">
+              <label class="feld"><span x-text="'Spalte ' + f[1]"></span><select @change="preisSpalte(f[0], $event.target.value)"><option value="">–</option><template x-for="k in pi.kopf" :key="k"><option :value="k" :selected="k === pi.spalten[f[0]]" x-text="k"></option></template></select></label>
+            </template>
+          </div>
+        </template>
+        <div class="reihe">
+          <span class="badge info" x-text="preisZeilen('geaendert').length + ' geändert'"></span>
+          <span class="badge warn" x-show="preisZeilen('pruefen').length" x-text="preisZeilen('pruefen').length + ' zu prüfen'"></span>
+          <span class="badge ok" x-text="preisZeilen('gleich').length + ' unverändert'"></span>
+          <span class="badge" x-show="preisZeilen('geloescht').length" x-text="preisZeilen('geloescht').length + ' ausgelistet'"></span>
+          <span class="badge" x-show="pi.fehlend.length" x-text="pi.fehlend.length + (pi.fehlend.length === 1 ? ' Material' : ' Materialien') + ' nicht in der Datei'"></span>
+        </div>
+        <div class="tabelle-rahmen" x-show="pi.zeilen.some(z => z.status !== 'gleich')">
+          <table class="tabelle">
+            <thead><tr><th><input type="checkbox" aria-label="Alle wählen" @change="preisAlleWaehlen($event.target.checked)"></th><th>Material</th><th class="r">Bisher</th><th class="r">Neu</th><th class="r">Änderung</th><th class="nur-breit">Hinweis</th></tr></thead>
+            <tbody>
+              <template x-for="z in pi.zeilen.filter(z => z.status !== 'gleich')" :key="z.materialId">
+                <tr :class="{ 'pq-pruefen': z.status === 'pruefen' }">
+                  <td><input type="checkbox" :disabled="z.neu === null" x-model="pi.auswahl[z.materialId]" :aria-label="'Übernehmen: ' + z.name"></td>
+                  <td><b x-text="z.name"></b><small x-text="'Art.-Nr. ' + z.artnr"></small></td>
+                  <td class="r betrag" x-text="euro(z.alt)"></td>
+                  <td class="r betrag" x-text="z.neu === null ? '–' : euro(z.neu)"></td>
+                  <td class="r" :class="z.prozent > 0 ? 'warnung' : ''" x-text="z.neu === null ? '' : (z.prozent > 0 ? '+' : '') + fmt(z.prozent) + ' %'"></td>
+                  <td class="nur-breit klein-text" x-text="z.grund"></td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+        <p class="klein-text" x-show="pi.fehlend.length">Nicht in der Datei gefunden (Artikelnummer prüfen): <span x-text="pi.fehlend.slice(0, 6).map(m => m.name + ' (' + m.artnr + ')').join(', ') + (pi.fehlend.length > 6 ? ' …' : '')"></span></p>
+        <p class="klein-text" x-show="!pi.zeilen.length && !pi.fehler.length">Noch kein Material dieses Lieferanten hat eine Artikelnummer aus der Datei. Trage beim Material die Artikelnummer ein oder lege Artikel unten direkt aus der Datei an.</p>
+        <div class="card pq-katalog" x-show="pi.ohneMaterial">
+          <div class="card-head"><div><h3 x-text="'Aus der Datei als Material anlegen (' + pi.ohneMaterial + ' Artikel)'"></h3></div></div>
+          <div class="card-body felder zwei">
+            <label class="feld"><span>Suchen</span><input type="search" x-model="pi.suche" placeholder="z. B. spanplatte weiß 19"></label>
+            <label class="feld"><span>Anlegen als</span><select x-model="pi.art"><template x-for="a in db.materialarten" :key="a"><option :selected="a === pi.art" x-text="a"></option></template></select></label>
+          </div>
+          <div class="liste">
+            <template x-for="a in preisKatalog()" :key="a.artnr">
+              <div class="todo"><div class="todo-text"><b x-text="a.name || a.artnr"></b><small x-text="['Art.-Nr. ' + a.artnr, a.hersteller, euro(a.preis) + ' / ' + preisEinheit(a)].filter(Boolean).join(' · ')"></small></div><button class="btn klein tonal" @click="preisMaterialAnlegen(a)">Anlegen</button></div>
+            </template>
+          </div>
+        </div>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost" @click="preisAbbrechen()">Abbrechen</button><span class="wachsen"></span><button class="btn primary" @click="preisUebernehmen()" x-text="preisGewaehlt() ? preisGewaehlt() + (preisGewaehlt() === 1 ? ' Preis' : ' Preise') + ' übernehmen' : 'Preisstand bestätigen'"></button></div>
+    </div>
+  </template>
+
   <template x-if="dialog?.art === 'material'">
     <div class="dialog" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neues Material' : 'Material bearbeiten'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
@@ -1694,12 +1798,18 @@
         <label class="feld"><span>Verschnitt</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.verschnitt"><em>%</em></div></label>
         <label class="feld"><span>Lieferant</span><select x-model="dialog.daten.lieferant"><option value="">–</option><template x-for="l in db.lieferanten" :key="l.id"><option :value="l.id" :selected="l.id === dialog.daten.lieferant" x-text="l.name"></option></template></select></label>
         <label class="feld"><span>Artikelnummer <small class="dim">des Lieferanten</small> <a class="link" href="#" x-show="shopLinkVon(dialog.daten.lieferant, dialog.daten)" @click.prevent="shopOeffnen(dialog.daten.lieferant, shopLinkVon(dialog.daten.lieferant, dialog.daten))">im Shop</a></span><input x-model="dialog.daten.artnr"></label>
+        <label class="feld"><span>EAN <small class="dim">optional, für den Preisabgleich</small></span><input x-model="dialog.daten.ean" inputmode="numeric"></label>
+        <label class="feld"><span>Umrechnung <small class="dim">nur wenn der Lieferant anders abrechnet</small></span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.umrechnung" placeholder="z. B. 50 je Rolle"><em x-text="dialog.daten.einheit + ' je Liefereinheit'"></em></div></label>
         <label class="feld" x-show="dialog.daten.art === 'Platte'"><span>Passende Kante</span><select x-model="dialog.daten.kante"><option value="">Standardkante</option><template x-for="k in db.materialien.filter(m => m.art === 'Kante')" :key="k.id"><option :value="k.id" :selected="k.id === dialog.daten.kante" x-text="k.name"></option></template></select></label>
         <label class="feld" x-show="dialog.daten.einheit === 'm²'"><span>Plattenlänge</span><div class="mit-einheit"><input type="number" step="10" min="0" x-model.number="dialog.daten.formatL"><em>mm</em></div></label>
         <label class="feld" x-show="dialog.daten.einheit === 'm²'"><span>Plattenbreite</span><div class="mit-einheit"><input type="number" step="10" min="0" x-model.number="dialog.daten.formatB"><em>mm</em></div></label>
         <label class="feld"><span>Bestand</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.bestand"><em x-text="dialog.daten.einheit"></em></div></label>
         <label class="feld"><span>Mindestbestand</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.mindest"><em x-text="dialog.daten.einheit"></em></div></label>
         <div class="feld ganz preis-info"><span>Preis in der Kalkulation</span><b x-text="euro(mPreis(dialog.daten)) + ' / ' + dialog.daten.einheit"></b><small>Einkauf + Verschnitt + Materialzuschlag</small></div>
+        <div class="feld ganz nur-buero" x-show="dialog.daten.preisStand || (dialog.daten.preisVerlauf || []).length"><span>Einkaufspreis-Verlauf</span>
+          <div class="pq-verlauf"><span class="tag auto" x-show="dialog.daten.preisStand" x-text="'Stand ' + datum(dialog.daten.preisStand) + (dialog.daten.preisQuelle ? ' · ' + dialog.daten.preisQuelle : '')"></span>
+            <template x-for="(v, i) in (dialog.daten.preisVerlauf || []).slice().reverse().slice(0, 6)" :key="i"><span class="tag auto betrag" x-text="(v.datum ? datum(v.datum) + ': ' : 'vorher: ') + euro(v.preis)"></span></template></div>
+        </div>
         <div class="feld ganz" x-show="!dialog.neu && verwendetIn(dialog.daten).length"><span>Verwendet in</span>
           <div class="tagliste"><template x-for="p in verwendetIn(dialog.daten)" :key="p.id"><a class="tag auto" :href="'#/projekt/' + p.id + '/material'"><span class="tag-link" x-text="p.titel + ' · ' + kundeName(p.kundeId)"></span></a></template></div>
         </div>

@@ -10,6 +10,7 @@ import { vorgang, zeichnen } from "./vorgang.js";
 import { csvLesen } from "./tabelle.js";
 import { fotos } from "./fotos.js";
 import { versand } from "./versand.js";
+import { lieferpreise } from "./lieferpreise.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -80,6 +81,7 @@ document.addEventListener("alpine:init", () => {
     ...vorgang(),
     ...fotos(PROFIL),
     ...versand(),
+    ...lieferpreise(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
