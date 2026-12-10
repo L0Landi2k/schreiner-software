@@ -12,6 +12,7 @@ import { fotos } from "./fotos.js";
 import { versand } from "./versand.js";
 import { lieferpreise } from "./lieferpreise.js";
 import { server } from "./server.js";
+import { anfahrt } from "./anfahrt.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -84,6 +85,7 @@ document.addEventListener("alpine:init", () => {
     ...versand(),
     ...lieferpreise(),
     ...server(SCHLUESSEL),
+    ...anfahrt(SCHLUESSEL),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -221,7 +223,7 @@ document.addEventListener("alpine:init", () => {
     // ---------- Schnellpreis ----------
     spNeu() {
       const typ = this.db.moebeltypen[0];
-      this.sp = { typId: "", titel: "", breite: 2000, hoehe: 2400, tiefe: 600, korpusMat: this.db.regeln.standardKorpus, frontMat: "", oberflaeche: "", oberflaecheUmfang: "fronten", tueren: 0, schubkaesten: 0, fachboeden: 0, auto: true, grifflos: false, montage: true, planung: true, stueck: 1 };
+      this.sp = { typId: "", titel: "", breite: 2000, hoehe: 2400, tiefe: 600, korpusMat: this.db.regeln.standardKorpus, frontMat: "", oberflaeche: "", oberflaecheUmfang: "fronten", tueren: 0, schubkaesten: 0, fachboeden: 0, auto: true, grifflos: false, montage: true, planung: true, stueck: 1, anfahrt: { adresse: "", km: "", minuten: "", quelle: "", ziel: "", stand: "", aus: false } };
       if (typ) this.spTyp(typ.id);
     },
     get spTypObj() { return this.db.moebeltypen.find((t) => t.id === this.sp.typId) || null; },
@@ -250,7 +252,11 @@ document.addEventListener("alpine:init", () => {
     },
     spSchritt(feld, d) { this.sp.auto = false; this.sp[feld] = Math.max(0, R.zahl(this.sp[feld]) + d); },
     get spZeilen() { return R.moebelZeilen(this.db, this.sp); },
-    get spErg() { return R.positionRechnen(this.db, { stueck: this.sp.stueck, zeilen: this.spZeilen }); },
+    spAnfahrt() { return { ...this.sp.anfahrt, fahrten: R.fahrtenSchnell(this.db) }; },
+    get spErg() {
+      const r = R.projektRechnen(this.db, { positionen: [{ id: "sp", stueck: this.sp.stueck, zeilen: this.spZeilen }], anfahrt: this.spAnfahrt() });
+      return { ...r.positionen[0], anfahrt: r.anfahrt };
+    },
     spTitel() {
       const t = this.spTypObj;
       if (this.sp.titel) return this.sp.titel;
@@ -280,13 +286,17 @@ document.addEventListener("alpine:init", () => {
       return teile.join(" ");
     },
     spPosition() {
-      return { id: id(), titel: this.spTitel(), beschreibung: this.spBeschreibung(), stueck: Math.max(1, R.zahl(this.sp.stueck) || 1), preisManuell: null, eingabe: JSON.parse(JSON.stringify(this.sp)), zeilen: this.spZeilen.map((z) => ({ id: id(), ...z })) };
+      const eingabe = JSON.parse(JSON.stringify(this.sp));
+      delete eingabe.anfahrt; // gehört zum Projekt, nicht zur Position
+      return { id: id(), titel: this.spTitel(), beschreibung: this.spBeschreibung(), stueck: Math.max(1, R.zahl(this.sp.stueck) || 1), preisManuell: null, eingabe, zeilen: this.spZeilen.map((z) => ({ id: id(), ...z })) };
     },
     spUebernehmen() {
       let p = this.db.projekte.find((x) => x.id === this.spZiel);
       if (!p) {
         p = this.projektAnlegen(this.spTitel());
       }
+      // Anfahrt aus dem Schnellpreis übernehmen, wenn das Projekt noch keine Entfernung kennt
+      if (!p.auftragStand && (!p.anfahrt || (!R.zahl(p.anfahrt.km) && !p.anfahrt.aus))) p.anfahrt = { ...JSON.parse(JSON.stringify(this.sp.anfahrt)), fahrten: p.anfahrt?.fahrten?.length ? p.anfahrt.fahrten : R.fahrtenSchnell(this.db) };
       const pos = this.posHinzu(p, this.spPosition());
       this.melde(`Position in Kommission ${p.nr} übernommen${pos.nachtrag ? " (als Nachtrag)" : ""}.`);
       this.spZiel = "";
@@ -297,7 +307,7 @@ document.addEventListener("alpine:init", () => {
 
     // ---------- Projekte ----------
     projektAnlegen(titel = "") {
-      const p = { id: id(), nr: this.nummer("projekt"), titel, kundeId: "", status: this.db.status[0], erstellt: heute(), rabatt: 0, positionen: [], notizen: "", montageTermin: "", angebotNr: "", angebotDatum: "", betreff: "", entnommen: false, tags: [], verlauf: [{ zeit: new Date().toISOString(), text: "Projekt angelegt" }] };
+      const p = { id: id(), nr: this.nummer("projekt"), titel, kundeId: "", status: this.db.status[0], erstellt: heute(), rabatt: 0, positionen: [], notizen: "", montageTermin: "", angebotNr: "", angebotDatum: "", betreff: "", entnommen: false, tags: [], anfahrt: this.anfahrtNeu(), verlauf: [{ zeit: new Date().toISOString(), text: "Projekt angelegt" }] };
       this.db.projekte.unshift(p);
       return this.db.projekte[0];
     },
@@ -309,7 +319,7 @@ document.addEventListener("alpine:init", () => {
       this.gehe("projekte");
     },
     rech(p) { return R.projektRechnen(this.db, p); },
-    posRech(pos) { return R.positionRechnen(this.db, pos); },
+    posRech(pos, p) { return (p && this.rech(p).positionen.find((x) => x.position.id === pos.id)) || R.positionRechnen(this.db, pos); },
     zRech(z) { return R.zeileRechnen(this.db, z); },
     projekteGefiltert() {
       const q = this.suche.projekte.trim().toLowerCase().split(/\s+/).filter(Boolean);
@@ -682,7 +692,7 @@ document.addEventListener("alpine:init", () => {
       const merke = JSON.stringify(this.sp);
       const bau = (titel, kunde, status, eingaben, termin = "") => {
         const p = this.projektAnlegen(titel);
-        p.kundeId = kunde.id; p.montageTermin = termin;
+        p.kundeId = kunde.id; p.montageTermin = termin; p.anfahrt.adresse = this.kundeAdresse(p);
         for (const e of eingaben) { this.spNeu(); this.spTyp(e.typId); Object.assign(this.sp, e, { auto: false }); p.positionen.push(this.spPosition()); }
         if (status !== this.db.status[0]) this.angebotErstellen(p);
         this.statusSetzen(p, status);

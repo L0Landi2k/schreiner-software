@@ -38,6 +38,7 @@ export function standard() {
       bic: "",
       logo: "",
       logoUrl: "https://www.schreinereirauscher.de/upload/logo/logo.svg",
+      // lage: { adresse, lat, lon } – Koordinaten der Firmenadresse; legt die App beim ersten Entfernung-Berechnen selbst an
     },
     werte: {
       stundensatz: 80,
@@ -59,6 +60,18 @@ export function standard() {
       preisPruefenAb: 15, // Preissprünge über diesem Prozentsatz werden beim Preisimport nicht automatisch übernommen
       preisVerlaufAnzahl: 12, // so viele frühere Preise bleiben je Material im Verlauf
       preisProtokollAnzahl: 30, // so viele Preisimporte bleiben im Protokoll
+      // An- und Abfahrt (Richtwerte, in der App unter Kalkulationswerte › Anfahrt änderbar):
+      // Transporter bis 3,5 t: Diesel rund 10–12 l/100 km ≈ 0,18–0,22 €/km, Reifen, Wartung und Verschleiß
+      // ≈ 0,12–0,18 €/km, anteiliger Wertverlust und Versicherung ≈ 0,20 €/km. Handwerks-Ratgeber nennen
+      // 0,50 €/km als fairen Untergrenzen-Richtwert; 0,60 €/km deckt einen Transporter realistisch ab.
+      fahrtKmPreis: 0.6, // € je gefahrenem km und Fahrzeug (Kraftstoff, Verschleiß, anteilig Fahrzeug)
+      fahrtPersonen: 2, // Personen je Fahrzeug im Schnellpreis
+      fahrtFahrzeuge: 1, // Fahrzeuge im Schnellpreis
+      fahrtRuesten: 15, // Minuten je Fahrt und Person für Laden, Einweisen, Parkplatz suchen
+      fahrtVerkehr: 20, // % Aufschlag auf die Fahrzeit des Routendienstes (rechnet ohne Stau und Stadtverkehr)
+      fahrtSchnitt: 40, // km/h Durchschnitt, wenn keine Fahrzeit bekannt ist (Luftlinie oder km von Hand)
+      fahrtUmweg: 1.3, // Straßen-km ≈ Luftlinie × Faktor, wenn kein Routendienst erreichbar ist
+      fahrtStandardKm: 15, // km einfache Strecke, solange keine Adresse eingetragen ist
     },
     texte: {
       angebotEinleitung: "vielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen die folgenden Leistungen an:",
@@ -115,8 +128,8 @@ export function standard() {
       B("b-tuer-weiss", "Türen", "Innentür Weißlack", "Innentür Weißlack mit Zarge, Standardmaß, inklusive Drückergarnitur Edelstahl, geliefert und fachgerecht eingebaut.", null, [{ typ: "material", ref: "tuer-weiss", menge: 1 }, { typ: "material", ref: "druecker", menge: 1 }, { typ: "leistung", ref: "tuer-einbau", menge: 1 }]),
       B("b-tuer-eiche", "Türen", "Innentür Eiche furniert", "Innentür Eiche furniert mit Zarge, Standardmaß, inklusive Drückergarnitur Edelstahl, geliefert und fachgerecht eingebaut.", null, [{ typ: "material", ref: "tuer-eiche", menge: 1 }, { typ: "material", ref: "druecker", menge: 1 }, { typ: "leistung", ref: "tuer-einbau", menge: 1 }]),
       B("b-fensterbank", "Platten", "Fensterbank Eiche 1 m", "Fensterbank Eiche Leimholz 26 mm, 1.000 × 300 mm, Kanten gefast, zweifach geölt, montiert.", { typId: "platte", breite: 1000, hoehe: 0, tiefe: 300, korpusMat: "leimholz-eiche", frontMat: "", oberflaeche: "oel2", oberflaecheUmfang: "fronten", tueren: 0, schubkaesten: 0, fachboeden: 0 }),
-      B("b-anfahrt", "Service", "Lieferung und Anfahrt", "Verpacken, Verladen, Lieferung und Anfahrt mit zwei Monteuren.", null, [{ typ: "leistung", ref: "verpacken", menge: 1 }, { typ: "leistung", ref: "anfahrt", menge: 1 }]),
-      B("b-wartung", "Service", "Reparatur vor Ort (2 Std.)", "Reparatur- und Einstellarbeiten vor Ort, Abrechnung nach Aufwand. Inklusive Anfahrt.", null, [{ typ: "leistung", ref: "montagestunde", menge: 2 }, { typ: "leistung", ref: "anfahrt", menge: 1 }]),
+      B("b-verpacken", "Service", "Verpacken und Lieferung", "Verpacken, Verladen und Lieferung.", null, [{ typ: "leistung", ref: "verpacken", menge: 1 }]),
+      B("b-wartung", "Service", "Reparatur vor Ort (2 Std.)", "Reparatur- und Einstellarbeiten vor Ort, Abrechnung nach Aufwand. Inklusive Anfahrt.", null, [{ typ: "leistung", ref: "montagestunde", menge: 2 }]),
     ],
     lieferanten: [
       // shopUrl = Startseite des Online-Shops, shopArtikel = Link-Vorlage zum Artikel ({artnr} oder {suche}); in den Einstellungen änderbar
@@ -188,7 +201,6 @@ export function standard() {
       L("beize", "Oberfläche", "Gebeizt + 2× Klarlack", "m²", 32, 4, 1.5),
       L("lack-fremd", "Oberfläche", "Lackierung außer Haus", "m²", 0, 0, 0, 45),
       L("montage", "Montage", "Montage beim Kunden (2 Monteure)", "Korpus", 210),
-      L("anfahrt", "Montage", "Anfahrt (2 Monteure)", "Fahrt", 60, 0, 10),
       L("tuer-einbau", "Montage", "Innentür mit Zarge einbauen", "Stk", 120, 8, 0),
       L("montagestunde", "Montage", "Montagestunde", "Std", 60),
     ],
@@ -213,7 +225,17 @@ export function standard() {
       griffJeFront: 1,
       schubkastenHoehe: 200,
       oberflaecheSeiten: 2,
-      fahrtenJeAuftrag: 1,
+      fahrtenJeAuftrag: 1, // Fahrten im Schnellpreis (z. B. eine Montagefahrt)
+      // Fahrtarten in der Detailkalkulation: Vorschlag für Personen und Fahrzeuge je Fahrt
+      fahrtarten: [
+        { id: "aufmass", name: "Aufmaß", personen: 1, fahrzeuge: 1 },
+        { id: "lieferung", name: "Lieferung", personen: 2, fahrzeuge: 1 },
+        { id: "montage", name: "Montage", personen: 2, fahrzeuge: 1 },
+        { id: "nachbesserung", name: "Nachbesserung", personen: 1, fahrzeuge: 1 },
+      ],
+      // Entfernung automatisch: Adresse → Koordinaten (Photon, OpenStreetMap) und Route (OSRM-Server der FOSSGIS).
+      // Kostenlose Dienste ohne Schlüssel mit Fair-Use-Regeln; hier abschaltbar oder auf einen eigenen Dienst umstellbar.
+      entfernung: { aktiv: true, adressdienst: "https://photon.komoot.io/api/", routendienst: "https://routing.openstreetmap.de/routed-car/route/v1/driving/" },
       standardKorpus: "sp-weiss",
       rueckwand: "rueckwand",
       kante: "kante-weiss",
@@ -233,7 +255,6 @@ export function standard() {
       leistungMassiv: "massiv",
       leistungVerpacken: "verpacken",
       leistungMontage: "montage",
-      leistungAnfahrt: "anfahrt",
     },
     status: ["Anfrage", "Angebot", "Auftrag", "Fertigung", "Montage", "Abgeschlossen"],
     nummern: { kunde: 10000, projekt: 0, angebot: 0, bestellung: 0, rechnung: 0 },

@@ -71,7 +71,7 @@ test("Einbauschrank 3,0 × 2,5 m landet im marktüblichen Bereich", () => {
   assert.ok(p.einzel > 3000 && p.einzel < 9000, `Preis ${p.einzel}`);
   const band = zeilen.find((z) => z.ref === "band");
   assert.equal(band.menge, 25);
-  assert.ok(zeilen.some((z) => z.ref === "anfahrt"));
+  assert.ok(!zeilen.some((z) => z.ref === "anfahrt"), "Fahrt steckt nicht mehr in den Zeilen, sondern in der An- und Abfahrt");
   // lackierte MDF-Fronten machen es teurer
   const lack = R.positionRechnen(db, { zeilen: R.moebelZeilen(db, { ...eingabe, frontMat: "mdf-lack", oberflaeche: "farbe3" }) });
   assert.ok(lack.einzel > p.einzel + 800);

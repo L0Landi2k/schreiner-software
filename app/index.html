@@ -23,6 +23,7 @@
   <symbol id="i-zap" viewBox="0 0 24 24"><path d="M4 14a1 1 0 0 1-.8-1.6l9.9-10.2a.5.5 0 0 1 .9.5l-1.9 6A1 1 0 0 0 13 10h7a1 1 0 0 1 .8 1.6l-9.9 10.2a.5.5 0 0 1-.9-.5l1.9-6A1 1 0 0 0 11 14z"/></symbol>
   <symbol id="i-folder" viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.7-.9L9.6 3.9A2 2 0 0 0 7.9 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
   <symbol id="i-package" viewBox="0 0 24 24"><path d="M11 21.7a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16V8a2 2 0 0 0-1-1.7l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.7z"/><path d="M12 22V12"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="m7.5 4.3 9 5.1"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="M20 10c0 4.993-5.539 10.193-7.399 11.799a1 1 0 0 1-1.202 0C9.539 20.193 4 14.993 4 10a8 8 0 0 1 16 0"/><circle cx="12" cy="10" r="3"/></symbol>
   <symbol id="i-truck" viewBox="0 0 24 24"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.6a1 1 0 0 0-.2-.7l-3.5-4.3A1 1 0 0 0 17.5 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></symbol>
   <symbol id="i-users" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9"/><path d="M16 3.1a4 4 0 0 1 0 7.8"/></symbol>
   <symbol id="i-sliders" viewBox="0 0 24 24"><path d="M21 4h-7"/><path d="M10 4H3"/><path d="M21 12h-9"/><path d="M8 12H3"/><path d="M21 20h-5"/><path d="M12 20H3"/><path d="M14 2v4"/><path d="M8 10v4"/><path d="M16 18v4"/></symbol>
@@ -410,8 +411,31 @@
               <div class="card-head"><h2><i class="nr" x-text="spTypObj?.art === 'korpus' ? 5 : (spTypObj?.art === 'stueck' ? 2 : 4)"></i>Leistungen</h2></div>
               <div class="card-body felder drei">
                 <label class="schalter"><input type="checkbox" x-model="sp.planung"><i></i><span>Planung und Aufmaß</span></label>
-                <label class="schalter"><input type="checkbox" x-model="sp.montage"><i></i><span>Lieferung und Montage</span></label>
+                <label class="schalter"><input type="checkbox" x-model="sp.montage" @change="sp.anfahrt.aus = !sp.montage"><i></i><span>Lieferung und Montage</span></label>
                 <div class="feld"><span>Stückzahl</span><div class="zaehler"><button @click="sp.stueck = Math.max(1, sp.stueck - 1)" aria-label="weniger"><svg class="icon"><use href="#i-minus"/></svg></button><b x-text="sp.stueck"></b><button @click="sp.stueck++" aria-label="mehr"><svg class="icon"><use href="#i-plus"/></svg></button></div></div>
+              </div>
+            </div>
+
+            <div class="card fahrt-karte" x-data="{ get a() { return sp.anfahrt }, get e() { return spErg.anfahrt } }">
+              <div class="card-head"><h2><i class="nr" x-text="(spTypObj?.art === 'korpus' ? 5 : (spTypObj?.art === 'stueck' ? 2 : 4)) + 1"></i>An- und Abfahrt</h2><label class="schalter klein"><input type="checkbox" :checked="!a.aus" @change="a.aus = !$event.target.checked"><i></i><span>einrechnen</span></label></div>
+              <div class="card-body stapel eng" x-show="!a.aus">
+                <div class="fahrt-weg"><svg class="icon"><use href="#i-pin"/></svg><span>Ab <b x-text="firmaAdresse()"></b></span></div>
+                <div class="fahrt-suche">
+                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
+                  <button class="btn tonal" :class="{ laedt: fahrtLaeuft }" :disabled="fahrtLaeuft || !(a.adresse || '').trim()" @click="entfernungBerechnen(a)"><svg class="icon"><use href="#i-truck"/></svg>Entfernung berechnen</button>
+                </div>
+                <div class="felder zwei fahrt-km">
+                  <label class="feld"><span>Entfernung, einfache Strecke</span><div class="mit-einheit"><input type="number" inputmode="decimal" step="0.1" min="0" x-model="a.km" @input="kmVonHand(a)" :placeholder="fmt(db.werte.fahrtStandardKm)"><em>km</em></div></label>
+                  <label class="feld"><span>Fahrzeit, einfache Strecke</span><div class="mit-einheit"><input type="number" inputmode="numeric" step="1" min="0" x-model="a.minuten" @input="a.quelle = 'hand'" :placeholder="fmt(e.minuten, 0)"><em>Min.</em></div></label>
+                </div>
+                <p class="fahrt-quelle" :class="{ warn: e.richtwert }"><span x-text="fahrtQuelle(e)"></span><span x-show="a.ziel && a.quelle !== 'hand'" x-text="' · ' + a.ziel"></span><span x-show="a.quelle === 'route'" x-text="' · Fahrzeit mit ' + fmt(db.werte.fahrtVerkehr) + ' % Verkehrsaufschlag: ' + fmt(e.minuten, 0) + ' Min.'"></span></p>
+                <div class="fahrt-summe">
+                  <div class="fahrt-pauschal"><small>Pauschal</small><b x-text="fmt(db.regeln.fahrtenJeAuftrag) + (db.regeln.fahrtenJeAuftrag == 1 ? ' Fahrt' : ' Fahrten') + ' · ' + fmt(db.werte.fahrtFahrzeuge) + (db.werte.fahrtFahrzeuge == 1 ? ' Fahrzeug' : ' Fahrzeuge') + ' · ' + fmt(db.werte.fahrtPersonen) + ' Personen je Fahrzeug'"></b></div>
+                  <div><small x-text="fmt(e.kmGesamt, 1) + ' km × ' + euro(db.werte.fahrtKmPreis)"></small><b x-text="euro(e.fahrtkosten)"></b></div>
+                  <div><small x-text="fmt(e.stunden, 1) + ' Std. × ' + euro(db.werte.stundensatzMontage)"></small><b x-text="euro(e.lohn)"></b></div>
+                  <div class="fahrt-gesamt"><small>mit Wagnis und Gewinn</small><b x-text="euro(e.preis)"></b></div>
+                </div>
+                <p class="klein-text">Fließt anteilig in den Preis ein und erscheint im Angebot nicht als eigene Position. Pauschalen und km-Satz unter <a href="#/werte" @click="werteTab = 'anfahrt'">Kalkulationswerte › Anfahrt</a>.</p>
               </div>
             </div>
           </div>
@@ -426,12 +450,14 @@
                 <div class="balken">
                   <span class="b-mat" :style="'flex:' + Math.max(0.01, spErg.material)"></span>
                   <span class="b-lohn" :style="'flex:' + Math.max(0.01, spErg.lohn + spErg.fremd)"></span>
-                  <span class="b-gew" :style="'flex:' + Math.max(0.01, spErg.einzel - spErg.selbstkosten)"></span>
+                  <span class="b-fahrt" :style="'flex:' + Math.max(0.01, spErg.umlage)" x-show="spErg.umlage > 0"></span>
+                  <span class="b-gew" :style="'flex:' + Math.max(0.01, spErg.einzel - spErg.selbstkosten - spErg.umlage)"></span>
                 </div>
                 <dl class="werte">
                   <div><dt><i class="p-mat"></i>Material</dt><dd x-text="euro0(spErg.material * spErg.stueck)"></dd></div>
                   <div><dt><i class="p-lohn"></i>Arbeit · <span x-text="fmt(spErg.stundenGesamt, 1)"></span> Std.</dt><dd x-text="euro0((spErg.lohn + spErg.fremd) * spErg.stueck)"></dd></div>
-                  <div><dt><i class="p-gew"></i>Wagnis und Gewinn</dt><dd x-text="euro0((spErg.einzel - spErg.selbstkosten) * spErg.stueck)"></dd></div>
+                  <div x-show="spErg.umlage > 0"><dt><i class="p-fahrt"></i>An- und Abfahrt · <span x-text="fmt(spErg.anfahrt.km, 1)"></span> km</dt><dd x-text="euro0(spErg.anfahrt.preis)"></dd></div>
+                  <div><dt><i class="p-gew"></i>Wagnis und Gewinn</dt><dd x-text="euro0((spErg.einzel - spErg.selbstkosten - spErg.umlage) * spErg.stueck)"></dd></div>
                 </dl>
                 <button class="btn primary gross voll" @click="spUebernehmen()" :disabled="!spErg.gesamt">
                   <span x-text="spZiel ? 'Zum Projekt hinzufügen' : 'Als Projekt übernehmen'"></span><svg class="icon"><use href="#i-arrow"/></svg>
@@ -443,7 +469,8 @@
                   <div class="rw-zeile"><span x-text="z.name"></span><span class="dim" x-text="fmt(z.zeile.menge) + ' ' + z.einheit"></span><b x-text="euro(z.summe)"></b></div>
                 </template>
                 <div class="rw-zeile dim"><span>Kleinmaterial <span x-text="fmt(db.werte.kleinmaterial)"></span> %</span><span></span><b x-text="euro(spErg.kleinmaterial)"></b></div>
-                <div class="rw-zeile dim"><span>Wagnis und Gewinn, Rundung</span><span></span><b x-text="euro(spErg.einzel - spErg.selbstkosten)"></b></div>
+                <div class="rw-zeile" x-show="spErg.umlage > 0"><span>An- und Abfahrt<span x-show="spErg.stueck > 1"> (je Stück)</span></span><span class="dim" x-text="fmt(spErg.anfahrt.km, 1) + ' km einfach'"></span><b x-text="euro(spErg.umlage)"></b></div>
+                <div class="rw-zeile dim"><span>Wagnis und Gewinn, Rundung</span><span></span><b x-text="euro(spErg.einzel - spErg.selbstkosten - spErg.umlage)"></b></div>
               </div>
             </div>
           </aside>
@@ -621,14 +648,14 @@
               <div class="card position">
                 <div class="pos-kopf" @click="offen[pos.id] = !offen[pos.id]">
                   <span class="pos-nr" x-text="pi + 1"></span>
-                  <div class="wachsen"><b x-text="pos.titel"></b> <span class="badge warn" x-show="pos.nachtrag">Nachtrag</span><small x-text="fmt(posRech(pos).stundenGesamt, 1) + ' Std. · ' + pos.zeilen.length + ' Zeilen' + (posRech(pos).manuell ? ' · Preis von Hand' : '')"></small></div>
-                  <div class="rechts"><span class="dim" x-show="pos.stueck > 1" x-text="pos.stueck + ' ×'"></span><b class="betrag" x-text="euro(posRech(pos).gesamt)"></b><svg class="icon dim dreh" :class="{ auf: offen[pos.id] }"><use href="#i-down"/></svg></div>
+                  <div class="wachsen"><b x-text="pos.titel"></b> <span class="badge warn" x-show="pos.nachtrag">Nachtrag</span><small x-text="fmt(posRech(pos, projekt).stundenGesamt, 1) + ' Std. · ' + pos.zeilen.length + ' Zeilen' + (posRech(pos, projekt).manuell ? ' · Preis von Hand' : '')"></small></div>
+                  <div class="rechts"><span class="dim" x-show="pos.stueck > 1" x-text="pos.stueck + ' ×'"></span><b class="betrag" x-text="euro(posRech(pos, projekt).gesamt)"></b><svg class="icon dim dreh" :class="{ auf: offen[pos.id] }"><use href="#i-down"/></svg></div>
                 </div>
                 <div class="pos-inhalt" x-show="offen[pos.id]">
                   <div class="felder pos-felder">
                     <label class="feld breit"><span>Bezeichnung</span><input x-model="pos.titel"></label>
                     <label class="feld"><span>Stück</span><input type="number" min="1" step="1" x-model.number="pos.stueck"></label>
-                    <label class="feld"><span>Preis von Hand</span><div class="mit-einheit"><input type="number" step="any" x-model="pos.preisManuell" :placeholder="fmt(posRech(pos).berechnet)"><em>€</em></div></label>
+                    <label class="feld"><span>Preis von Hand</span><div class="mit-einheit"><input type="number" step="any" x-model="pos.preisManuell" :placeholder="fmt(posRech(pos, projekt).berechnet)"><em>€</em></div></label>
                     <label class="feld ganz"><span>Beschreibung im Angebot</span><textarea rows="3" x-model="pos.beschreibung"></textarea></label>
                     <div class="ki-zeile ganz" x-show="db.ki.schluessel"><button class="link" @click="kiText(pos)" :disabled="kiLaeuft" x-text="kiLaeuft === pos.id ? 'KI formuliert …' : 'Beschreibung mit KI formulieren'"></button></div>
                   </div>
@@ -676,6 +703,53 @@
               <button class="btn" @click="bibliothekOeffnen(projekt)"><svg class="icon"><use href="#i-folder"/></svg>Aus der Bibliothek</button>
               <button class="btn ghost" @click="posNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Leere Position</button>
             </div>
+
+            <div class="card fahrt-karte" x-show="!projekt.anfahrt">
+              <div class="card-body reihe zwischen"><span><b>An- und Abfahrt</b><br><span class="klein-text">Dieses Projekt rechnet noch ohne Fahrtkosten (angelegt vor der Anfahrts-Kalkulation).</span></span><button class="btn tonal klein" @click="anfahrtEinrichten(projekt)" :disabled="!!projekt.auftragStand"><svg class="icon"><use href="#i-truck"/></svg>Anfahrt einrechnen</button></div>
+            </div>
+            <template x-if="projekt.anfahrt">
+            <div class="card fahrt-karte" x-data="{ get a() { return projekt.anfahrt }, get e() { return rech(projekt).anfahrt } }">
+              <div class="card-head"><h2>An- und Abfahrt</h2><label class="schalter klein"><input type="checkbox" :checked="!a.aus" @change="a.aus = !$event.target.checked"><i></i><span>einrechnen</span></label></div>
+              <div class="card-body stapel eng" x-show="!a.aus">
+                <div class="fahrt-weg"><svg class="icon"><use href="#i-pin"/></svg><span>Ab <b x-text="firmaAdresse()"></b></span></div>
+                <div class="fahrt-suche">
+                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
+                  <button class="btn tonal" :class="{ laedt: fahrtLaeuft }" :disabled="fahrtLaeuft || !(a.adresse || '').trim()" @click="entfernungBerechnen(a)"><svg class="icon"><use href="#i-truck"/></svg>Entfernung berechnen</button>
+                </div>
+                <button class="link" x-show="kundeAdresse(projekt) && kundeAdresse(projekt) !== a.adresse" @click="a.adresse = kundeAdresse(projekt)" x-text="'Adresse von ' + kundeName(projekt.kundeId) + ' übernehmen: ' + kundeAdresse(projekt)"></button>
+                <div class="felder zwei fahrt-km">
+                  <label class="feld"><span>Entfernung, einfache Strecke</span><div class="mit-einheit"><input type="number" inputmode="decimal" step="0.1" min="0" x-model="a.km" @input="kmVonHand(a)" :placeholder="fmt(db.werte.fahrtStandardKm)"><em>km</em></div></label>
+                  <label class="feld"><span>Fahrzeit, einfache Strecke</span><div class="mit-einheit"><input type="number" inputmode="numeric" step="1" min="0" x-model="a.minuten" @input="a.quelle = 'hand'" :placeholder="fmt(e.minuten, 0)"><em>Min.</em></div></label>
+                </div>
+                <p class="fahrt-quelle" :class="{ warn: e.richtwert }"><span x-text="fahrtQuelle(e)"></span><span x-show="a.ziel && a.quelle !== 'hand'" x-text="' · ' + a.ziel"></span><span x-show="a.quelle === 'route'" x-text="' · Fahrzeit mit ' + fmt(db.werte.fahrtVerkehr) + ' % Verkehrsaufschlag: ' + fmt(e.minuten, 0) + ' Min.'"></span></p>
+                <div class="fahrten">
+                  <div class="fahrten-kopf"><span>Fahrt</span><span>Anzahl</span><span>Fahrzeuge</span><span>Personen je Fz.</span><span class="r">Betrag</span><span></span></div>
+                  <template x-for="(f, fi) in a.fahrten" :key="fi">
+                    <div class="fahrten-zeile">
+                      <input x-model="f.art" aria-label="Art der Fahrt">
+                      <div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="f.anzahl" aria-label="Anzahl Fahrten"><em>×</em></div>
+                      <div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="f.fahrzeuge" aria-label="Fahrzeuge"><em>Fz.</em></div>
+                      <div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="f.personen" aria-label="Personen je Fahrzeug"><em>Pers.</em></div>
+                      <b class="betrag r" x-text="euro(e.zeilen[fi]?.summe || 0)"></b>
+                      <button class="btn icon-btn ghost" @click="fahrtLoeschen(projekt, f)" aria-label="Fahrt entfernen"><svg class="icon"><use href="#i-x"/></svg></button>
+                    </div>
+                  </template>
+                  <div class="chips schmal">
+                    <template x-for="t in db.regeln.fahrtarten" :key="t.id"><button class="chip" @click="fahrtHinzu(projekt, t.id)"><svg class="icon"><use href="#i-plus"/></svg><span x-text="t.name"></span></button></template>
+                  </div>
+                  <p class="klein-text">Montage über mehrere Tage: Anzahl = Tage, an denen gefahren wird.</p>
+                </div>
+                <div class="fahrt-summe">
+                  <div><small x-text="fmt(e.kmGesamt, 1) + ' km × ' + euro(db.werte.fahrtKmPreis)"></small><b x-text="euro(e.fahrtkosten)"></b></div>
+                  <div><small x-text="fmt(e.stunden, 1) + ' Std. × ' + euro(db.werte.stundensatzMontage)"></small><b x-text="euro(e.lohn)"></b></div>
+                  <div class="fahrt-gesamt"><small>mit Wagnis und Gewinn</small><b x-text="euro(e.preis)"></b></div>
+                </div>
+                <p class="fahrt-hinweis warn" x-show="e.festgeschrieben">Seit dem Auftrag steht die Anfahrt fest im beauftragten Preis. Änderungen hier zählen nur noch in der Nachkalkulation.</p>
+                <p class="fahrt-hinweis warn" x-show="e.nichtVerteilt">Alle Positionen haben einen Preis von Hand: Die Anfahrt ist darin nicht enthalten.</p>
+                <p class="klein-text" x-show="!e.festgeschrieben && !e.nichtVerteilt">Wird anteilig nach Wert auf die Positionen umgelegt und erscheint im Angebot nicht als eigene Position.</p>
+              </div>
+            </div>
+            </template>
           </div>
           <aside class="sp-ergebnis">
             <div class="card">
@@ -684,6 +758,7 @@
                 <dl class="werte gross">
                   <div><dt>Material</dt><dd x-text="euro(rech(projekt).material)"></dd></div>
                   <div><dt>Arbeit · <span x-text="fmt(rech(projekt).stunden, 1)"></span> Std.</dt><dd x-text="euro(rech(projekt).lohn + rech(projekt).fremd)"></dd></div>
+                  <div x-show="rech(projekt).anfahrt.verteilt > 0"><dt>davon An- und Abfahrt</dt><dd x-text="euro(rech(projekt).anfahrt.verteilt)"></dd></div>
                   <div class="linie"><dt>Positionen</dt><dd x-text="euro(rech(projekt).summe)"></dd></div>
                   <div><dt class="reihe">Rabatt <span class="mit-einheit mini"><input type="number" min="0" max="100" step="any" x-model.number="projekt.rabatt" aria-label="Rabatt in Prozent"><em>%</em></span></dt><dd x-text="'− ' + euro(rech(projekt).rabatt)"></dd></div>
                   <div class="linie fett"><dt>Netto</dt><dd x-text="euro(rech(projekt).netto)"></dd></div>
@@ -1287,7 +1362,7 @@
           <div><h1>Kalkulationswerte</h1><p class="sub">Hier steht jede Zahl, mit der gerechnet wird. Ein Feld ändern, alle Preise folgen sofort.</p></div>
         </header>
         <div class="tabs">
-          <template x-for="t in [['saetze', 'Sätze und Zuschläge'], ['leistungen', 'Zeiten und Oberflächen'], ['moebel', 'Möbeltypen'], ['bausteine', 'Bibliothek'], ['regeln', 'Beschläge und Standards']]" :key="t[0]">
+          <template x-for="t in [['saetze', 'Sätze und Zuschläge'], ['leistungen', 'Zeiten und Oberflächen'], ['anfahrt', 'Anfahrt'], ['moebel', 'Möbeltypen'], ['bausteine', 'Bibliothek'], ['regeln', 'Beschläge und Standards']]" :key="t[0]">
             <button class="tab" :class="{ an: werteTab === t[0] }" @click="werteTab = t[0]" x-text="t[1]"></button>
           </template>
         </div>
@@ -1317,6 +1392,45 @@
           <p class="klein-text">Materialpreise und Verschnitt je Material pflegst du unter <a href="#/lager">Material &amp; Lager</a>.</p>
         </div>
 
+
+        <div x-show="werteTab === 'anfahrt'" class="stapel">
+          <p class="sub">Damit rechnen Schnellpreis und Kalkulation die An- und Abfahrt: Weg hin und zurück × km-Satz je Fahrzeug, dazu Fahrzeit und Rüstzeit × Personen × Stundensatz Montage, darauf Wagnis und Gewinn.</p>
+          <div class="kacheln">
+            <label class="kachel"><span>km-Satz je Fahrzeug</span><div class="mit-einheit gross"><input type="number" step="0.01" min="0" x-model.number="db.werte.fahrtKmPreis"><em>€ / km</em></div><small>Kraftstoff, Verschleiß und anteilig Fahrzeug. Richtwert Transporter 0,50 bis 0,70 €/km.</small></label>
+            <label class="kachel"><span>Rüstzeit</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.fahrtRuesten"><em>Min.</em></div><small>Je Fahrt und Person: Laden, Einweisen, Parkplatz suchen.</small></label>
+            <label class="kachel"><span>Verkehrsaufschlag</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.fahrtVerkehr"><em>%</em></div><small>Auf die Fahrzeit. Der Routendienst rechnet ohne Stau und Stadtverkehr.</small></label>
+            <label class="kachel"><span>Personen je Fahrzeug</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.fahrtPersonen"><em>Pers.</em></div><small>Im Schnellpreis, je Fahrzeug.</small></label>
+            <label class="kachel"><span>Fahrzeuge</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.fahrtFahrzeuge"><em>Fz.</em></div><small>Im Schnellpreis.</small></label>
+            <label class="kachel"><span>Fahrten</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.regeln.fahrtenJeAuftrag"><em>×</em></div><small>Im Schnellpreis. Neue Projekte starten mit diesen Fahrten.</small></label>
+            <label class="kachel"><span>Entfernung ohne Adresse</span><div class="mit-einheit gross"><input type="number" step="1" min="0" x-model.number="db.werte.fahrtStandardKm"><em>km</em></div><small>Einfache Strecke. Richtwert, bis eine Adresse eingetragen ist. So wird die Fahrt nie vergessen.</small></label>
+            <label class="kachel"><span>Durchschnitt</span><div class="mit-einheit gross"><input type="number" step="1" min="1" x-model.number="db.werte.fahrtSchnitt"><em>km/h</em></div><small>Für die Fahrzeit, wenn keine Route bekannt ist.</small></label>
+            <label class="kachel"><span>Umwegfaktor</span><div class="mit-einheit gross"><input type="number" step="0.05" min="1" x-model.number="db.werte.fahrtUmweg"><em>×</em></div><small>Straßen-km = Luftlinie × Faktor, wenn der Routendienst nicht erreichbar ist.</small></label>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Fahrtarten in der Kalkulation</h2><button class="btn klein" @click="db.regeln.fahrtarten.push({ id: 'f' + Date.now().toString(36), name: 'Fahrt', personen: db.werte.fahrtPersonen, fahrzeuge: db.werte.fahrtFahrzeuge })"><svg class="icon"><use href="#i-plus"/></svg>Fahrtart</button></div>
+            <div class="liste">
+              <template x-for="t in db.regeln.fahrtarten" :key="t.id">
+                <div class="liste-zeile kompakt fahrtart">
+                  <input x-model="t.name" aria-label="Name">
+                  <div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="t.personen" aria-label="Personen je Fahrzeug"><em>Pers.</em></div>
+                  <div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="t.fahrzeuge" aria-label="Fahrzeuge"><em>Fz.</em></div>
+                  <button class="btn icon-btn ghost" @click="db.regeln.fahrtarten = db.regeln.fahrtarten.filter(x => x !== t)" aria-label="Fahrtart löschen"><svg class="icon"><use href="#i-trash"/></svg></button>
+                </div>
+              </template>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Entfernung automatisch</h2><label class="schalter klein"><input type="checkbox" x-model="db.regeln.entfernung.aktiv"><i></i><span>eingeschaltet</span></label></div>
+            <div class="card-body stapel eng">
+              <p class="klein-text">Die Firmenadresse kommt aus Einstellungen › Firma<span x-show="db.firma.lage" x-text="' (gefunden: ' + fmt(db.firma.lage?.lat, 4) + ', ' + fmt(db.firma.lage?.lon, 4) + ')'"></span>. Für die Kundenadresse fragt die App einen Adressdienst (Photon, OpenStreetMap-Daten) und für die Route den OSRM-Server der FOSSGIS. Beide sind kostenlos, ohne Schlüssel und für maßvolle Nutzung gedacht. Gesendet wird nur die Adresse, kein Name. Ohne Internet oder bei einer Störung trägst du die km von Hand ein.</p>
+              <div class="felder zwei">
+                <label class="feld"><span>Adressdienst (Photon oder Nominatim)</span><input x-model="db.regeln.entfernung.adressdienst" spellcheck="false"></label>
+                <label class="feld"><span>Routendienst (OSRM)</span><input x-model="db.regeln.entfernung.routendienst" spellcheck="false"></label>
+              </div>
+              <p class="klein-text">Kartendaten © OpenStreetMap-Mitwirkende (ODbL) · Adresssuche Photon (komoot) · Route OSRM / FOSSGIS e.V.</p>
+            </div>
+          </div>
+        </div>
         <div x-show="werteTab === 'bausteine'" class="stapel">
           <p class="sub">Fertige Bauteile mit Text für Angebote. Bausteine mit Maßen rechnen mit den aktuellen Preisen und Regeln; eigene Bausteine entstehen im Projekt über „In Bibliothek“.</p>
           <template x-for="g in bausteinGruppen()" :key="g">
@@ -1411,8 +1525,7 @@
                 <label class="feld"><span>Griffe je Front</span><input type="number" step="1" min="0" x-model.number="db.regeln.griffJeFront"></label>
                 <label class="feld"><span>Höhe Schubkastenfront</span><div class="mit-einheit"><input type="number" step="10" min="0" x-model.number="db.regeln.schubkastenHoehe"><em>mm</em></div></label>
                 <label class="feld"><span>Lackierte Seiten je Fläche</span><input type="number" step="1" min="1" max="2" x-model.number="db.regeln.oberflaecheSeiten"></label>
-                <label class="feld"><span>Fahrten je Auftrag</span><input type="number" step="1" min="0" x-model.number="db.regeln.fahrtenJeAuftrag"></label>
-              </div>
+                              </div>
             </div>
           </div>
           <div class="card">

@@ -1,0 +1,105 @@
+// An- und Abfahrt: Oberfläche zum Rechenkern (anfahrtRechnen in rechnen.js).
+// Entfernung automatisch über zwei kostenlose Dienste ohne Schlüssel (in db.regeln.entfernung abschaltbar/umstellbar):
+//  1. Adresse → Koordinaten: Photon (OpenStreetMap-Daten), Antwort im Gerät zwischengespeichert, nie beim Tippen.
+//  2. Koordinaten → Straßen-km und Fahrzeit: OSRM-Server der FOSSGIS (routing.openstreetmap.de).
+// Fällt der Routendienst aus, gilt Luftlinie × Umwegfaktor. Ohne Netz: km von Hand. Gesendet wird nur die
+// Adresse (Straße, PLZ, Ort), kein Kundenname.
+import * as R from "./rechnen.js";
+
+const ZEIT = 9000; // ms je Anfrage
+
+async function holen(url) {
+  const ctrl = new AbortController();
+  const t = setTimeout(() => ctrl.abort(), ZEIT);
+  try {
+    const res = await fetch(url, { signal: ctrl.signal, headers: { Accept: "application/json" } });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    return await res.json();
+  } finally { clearTimeout(t); }
+}
+
+export function anfahrt(SCHLUESSEL) {
+  const ORTE = SCHLUESSEL + "-orte";
+  const cache = () => { try { return JSON.parse(localStorage.getItem(ORTE) || "{}"); } catch { return {}; } };
+  const schluessel = (text) => String(text || "").toLowerCase().replace(/\s+/g, " ").replace(/str\./g, "straße").trim();
+
+  return {
+    fahrtLaeuft: false,
+
+    /** Neue An- und Abfahrt für ein Projekt: Pauschale aus dem Schnellpreis, Adresse leer (oder vom Kunden). */
+    anfahrtNeu(adresse = "") {
+      return { adresse, km: "", minuten: "", quelle: "", ziel: "", stand: "", aus: false, fahrten: R.fahrtenSchnell(this.db) };
+    },
+    firmaAdresse() { const f = this.db.firma; return [f.strasse, [f.plz, f.ort].filter(Boolean).join(" ")].filter(Boolean).join(", "); },
+    kundeAdresse(p) { const k = this.kunde(p?.kundeId); return k ? [k.strasse, [k.plz, k.ort].filter(Boolean).join(" ")].filter((x) => x && x.trim()).join(", ") : ""; },
+    anfahrtRech(a) { return R.anfahrtRechnen(this.db, a); },
+    fahrtQuelle(e) {
+      return { route: "Route berechnet", luftlinie: "Luftlinie × Umwegfaktor", hand: "von Hand eingetragen", richtwert: "Richtwert, bis eine Adresse eingetragen ist" }[e.quelle] || "";
+    },
+
+    async ortSuchen(text) {
+      const k = schluessel(text);
+      const c = cache();
+      if (c[k]) return c[k];
+      const e = this.db.regeln.entfernung || {};
+      const url = new URL(e.adressdienst);
+      const lage = this.db.firma.lage;
+      if (/photon/i.test(url.hostname) || url.pathname.endsWith("/api/")) {
+        url.searchParams.set("q", text); url.searchParams.set("limit", "1"); url.searchParams.set("lang", "de");
+        if (lage) { url.searchParams.set("lat", lage.lat); url.searchParams.set("lon", lage.lon); } // Treffer in der Nähe bevorzugen
+      } else { // Nominatim-kompatibel
+        url.searchParams.set("q", text); url.searchParams.set("format", "jsonv2"); url.searchParams.set("limit", "1"); url.searchParams.set("countrycodes", "de,at,ch");
+      }
+      const ort = R.ortAuswerten(await holen(url.toString()));
+      if (ort) { c[k] = ort; try { localStorage.setItem(ORTE, JSON.stringify(c)); } catch {} }
+      return ort;
+    },
+    async firmaOrt() {
+      const adr = this.firmaAdresse();
+      const l = this.db.firma.lage;
+      if (l && l.adresse === adr) return l;
+      const ort = await this.ortSuchen(adr);
+      if (ort) this.db.firma.lage = { adresse: adr, lat: ort.lat, lon: ort.lon };
+      return ort;
+    },
+
+    /** Entfernung für eine Anfahrt (sp.anfahrt oder projekt.anfahrt) ermitteln. Trägt km, Minuten und Quelle ein. */
+    async entfernungBerechnen(a) {
+      if (!a || this.fahrtLaeuft) return;
+      const adresse = (a.adresse || "").trim();
+      if (!adresse) { this.melde("Bitte zuerst die Adresse des Kunden eintragen."); return; }
+      const e = this.db.regeln.entfernung || {};
+      if (!e.aktiv || !e.adressdienst) { this.melde("Die automatische Entfernung ist ausgeschaltet. Bitte die km von Hand eintragen."); return; }
+      if (navigator.onLine === false) { this.melde("Keine Internetverbindung. Bitte die km von Hand eintragen."); return; }
+      this.fahrtLaeuft = true;
+      try {
+        let start, ziel;
+        try {
+          start = await this.firmaOrt();
+          ziel = await this.ortSuchen(adresse);
+        } catch { this.melde("Der Adressdienst ist gerade nicht erreichbar. Bitte die km von Hand eintragen."); return; }
+        if (!start) { this.melde("Die Firmenadresse wurde nicht gefunden. Bitte unter Einstellungen › Firma prüfen."); return; }
+        if (!ziel) { this.melde("Adresse nicht gefunden. Bitte mit Straße, PLZ und Ort eintragen oder die km von Hand."); return; }
+        let route = null;
+        if (e.routendienst) {
+          try { route = R.routeAuswerten(await holen(`${e.routendienst}${start.lon},${start.lat};${ziel.lon},${ziel.lat}?overview=false`)); } catch { route = null; }
+        }
+        if (route) Object.assign(a, { km: route.km, minuten: route.minuten, quelle: "route" });
+        else Object.assign(a, { km: R.strasseAusLuftlinie(this.db, start, ziel), minuten: "", quelle: "luftlinie" });
+        a.ziel = ziel.name || adresse;
+        a.stand = new Date().toISOString().slice(0, 10);
+        this.melde(route ? `Entfernung: ${this.fmt(a.km, 1)} km, ${a.minuten} Min. einfach.` : `Routendienst nicht erreichbar: ${this.fmt(a.km, 1)} km geschätzt (Luftlinie × ${this.fmt(this.db.werte.fahrtUmweg)}).`);
+      } finally { this.fahrtLaeuft = false; }
+    },
+    kmVonHand(a) { a.quelle = "hand"; a.minuten = ""; },
+
+    // Fahrten in der Detailkalkulation
+    fahrtHinzu(p, artId) {
+      const t = (this.db.regeln.fahrtarten || []).find((x) => x.id === artId);
+      if (!p.anfahrt) p.anfahrt = this.anfahrtNeu(this.kundeAdresse(p));
+      p.anfahrt.fahrten.push({ art: t ? t.name : "Fahrt", anzahl: 1, fahrzeuge: t ? t.fahrzeuge : this.db.werte.fahrtFahrzeuge, personen: t ? t.personen : this.db.werte.fahrtPersonen });
+    },
+    fahrtLoeschen(p, f) { p.anfahrt.fahrten = p.anfahrt.fahrten.filter((x) => x !== f); },
+    anfahrtEinrichten(p) { p.anfahrt = this.anfahrtNeu(this.kundeAdresse(p)); },
+  };
+}
