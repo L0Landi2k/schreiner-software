@@ -301,6 +301,8 @@ def test_lieferant_spielt_preise_mit_schluessel_ein(betrieb, django_user_model):
     v, _ = _zugang(betrieb, django_user_model, "chef", "", verwalter=True)
     _login(v, "chef")
     roh = v.post("/api/v1/verwaltung/lieferanten", json.dumps({"lieferantId": "kloepfer"}), content_type="application/json").json()["schluessel"]
+    # Automatisch nur, wenn die Datei-Art der Quelle einmal von einem Menschen bestätigt wurde (lesen.quelle_signatur).
+    abgleich.system_schreiben(betrieb, [("preisquellen", "pq-kloepfer", {"id": "pq-kloepfer", "lieferantId": "kloepfer", "geprueft": "json"})], "t")
     body = json.dumps({"lieferant": "Klöpfer", "artikel": [{"artnr": "SP19", "name": "Spanplatte", "einheit": "m²", "preis": 10.2}]})
     lieferant = Client()
     assert lieferant.post("/api/v1/lieferanten/kloepfer/preise", body, content_type="application/json").status_code == 401
@@ -315,7 +317,7 @@ def test_lieferant_spielt_preise_mit_schluessel_ein(betrieb, django_user_model):
 def test_preisabruf_nach_zeitplan(betrieb):
     from apps.plattform import preise
 
-    abgleich.system_schreiben(betrieb, [("preisquellen", "q1", {"id": "q1", "lieferantId": "kloepfer", "url": "https://x.example/preise.csv", "rhythmusTage": 7, "format": "csv"})], "t")
+    abgleich.system_schreiben(betrieb, [("preisquellen", "q1", {"id": "q1", "lieferantId": "kloepfer", "url": "https://x.example/preise.csv", "rhythmusTage": 7, "format": "csv", "geprueft": "csv:Artikelnummer|Preis|Einheit||"})], "t")
     erg = preise.faellige_abrufen(betrieb, holen=lambda url, zugang: "Artikelnummer;Bezeichnung;Einheit;Preis\nSP19;Spanplatte;m²;9,90\n".encode())
     assert erg[0][1] == "ok", erg
     assert Datensatz.objects.get(betrieb=betrieb, liste="materialien", schluessel="sp").daten["preis"] == 9.9

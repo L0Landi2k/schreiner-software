@@ -378,11 +378,12 @@ document.addEventListener("alpine:init", () => {
       const m = { id: id(), name: "", art: this.filter.art || this.db.materialarten[0], einheit: "Stk", preis: 0, verschnitt: 0, lieferant: "", artnr: "", formatL: 0, formatB: 0, bestand: 0, mindest: 0, lager: false };
       this.dialog = { art: "material", neu: true, daten: m, buchung: "" };
     },
-    matBearbeiten(m) { this.dialog = { art: "material", neu: false, daten: m, buchung: "" }; },
+    matBearbeiten(m) { this.dialog = { art: "material", neu: false, daten: m, buchung: "", preisVorher: m.preis }; },
     matSpeichern() {
       const d = this.dialog;
       if (!d.daten.name.trim()) return this.melde("Bitte eine Bezeichnung eintragen.");
       if (d.neu) this.db.materialien.push(d.daten);
+      else this.preisVonHand(d.daten, d.preisVorher);
       this.dialog = null;
     },
     matLoeschen(m) {
@@ -544,6 +545,7 @@ document.addEventListener("alpine:init", () => {
       if (!confirm(`Lieferant „${l.name}“ löschen?`)) return;
       this.db.materialien.forEach((m) => { if (m.lieferant === l.id) m.lieferant = ""; });
       this.db.lieferanten = this.db.lieferanten.filter((x) => x.id !== l.id);
+      this.db.preisquellen = this.db.preisquellen.filter((q) => q.lieferantId !== l.id);
     },
     moebeltypNeu() { this.db.moebeltypen.push({ id: id(), name: "Neuer Möbeltyp", art: "korpus", tiefe: 500, fachbodenAbstand: 350, korpusMax: 1000, tuerMax: 600, rueckwand: true, fronten: true, sockel: false, text: "" }); },
     moebeltypLoeschen(t) { if (confirm(`Möbeltyp „${t.name}“ löschen?`)) { this.db.moebeltypen = this.db.moebeltypen.filter((x) => x.id !== t.id); if (this.sp.typId === t.id) this.spNeu(); } },

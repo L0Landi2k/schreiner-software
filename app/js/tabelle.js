@@ -12,7 +12,7 @@ export function csvLesen(text) {
   for (let i = 0; i < text.length; i++) {
     const c = text[i];
     if (inQuote) { if (c === '"') { if (text[i + 1] === '"') { feld += '"'; i++; } else inQuote = false; } else feld += c; }
-    else if (c === '"') inQuote = true;
+    else if (c === '"' && feld === "") inQuote = true; // nur am Feldanfang: 1/2" (Zoll) bleibt Text
     else if (c === trenner) { zeile.push(feld); feld = ""; }
     else if (c === "\n" || c === "\r") { if (c === "\r" && text[i + 1] === "\n") i++; zeile.push(feld); feld = ""; if (zeile.some((f) => f !== "")) zeilen.push(zeile); zeile = []; }
     else feld += c;

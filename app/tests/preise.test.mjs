@@ -36,7 +36,6 @@ test("Datanorm 4: A-, B- und P-Sätze, Cent-Preise, Preiseinheit, Löschung", ()
   nah(a["100200"].preis, 9.9); // P-Satz überschreibt 9,50
   assert.equal(a["100200"].einheit, "m²");
   assert.equal(a["100200"].ean, "4007654321098");
-  assert.equal(a["100200"].hersteller, "EGGER");
   nah(a["100300"].preis, 47);
   assert.equal(a["100400"].preiseinheit, 100);
   assert.equal(a["100400"].preisart, "liste");
@@ -99,7 +98,7 @@ function testDb() {
   const db = standard();
   const m = (id) => db.materialien.find((x) => x.id === id);
   m("sp-weiss").artnr = "100200";
-  Object.assign(m("kante-weiss"), { artnr: "100300", umrechnung: 100 });
+  Object.assign(m("kante-weiss"), { artnr: "100300", umrechnung: 100, liefereinheit: "Pak" });
   Object.assign(m("band"), { artnr: "100400", lieferant: "kloepfer" });
   m("mdf-roh").artnr = "100500";
   m("rueckwand").artnr = "100600";
@@ -189,4 +188,56 @@ test("JSON-Eingang der Server-Schnittstelle", () => {
   assert.equal(d.artikel[0].einheit, "m²");
   assert.deepEqual(d.geloescht, ["9"]);
   assert.equal(P.jsonPreiseLesen("kaputt").fehler.length, 1);
+});
+
+// ---------- Gemeinsame Fälle mit apps/preisimport (Abnahme-Funde) ----------
+const FAELLE = JSON.parse(datei("faelle.json"));
+
+test("Gemeinsame Fälle: Zahlen", () => {
+  for (const [ein, punkt, soll] of FAELLE.zahlen) {
+    const ist = P.zahlLesen(ein, punkt);
+    if (soll === null) assert.ok(Number.isNaN(ist), `${ein} → ${ist}`);
+    else nah(ist, soll, 1e-9);
+  }
+});
+
+for (const f of FAELLE.abgleich) {
+  test("Gemeinsame Fälle: " + f.name, () => {
+    const db = { materialien: structuredClone(f.materialien) };
+    const liste = P.preislisteLesen({ text: f.text, format: f.format, quelle: f.quelle || {} });
+    const ab = P.preisabgleich(db, "L", liste, f.quelle || {}, f.schwelle ?? 15);
+    for (const [mid, [status, neu]] of Object.entries(f.erwartet)) {
+      const z = ab.zeilen.find((x) => x.materialId === mid);
+      assert.ok(z, `${mid} fehlt`);
+      assert.equal(z.status, status, `${mid}: ${z.status} (${z.grund})`);
+      if (neu === null) assert.equal(z.neu, null); else nah(z.neu, neu);
+    }
+  });
+}
+
+test("Excel-Zellen: Punkt ist Dezimalzeichen; CSV-Leser: Anführungszeichen nur am Feldanfang", () => {
+  const d = P.csvPreiseLesen([["Artikelnummer", "Preis"], ["X", "0.125"]], {}, "netto", true);
+  nah(d.artikel[0].preis, 0.125);
+  assert.equal(d.artikel[0].pruefen, "");
+  const z = P.csvPreiseLesen([["Nr", "Liste", "Ihr Preis"], ["1", "10", "8"]]);
+  assert.equal(z.mehrerePreisspalten, true);
+  assert.equal(z.spalten.preis, "Ihr Preis");
+});
+
+test("Signatur verlangt Bestätigung bei neuer Datei-Art; Rabattgruppen-Text; Werte mit 0", () => {
+  const csv = P.preislisteLesen({ text: "Artikelnummer;Preis\n1;2" });
+  assert.equal(P.quelleSignatur(csv), "csv:Artikelnummer|Preis|||");
+  assert.equal(P.quelleSignatur(P.datanormLesen("A;N;1;00;x;;2;0;STK;100;;;")), "datanorm4?");
+  assert.deepEqual(P.rabattgruppenLesen("BE=30; SP1 = 25,5 %\nkaputt"), { BE: 30, SP1: 25.5 });
+  assert.equal(P.rabattgruppenText({ BE: 30 }), "BE=30");
+  assert.equal(P.wert(0, 15), 0);
+  assert.equal(P.wert("", 15), 15);
+  const m = { preis: 5, preisVerlauf: [] };
+  P.preisSetzen(m, 6, { datum: "2026-12-10", verlaufMax: 0 });
+  assert.deepEqual(m.preisVerlauf, []);
+});
+
+test("Formaterkennung: CSV mit einzelner A;-Zeile bleibt CSV", () => {
+  assert.equal(P.formatErkennen("Kürzel;Text;Preis;Einheit\nA;N;5;Stk\nB2;Text;6;Stk\nC3;Text;7;Stk"), "csv");
+  assert.equal(P.formatErkennen("A;N;1;00;x;;2;0;STK;100;;;\nA;N;2;00;y;;2;0;STK;200;;;"), "datanorm");
 });

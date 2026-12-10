@@ -1,0 +1,549 @@
+{
+ "_hinweis": "Gemeinsame Fälle für app/tests/preise.test.mjs und apps/preisimport/tests/test_lesen.py. Jede Seite muss dieselben Ergebnisse liefern.",
+ "zahlen": [
+  [
+   "1.234,56",
+   false,
+   1234.56
+  ],
+  [
+   "1234.56",
+   false,
+   1234.56
+  ],
+  [
+   "12,5 €",
+   false,
+   12.5
+  ],
+  [
+   "1.234",
+   false,
+   1234
+  ],
+  [
+   "1.234",
+   true,
+   1.234
+  ],
+  [
+   "0.125",
+   true,
+   0.125
+  ],
+  [
+   "0.125",
+   false,
+   125
+  ],
+  [
+   "1,234.50",
+   false,
+   1234.5
+  ],
+  [
+   "1,2,3",
+   false,
+   null
+  ],
+  [
+   "abc",
+   false,
+   null
+  ],
+  [
+   "",
+   false,
+   null
+  ],
+  [
+   "1e3",
+   false,
+   null
+  ],
+  [
+   0.125,
+   false,
+   0.125
+  ]
+ ],
+ "abgleich": [
+  {
+   "name": "JSON mit Dezimalpunkt bleibt 0,125",
+   "format": "json",
+   "text": "{\"artikel\": [{\"artnr\": \"K1\", \"preis\": 0.125, \"einheit\": \"lfm\"}, {\"artnr\": \"K2\", \"preis\": \"0.125\", \"einheit\": \"lfm\"}]}",
+   "materialien": [
+    {
+     "id": "k1",
+     "name": "k1",
+     "lieferant": "L",
+     "artnr": "K1",
+     "einheit": "lfm",
+     "preis": 0.12
+    },
+    {
+     "id": "k2",
+     "name": "k2",
+     "lieferant": "L",
+     "artnr": "K2",
+     "einheit": "lfm",
+     "preis": 0.12
+    }
+   ],
+   "erwartet": {
+    "k1": [
+     "geaendert",
+     0.125
+    ],
+    "k2": [
+     "geaendert",
+     0.125
+    ]
+   }
+  },
+  {
+   "name": "Rabatt nur auf Listenpreise",
+   "format": "csv",
+   "text": "Artikelnummer;Nettopreis;Rabatt;Einheit\nA1;60,00;40;Stk\n",
+   "materialien": [
+    {
+     "id": "a1",
+     "name": "a1",
+     "lieferant": "L",
+     "artnr": "A1",
+     "einheit": "Stk",
+     "preis": 59
+    }
+   ],
+   "erwartet": {
+    "a1": [
+     "geaendert",
+     60
+    ]
+   }
+  },
+  {
+   "name": "Ihr Preis vor Listenpreis, egal welche Spalte links steht",
+   "format": "csv",
+   "text": "Artikelnummer;Listenpreis;Ihr Preis;Einheit\nA1;100,00;60,00;Stk\n",
+   "materialien": [
+    {
+     "id": "a1",
+     "name": "a1",
+     "lieferant": "L",
+     "artnr": "A1",
+     "einheit": "Stk",
+     "preis": 58
+    }
+   ],
+   "erwartet": {
+    "a1": [
+     "geaendert",
+     60
+    ]
+   }
+  },
+  {
+   "name": "Preisbasis ist keine Preisspalte",
+   "format": "csv",
+   "text": "Artikelnummer;Preisbasis;Netto EUR;Einheit\nA1;100;6,00;Stk\n",
+   "materialien": [
+    {
+     "id": "a1",
+     "name": "a1",
+     "lieferant": "L",
+     "artnr": "A1",
+     "einheit": "Stk",
+     "preis": 0.059
+    }
+   ],
+   "erwartet": {
+    "a1": [
+     "geaendert",
+     0.06
+    ]
+   }
+  },
+  {
+   "name": "BMEcat net_list ist Listenpreis, Rabatt der Quelle gilt; gros_list nur pruefen",
+   "format": "bmecat",
+   "quelle": {
+    "rabatt": 40
+   },
+   "text": "<BMECAT version=\"2005\"><T_NEW_CATALOG><PRODUCT><SUPPLIER_PID>B1</SUPPLIER_PID><PRODUCT_ORDER_DETAILS><ORDER_UNIT>C62</ORDER_UNIT></PRODUCT_ORDER_DETAILS><PRODUCT_PRICE price_type=\"net_list\"><PRICE_AMOUNT>100.00</PRICE_AMOUNT><PRICE_CURRENCY>EUR</PRICE_CURRENCY></PRODUCT_PRICE></PRODUCT><PRODUCT><SUPPLIER_PID>B2</SUPPLIER_PID><PRODUCT_ORDER_DETAILS><ORDER_UNIT>C62</ORDER_UNIT></PRODUCT_ORDER_DETAILS><PRODUCT_PRICE price_type=\"gros_list\"><PRICE_AMOUNT>119.00</PRICE_AMOUNT></PRODUCT_PRICE></PRODUCT><PRODUCT><SUPPLIER_PID>B3</SUPPLIER_PID><PRODUCT_ORDER_DETAILS><ORDER_UNIT>C62</ORDER_UNIT></PRODUCT_ORDER_DETAILS><PRODUCT_PRICE price_type=\"net_customer\"><PRICE_AMOUNT>10.00</PRICE_AMOUNT><LOWER_BOUND>100</LOWER_BOUND></PRODUCT_PRICE><PRODUCT_PRICE price_type=\"net_customer\"><PRICE_AMOUNT>14.00</PRICE_AMOUNT><LOWER_BOUND>1</LOWER_BOUND></PRODUCT_PRICE></PRODUCT><PRODUCT><SUPPLIER_PID>B4</SUPPLIER_PID><PRODUCT_ORDER_DETAILS><ORDER_UNIT>C62</ORDER_UNIT></PRODUCT_ORDER_DETAILS><PRODUCT_PRICE price_type=\"net_customer\"><PRICE_AMOUNT>100</PRICE_AMOUNT><PRICE_FACTOR>0.6</PRICE_FACTOR></PRODUCT_PRICE></PRODUCT></T_NEW_CATALOG></BMECAT>",
+   "materialien": [
+    {
+     "id": "b1",
+     "name": "b1",
+     "lieferant": "L",
+     "artnr": "B1",
+     "einheit": "Stk",
+     "preis": 59
+    },
+    {
+     "id": "b2",
+     "name": "b2",
+     "lieferant": "L",
+     "artnr": "B2",
+     "einheit": "Stk",
+     "preis": 70
+    },
+    {
+     "id": "b3",
+     "name": "b3",
+     "lieferant": "L",
+     "artnr": "B3",
+     "einheit": "Stk",
+     "preis": 13.9
+    },
+    {
+     "id": "b4",
+     "name": "b4",
+     "lieferant": "L",
+     "artnr": "B4",
+     "einheit": "Stk",
+     "preis": 59
+    }
+   ],
+   "erwartet": {
+    "b1": [
+     "geaendert",
+     60
+    ],
+    "b2": [
+     "pruefen",
+     71.4
+    ],
+    "b3": [
+     "pruefen",
+     14
+    ],
+    "b4": [
+     "geaendert",
+     60
+    ]
+   }
+  },
+  {
+   "name": "BMEcat mit Namensraum-Praefix",
+   "format": "bmecat",
+   "text": "<bme:BMECAT version=\"1.2\"><bme:ARTICLE><bme:SUPPLIER_AID>N1</bme:SUPPLIER_AID><bme:ARTICLE_ORDER_DETAILS><bme:ORDER_UNIT>C62</bme:ORDER_UNIT></bme:ARTICLE_ORDER_DETAILS><bme:ARTICLE_PRICE price_type=\"net_customer\"><bme:PRICE_AMOUNT>5.00</bme:PRICE_AMOUNT></bme:ARTICLE_PRICE></bme:ARTICLE></bme:BMECAT>",
+   "materialien": [
+    {
+     "id": "n1",
+     "name": "n1",
+     "lieferant": "L",
+     "artnr": "N1",
+     "einheit": "Stk",
+     "preis": 4.9
+    }
+   ],
+   "erwartet": {
+    "n1": [
+     "geaendert",
+     5
+    ]
+   }
+  },
+  {
+   "name": "Doppelte Artikelnummer mit anderem Preis",
+   "format": "csv",
+   "text": "Artikelnummer;Preis;Einheit\nD1;10,00;Stk\nD1;9,00;Stk\n",
+   "materialien": [
+    {
+     "id": "d1",
+     "name": "d1",
+     "lieferant": "L",
+     "artnr": "D1",
+     "einheit": "Stk",
+     "preis": 9.8
+    }
+   ],
+   "erwartet": {
+    "d1": [
+     "pruefen",
+     10
+    ]
+   }
+  },
+  {
+   "name": "Preiseinheit unlesbar, Preiseinheit mit Einheit",
+   "format": "csv",
+   "text": "Artikelnummer;Preis;Preis je;Einheit\nE1;500,00;%;Stk\nE2;500,00;100 Stk;Stk\n",
+   "materialien": [
+    {
+     "id": "e1",
+     "name": "e1",
+     "lieferant": "L",
+     "artnr": "E1",
+     "einheit": "Stk",
+     "preis": 5
+    },
+    {
+     "id": "e2",
+     "name": "e2",
+     "lieferant": "L",
+     "artnr": "E2",
+     "einheit": "Stk",
+     "preis": 4.9
+    }
+   ],
+   "erwartet": {
+    "e1": [
+     "pruefen",
+     500
+    ],
+    "e2": [
+     "geaendert",
+     5
+    ]
+   }
+  },
+  {
+   "name": "Erstpreis und Preis 0 nie automatisch",
+   "format": "csv",
+   "text": "Artikelnummer;Preis;Einheit\nF1;12,00;Stk\nF2;0;Stk\n",
+   "materialien": [
+    {
+     "id": "f1",
+     "name": "f1",
+     "lieferant": "L",
+     "artnr": "F1",
+     "einheit": "Stk",
+     "preis": 0
+    },
+    {
+     "id": "f2",
+     "name": "f2",
+     "lieferant": "L",
+     "artnr": "F2",
+     "einheit": "Stk",
+     "preis": 3
+    }
+   ],
+   "erwartet": {
+    "f1": [
+     "pruefen",
+     12
+    ],
+    "f2": [
+     "pruefen",
+     0
+    ]
+   }
+  },
+  {
+   "name": "Einheit fehlt bei Umrechnung, Liefereinheit passt nicht, passt",
+   "format": "csv",
+   "text": "Artikelnummer;Preis;Einheit\nG1;47,00;\nG2;47,00;kg\nG3;47,00;Rolle\n",
+   "materialien": [
+    {
+     "id": "g1",
+     "name": "g1",
+     "lieferant": "L",
+     "artnr": "G1",
+     "einheit": "lfm",
+     "preis": 0.9,
+     "umrechnung": 50,
+     "liefereinheit": "Pak"
+    },
+    {
+     "id": "g2",
+     "name": "g2",
+     "lieferant": "L",
+     "artnr": "G2",
+     "einheit": "lfm",
+     "preis": 0.9,
+     "umrechnung": 50,
+     "liefereinheit": "Pak"
+    },
+    {
+     "id": "g3",
+     "name": "g3",
+     "lieferant": "L",
+     "artnr": "G3",
+     "einheit": "lfm",
+     "preis": 0.9,
+     "umrechnung": 50,
+     "liefereinheit": "Pak"
+    }
+   ],
+   "erwartet": {
+    "g1": [
+     "pruefen",
+     null
+    ],
+    "g2": [
+     "pruefen",
+     null
+    ],
+    "g3": [
+     "geaendert",
+     0.94
+    ]
+   }
+  },
+  {
+   "name": "Zoll-Zeichen im Text verschiebt nichts",
+   "format": "csv",
+   "text": "Artikelnummer;Bezeichnung;Preis;Einheit\nZ1;Rohr 1/2\" verz.;5,00;Stk\nZ2;Rohr 3/4\" verz.;9,00;Stk\n",
+   "materialien": [
+    {
+     "id": "z1",
+     "name": "z1",
+     "lieferant": "L",
+     "artnr": "Z1",
+     "einheit": "Stk",
+     "preis": 4.9
+    },
+    {
+     "id": "z2",
+     "name": "z2",
+     "lieferant": "L",
+     "artnr": "Z2",
+     "einheit": "Stk",
+     "preis": 8.9
+    }
+   ],
+   "erwartet": {
+    "z1": [
+     "geaendert",
+     5
+    ],
+    "z2": [
+     "geaendert",
+     9
+    ]
+   }
+  },
+  {
+   "name": "Listenpreis ohne Rabatt nie automatisch",
+   "format": "csv",
+   "text": "Artikelnummer;Listenpreis;Einheit\nH1;10,00;Stk\n",
+   "materialien": [
+    {
+     "id": "h1",
+     "name": "h1",
+     "lieferant": "L",
+     "artnr": "H1",
+     "einheit": "Stk",
+     "preis": 9.9
+    }
+   ],
+   "erwartet": {
+    "h1": [
+     "pruefen",
+     null
+    ]
+   }
+  },
+  {
+   "name": "Kleine Preise: Aenderung auf vier Stellen erkannt",
+   "format": "csv",
+   "text": "Artikelnummer;Preis;Einheit\nS1;0,016;Stk\nS2;0,0121;Stk\n",
+   "materialien": [
+    {
+     "id": "s1",
+     "name": "s1",
+     "lieferant": "L",
+     "artnr": "S1",
+     "einheit": "Stk",
+     "preis": 0.012
+    },
+    {
+     "id": "s2",
+     "name": "s2",
+     "lieferant": "L",
+     "artnr": "S2",
+     "einheit": "Stk",
+     "preis": 0.012
+    }
+   ],
+   "erwartet": {
+    "s1": [
+     "pruefen",
+     0.016
+    ],
+    "s2": [
+     "geaendert",
+     0.0121
+    ]
+   }
+  },
+  {
+   "name": "Mehrdeutige Zahl im CSV-Text",
+   "format": "csv",
+   "text": "Artikelnummer;Preis;Einheit\nT1;2.450;Stk\n",
+   "materialien": [
+    {
+     "id": "t1",
+     "name": "t1",
+     "lieferant": "L",
+     "artnr": "T1",
+     "einheit": "Stk",
+     "preis": 2400
+    }
+   ],
+   "erwartet": {
+    "t1": [
+     "pruefen",
+     2450
+    ]
+   }
+  },
+  {
+   "name": "DATANORM nur P-Saetze: pruefen",
+   "format": "datanorm",
+   "text": "V 101226Muster                                                              04EUR\nP;A;P1;2;530;;;;\n",
+   "materialien": [
+    {
+     "id": "p1",
+     "name": "p1",
+     "lieferant": "L",
+     "artnr": "P1",
+     "einheit": "Stk",
+     "preis": 5.2
+    }
+   ],
+   "erwartet": {
+    "p1": [
+     "pruefen",
+     5.3
+    ]
+   }
+  },
+  {
+   "name": "DATANORM Rabatt auf Nettopreis ignoriert, Rabattkennzeichen 2 pruefen",
+   "format": "datanorm",
+   "text": "V 101226Muster                                                              04EUR\nA;N;R1;00;Teil;;2;0;STK;1000;;;\nA;N;R2;00;Teil;;1;0;STK;1000;;;\nP;A;R1;2;1000;1;1000;;;R2;1;1000;2;1000;;\n",
+   "materialien": [
+    {
+     "id": "r1",
+     "name": "r1",
+     "lieferant": "L",
+     "artnr": "R1",
+     "einheit": "Stk",
+     "preis": 9.9
+    },
+    {
+     "id": "r2",
+     "name": "r2",
+     "lieferant": "L",
+     "artnr": "R2",
+     "einheit": "Stk",
+     "preis": 9.9
+    }
+   ],
+   "erwartet": {
+    "r1": [
+     "geaendert",
+     10
+    ],
+    "r2": [
+     "pruefen",
+     9
+    ]
+   }
+  }
+ ]
+}
