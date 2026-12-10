@@ -1113,3 +1113,20 @@ tr.pq-pruefen td { background: var(--warn-soft); }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .001ms !important; animation-iteration-count: 1 !important; transition-duration: .001ms !important; scroll-behavior: auto !important; }
 }
+
+/* ============ SERVER-BETRIEB: Anmeldung, Verwaltung ============ */
+.anmeldung { position: fixed; inset: 0; z-index: 80; display: grid; place-items: center; padding: 20px; background: radial-gradient(1200px 600px at 50% -10%, var(--oak-soft), transparent 60%), var(--bg); overflow-y: auto; }
+.anmeldung-karte { width: min(400px, 100%); background: var(--surface); border: 1px solid var(--line); border-radius: 20px; box-shadow: var(--shadow-md); padding: 28px 26px 24px; }
+.anmeldung-karte h1 { font-size: 22px; letter-spacing: -.01em; }
+.anmeldung-marke { display: flex; justify-content: center; align-items: center; min-height: 44px; margin-bottom: 18px; }
+.anmeldung-marke img { max-height: 44px; max-width: 220px; }
+.anmeldung-marke b { font-size: 15px; color: var(--ink-2); }
+.anmeldung .feld input { height: 46px; font-size: 16px; }
+.fehlertext { color: var(--bad); background: var(--bad-soft); border-radius: var(--r-sm); padding: 8px 12px; font-size: 14px; }
+.anmeldung .trenner, .trenner { display: flex; align-items: center; gap: 10px; color: var(--faint); font-size: 12.5px; }
+.trenner::before, .trenner::after { content: ""; flex: 1; height: 1px; background: var(--line); }
+.anmeldung .qr { width: 200px; margin: 0 auto; background: #fff; padding: 6px; border-radius: 12px; border: 1px solid var(--line); }
+.anmeldung .qr svg { width: 100%; height: auto; display: block; }
+.gross-code { font-size: 17px; letter-spacing: .02em; padding: 3px 8px; background: var(--surface); border: 1px solid var(--oak-line); border-radius: 6px; user-select: all; }
+.reihe.eng { gap: 6px; }
+.reihe.ende { justify-content: flex-end; }

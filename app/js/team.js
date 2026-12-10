@@ -29,7 +29,7 @@ export function team() {
     rolle(b) { return P.rolleVon(this.db, b); },
     rolleName(b) { return this.rolle(b)?.name || "ohne Rolle"; },
     siehtAlle() { const r = this.rolle(this.ich()); return !r || r.kalender === "alle"; },
-    benutzerWahl() { this.dialog = { art: "benutzer" }; },
+    benutzerWahl() { this.dialog = { art: this.srv?.aktiv ? "zugang" : "benutzer" }; },
     // ---------- Anmeldung über Microsoft 365 (Person = Microsoft-Konto) ----------
     msAnmeldung() { return !!(this.db.outlook.anmeldung && this.outlookBereit()); },
     kontoBenutzer(konto = this.geraet.msKonto) {

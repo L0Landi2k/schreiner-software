@@ -27,6 +27,11 @@ SECRET_KEY = env("DJANGO_SECRET_KEY", "dev-nur-lokal-unsicher-bitte-in-env-setze
 DEBUG = env_bool("DJANGO_DEBUG", False)
 ALLOWED_HOSTS = [h.strip() for h in env("DJANGO_ALLOWED_HOSTS", "localhost,127.0.0.1").split(",") if h.strip()]
 CSRF_TRUSTED_ORIGINS = [o.strip() for o in env("DJANGO_CSRF_TRUSTED_ORIGINS", "").split(",") if o.strip()]
+# Öffentliche Adresse des Betriebs (Caddy oder Tunnel): erlaubt sie und schaltet sichere Cookies ein
+DOMAIN = env("DOMAIN", "").strip().lower()
+if DOMAIN:
+    ALLOWED_HOSTS.append(DOMAIN)
+    CSRF_TRUSTED_ORIGINS.append(f"https://{DOMAIN}")
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -46,6 +51,7 @@ INSTALLED_APPS = [
     "apps.zeiterfassung",
     "apps.kalender",
     "apps.mobil",
+    "apps.plattform",
 ]
 
 MIDDLEWARE = [
@@ -128,10 +134,22 @@ FILE_UPLOAD_MAX_MEMORY_SIZE = 10 * 1024 * 1024
 
 DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 
+# Web-App (Ordner app/) wird vom Server unter / ausgeliefert; die bisherige Server-Oberfläche bleibt unter /start/.
+WHITENOISE_ROOT = BASE_DIR / "app"
+WHITENOISE_INDEX_FILE = True
+# Schlüssel für verschlüsselte Zugangsdaten (Postfächer, Preis-Links). Leer = aus DJANGO_SECRET_KEY abgeleitet.
+PLATTFORM_SCHLUESSEL = env("PLATTFORM_SCHLUESSEL", "")
+SESSION_COOKIE_HTTPONLY = True
+SESSION_COOKIE_SAMESITE = "Lax"
+SECURE_CONTENT_TYPE_NOSNIFF = True
+X_FRAME_OPTIONS = "DENY"
+if env_bool("DJANGO_SECURE_COOKIES", False) or DOMAIN:
+    SECURE_HSTS_SECONDS = 60 * 60 * 24 * 180
+
 # Hinter Caddy/Tailscale-Proxy
 SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
-SESSION_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", False)
-CSRF_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", False)
+SESSION_COOKIE_SECURE = env_bool("DJANGO_SECURE_COOKIES", False) or bool(DOMAIN)
+CSRF_COOKIE_SECURE = SESSION_COOKIE_SECURE
 
 # KI (Claude API)
 ANTHROPIC_API_KEY = env("ANTHROPIC_API_KEY", "")

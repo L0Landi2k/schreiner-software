@@ -5,6 +5,7 @@ from django.urls import include, path
 from apps.core import views as core_views
 
 urlpatterns = [
+    path("api/v1/", include("apps.plattform.urls")),
     path("", include("apps.core.urls")),
     path("", include("apps.mobil.urls_wurzel")),
     path("kunden/", include("apps.kunden.urls")),

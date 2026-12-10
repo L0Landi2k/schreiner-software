@@ -29,7 +29,7 @@ class LoginErforderlichMiddleware:
     """Alle Seiten außer Login, statische Dateien und PWA-Manifest erfordern eine Anmeldung."""
 
     # /kalender/ics/ schützt ein geheimes Token im Link (Kalender-Abo in Outlook)
-    OFFEN = ("/login", "/static/", "/manifest.webmanifest", "/sw.js", "/offline", "/system/login", "/gesund", "/kalender/ics/")
+    OFFEN = ("/api/v1/", "/login", "/static/", "/manifest.webmanifest", "/sw.js", "/offline", "/system/login", "/gesund", "/kalender/ics/")
 
     def __init__(self, get_response):
         self.get_response = get_response

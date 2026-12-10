@@ -1,0 +1,156 @@
+"""Zusammenführen und Zerlegen des Web-App-Datenstands. Reine Funktionen.
+
+``mischen`` ist die Python-Fassung von ``mischen`` in ``app/js/abgleich.js`` (Drei-Wege-Zusammenführung je Feld),
+ergänzt um Verlaufslisten ohne ``id`` (``{zeit, text}``), die als Vereinigung zusammengeführt werden.
+``zerlegen``/``zusammensetzen`` entsprechen ``app/js/server.js``.
+"""
+import json
+
+# Wie in app/js/abgleich.js
+LISTEN = [
+    "kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer",
+    "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine",
+    "aufgaben", "preisquellen", "preisabrufe",
+]
+OBJEKTE = ["firma", "werte", "texte", "regeln", "outlook"]
+EINFACH = ["personen", "status", "materialarten", "leistungsgruppen"]
+EINSTELLUNG = "_einstellung"
+NUMMER = "_nummer"
+LAGERBUCH = "_lagerbuch"
+SONDER = {EINSTELLUNG, NUMMER, LAGERBUCH}
+# Nie an den Server (Gerätesache oder Geheimnis)
+NIE = {"pinHash", "ki", "geraet", "version", "geloescht", "stempel"}
+
+
+def kanon(x):
+    return json.dumps(x, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+
+
+def gleich(a, b):
+    return kanon(a) == kanon(b)
+
+
+def _obj(x):
+    return isinstance(x, dict)
+
+
+def _mit_ids(a):
+    return isinstance(a, list) and a and all(_obj(x) and x.get("id") is not None for x in a)
+
+
+def _verlauf(a):
+    return isinstance(a, list) and a and all(_obj(x) and "id" not in x and "zeit" in x and "text" in x for x in a)
+
+
+def _nur_texte(a):
+    return isinstance(a, list) and all(isinstance(x, str) for x in a) and len(set(a)) == len(a)
+
+
+_FEHLT = object()
+
+
+def mischen(b, l, f, l_gewinnt=True):
+    """b = gemeinsamer Stand, l = eingehende Änderung, f = Stand am Server. Fehlender Wert: ``_FEHLT``/None für b."""
+    if gleich(l, f):
+        return l
+    if b is not _FEHLT and b is not None and gleich(l, b):
+        return f
+    if b is not _FEHLT and b is not None and gleich(f, b):
+        return l
+    if _obj(l) and _obj(f):
+        bo = b if _obj(b) else {}
+        out = {}
+        for k in list(dict.fromkeys([*l.keys(), *f.keys()])):
+            if k == "_g":
+                continue
+            lk, fk, bk = l.get(k, _FEHLT), f.get(k, _FEHLT), bo.get(k, _FEHLT)
+            if lk is _FEHLT and fk is _FEHLT:
+                continue
+            if lk is _FEHLT:
+                if bk is _FEHLT or not gleich(fk, bk):
+                    out[k] = fk
+                continue
+            if fk is _FEHLT:
+                if bk is _FEHLT or not gleich(lk, bk):
+                    out[k] = lk
+                continue
+            out[k] = mischen(bk, lk, fk, l_gewinnt)
+        return out
+    if isinstance(l, list) and isinstance(f, list) and (_verlauf(l) or _verlauf(f)) and all(
+        _obj(x) and "zeit" in x for x in [*l, *f]
+    ):
+        # Verlauf: nichts geht verloren, Reihenfolge nach Zeit
+        gesehen, out = set(), []
+        for x in [*f, *l]:
+            k = kanon([x.get("zeit"), x.get("text")])
+            if k not in gesehen:
+                gesehen.add(k)
+                out.append(x)
+        return sorted(out, key=lambda x: str(x.get("zeit")))
+    if (_mit_ids(l) or _mit_ids(f)) and isinstance(l, list) and isinstance(f, list) and all(
+        _obj(x) and x.get("id") is not None for x in [*l, *f]
+    ):
+        bm = {x["id"]: x for x in (b if isinstance(b, list) else []) if _obj(x) and "id" in x}
+        fm = {x["id"]: x for x in f}
+        lm = {x["id"]: x for x in l}
+
+        def behalten(x, alt):
+            return alt is None or not gleich(x, alt)
+
+        out = []
+        for x in l:
+            if x["id"] in fm:
+                out.append(mischen(bm.get(x["id"], _FEHLT), x, fm[x["id"]], l_gewinnt))
+            elif behalten(x, bm.get(x["id"])):
+                out.append(x)
+        for i, y in enumerate(f):
+            if y["id"] in lm or not behalten(y, bm.get(y["id"])):
+                continue
+            pos = 0
+            for j in range(i - 1, -1, -1):
+                k = next((n for n, z in enumerate(out) if z.get("id") == f[j]["id"]), -1)
+                if k >= 0:
+                    pos = k + 1
+                    break
+            out.insert(pos, y)
+        return out
+    if _nur_texte(l) and _nur_texte(f) and (b is _FEHLT or b is None or _nur_texte(b)):
+        bs, ls, fs = set(b or []) if b is not _FEHLT else set(), set(l), set(f)
+        out = [x for x in l if x in fs or x not in bs]
+        out += [x for x in f if x not in ls and x not in bs]
+        return out
+    return l if l_gewinnt else f
+
+
+def mischen_datensatz(basis, eingehend, server, eingehend_neuer=True):
+    """Datensatz zusammenführen; basis darf None sein (unbekannt)."""
+    return mischen(_FEHLT if basis is None else basis, eingehend, server, eingehend_neuer)
+
+
+def lagerbuch_schluessel(e):
+    return e.get("id") or f"{e.get('datum')}|{e.get('materialId')}|{e.get('menge')}"
+
+
+def zerlegen(stand):
+    """Datenstand der Web-App (teamStand oder Sicherung) → {(liste, schluessel): daten}."""
+    out = {}
+    for k, v in stand.items():
+        if k in NIE or k.startswith("_"):
+            continue
+        if k in OBJEKTE and _obj(v):
+            for feld, wert in v.items():
+                out[(EINSTELLUNG, f"{k}.{feld}")] = {"w": wert}
+        elif k in EINFACH:
+            out[(EINSTELLUNG, k)] = {"w": v}
+        elif k == "nummern" and _obj(v):
+            for n, wert in v.items():
+                out[(NUMMER, n)] = {"w": wert}
+        elif k == "lagerbuch" and isinstance(v, list):
+            for e in v:
+                if _obj(e):
+                    out[(LAGERBUCH, lagerbuch_schluessel(e))] = e
+        elif isinstance(v, list) and all(_obj(x) and x.get("id") is not None for x in v):
+            for x in v:
+                d = {a: b for a, b in x.items() if a != "_g"}
+                out[(k, str(x["id"]))] = d
+    return out

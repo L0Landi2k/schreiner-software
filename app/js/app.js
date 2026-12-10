@@ -11,6 +11,7 @@ import { csvLesen } from "./tabelle.js";
 import { fotos } from "./fotos.js";
 import { versand } from "./versand.js";
 import { lieferpreise } from "./lieferpreise.js";
+import { server } from "./server.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -82,6 +83,7 @@ document.addEventListener("alpine:init", () => {
     ...fotos(PROFIL),
     ...versand(),
     ...lieferpreise(),
+    ...server(SCHLUESSEL),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -146,11 +148,12 @@ document.addEventListener("alpine:init", () => {
       window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));
       this.neueRechnung.prozent = this.db.werte.abschlagProzent;
       this.fotosUmziehen();
-      this.einladungStart();
-      this.teamStart();
-      this.outlookStart().finally(() => { this.kontoUebernehmen(); this.cloudStart(); });
+      // Vom Plattform-Server ausgeliefert: Anmeldung und Abgleich über den Server, sonst Teamdatei wie bisher
+      this.serverStart().then((amServer) => {
+        if (!amServer) { this.einladungStart(); this.teamStart(); this.assistentPruefen(); }
+        this.outlookStart().finally(() => { if (amServer) return; this.kontoUebernehmen(); this.cloudStart(); });
+      });
       setInterval(() => { if (this.db.uhren.length) this.jetzt = Date.now(); }, 1000);
-      this.assistentPruefen();
       Alpine.effect(() => {
         const quelle = this.logoQuelle();
         this.logoOk = false;
@@ -189,6 +192,7 @@ document.addEventListener("alpine:init", () => {
     // ---------- Format ----------
     euro: R.euro, euro0: R.euro0, fmt: R.fmt,
     datum(d) { if (!d) return ""; const x = new Date(d); return isNaN(x) ? "" : x.toLocaleDateString("de-DE", { day: "2-digit", month: "2-digit", year: "numeric" }); },
+    standardDaten() { return standard(); },
     nummer(art) {
       const jahr = new Date().getFullYear();
       const n = (this.db.nummern[art] = R.zahl(this.db.nummern[art]) + 1);

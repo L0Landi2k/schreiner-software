@@ -1,101 +1,122 @@
-# Betrieb auf dem NAS
+# Betrieb auf dem eigenen Server
 
-Die Plattform läuft als Docker-Compose-Projekt mit vier Containern:
+Eine Anleitung für jeden Betrieb, egal ob 5 oder 100 Leute. Dieselbe Software läuft bei allen gleich; nur die
+Einstellungen in der Datei `.env` unterscheiden sich. Aufbau und Rechte: `docs/ARCHITEKTUR_SERVER.md`.
+
+## Was läuft wo
 
 | Container | Aufgabe |
-|-----------|---------|
-| `db`      | PostgreSQL 16 – alle Daten außer Dateien |
-| `web`     | Die Plattform selbst (Gunicorn, Port 8000) |
-| `worker`  | Holt alle 5 Minuten Mails aus Microsoft 365, sortiert sie, liest Lieferscheine und Rechnungen aus |
-| `backup`  | Sichert jede Nacht Datenbank und Dateien nach `./sicherung` |
+|---|---|
+| `db` | PostgreSQL 16, alle Daten |
+| `web` | Die Plattform: liefert die Web-App aus, Anmeldung, Rechte, Abgleich aller Geräte (`/api/v1/`) |
+| `worker` | Holt alle 5 Minuten Mails aus den Postfächern (IMAP) und Lieferantenpreise nach Zeitplan |
+| `backup` | Sichert jede Nacht Datenbank und Dateien |
+| `caddy` | HTTPS mit eigener Adresse (Profil `https`) |
+| `cloudflared` | Alternative ohne Portfreigabe (Profil `tunnel`) |
 
-Alle Daten liegen im Projektordner auf dem NAS:
+## Hardware
 
-```
-schreiner-software/
-├── daten/datenbank/   PostgreSQL
-├── daten/dateien/     Projektakten, Fotos, Belege (PDF/XML), Scans
-└── sicherung/         nächtliche Sicherungen (30 Tage)
-```
+Empfehlung: **Mini-PC mit Intel N150 (oder N100), 16 GB RAM, 512 GB SSD, Netzwerkkabel-Anschluss.**
+Preis ca. 200 bis 300 € (Stand Dezember 2026). Reicht für 100 Personen und viele Jahre Daten. Dazu:
 
-## Erstinstallation
+- **USB-Festplatte oder USB-SSD (1 TB)** für die Sicherung im Haus, ca. 60 bis 90 €
+- **Kleine USV** (Notstrom, z. B. 700 VA), ca. 80 bis 120 €, damit ein Stromausfall die Datenbank nicht beschädigt
+- Betriebssystem: **Ubuntu Server 24.04 LTS** (kostenlos) mit automatischen Sicherheitsupdates
 
-Voraussetzung: NAS mit Docker / Container Manager (z. B. Synology DSM 7.2+, QNAP Container Station, Unraid) und SSH-Zugang.
+Ein NAS geht auch, wenn es Docker kann (Synology „Container Manager“ ab DSM 7.2 mit Intel/AMD-Prozessor, QNAP
+„Container Station“). **Nicht geeignet** sind ältere oder Einsteiger-Geräte mit ARM-Prozessor ohne Docker, z. B.
+Synology DS213j. So ein Gerät bleibt als zusätzliches Sicherungsziel im Haus nützlich (Freigabe einbinden und
+`SICHERUNG_ORDNER` darauf zeigen lassen).
+
+## Zugriff von überall: Entscheidung
+
+Handys, Tablets und PCs sollen von überall arbeiten, ohne dass jeder ein VPN einrichten muss. Deshalb ist der Standard:
+
+**HTTPS über eine eigene Adresse** (z. B. `plattform.schreinerei-muster.de`), davor **Caddy** mit automatischem
+Zertifikat, dahinter die Plattform mit **eigener Anmeldung und zweitem Faktor** für alle, die Preise sehen.
+
+| Weg | Für wen | Bewertung |
+|---|---|---|
+| **HTTPS mit Caddy** (Standard) | Internetanschluss mit öffentlicher IPv4 (bei Firmenanschlüssen üblich, FRITZ!Box zeigt sie unter Internet › Online-Monitor) | Jedes Gerät mit Browser kommt dran, keine App nötig. Offen ist nur Port 443; Datenbank und Verwaltung bleiben intern. |
+| **Cloudflare Tunnel** | Anschluss ohne öffentliche IPv4 (DS-Lite, viele Kabel- und Glasfaseranschlüsse) | Kein offener Port, kostenlos. Verbindung läuft über Cloudflare (US-Anbieter, entschlüsselt dort): Auftragsverarbeitungsvertrag mit Cloudflare abschließen. |
+| **VPN** (FRITZ!Box-WireGuard, Tailscale) | Nur für die Verwaltung des Servers selbst (SSH, Updates) | Für 20 bis 100 private Handys im Alltag nicht praktikabel. Tailscale kostet für Firmen 8 $ je Person und Monat. |
+
+Pflicht, sobald die Plattform aus dem Internet erreichbar ist:
+- Zweiter Faktor für alle mit Preisen und alle Verwalter (Standard, in der App unter Einstellungen › Zugänge abschaltbar)
+- Sperre nach 5 Fehlversuchen je Zugang (15 Minuten) und 30 je Gerät
+- Sicherheitsupdates automatisch (`unattended-upgrades`), Plattform-Updates monatlich
+- Sicherung außer Haus (siehe unten)
+- Die alte Server-Oberfläche (`/start/`, `/system/`) ist über Caddy nur aus dem Büro-Netz erreichbar
+
+## Installation
+
+Einmalig, ca. 1 Stunde, durch die IT oder jemanden mit Linux-Grundkenntnissen.
 
 ```bash
+# 1. Docker installieren (Ubuntu)
+curl -fsSL https://get.docker.com | sh
+
+# 2. Plattform holen
 git clone https://github.com/L0Landi2k/schreiner-software.git
 cd schreiner-software
 cp .env.example .env
-nano .env                      # mindestens DJANGO_SECRET_KEY, POSTGRES_PASSWORD, ADMIN_* setzen
+nano .env     # DJANGO_SECRET_KEY, POSTGRES_PASSWORD, ADMIN_BENUTZER, ADMIN_PASSWORT, BETRIEB_NAME, DOMAIN
 mkdir -p daten/dateien sicherung && sudo chown -R 1000:1000 daten/dateien
-docker compose up -d --build
-docker compose logs -f web     # bis "Listening at: http://0.0.0.0:8000"
+
+# 3a. Standard: mit eigener Adresse und HTTPS
+#     vorher: DNS-Eintrag (A-Record) plattform.firma.de → öffentliche IP, im Router 80 und 443 auf den Server
+docker compose --profile https up -d --build
+
+# 3b. oder: Cloudflare Tunnel (in Cloudflare Zero Trust einen Tunnel anlegen, Ziel http://web:8000, Token in .env)
+docker compose --profile tunnel up -d --build
 ```
 
-Danach im Browser `http://<NAS-IP>:8000` öffnen und mit `ADMIN_BENUTZER` / `ADMIN_PASSWORT` anmelden.
-Der erste Start legt automatisch Nummernkreise, Materialarten, Materialien, Oberflächen, Zeitwerte,
-Beschlagregeln, Möbeltypen und Lieferanten an (alles Platzhalter, in der App änderbar).
+Danach `https://<DOMAIN>` öffnen, mit `ADMIN_BENUTZER`/`ADMIN_PASSWORT` anmelden und den zweiten Faktor einrichten.
+Beim ersten Start legt der Server den Betrieb (`BETRIEB_NAME`) an und macht den Admin zum Verwalter.
 
-Beispieldaten zum Ausprobieren (Demo-Kunden, -Projekte und Benutzer `meister`, `werkstatt`, `monteur`
-mit Passwort `demo-passwort`):
+Nur zum Ausprobieren im Büro-Netz geht auch `docker compose up -d --build` und `http://<Server-IP>:8000`. Handys
+brauchen HTTPS für die Offline-Funktion; für den Alltag also immer 3a oder 3b.
 
-```bash
-docker compose exec web python manage.py plattform_einrichten --demo
-```
+## Einrichten in der App
 
-## Zugriff von unterwegs (VPN) und HTTPS für die Handy-App
+1. **Daten übernehmen:** Wer schon mit der Browser-Version (GitHub Pages) gearbeitet hat: dort Einstellungen › Daten ›
+   Sicherung herunterladen, am Server unter Einstellungen › Daten › „Datei einspielen“. Ohne Altdaten wird der Stand
+   des Verwalter-Browsers beim ersten Anmelden zum Startbestand.
+2. **Team und Rollen:** Einstellungen › Team: Personen mit Rolle (Rollen ohne Preise sehen am Server keine Preise,
+   keine Rechnungen, keine Mails und nur eigene Termine und Zeiten).
+3. **Zugänge:** Einstellungen › Zugänge: je Person „Zugang anlegen“. Das Startpasswort wird einmal angezeigt; bei
+   der ersten Anmeldung legt die Person ein eigenes fest.
+4. **E-Mail:** Einstellungen › E-Mail › Postfächer: Gmail (App-Passwort), GMX/Web.de (IMAP in deren Einstellungen
+   erlauben), Zoho, IONOS, Strato oder eigener Mailserver. Microsoft 365/Outlook: wie bisher im Browser über
+   Microsoft Graph (`docs/OUTLOOK_EINRICHTEN.md`), da Microsoft IMAP mit Passwort abgeschaltet hat.
+   Google Workspace (Firmen-Gmail) verlangt OAuth statt Passwort: noch nicht unterstützt.
+5. **Lieferantenpreise:** Einstellungen › Lieferanten: Preisdaten-Quellen anlegen; Zugangsdaten für Links mit
+   Anmeldung und Schlüssel für Lieferanten, die selbst einspielen, liegen nur am Server
+   (`docs/LIEFERANTEN-PREISDATEN.md`).
 
-Empfehlung: **Tailscale** auf dem NAS (Paket im Synology-Paketzentrum bzw. Docker) und auf jedem Handy/Laptop.
-Dann ist die Plattform nur für eingeloggte Geräte erreichbar – kein offener Port im Router.
+## Anmeldung mit Microsoft oder Google (optional)
 
-Die Mobil-Ansicht kann als App auf den Startbildschirm gelegt werden und offline Fotos und Stunden
-zwischenspeichern. Das funktioniert nur über **HTTPS**. Mit Tailscale geht das ohne eigenes Zertifikat:
+Neben dem eigenen Passwort. Zugeordnet wird über die E-Mail-Adresse, die der Verwalter beim Zugang einträgt;
+niemand kann sich selbst einen Zugang anlegen. Den zweiten Faktor übernimmt dann Microsoft bzw. Google.
 
-```bash
-tailscale serve --bg 8000          # auf dem NAS
-# → https://<nas-name>.<tailnet>.ts.net
-```
+- **Microsoft:** Entra Admin Center › App-Registrierungen › Neu: Name „Schreiner-Plattform Anmeldung“, Konten nur
+  in diesem Verzeichnis, Umleitungs-URI (Web) `https://<DOMAIN>/api/v1/oidc/microsoft/zurueck`. Unter „Zertifikate &
+  Geheimnisse“ einen geheimen Clientschlüssel erzeugen. In `.env`: `OIDC_MICROSOFT_CLIENT_ID`,
+  `OIDC_MICROSOFT_CLIENT_SECRET`, `OIDC_MICROSOFT_TENANT` (Verzeichnis-ID).
+- **Google:** Google Cloud Console › APIs & Dienste › Anmeldedaten › OAuth-Client-ID (Webanwendung), autorisierte
+  Weiterleitungs-URI `https://<DOMAIN>/api/v1/oidc/google/zurueck`. In `.env`: `OIDC_GOOGLE_CLIENT_ID`,
+  `OIDC_GOOGLE_CLIENT_SECRET`.
 
-Diese Adresse in `.env` bei `DJANGO_ALLOWED_HOSTS` und `DJANGO_CSRF_TRUSTED_ORIGINS` eintragen,
-`DJANGO_SECURE_COOKIES=1` setzen und `docker compose up -d` ausführen.
+Danach `docker compose up -d`. Auf der Anmeldeseite erscheinen die Knöpfe automatisch.
 
-Alternative ohne Tailscale: Reverse Proxy des NAS (Synology: Systemsteuerung → Anmeldeportal → Erweitert → Reverse Proxy)
-mit Let's-Encrypt-Zertifikat auf Port 8000 – dann aber Zugriff nur über das vorhandene VPN der Fritzbox o. ä. freigeben.
+## Sicherung
 
-## Microsoft 365 / Outlook anbinden
-
-Einmalig durch den IT-Ansprechpartner im Microsoft-Entra-Admin-Center:
-
-1. **App-Registrierung** anlegen: „Schreiner-Plattform“, nur dieses Verzeichnis.
-2. **API-Berechtigungen** → Microsoft Graph → *Anwendungsberechtigungen*: `Mail.ReadWrite` (Mails lesen, in Ordner verschieben),
-   danach „Administratorzustimmung erteilen“.
-3. Empfohlen: Zugriff per **Application Access Policy** auf die betroffenen Postfächer beschränken
-   (`New-ApplicationAccessPolicy -AccessRight RestrictAccess …`).
-4. **Geheimen Clientschlüssel** erzeugen (Laufzeit 24 Monate, Ablaufdatum notieren).
-5. Werte in `.env` eintragen: `M365_TENANT_ID` (Verzeichnis-ID), `M365_CLIENT_ID` (Anwendungs-ID), `M365_CLIENT_SECRET`.
-6. `docker compose up -d` und in der App unter **Posteingang → Postfächer** die Postfächer anlegen und „Verbindung testen“.
-
-## Claude API (KI)
-
-API-Schlüssel unter https://console.anthropic.com anlegen, in `.env` als `ANTHROPIC_API_KEY` eintragen,
-`docker compose up -d`. Monatsbudget (Standard 150 €) und Modelle stehen unter **Einstellungen → KI & Budget**.
-Ohne Schlüssel oder bei erreichtem Budget arbeitet die Plattform mit Textbausteinen und manueller Eingabe weiter.
-
-## Updates
-
-```bash
-cd schreiner-software
-git pull
-docker compose up -d --build       # Migrationen laufen beim Start automatisch
-```
-
-## Sicherung und Wiederherstellung
-
-Die Sicherung läuft jede Nacht um `SICHERUNG_UHRZEIT` (Standard 02:30) und behält `SICHERUNG_TAGE` Tage.
+Jede Nacht um `SICHERUNG_UHRZEIT` (Standard 02:30) nach `SICHERUNG_ORDNER`, `SICHERUNG_TAGE` Tage lang.
 Sofort sichern: `docker compose exec backup /bin/sh /backup.sh jetzt`.
 
-**Bitte den Ordner `sicherung/` zusätzlich außer Haus sichern** (Synology Hyper Backup in die Cloud oder auf eine USB-Platte) –
-GoBD verlangt 10 Jahre Aufbewahrung für Rechnungen.
+**Außer Haus sichern ist Pflicht** (Brand, Diebstahl, Verschlüsselungstrojaner; GoBD: Rechnungen 10 Jahre):
+wöchentlich die USB-Platte tauschen und mitnehmen oder den Sicherungsordner verschlüsselt in einen deutschen
+Cloud-Speicher kopieren (z. B. mit `restic` zu Hetzner Storage Box).
 
 Wiederherstellen:
 
@@ -106,12 +127,29 @@ tar -xzf sicherung/dateien_JJJJ-MM-TT_HHMM.tar.gz -C daten/
 docker compose start web worker
 ```
 
+## Updates
+
+```bash
+cd schreiner-software
+git pull
+docker compose --profile https up -d --build     # Migrationen laufen beim Start automatisch
+```
+
+## Gehosteter Betrieb (später)
+
+Derselbe Code mit mehreren Betrieben in einer Datenbank. Jeder Datensatz, Zugang, jedes Postfach gehört genau einem
+Betrieb; der Server trennt sie bei jeder Abfrage. Neuen Kunden anlegen:
+
+```bash
+docker compose exec web python manage.py betrieb_anlegen "Schreinerei Muster GmbH" --kurz muster --verwalter max.muster --email max@muster.de
+```
+
 ## Nützliche Befehle
 
 ```bash
-docker compose ps                                        # läuft alles?
-docker compose logs -f web worker                        # Protokolle
-docker compose exec web python manage.py createsuperuser # weiterer Admin
-docker compose exec web python manage.py plattform_einrichten   # Stammdaten ergänzen (überschreibt nichts)
-docker compose exec web python manage.py posteingang_abrufen    # Mails sofort abrufen
+docker compose ps                                                  # läuft alles?
+docker compose logs -f web worker                                  # Protokolle
+docker compose exec web python manage.py plattform_dienste         # Mails und Preise sofort abrufen
+docker compose exec web python manage.py datenstand_einspielen sicherung.json   # Altdaten übernehmen
+docker compose exec web python manage.py changepassword <name>     # Passwort eines Verwalters setzen
 ```

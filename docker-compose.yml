@@ -1,7 +1,9 @@
-# Schreiner-Plattform auf dem NAS
+# Schreiner-Plattform auf dem Server des Betriebs (Mini-PC, NAS mit Docker oder gemieteter Server)
 #   cp .env.example .env   (Werte eintragen)
-#   docker compose up -d --build
-# Aufruf im Büro-Netz / per VPN: http://<NAS-IP>:8000  (HTTPS für die Handy-App: siehe docs/BETRIEB.md)
+#   docker compose --profile https up -d --build     # mit eigener Adresse und HTTPS (Standard)
+#   docker compose --profile tunnel up -d --build    # ohne Portfreigabe über Cloudflare Tunnel
+#   docker compose up -d --build                     # nur im Büro-Netz testen: http://<Server-IP>:8000
+# Anleitung: docs/BETRIEB.md
 
 name: schreiner
 
@@ -43,12 +45,13 @@ services:
       MEDIA_ROOT: /daten/dateien
       MIGRATIONEN: "1"
     ports:
-      - "${PORT:-8000}:8000"
+      # Nur für den ersten Test im Büro-Netz. Mit HTTPS (Caddy) auf 127.0.0.1 begrenzen: PORT_BIND=127.0.0.1
+      - "${PORT_BIND:-0.0.0.0}:${PORT:-8000}:8000"
 
   worker:
-    # Holt alle 5 Minuten neue Mails aus Microsoft 365, sortiert sie und liest Belege aus
+    # Holt alle 5 Minuten Mails aus den Postfächern (IMAP) und ruft Lieferantenpreise nach Zeitplan ab
     <<: *app
-    command: ["python", "manage.py", "posteingang_abrufen", "--schleife"]
+    command: ["python", "manage.py", "plattform_dienste", "--schleife"]
     healthcheck:
       disable: true
     depends_on:
@@ -66,8 +69,37 @@ services:
     volumes:
       - ./docker/backup.sh:/backup.sh:ro
       - ./daten/dateien:/daten/dateien:ro
-      - ./sicherung:/sicherung
+      - ${SICHERUNG_ORDNER:-./sicherung}:/sicherung
     depends_on:
       db:
         condition: service_healthy
+    restart: unless-stopped
+
+  # HTTPS mit eigener Adresse (z. B. plattform.schreinerei.de), Zertifikat automatisch von Let's Encrypt.
+  # Im Router Port 443 (und 80 für das Zertifikat) auf diesen Server weiterleiten.
+  caddy:
+    image: caddy:2-alpine
+    profiles: ["https"]
+    environment:
+      DOMAIN: ${DOMAIN:?DOMAIN in .env setzen}
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./docker/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./daten/caddy:/data
+    depends_on:
+      - web
+    restart: unless-stopped
+
+  # Ohne Portfreigabe und ohne feste IP (z. B. bei DS-Lite): Verbindung über Cloudflare Tunnel.
+  cloudflared:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    command: ["tunnel", "--no-autoupdate", "run"]
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN in .env setzen}
+    depends_on:
+      - web
     restart: unless-stopped
