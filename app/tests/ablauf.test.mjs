@@ -245,3 +245,13 @@ test("Import: Kundennummer wird nicht als Name gelesen, PLZ behält die führend
   assert.equal(r.kunden[0].plz, "01067");
   assert.equal(r.kunden[0].telefon, "0351 1");
 });
+
+test("Shop: Artikel-Link aus der Vorlage, sonst Startseite; Schnellerfassung mit Platten als Stück", () => {
+  const l = { shopUrl: "https://shop.example/", shopArtikel: "https://shop.example/search/?text={suche}" };
+  assert.equal(A.shopLink(l, { artnr: "12 34", name: "Platte" }), "https://shop.example/search/?text=12%2034");
+  assert.equal(A.shopLink(l, { artnr: "", name: "Egger W1000" }), "https://shop.example/search/?text=Egger%20W1000");
+  assert.equal(A.shopLink({ ...l, shopArtikel: "https://shop.example/p/{artnr}" }, { artnr: "", name: "X" }), "https://shop.example/");
+  assert.equal(A.shopLink({ shopUrl: "" }, { artnr: "1" }), "");
+  const zeilen = [{ material: { artnr: "A1" }, menge: 11.59, platten: 2 }, { material: { artnr: "B2" }, menge: 2.5, platten: null }, { material: { artnr: "" }, menge: 1 }];
+  assert.equal(A.schnellerfassung(zeilen), "A1\t2\nB2\t2,5");
+});

@@ -226,8 +226,12 @@ export function vorgang() {
       });
       return [this.db.texte.bestellung, "", ...zeilen, "", l?.kundennr ? `Unsere Kundennummer: ${l.kundennr}` : null, "Bitte bestätigen Sie uns kurz den Liefertermin.", "", this.db.texte.gruss, this.ich()?.name || null, f.name, `${f.strasse}, ${f.plz} ${f.ort}`, f.telefon ? `Tel. ${f.telefon}` : null].filter((x) => x !== null).join("\n");
     },
-    /** Vorschlag eines Lieferanten bestellen: je Kommission eine Bestellung (für Lieferstand und Zuordnung), eine Mail. */
-    vorschlagBestellen(g, mail = true) {
+    /**
+     * Vorschlag eines Lieferanten bestellen: je Kommission eine Bestellung (für Lieferstand und Zuordnung).
+     * weg: "mail" (Mail öffnen, bestellt), "shop" (im Online-Shop bestellt), false (nur anlegen, offen).
+     */
+    vorschlagBestellen(g, weg = "mail") {
+      const mail = weg === "mail" || weg === true, bestellt = mail || weg === "shop";
       const text = this.vorschlagText(g);
       const jeProjekt = new Map();
       for (const z of g.zeilen) {
@@ -244,16 +248,28 @@ export function vorgang() {
       const nrn = [];
       for (const [pid, zeilen] of jeProjekt) {
         const b = this.bestellungAnlegen(g.lieferantId, zeilen, "Bestellung", this.db.projekte.find((p) => p.id === pid) || null);
-        if (mail) b.status = "bestellt";
-        b.notiz = "Sammelbestellung " + this.lieferantName(g.lieferantId) + " vom " + this.datum(heute());
+        if (bestellt) b.status = "bestellt";
+        b.notiz = (weg === "shop" ? "Im Online-Shop bestellt bei " : "Sammelbestellung ") + this.lieferantName(g.lieferantId) + " am " + this.datum(heute());
         nrn.push(b.nr);
       }
       if (mail) {
         const l = this.lieferant(g.lieferantId);
         location.href = `mailto:${encodeURIComponent(l?.email || "")}?subject=${encodeURIComponent("Bestellung " + nrn[0] + (nrn.length > 1 ? " ff." : ""))}&body=${encodeURIComponent(text)}`;
       }
-      this.melde(`${nrn.length} Bestellung${nrn.length === 1 ? "" : "en"} angelegt${mail ? " und als bestellt vermerkt" : ""}.`);
+      this.melde(`${nrn.length} Bestellung${nrn.length === 1 ? "" : "en"} angelegt${bestellt ? " und als bestellt vermerkt" : ""}.`);
     },
+
+    // ---------- Online-Shop ----------
+    shopLinkVon(lieferantId, m) { return A.shopLink(this.lieferant(lieferantId), m); },
+    shopMenge(z) { return A.shopMenge(z); },
+    /** Shop im selben Fenster je Lieferant öffnen, damit die Anmeldung und der Warenkorb erhalten bleiben. */
+    shopOeffnen(lieferantId, url) { if (url) window.open(url, "shop-" + (lieferantId || "x")); },
+    shopDialog(g) { this.dialog = { art: "shop", gruppe: g, drin: {} }; },
+    async shopKopieren(text, was = "Artikelnummer") {
+      try { await navigator.clipboard.writeText(String(text)); this.melde(was + " kopiert."); } catch { this.melde("Kopieren nicht möglich."); }
+    },
+    shopSchnellerfassung(g) { return A.schnellerfassung(g.zeilen); },
+    shopFertig(g) { this.vorschlagBestellen(g, "shop"); this.dialog = null; },
     async vorschlagKopieren(g) {
       try { await navigator.clipboard.writeText(this.vorschlagText(g)); this.melde("Bestelltext kopiert."); } catch { this.melde("Kopieren nicht möglich."); }
     },
