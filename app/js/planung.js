@@ -1,6 +1,6 @@
 // Planung: Benutzer und Rollen, Stempeluhr, Wochenplanung (Kapazität) und Nachkalkulation.
 // Reine Funktionen, ohne Oberfläche.
-import { zahl, zeileRechnen, projektRechnen, findeMaterial, findeLeistung } from "./rechnen.js";
+import { zahl, zeileRechnen, projektRechnen, anfahrtRechnen, findeMaterial, findeLeistung } from "./rechnen.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -89,6 +89,13 @@ export function nachkalkulation(db, p) {
       if (z.typ === "leistung") materialSoll += (r.material / (1 + zahl(w.materialzuschlag) / 100)) * n; // Verbrauchsmaterial der Leistung
       else materialSoll += zahl(z.betrag) * (zahl(z.menge) || 1) * n;
     }
+  }
+  // An- und Abfahrt: Fahrzeit zählt zur Montage, km-Kosten wie Fremdkosten
+  const fahrt = anfahrtRechnen(db, p.anfahrt);
+  if (fahrt.aktiv) {
+    g((db.leistungsgruppen || []).includes("Montage") ? "Montage" : "Sonstiges").soll += fahrt.stunden;
+    lohnSoll += fahrt.lohn;
+    fremd += fahrt.fahrtkosten;
   }
   let lohnIst = 0;
   const personen = new Map();

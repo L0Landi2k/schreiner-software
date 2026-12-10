@@ -41,7 +41,13 @@ export function nachgefasst(db, p, heute) {
 /** Beim Auftrag festhalten, was beauftragt wurde (je Position der Preis). */
 export function auftragFesthalten(db, p, heute) {
   const r = projektRechnen(db, p);
-  p.auftragStand = { datum: heute, netto: r.netto, positionen: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.gesamt])), titel: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.position.titel || ""])) };
+  p.auftragStand = {
+    datum: heute, netto: r.netto,
+    positionen: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.gesamt])),
+    titel: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.position.titel || ""])),
+    // An- und Abfahrt je Stück, wie sie beim Auftrag in den Positionen steckte (bleibt danach fest)
+    umlage: Object.fromEntries(r.positionen.filter((x) => x.umlage).map((x) => [x.position.id, x.umlage])),
+  };
   return p.auftragStand;
 }
 /**
@@ -53,10 +59,11 @@ export function nachtragPruefen(db, p) {
   const st = p.auftragStand;
   if (!st) return { geaendert: [], neu: [], entfallen: [], differenz: 0, offen: 0 };
   const geaendert = [], neu = [], da = new Set();
+  const preise = new Map(projektRechnen(db, p).positionen.map((x) => [x.position.id, x.gesamt]));
   for (const pos of p.positionen || []) {
     da.add(pos.id);
     if (pos.nachtrag) continue;
-    const jetzt = positionRechnen(db, pos).gesamt;
+    const jetzt = preise.get(pos.id);
     if (!(pos.id in st.positionen)) neu.push({ pos, betrag: jetzt });
     else if (Math.abs(jetzt - st.positionen[pos.id]) >= 0.01) geaendert.push({ pos, alt: st.positionen[pos.id], neu: jetzt, differenz: r2(jetzt - st.positionen[pos.id]) });
   }

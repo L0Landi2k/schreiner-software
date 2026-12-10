@@ -417,7 +417,8 @@ export function vorgang() {
       const k2 = this.db.kunden[1];
       const p5 = this.projektAnlegen("Teeküche Praxis");
       p5.kundeId = k2.id;
-      for (const bid of ["b-us-auszug", "b-us-auszug", "b-us-tuer", "b-haenge", "b-haenge", "b-anfahrt"]) this.posHinzu(p5, A.positionAusBaustein(this.db, this.db.bausteine.find((b) => b.id === bid), id));
+      for (const bid of ["b-us-auszug", "b-us-auszug", "b-us-tuer", "b-haenge", "b-haenge", "b-verpacken"]) { const b = this.db.bausteine.find((x) => x.id === bid); if (b) this.posHinzu(p5, A.positionAusBaustein(this.db, b, id)); }
+      p5.anfahrt = { ...this.anfahrtNeu(this.kundeAdresse(p5)), km: 9.8, minuten: "", quelle: "hand", ziel: "", stand: h };
       this.angebotErstellen(p5); p5.angebotInfo = { gesendet: A.plusTage(h, -30), ergebnis: "angenommen" };
       this.statusSetzen(p5, this.db.status[2]);
       for (const g of A.bestellvorschlag(this.db).filter((g) => g.zeilen.some((z) => z.projekte.some((x) => x.id === p5.id)))) {

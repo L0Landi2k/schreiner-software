@@ -72,8 +72,11 @@ export function runden(db, betrag) {
   return Math.ceil((betrag - 0.005) / schritt) * schritt;
 }
 
-/** Eine Position (ein Möbel) ausrechnen. */
-export function positionRechnen(db, pos) {
+/**
+ * Eine Position (ein Möbel) ausrechnen. `umlage` = Anteil der An- und Abfahrt je Stück (fertiger Preis inkl.
+ * Wagnis und Gewinn); er steckt im Stückpreis, wird mitgerundet und erscheint nicht als eigene Zeile.
+ */
+export function positionRechnen(db, pos, umlage = 0) {
   const w = db.werte;
   const zeilen = (pos.zeilen || []).map((z) => ({ zeile: z, ...zeileRechnen(db, z) }));
   const sum = (k) => zeilen.reduce((s, z) => s + z[k], 0);
@@ -87,21 +90,117 @@ export function positionRechnen(db, pos) {
   const gewinnBasis = w.gewinnImStundensatz ? material + fremd : selbstkosten;
   const gewinn = gewinnBasis * pct(w.gewinn);
   const stueck = Math.max(1, zahl(pos.stueck) || 1);
-  const berechnet = runden(db, selbstkosten + gewinn);
   const manuell = pos.preisManuell !== null && pos.preisManuell !== undefined && pos.preisManuell !== "";
+  const anteil = manuell ? 0 : zahl(umlage);
+  const berechnet = runden(db, selbstkosten + gewinn + anteil);
   const einzel = manuell ? zahl(pos.preisManuell) : berechnet;
-  return { zeilen, material, kleinmaterial, lohn, fremd, minuten, stunden: minuten / 60, selbstkosten, gewinn, berechnet, manuell, einzel, stueck, gesamt: r2(einzel * stueck), stundenGesamt: (minuten / 60) * stueck };
+  return { zeilen, material, kleinmaterial, lohn, fremd, minuten, stunden: minuten / 60, selbstkosten, gewinn, umlage: anteil, berechnet, manuell, einzel, stueck, gesamt: r2(einzel * stueck), stundenGesamt: (minuten / 60) * stueck };
 }
 
-/** Ein ganzes Projekt (Kommission) ausrechnen. */
+/**
+ * Ein ganzes Projekt (Kommission) ausrechnen. Die An- und Abfahrt (projekt.anfahrt) ist keine eigene
+ * Angebotsposition: Ihr Preis wird anteilig nach Positionswert auf die berechneten Positionen umgelegt.
+ * Ausgenommen sind Positionen mit Preis von Hand und Nachträge. Nach dem Auftrag gilt die beim Auftrag
+ * festgehaltene Umlage (auftragStand.umlage), damit sich beauftragte Preise nicht still verschieben.
+ */
 export function projektRechnen(db, projekt) {
-  const positionen = (projekt.positionen || []).map((p) => ({ position: p, ...positionRechnen(db, p) }));
+  const anfahrt = anfahrtRechnen(db, projekt.anfahrt);
+  const roh = (projekt.positionen || []).map((p) => ({ p, r: positionRechnen(db, p) }));
+  const fest = projekt.auftragStand ? projekt.auftragStand.umlage || {} : null;
+  const umlage = new Map();
+  if (fest) {
+    for (const { p } of roh) if (zahl(fest[p.id])) umlage.set(p.id, zahl(fest[p.id]));
+  } else if (anfahrt.preis > 0) {
+    const empfaenger = roh.filter(({ p, r }) => !r.manuell && !p.nachtrag && r.berechnet > 0);
+    const basis = empfaenger.reduce((s, { r }) => s + r.berechnet * r.stueck, 0);
+    for (const { p, r } of empfaenger) umlage.set(p.id, (anfahrt.preis * ((r.berechnet * r.stueck) / basis)) / r.stueck);
+  }
+  const positionen = roh.map(({ p, r }) => ({ position: p, ...(umlage.has(p.id) ? positionRechnen(db, p, umlage.get(p.id)) : r) }));
   const summe = positionen.reduce((s, p) => s + p.gesamt, 0);
   const rabatt = r2(summe * pct(projekt.rabatt));
   const netto = r2(summe - rabatt);
   const mwst = r2(netto * pct(db.werte.mwst));
   const k = (f) => positionen.reduce((s, p) => s + p[f] * p.stueck, 0);
-  return { positionen, summe: r2(summe), rabatt, netto, mwst, brutto: r2(netto + mwst), stunden: k("stunden"), material: k("material"), lohn: k("lohn"), fremd: k("fremd"), selbstkosten: k("selbstkosten") };
+  const verteilt = r2(k("umlage"));
+  return {
+    positionen, summe: r2(summe), rabatt, netto, mwst, brutto: r2(netto + mwst), stunden: k("stunden"), material: k("material"), lohn: k("lohn"), fremd: k("fremd"), selbstkosten: k("selbstkosten"),
+    anfahrt: { ...anfahrt, verteilt, festgeschrieben: !!fest, nichtVerteilt: !fest && anfahrt.preis > 0 && verteilt === 0 },
+  };
+}
+
+// ---------- An- und Abfahrt ----------
+const r1 = (n) => Math.round(n * 10) / 10;
+
+/** Luftlinie zwischen zwei Punkten { lat, lon } in km (Haversine). */
+export function luftlinieKm(a, b) {
+  if (!a || !b) return 0;
+  const rad = (g) => (zahl(g) * Math.PI) / 180;
+  const dLat = rad(b.lat) - rad(a.lat), dLon = rad(b.lon) - rad(a.lon);
+  const h = Math.sin(dLat / 2) ** 2 + Math.cos(rad(a.lat)) * Math.cos(rad(b.lat)) * Math.sin(dLon / 2) ** 2;
+  return 2 * 6371.0088 * Math.asin(Math.min(1, Math.sqrt(h)));
+}
+
+/** Straßen-km aus der Luftlinie schätzen (Umwegfaktor aus den Kalkulationswerten). */
+export function strasseAusLuftlinie(db, a, b) {
+  return r1(luftlinieKm(a, b) * zahl(db.werte.fahrtUmweg));
+}
+
+/** Antwort eines Adress-Dienstes lesen: Photon (GeoJSON) oder Nominatim (Liste). Liefert { lat, lon, name } oder null. */
+export function ortAuswerten(json) {
+  const f = json?.features?.[0];
+  if (f?.geometry?.coordinates?.length === 2) {
+    const [lon, lat] = f.geometry.coordinates, q = f.properties || {};
+    const strasse = [q.street || (q.housenumber ? "" : q.name), q.housenumber].filter(Boolean).join(" ");
+    const name = [strasse, [q.postcode, q.city || q.town || q.village || q.district].filter(Boolean).join(" ")].filter(Boolean).join(", ") || q.name || "";
+    return { lat: zahl(lat), lon: zahl(lon), name };
+  }
+  const n = Array.isArray(json) ? json[0] : null;
+  if (n && n.lat !== undefined && n.lon !== undefined) return { lat: zahl(n.lat), lon: zahl(n.lon), name: n.display_name || "" };
+  return null;
+}
+
+/** Antwort eines OSRM-Routers lesen: { km, minuten } der schnellsten Route (einfache Strecke) oder null. */
+export function routeAuswerten(json) {
+  const r = json?.code === "Ok" ? json.routes?.[0] : null;
+  if (!r || !(zahl(r.distance) > 0)) return null;
+  return { km: r1(zahl(r.distance) / 1000), minuten: Math.round(zahl(r.duration) / 60) };
+}
+
+/** Die pauschalen Fahrten des Schnellpreises: Fahrten je Auftrag × Fahrzeuge × Personen aus den Kalkulationswerten. */
+export function fahrtenSchnell(db) {
+  return [{ art: "Montage", anzahl: zahl(db.regeln.fahrtenJeAuftrag), fahrzeuge: zahl(db.werte.fahrtFahrzeuge), personen: zahl(db.werte.fahrtPersonen) }];
+}
+
+/**
+ * Kosten der An- und Abfahrt.
+ * anfahrt: { km, minuten (einfache Strecke), quelle: route | luftlinie | hand, aus, fahrten: [{ art, anzahl, fahrzeuge, personen }] }
+ * Je Fahrt: Hin- und Rückweg × Fahrzeuge × km-Satz (Kraftstoff und Verschleiß) und
+ * Fahrzeit hin und zurück plus Rüstzeit × Fahrzeuge × Personen je Fahrzeug × Stundensatz Montage.
+ * Ohne Entfernung rechnet sie mit der Richtwert-Entfernung, damit die Fahrt nicht vergessen wird.
+ */
+export function anfahrtRechnen(db, anfahrt) {
+  const leer = { aktiv: false, km: 0, minuten: 0, quelle: "", richtwert: false, zeilen: [], kmGesamt: 0, stunden: 0, fahrtkosten: 0, lohn: 0, selbstkosten: 0, gewinn: 0, preis: 0 };
+  if (!anfahrt || anfahrt.aus) return leer;
+  const w = db.werte;
+  let km = zahl(anfahrt.km), quelle = anfahrt.quelle || "hand", richtwert = false;
+  if (km <= 0) { km = zahl(w.fahrtStandardKm); quelle = "richtwert"; richtwert = true; }
+  const schnitt = zahl(w.fahrtSchnitt);
+  let minuten;
+  if (!richtwert && zahl(anfahrt.minuten) > 0) minuten = zahl(anfahrt.minuten) * (quelle === "route" ? 1 + pct(w.fahrtVerkehr) : 1);
+  else minuten = schnitt > 0 ? (km / schnitt) * 60 : 0;
+  const satz = zahl(w.stundensatzMontage);
+  const zeilen = (anfahrt.fahrten || []).map((f) => {
+    const anzahl = Math.max(0, zahl(f.anzahl)), fahrzeuge = Math.max(0, zahl(f.fahrzeuge)), personen = Math.max(0, zahl(f.personen));
+    const kmGesamt = 2 * km * anzahl * fahrzeuge;
+    const stunden = (anzahl * fahrzeuge * personen * (2 * minuten + zahl(w.fahrtRuesten))) / 60;
+    const fahrtkosten = kmGesamt * zahl(w.fahrtKmPreis);
+    const lohn = stunden * satz;
+    return { art: f.art || "Fahrt", anzahl, fahrzeuge, personen, kmGesamt, stunden, fahrtkosten, lohn, summe: fahrtkosten + lohn };
+  });
+  const s = (k) => zeilen.reduce((n, z) => n + z[k], 0);
+  const fahrtkosten = s("fahrtkosten"), lohn = s("lohn"), selbstkosten = fahrtkosten + lohn;
+  const gewinn = (w.gewinnImStundensatz ? fahrtkosten : selbstkosten) * pct(w.gewinn);
+  return { aktiv: true, km, minuten: Math.round(minuten), quelle, richtwert, zeilen, kmGesamt: s("kmGesamt"), stunden: s("stunden"), fahrtkosten: r2(fahrtkosten), lohn: r2(lohn), selbstkosten: r2(selbstkosten), gewinn: r2(gewinn), preis: r2(selbstkosten + gewinn) };
 }
 
 /** Anzahl Bänder je Tür aus der Regel „bis Höhe … mm → Anzahl“. */
@@ -196,10 +295,8 @@ export function moebelZeilen(db, eingabe) {
     if (eingabe.montage) lst(R.leistungMontage, n);
   }
   if (eingabe.planung) lst(R.leistungPlanung, 1);
-  if (eingabe.montage) {
-    if (typ.art !== "stueck") lst(R.leistungVerpacken, 1);
-    lst(R.leistungAnfahrt, zahl(R.fahrtenJeAuftrag));
-  }
+  // Die Fahrt selbst steckt nicht mehr in den Zeilen, sondern in der An- und Abfahrt des Projekts (anfahrtRechnen).
+  if (eingabe.montage && typ.art !== "stueck") lst(R.leistungVerpacken, 1);
   return zeilen;
 }
 
