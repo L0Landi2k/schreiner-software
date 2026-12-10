@@ -124,6 +124,26 @@ def ich(request):
     return _no_store(JsonResponse({**_ich(request), "server": True, "anbieter": oidc.anbieter_liste()}))
 
 
+def _sperr_ip(request):
+    """Adresse für die Fehlversuch-Sperre: IPv6 je /64-Netz (ein Anschluss hat viele Adressen)."""
+    import ipaddress
+
+    ip = _ip(request)
+    try:
+        a = ipaddress.ip_address(ip)
+    except (TypeError, ValueError):
+        return ip
+    if a.version == 6:
+        if a.ipv4_mapped:
+            return str(a.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{a}/64", strict=False).network_address)
+    return str(a)
+
+
+def _startpasswort_frist():
+    return timezone.now() + timedelta(days=sicherheit.STARTPASSWORT_TAGE)
+
+
 def _gesperrt(name, ip):
     seit = timezone.now() - timedelta(minutes=SPERRE_MIN)
     f = Anmeldeversuch.objects.filter(zeit__gte=seit, erfolgreich=False)
@@ -145,7 +165,7 @@ def anmelden(request):
     d = _json(request)
     name = str(d.get("benutzername") or "").strip()
     pw = str(d.get("passwort") or "")
-    ip = _ip(request)
+    ip = _sperr_ip(request)
     if _gesperrt(name, ip):
         return fehler(f"Zu viele Fehlversuche. Bitte in {SPERRE_MIN} Minuten erneut versuchen.", 429)
     user = authenticate(request, username=name, password=pw)
@@ -153,6 +173,8 @@ def anmelden(request):
     if not user or not m or not m.betrieb.aktiv:
         Anmeldeversuch.objects.create(benutzername=name.lower(), ip=ip)
         return fehler("Benutzername oder Passwort stimmt nicht.", 401)
+    if m.passwort_aendern and m.startpasswort_bis and timezone.now() > m.startpasswort_bis:
+        return fehler("Das Startpasswort ist abgelaufen. Bitte im Büro ein neues anfordern.", 401)
     if m.totp_aktiv:
         if not d.get("code"):
             return JsonResponse({"zweiterFaktor": True})
@@ -286,7 +308,7 @@ def mitglieder(request):
         voll = str(d.get("name") or "").strip()
         vor, _, nach = voll.partition(" ")
         u = User.objects.create_user(username=name, password=pw, email=str(d.get("email") or "").strip(), first_name=vor[:150], last_name=nach[:150])
-        m = Mitglied.objects.create(benutzer=u, betrieb=b, person_id=str(d.get("personId") or ""), verwalter=bool(d.get("verwalter")), passwort_aendern=True)
+        m = Mitglied.objects.create(benutzer=u, betrieb=b, person_id=str(d.get("personId") or ""), verwalter=bool(d.get("verwalter")), passwort_aendern=True, startpasswort_bis=_startpasswort_frist())
     _protokoll(request, f"Zugang {name} angelegt")
     return JsonResponse({"mitglied": _mitglied_json(m), "startpasswort": pw})
 
@@ -318,6 +340,7 @@ def mitglied_aendern(request, pk):
         aus["startpasswort"] = sicherheit.startpasswort()
         u.set_password(aus["startpasswort"])
         m.passwort_aendern = True
+        m.startpasswort_bis = _startpasswort_frist()
         m.sitzung_generation += 1
     if d.get("zweiterFaktorZuruecksetzen"):
         m.totp_aktiv = False
@@ -395,9 +418,11 @@ def einspielen(request):
         for x in Datensatz.objects.filter(betrieb=b, geloescht=False):
             if (x.liste, x.schluessel) not in neu and x.liste not in ("benutzer", "rollen"):
                 aenderungen.append((x.liste, x.schluessel, None))
-    erg = abgleich.system_schreiben(b, aenderungen, "Datenstand eingespielt", benutzer=request.user, geraet=_geraet(request))
-    _protokoll(request, f"Datenstand eingespielt ({len(teile)} Datensätze)")
-    return JsonResponse({"ok": True, "stand": erg["stand"], "datensaetze": len(teile)})
+    erg = abgleich.system_schreiben(b, aenderungen, "Datenstand eingespielt", benutzer=request.user, geraet=_geraet(request), bremse=False)
+    probleme = [e for e in erg["ergebnisse"] if e.get("status") not in ("ok", "gemischt", "gleich")]
+    _protokoll(request, f"Datenstand eingespielt ({len(teile)} Datensätze, {len(probleme)} nicht übernommen)")
+    return JsonResponse({"ok": not probleme, "stand": erg["stand"], "datensaetze": len(teile), "nichtUebernommen": len(probleme),
+                         "probleme": probleme[:20]})
 
 
 # ---------------- Postfächer (IMAP) ----------------
