@@ -264,8 +264,9 @@ export function post(SCHLUESSEL) {
       const challenge = b64url(new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pruef))));
       sessionStorage.setItem(PKCE, JSON.stringify({ pruef, status, suche: location.search, zweck, still, ziel: zweck === "mail" ? "#/posteingang" : location.hash }));
       const q = new URLSearchParams({ client_id: o.clientId.trim(), response_type: "code", redirect_uri: adresse(), response_mode: "query", scope: this.outlookRechte(), state: status, code_challenge: challenge, code_challenge_method: "S256" });
-      if (still) q.set("prompt", "none"); else if (!this.geraet.msKonto) q.set("prompt", "select_account");
-      if (this.geraet.msKonto) q.set("login_hint", this.geraet.msKonto);
+      const hinweis = this.geraet.msKonto || this.geraet.msHinweis;
+      if (still) q.set("prompt", "none"); else if (!hinweis) q.set("prompt", "select_account");
+      if (hinweis) q.set("login_hint", hinweis);
       location.href = `${LOGIN}${encodeURIComponent(o.tenantId.trim())}/oauth2/v2.0/authorize?${q}`;
     },
     async outlookToken(felder) {
@@ -276,8 +277,8 @@ export function post(SCHLUESSEL) {
       sessionStorage.setItem(TOKEN, JSON.stringify({ zugriff: d.access_token, neu: d.refresh_token || token()?.neu || "", bis: Date.now() + (d.expires_in - 60) * 1000, zwecke: this.msZwecke() }));
       try { // Kontoname merken (nur auf diesem Gerät), damit die nächste Anmeldung ohne Auswahl klappt
         const konto = JSON.parse(new TextDecoder().decode(Uint8Array.from(atob(d.id_token.split(".")[1].replace(/-/g, "+").replace(/_/g, "/")), (c) => c.charCodeAt(0)))).preferred_username;
-        if (konto && konto !== this.geraet.msKonto) { this.geraet.msKonto = konto; this.geraetSpeichern(); }
-        this.kontoUebernehmen?.();
+        if (konto && (konto !== this.geraet.msKonto || this.geraet.msHinweis)) { this.geraet.msKonto = konto; delete this.geraet.msHinweis; this.geraetSpeichern(); }
+        this.kontoUebernehmen?.(felder.grant_type === "authorization_code");
       } catch { /* ohne Kontoname geht es auch */ }
       this.postStatus.angemeldet = true;
     },
@@ -292,7 +293,7 @@ export function post(SCHLUESSEL) {
       sessionStorage.removeItem(PKCE);
       history.replaceState(null, "", location.pathname + (merk.suche || "") + (merk.ziel || "#/posteingang"));
       this.route();
-      const zeige = (text) => { this.postStatus.fehler = text; if (merk.zweck === "datei" && !merk.still) this.melde("Anmeldung bei Microsoft fehlgeschlagen: " + text); };
+      const zeige = (text) => { this.postStatus.fehler = text; if (merk.zweck !== "mail" && !merk.still) this.melde("Anmeldung bei Microsoft fehlgeschlagen: " + text); };
       if (q.get("error")) { if (!merk.still) zeige(q.get("error_description")?.split("\n")[0] || q.get("error")); return; }
       try {
         await this.outlookToken({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: adresse(), code_verifier: merk.pruef });

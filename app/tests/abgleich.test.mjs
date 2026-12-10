@@ -119,3 +119,104 @@ test("Mischen: dasselbe Feld auf beiden Seiten – die neuere Seite gilt; Textli
   const r = mischen([{ id: 1, t: "a" }], [{ id: 1, t: "geändert" }], [], true);
   assert.deepEqual(r, [{ id: 1, t: "geändert" }]);
 });
+
+// ---------- Mehrere Geräte, Uhren, veraltete Dateien ----------
+/** Wie die App: nur schreiben, wenn sich die Datei ändern würde. Liefert, ob geschrieben wurde. */
+function abgleich(g, datei, jetzt) {
+  const lokal = stempeln(g.basis, teamStand(g.db), jetzt);
+  const ziel = datei.inhalt ? zusammenfuehren(lokal, kopie(datei.inhalt), g.basis) : lokal;
+  uebernehmen(g.db, ziel);
+  const schreibt = !datei.inhalt || kanon(ziel) !== kanon(datei.inhalt);
+  if (schreibt) datei.inhalt = kopie(ziel);
+  g.basis = kopie(ziel);
+  return schreibt;
+}
+const inhalt = (g) => { const { geloescht, stempel, ...rest } = teamStand(g.db); return kanon(JSON.parse(JSON.stringify(rest, (k, v) => (k === "_g" ? undefined : v)))); };
+function dreiGeraete() {
+  const datei = {}, a = geraet(neu()), b = geraet(standard()), c = geraet(standard());
+  a.db.projekte[0].positionen = [{ id: "x", titel: "Korpus", stueck: 1 }, { id: "y", titel: "Front", stueck: 2 }];
+  abgleich(a, datei, 100); abgleich(b, datei, 101); abgleich(c, datei, 102);
+  return { datei, a, b, c };
+}
+
+test("Drei Geräte ändern dasselbe Projekt: jede Reihenfolge führt zum selben Stand, danach schreibt niemand mehr", () => {
+  const folgen = [["a", "b", "c"], ["a", "c", "b"], ["b", "a", "c"], ["b", "c", "a"], ["c", "a", "b"], ["c", "b", "a"]];
+  for (const folge of folgen) {
+    const s = dreiGeraete();
+    s.a.db.projekte[0].titel = "Schrank Diele";
+    s.a.db.projekte[0].positionen[1].stueck = 5;
+    s.b.db.projekte[0].aufmass = [{ id: "m1", raum: "Diele", fotos: ["foto:1"] }];
+    s.b.db.projekte[0].positionen.push({ id: "z", titel: "Sockel", stueck: 1 });
+    s.c.db.projekte[0].notiz = "Kunde ruft an";
+    s.c.db.projekte[0].positionen.splice(0, 1);
+    let t = 200;
+    for (const n of folge) abgleich(s[n], s.datei, t += 10);
+    for (const n of folge) abgleich(s[n], s.datei, t += 10);
+    const p = s.a.db.projekte[0];
+    assert.equal(p.titel, "Schrank Diele", folge.join());
+    assert.equal(p.notiz, "Kunde ruft an", folge.join());
+    assert.equal(p.aufmass[0].raum, "Diele", folge.join());
+    assert.deepEqual(p.positionen.map((x) => x.id + x.stueck).sort(), ["y5", "z1"], folge.join());
+    assert.ok(inhalt(s.b) === inhalt(s.a), "b weicht ab: " + folge.join());
+    assert.ok(inhalt(s.c) === inhalt(s.a), "c weicht ab: " + folge.join());
+    // Ruhe: keine weitere Runde schreibt (sonst gleichen die Geräte endlos gegeneinander ab)
+    for (const n of [...folge, ...folge]) assert.equal(abgleich(s[n], s.datei, t += 10), false, "schreibt weiter: " + folge.join());
+  }
+});
+
+test("Uhr eines Geräts geht vor: das zusammengeführte Ergebnis bleibt, kein Hin und Her", () => {
+  const { datei, a, b, c } = dreiGeraete();
+  b.db.projekte[0].notiz = "vom Handy";
+  abgleich(b, datei, 9000); // Handy-Uhr geht weit vor
+  a.db.projekte[0].titel = "Büro-Titel";
+  abgleich(a, datei, 300); // Büro führt zusammen, eigene Uhr liegt hinter dem Stempel des Handys
+  assert.equal(abgleich(b, datei, 9010), false, "Handy darf den zusammengeführten Stand nicht zurückschreiben");
+  abgleich(c, datei, 310);
+  for (const g of [a, b, c]) { assert.equal(g.db.projekte[0].titel, "Büro-Titel"); assert.equal(g.db.projekte[0].notiz, "vom Handy"); }
+  for (const g of [a, b, c, a, b, c]) assert.equal(abgleich(g, datei, 400), false);
+});
+
+test("Uhr eines Geräts geht nach: Änderung und Löschung gehen trotzdem nicht verloren", () => {
+  const { datei, a, b, c } = dreiGeraete();
+  b.db.kunden[0].name = "Anna Vorlauf";
+  abgleich(b, datei, 9000); abgleich(a, datei, 9001); abgleich(c, datei, 9002);
+  a.db.kunden[0].name = "Anna Neu"; // Uhr von a steht auf 300, der Datensatz trägt 9000
+  a.db.kunden = a.db.kunden.filter((k) => k.id !== "k2");
+  abgleich(a, datei, 300); abgleich(b, datei, 9010); abgleich(c, datei, 9011); abgleich(a, datei, 310);
+  for (const g of [a, b, c]) assert.deepEqual(namen(g), ["Anna Neu"]);
+});
+
+test("Gelöschtes kehrt nicht zurück, auch wenn ein drittes Gerät lange weg war", () => {
+  const { datei, a, b, c } = dreiGeraete();
+  a.db.kunden = a.db.kunden.filter((k) => k.id !== "k2");
+  a.db.projekte[0].positionen.splice(0, 1);
+  abgleich(a, datei, 200); abgleich(b, datei, 210);
+  c.db.projekte[0].notiz = "war offline"; // c kennt Kunde und Position noch, hat sie aber nicht angefasst
+  abgleich(c, datei, 5000); abgleich(a, datei, 5010); abgleich(b, datei, 5020);
+  for (const g of [a, b, c]) {
+    assert.deepEqual(namen(g), ["Anna"]);
+    assert.deepEqual(g.db.projekte[0].positionen.map((x) => x.id), ["y"]);
+    assert.equal(g.db.projekte[0].notiz, "war offline");
+  }
+});
+
+test("Veraltete Teamdatei und eigene Änderung: Felder fallen nicht auf den alten Stand zurück", () => {
+  const { datei, a, b } = dreiGeraete();
+  const alt = kopie(datei.inhalt);
+  b.db.projekte[0].notiz = "neu vom Handy";
+  abgleich(b, datei, 200); abgleich(a, datei, 210);
+  datei.inhalt = alt; // OneDrive stellt eine ältere Fassung zurück
+  a.db.projekte[0].titel = "Büro-Titel";
+  abgleich(a, datei, 300); abgleich(b, datei, 310);
+  for (const g of [a, b]) { assert.equal(g.db.projekte[0].notiz, "neu vom Handy"); assert.equal(g.db.projekte[0].titel, "Büro-Titel"); }
+});
+
+test("Rechnungen werden nie feldweise gemischt (unveränderlich): ein Stand gilt ganz", () => {
+  const { datei, a, b } = dreiGeraete();
+  a.db.rechnungen = [{ id: "r1", nr: "RE-1", netto: 100, bezahltAm: "", versendet: "" }];
+  abgleich(a, datei, 200); abgleich(b, datei, 210);
+  a.db.rechnungen[0].versendet = "2026-01-02";
+  b.db.rechnungen[0].bezahltAm = "2026-01-03";
+  abgleich(a, datei, 300); abgleich(b, datei, 310); abgleich(a, datei, 320);
+  for (const g of [a, b]) assert.deepEqual({ ...g.db.rechnungen[0], _g: 0 }, { id: "r1", nr: "RE-1", netto: 100, bezahltAm: "2026-01-03", versendet: "", _g: 0 });
+});

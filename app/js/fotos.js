@@ -7,6 +7,13 @@ export const FOTO = "foto:";
 const LEER = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const FEHLT = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#eee"/><text x="80" y="58" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#888">Foto noch nicht</text><text x="80" y="74" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#888">auf diesem Gerät</text></svg>');
 const fid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+/** Kennung aus dem Inhalt: dasselbe alte Foto bekommt auf jedem Gerät dieselbe Kennung (sonst entstehen beim Umzug Doppel). */
+async function inhaltId(text) {
+  try {
+    const h = new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text)));
+    return "u" + [...h.subarray(0, 12)].map((x) => x.toString(16).padStart(2, "0")).join("");
+  } catch { return fid(); }
+}
 
 /** Alle Fotoverweise und alten data:-Fotos in Projekten und Aufgaben finden. Reine Funktion. */
 export function fotoStellen(db) {
@@ -54,7 +61,7 @@ const alsDataUrl = (blob) => new Promise((ok, f) => { const r = new FileReader()
 export function fotos(PROFIL) {
   const ablage = speicher(PROFIL);
   const laedt = new Set();
-  let hochLaeuft = false;
+  let hochLaeuft = false, umzugLaeuft = false;
 
   return {
     fotoUrls: {},
@@ -64,6 +71,7 @@ export function fotos(PROFIL) {
       const blob = await verkleinern(quelle);
       const id = fid();
       await ablage.setzen(id, { blob, hoch: false });
+      navigator.storage?.persist?.().catch(() => {}); // Browser soll den Gerätespeicher nicht von sich aus leeren
       this.fotoUrls[FOTO + id] = URL.createObjectURL(blob);
       this.fotosHochladen();
       return FOTO + id;
@@ -101,7 +109,9 @@ export function fotos(PROFIL) {
     /** Nach einem Abgleich: fehlende Fotos erneut versuchen, eigene hochladen. */
     fotosAbgleichen() {
       for (const [ref, u] of Object.entries(this.fotoUrls)) if (u === "fehlt") { delete this.fotoUrls[ref]; laedt.delete(ref); }
-      this.fotosHochladen();
+      // Geräte mit älterem Programmstand liefern noch data:-Fotos: gleich umziehen (lädt danach auch hoch)
+      if (fotoStellen(this.db).some((s) => s.wert.startsWith("data:image/"))) this.fotosUmziehen();
+      else this.fotosHochladen();
     },
 
     // ---------- Microsoft 365: Ordner „Fotos“ neben der Teamdatei ----------
@@ -138,7 +148,7 @@ export function fotos(PROFIL) {
           try { await hoch(); }
           catch (e) {
             if (e.status !== 404 && e.status !== 409) throw e;
-            await this.graph(`${ordner}/children`, { method: "POST", body: JSON.stringify({ name: "Fotos", folder: {}, "@microsoft.graph.conflictBehavior": "replace" }) }).catch(() => {});
+            await this.graph(`${ordner}/children`, { method: "POST", body: JSON.stringify({ name: "Fotos", folder: {}, "@microsoft.graph.conflictBehavior": "fail" }) }).catch(() => {});
             await hoch();
           }
           await ablage.setzen(id, { ...r, hoch: true });
@@ -150,18 +160,30 @@ export function fotos(PROFIL) {
     // ---------- Umzug alter Fotos, Sicherung ----------
     /** Fotos, die noch als data:-Adresse im Datenstand stehen, in den Gerätespeicher umziehen. */
     async fotosUmziehen() {
-      if (typeof indexedDB === "undefined") return;
+      if (typeof indexedDB === "undefined" || umzugLaeuft) return;
+      umzugLaeuft = true;
       let n = 0;
-      for (const s of fotoStellen(this.db)) {
-        if (!s.wert.startsWith("data:image/")) continue;
-        try {
-          const id = fid();
-          const blob = await blobAus(s.wert);
-          await ablage.setzen(id, { blob, hoch: false });
-          s.obj[s.key] = FOTO + id; n++;
-        } catch { /* bleibt als data:-Foto */ }
-      }
+      try {
+        // Zwei Durchgänge: ein Abgleich kann währenddessen Datensätze ersetzt haben
+        for (let lauf = 0; lauf < 2; lauf++) {
+          const alt = fotoStellen(this.db).filter((s) => s.wert.startsWith("data:image/"));
+          if (!alt.length) break;
+          for (const s of alt) {
+            try {
+              const id = await inhaltId(s.wert);
+              if (!(await ablage.holen(id))?.blob) await ablage.setzen(id, { blob: await blobAus(s.wert), hoch: false });
+              if (s.obj[s.key] === s.wert) { s.obj[s.key] = FOTO + id; n++; }
+            } catch { /* bleibt als data:-Foto */ }
+          }
+        }
+      } finally { umzugLaeuft = false; }
       if (n) this.fotosHochladen();
+    },
+    /** Wie viele Fotos dieses Geräts noch nicht in Microsoft 365 liegen. */
+    async fotosOffen() {
+      let n = 0;
+      for (const id of await ablage.schluessel()) if (!(await ablage.holen(id))?.hoch) n++;
+      return n;
     },
     /** Für die Sicherungsdatei: alle verwendeten Fotos als data:-Adressen. */
     async fotosFuerSicherung(db) {

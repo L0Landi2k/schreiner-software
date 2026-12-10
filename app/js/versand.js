@@ -91,10 +91,12 @@ export function versand() {
       if (!d || d.art !== "versand" || d.laeuft) return;
       const an = d.an.split(/[;,\s]+/).map((x) => x.trim()).filter(Boolean);
       if (weg === "outlook" && !an.length) return this.melde("Bitte eine E-Mail-Adresse eintragen.");
+      // Microsoft nimmt Anhänge auf diesem Weg nur bis etwa 3 MB an
+      if (weg === "outlook" && d.blob.size > 2.8e6) return this.melde("Das PDF ist für den direkten Versand zu groß (über 2,8 MB, meist wegen vieler Fotos). Bitte „E-Mail-Programm“ nehmen und das PDF anhängen.");
       d.laeuft = true;
       try {
         if (weg === "outlook") {
-          if (!this.msToken("senden")) { this.melde("Einmal bei Microsoft anmelden (Recht zum Senden), danach den Beleg erneut senden."); return this.outlookAnmelden("senden"); }
+          if (!this.msToken("senden") && !(this.msRechte() || []).includes("Mail.Send")) { this.melde("Einmal bei Microsoft anmelden (Recht zum Senden), danach den Beleg erneut senden."); return this.outlookAnmelden("senden"); }
           await this.graph("me/sendMail", { method: "POST", body: JSON.stringify({ message: {
             subject: d.betreff, body: { contentType: "Text", content: d.text },
             toRecipients: an.map((a) => ({ emailAddress: { address: a } })),
@@ -146,7 +148,9 @@ export function versand() {
             const ordner = await this.fotoOrdner();
             if (!ordner) schritt("Ordner für Fotos", false, "Der Ordner der Teamdatei ist nicht erreichbar. Im Büro den Ordner „Schreiner-Plattform“ statt nur der Datei teilen.");
             else { const f = await this.graph(`${ordner}/children?$select=name,folder&$top=50`); const fo = (f.value || []).find((x) => x.name === "Fotos"); schritt("Ordner für Fotos", true, fo ? `Ordner „Fotos“ mit ${fo.folder?.childCount ?? "?"} Fotos.` : "Erreichbar; der Ordner „Fotos“ entsteht beim ersten Foto."); }
-          } catch (e) { schritt("Ordner für Fotos", false, String(e.message || e)); }
+          } catch (e) { schritt("Ordner für Fotos", false, e.status === 403 || e.status === 404 ? "Kein Zugriff auf den Ordner der Teamdatei. Im Büro den Ordner „Schreiner-Plattform“ (nicht nur die Datei) für den Betrieb freigeben und dieses Gerät über den neuen Link verbinden. Bis dahin bleiben Fotos nur auf diesem Gerät." : String(e.message || e)); }
+          const offen = await this.fotosOffen().catch(() => 0);
+          if (offen) schritt("Fotos dieses Geräts", null, `${offen} Foto${offen === 1 ? " wartet" : "s warten"} noch auf das Hochladen und ${offen === 1 ? "liegt" : "liegen"} bisher nur auf diesem Gerät.`);
         }
       } finally { this.msTest.laeuft = false; }
     },
