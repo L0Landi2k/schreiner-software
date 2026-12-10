@@ -143,6 +143,7 @@ export function cloud() {
         this.geraetSpeichern();
         this.cloudLinkText = "";
         if (!this.db.outlook.teamLink) this.db.outlook.teamLink = link;
+        this.kontoUebernehmen(); // die Benutzerliste des Teams ist jetzt da
         if (einladung) { this.db.meta.eingerichtet = true; if (!this.ich()) this.assistentBei("ich"); }
       } catch (e) {
         const text = e.status === 403 || e.code === "accessDenied" ? "Dein Microsoft-Konto hat keinen Zugriff auf die Teamdatei. Bitte im Büro nachfragen." : e.status === 404 ? "Die Teamdatei wurde unter diesem Link nicht gefunden." : String(e.message || e);

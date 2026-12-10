@@ -36,14 +36,18 @@ export function team() {
       const k = String(konto || "").trim().toLowerCase();
       return k ? this.db.benutzer.find((b) => String(b.konto || "").trim().toLowerCase() === k) || null : null;
     },
-    /** Nach der Microsoft-Anmeldung: die Person zum Konto wird die Person dieses Geräts. */
-    kontoUebernehmen() {
-      if (!this.msAnmeldung()) return;
+    /** Nach der Microsoft-Anmeldung (frisch): die Person zum Konto wird die Person dieses Geräts.
+     *  Sonst (Start, Token-Erneuerung) nur, wenn noch niemand gewählt ist: niemand wird mitten in der Arbeit umgeschaltet. */
+    kontoUebernehmen(frisch = false) {
+      if (!this.msAnmeldung() || (!frisch && this.ich())) return;
       const b = this.kontoBenutzer();
       if (b && b.id !== this.geraet.benutzerId) this.benutzerAnwenden(b);
     },
     msKontoWechseln(hinweis = "") {
-      if (hinweis) this.geraet.msKonto = hinweis; else delete this.geraet.msKonto;
+      // geraet.msKonto ist das zuletzt von Microsoft bestätigte Konto. Der Wunsch ist nur ein Hinweis für die
+      // Anmeldeseite, sonst würde schon das Abbrechen der Anmeldung zur anderen Person führen.
+      delete this.geraet.msKonto;
+      if (hinweis) this.geraet.msHinweis = hinweis; else delete this.geraet.msHinweis;
       this.geraetSpeichern();
       this.outlookAbmelden();
       this.outlookAnmelden(this.msZwecke().includes("datei") || this.geraet.cloud ? "datei" : "mail");

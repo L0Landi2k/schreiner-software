@@ -648,6 +648,7 @@ document.addEventListener("alpine:init", () => {
         this.db = ergaenzen(d);
         if (!this.db.ki.schluessel) this.db.ki.schluessel = schluessel;
         this.spNeu();
+        this.fotosUmziehen(); // ältere Sicherungen enthalten Fotos noch im Datenstand
         this.melde("Sicherung eingespielt.");
       } catch { this.melde("Diese Datei ist keine gültige Sicherung."); }
     },

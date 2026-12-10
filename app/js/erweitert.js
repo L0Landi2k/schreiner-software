@@ -120,7 +120,7 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
       let nochmal = false;
       try {
         // Ohne gemerkten Abgleichsstand gilt bei Unterschieden die Teamdatei (Stempel 0), Neues von hier bleibt erhalten.
-        const lokal = stempeln(basis, teamStand(this.db), basis ? Date.now() : 0);
+        let lokal = stempeln(basis, teamStand(this.db), basis ? Date.now() : 0);
         const unveraendert = basis && kanon(lokal) === kanon(basis);
         if (!erzwingen && !frisch && unveraendert && Date.now() - zuletzt < (ablage.takt || 0)) return;
         zuletzt = Date.now();
@@ -129,6 +129,9 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
         const text = await ablage.lesen();
         let fern = null;
         if (text.trim()) fern = JSON.parse(text); // unvollständig synchronisierte Datei: Fehler, nächster Versuch
+        // Während des Abrufs kann weitergearbeitet worden sein: den Stand erst jetzt festhalten, damit
+        // uebernehmen() keine Eingabe aus der Wartezeit überschreibt. Ab hier bis zum Übernehmen ohne Pause.
+        lokal = stempeln(basis, teamStand(this.db), basis ? Date.now() : 0);
         const ziel = fern ? zusammenfuehren(lokal, fern, basis) : lokal;
         if (fern) uebernehmen(this.db, ziel);
         gesehen = !fern || kanon(ziel) !== kanon(fern) ? await ablage.schreiben(JSON.stringify(ziel)) : marke;

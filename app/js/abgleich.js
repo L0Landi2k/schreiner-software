@@ -37,9 +37,10 @@ export function stempeln(basis, lokal, jetzt = Date.now()) {
     for (const x of lokal[k] || (lokal[k] = [])) {
       da.add(x.id);
       const alt = b.get(x.id);
-      x._g = alt && kern(alt) === kern(x) ? alt._g || 0 : jetzt;
+      // Eine Änderung ist immer neuer als ihr Vorgänger, auch wenn die Uhr dieses Geräts nachgeht
+      x._g = alt ? (kern(alt) === kern(x) ? alt._g || 0 : Math.max(jetzt, (alt._g || 0) + 1)) : jetzt;
     }
-    for (const id of b.keys()) if (!da.has(id)) (lokal.geloescht[k] ||= {})[id] = jetzt;
+    for (const [id, alt] of b) if (!da.has(id)) (lokal.geloescht[k] ||= {})[id] = Math.max(jetzt, (alt._g || 0) + 1);
   }
   for (const k of OBJEKTE) for (const f of Object.keys(lokal[k] || {})) if (!gleich(lokal[k][f], basis[k]?.[f])) lokal.stempel[`${k}.${f}`] = jetzt;
   for (const k of EINFACH) if (!gleich(lokal[k], basis[k])) lokal.stempel[k] = jetzt;
@@ -117,11 +118,16 @@ export function zusammenfuehren(lokal, fern, basis = null) {
     const bm = new Map((basis?.[k] || []).map((x) => [x.id, x]));
     for (const x of lokal[k] || []) {
       const y = f.get(x.id);
-      let sieger = y && (y._g || 0) > (x._g || 0) ? y : x;
+      const xg = x._g || 0, yg = y ? y._g || 0 : 0;
+      // Gleicher Stempel, anderer Inhalt (Uhren der Geräte): fest entscheiden, damit alle Geräte dasselbe wählen
+      let sieger = y && (yg > xg || (yg === xg && kern(y) > kern(x))) ? y : x;
       const b = bm.get(x.id);
-      // Beide Seiten haben seit dem letzten gemeinsamen Stand geändert: feldweise zusammenführen
-      if (y && b && kern(x) !== kern(y) && kern(x) !== kern(b) && kern(y) !== kern(b) && k !== "rechnungen") {
-        sieger = { ...mischen(b, x, y, sieger === x), _g: Math.max(x._g || 0, y._g || 0) };
+      // Beide Seiten haben seit dem letzten gemeinsamen Stand geändert: feldweise zusammenführen.
+      // Nicht, wenn die Datei älter ist als die Basis (veraltete Teamdatei): dann gilt der Stand dieses Geräts.
+      if (y && b && kern(x) !== kern(y) && kern(x) !== kern(b) && kern(y) !== kern(b) && yg >= (b._g || 0) && k !== "rechnungen") {
+        const m = mischen(b, x, y, sieger === x);
+        // Das Ergebnis ist ein neuer Stand und muss neuer sein als beide Seiten, sonst verwirft ihn das andere Gerät wieder
+        sieger = kanon(m) === kern(y) ? y : { ...m, _g: Math.max(xg, yg) + 1 };
       }
       if (lebt(sieger)) liste.push(sieger);
     }
