@@ -51,7 +51,12 @@ export function anfahrt(SCHLUESSEL) {
         url.searchParams.set("q", text); url.searchParams.set("format", "jsonv2"); url.searchParams.set("limit", "1"); url.searchParams.set("countrycodes", "de,at,ch");
       }
       const ort = R.ortAuswerten(await holen(url.toString()));
-      if (ort) { c[k] = ort; try { localStorage.setItem(ORTE, JSON.stringify(c)); } catch {} }
+      if (ort) {
+        c[k] = ort;
+        const schl = Object.keys(c); // höchstens 300 Adressen merken, älteste zuerst vergessen
+        for (const alt of schl.slice(0, Math.max(0, schl.length - 300))) delete c[alt];
+        try { localStorage.setItem(ORTE, JSON.stringify(c)); } catch {}
+      }
       return ort;
     },
     async firmaOrt() {
@@ -100,6 +105,19 @@ export function anfahrt(SCHLUESSEL) {
       p.anfahrt.fahrten.push({ art: t ? t.name : "Fahrt", anzahl: 1, fahrzeuge: t ? t.fahrzeuge : this.db.werte.fahrtFahrzeuge, personen: t ? t.personen : this.db.werte.fahrtPersonen });
     },
     fahrtLoeschen(p, f) { p.anfahrt.fahrten = p.anfahrt.fahrten.filter((x) => x !== f); },
-    anfahrtEinrichten(p) { p.anfahrt = this.anfahrtNeu(this.kundeAdresse(p)); },
+    /** Altes Projekt auf die Anfahrts-Kalkulation umstellen: alte Anfahrt-Zeilen aus den Positionen nehmen. */
+    anfahrtEinrichten(p) {
+      if (p.auftragStand) return;
+      const alt = new Set(["anfahrt", this.db.regeln.leistungAnfahrt].filter(Boolean));
+      let n = 0;
+      for (const pos of p.positionen || []) {
+        const vorher = (pos.zeilen || []).length;
+        pos.zeilen = (pos.zeilen || []).filter((z) => !(z.typ === "leistung" && alt.has(z.ref)));
+        n += vorher - pos.zeilen.length;
+      }
+      p.anfahrt = this.anfahrtNeu(this.kundeAdresse(p));
+      this.melde(n ? `Anfahrt eingerichtet. ${n === 1 ? "Die alte Anfahrt-Zeile wurde" : n + " alte Anfahrt-Zeilen wurden"} entfernt, damit nichts doppelt zählt.` : "Anfahrt eingerichtet.");
+    },
+    adresseGeaendert(a) { if (a.ziel || a.quelle === "route" || a.quelle === "luftlinie") { a.ziel = ""; a.quelle = R.zahl(a.km) > 0 ? "hand" : ""; } },
   };
 }

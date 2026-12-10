@@ -270,6 +270,6 @@ export function standard() {
     lagerbuch: [],
     zeiten: [],
     ki: { schluessel: "", modell: "claude-sonnet-5-5", stil: "Du schreibst kurze, sachliche Leistungsbeschreibungen für Angebote einer Schreinerei. Zwei bis vier Sätze, Kunden werden gesiezt, keine Werbesprache, keine Preise." },
-    meta: { letzteSicherung: null, erstellt: null },
+    meta: { letzteSicherung: null, erstellt: null, anfahrtUmgestellt: true },
   };
 }

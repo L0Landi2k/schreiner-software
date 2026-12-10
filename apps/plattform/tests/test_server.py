@@ -17,7 +17,7 @@ def _stand():
     return {
         "version": 1,
         "firma": {"name": "Schreinerei Test"},
-        "werte": {"stundensatz": 80, "mwst": 19, "zeitRundung": 5},
+        "werte": {"stundensatz": 80, "mwst": 19, "zeitRundung": 5, "fahrtKmPreis": 0.6},
         "texte": {"gruss": "Mit freundlichen Grüßen"},
         "nummern": {"rechnung": 3, "projekt": 10},
         "rollen": [
@@ -166,6 +166,7 @@ def test_werkstatt_sieht_keine_preise_und_keine_fremden_termine(betrieb, django_
     d, _ = _alles(c)
     assert ("rechnungen", "r1") not in d and ("post", "m1") not in d
     assert ("_einstellung", "werte.stundensatz") not in d and d[("_einstellung", "werte.mwst")]["d"] == {"w": 19}
+    assert ("_einstellung", "werte.fahrtKmPreis") not in d
     assert "preis" not in d[("materialien", "sp")]["d"] and d[("materialien", "sp")]["d"]["bestand"] == 4
     assert set(d[("leistungen", "zuschnitt")]["d"]) == {"id", "name", "minuten"}
     p = d[("projekte", "p1")]["d"]
