@@ -7,12 +7,7 @@
 		Referrer-Policy same-origin
 		-Server
 	}
-	# Die alte Server-Oberfläche und die Systemverwaltung nur aus dem Büro-Netz
-	@intern {
-		path /system/* /start/* /kunden/* /projekte/* /kalkulation/* /belege/* /posteingang/* /zeiten/* /kalender/* /m/*
-		not remote_ip private_ranges
-	}
-	respond @intern "Nur im Büro-Netz" 403
+	# Die frühere Server-Oberfläche ist mit gesetzter DOMAIN in Django abgeschaltet (ALT_OBERFLAECHE).
 	reverse_proxy web:8000 {
 		header_up X-Forwarded-Proto https
 	}

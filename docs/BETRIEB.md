@@ -46,7 +46,8 @@ Pflicht, sobald die Plattform aus dem Internet erreichbar ist:
 - Sperre nach 5 Fehlversuchen je Zugang (15 Minuten) und 30 je Gerät
 - Sicherheitsupdates automatisch (`unattended-upgrades`), Plattform-Updates monatlich
 - Sicherung außer Haus (siehe unten)
-- Die alte Server-Oberfläche (`/start/`, `/system/`) ist über Caddy nur aus dem Büro-Netz erreichbar
+- Die alte Server-Oberfläche (`/start/`, `/system/`) ist abgeschaltet, sobald `DOMAIN` gesetzt ist (`ALT_OBERFLAECHE=0`); erreichbar sind nur die Web-App und `/api/v1/`
+- Der Web-Dienst lauscht nur auf `127.0.0.1` (`PORT_BIND`). Für einen Test im Büro-Netz ohne Caddy kurzzeitig `PORT_BIND=0.0.0.0` setzen und danach zurück
 
 ## Installation
 
@@ -96,13 +97,13 @@ brauchen HTTPS für die Offline-Funktion; für den Alltag also immer 3a oder 3b.
 
 ## Anmeldung mit Microsoft oder Google (optional)
 
-Neben dem eigenen Passwort. Zugeordnet wird über die E-Mail-Adresse, die der Verwalter beim Zugang einträgt;
+Neben dem eigenen Passwort. Beim ersten Mal wird über die E-Mail-Adresse zugeordnet, die der Verwalter beim Zugang einträgt, danach fest über die Konto-Kennung von Microsoft bzw. Google;
 niemand kann sich selbst einen Zugang anlegen. Den zweiten Faktor übernimmt dann Microsoft bzw. Google.
 
 - **Microsoft:** Entra Admin Center › App-Registrierungen › Neu: Name „Schreiner-Plattform Anmeldung“, Konten nur
   in diesem Verzeichnis, Umleitungs-URI (Web) `https://<DOMAIN>/api/v1/oidc/microsoft/zurueck`. Unter „Zertifikate &
   Geheimnisse“ einen geheimen Clientschlüssel erzeugen. In `.env`: `OIDC_MICROSOFT_CLIENT_ID`,
-  `OIDC_MICROSOFT_CLIENT_SECRET`, `OIDC_MICROSOFT_TENANT` (Verzeichnis-ID).
+  `OIDC_MICROSOFT_CLIENT_SECRET`, `OIDC_MICROSOFT_TENANT` (Verzeichnis-ID als GUID, Pflicht: mit `common` oder `organizations` bietet der Server die Microsoft-Anmeldung aus Sicherheitsgründen nicht an).
 - **Google:** Google Cloud Console › APIs & Dienste › Anmeldedaten › OAuth-Client-ID (Webanwendung), autorisierte
   Weiterleitungs-URI `https://<DOMAIN>/api/v1/oidc/google/zurueck`. In `.env`: `OIDC_GOOGLE_CLIENT_ID`,
   `OIDC_GOOGLE_CLIENT_SECRET`.

@@ -20,7 +20,7 @@ ANBIETER = {
         "name": "Microsoft",
         "id": "OIDC_MICROSOFT_CLIENT_ID",
         "geheim": "OIDC_MICROSOFT_CLIENT_SECRET",
-        "basis": lambda: f"https://login.microsoftonline.com/{os.environ.get('OIDC_MICROSOFT_TENANT') or 'organizations'}/v2.0",
+        "basis": lambda: f"https://login.microsoftonline.com/{os.environ.get('OIDC_MICROSOFT_TENANT')}/v2.0",
     },
     "google": {
         "name": "Google",
@@ -32,8 +32,15 @@ ANBIETER = {
 _KONFIG = {}
 
 
+def _bereit(k, a):
+    if not (os.environ.get(a["id"]) and os.environ.get(a["geheim"])):
+        return False
+    # Microsoft nur mit fest eingetragenem Mandanten (sonst könnte jedes fremde Verzeichnis Mail-Adressen behaupten)
+    return k != "microsoft" or (os.environ.get("OIDC_MICROSOFT_TENANT") or "").lower() not in ("", "organizations", "common", "consumers")
+
+
 def anbieter_liste():
-    return [{"id": k, "name": a["name"]} for k, a in ANBIETER.items() if os.environ.get(a["id"]) and os.environ.get(a["geheim"])]
+    return [{"id": k, "name": a["name"]} for k, a in ANBIETER.items() if _bereit(k, a)]
 
 
 def _konfig(k):
@@ -50,7 +57,7 @@ def _zurueck_url(request, k):
 
 def start(request, anbieter):
     a = ANBIETER.get(anbieter)
-    if not a or anbieter not in {x["id"] for x in anbieter_liste()}:
+    if not a or not _bereit(anbieter, a):
         raise Http404
     k = _konfig(anbieter)
     verifier = secrets.token_urlsafe(48)
@@ -72,6 +79,8 @@ def _zurueck_fehler(text):
 def zurueck(request, anbieter):
     from .views import sitzung_starten
 
+    if anbieter not in ANBIETER or not _bereit(anbieter, ANBIETER[anbieter]):
+        raise Http404
     merk = request.session.pop("oidc", None)
     if not merk or merk.get("anbieter") != anbieter or request.GET.get("state") != merk.get("state"):
         return _zurueck_fehler("Die Anmeldung ist abgelaufen. Bitte erneut versuchen.")
@@ -87,13 +96,24 @@ def zurueck(request, anbieter):
         angaben = pruefen(anbieter, t.json()["id_token"], os.environ[a["id"]], merk["nonce"], k)
     except Exception:  # noqa: BLE001 - jede Abweichung heißt: nicht anmelden
         return _zurueck_fehler("Die Anmeldung konnte nicht bestätigt werden.")
-    email = (angaben.get("email") or angaben.get("preferred_username") or "").strip().lower()
-    if anbieter == "google" and not angaben.get("email_verified"):
-        email = ""
-    treffer = list(get_user_model().objects.filter(email__iexact=email, is_active=True, mitglied__isnull=False)) if email else []
-    if len(treffer) != 1:
-        return _zurueck_fehler(f"Für {email or 'dieses Konto'} gibt es keinen Zugang. Bitte den Verwalter fragen.")
-    sitzung_starten(request, treffer[0])
+    from .models import Mitglied
+
+    kennung = f"{angaben.get('tid')}:{angaben.get('oid')}" if anbieter == "microsoft" else str(angaben.get("sub") or "")
+    if not kennung or kennung.endswith(":None"):
+        return _zurueck_fehler("Die Anmeldung konnte nicht bestätigt werden.")
+    # Zuerst über die feste Kennung, nur beim ersten Mal über die E-Mail-Adresse
+    m = Mitglied.objects.filter(**{f"oidc_kennung__{anbieter}": kennung}, benutzer__is_active=True).select_related("benutzer").first()
+    if not m:
+        email = (angaben.get("email") or angaben.get("preferred_username") or "").strip().lower()
+        if anbieter == "google" and not angaben.get("email_verified"):
+            email = ""
+        treffer = list(get_user_model().objects.filter(email__iexact=email, is_active=True, mitglied__isnull=False)) if email else []
+        if len(treffer) != 1 or treffer[0].mitglied.oidc_kennung.get(anbieter):
+            return _zurueck_fehler(f"Für {email or 'dieses Konto'} gibt es keinen Zugang. Bitte den Verwalter fragen.")
+        m = treffer[0].mitglied
+        m.oidc_kennung = {**m.oidc_kennung, anbieter: kennung}
+        m.save(update_fields=["oidc_kennung"])
+    sitzung_starten(request, m.benutzer)
     request.session["extern"] = anbieter
     return HttpResponseRedirect("/")
 
@@ -108,7 +128,7 @@ def pruefen(anbieter, id_token, client_id, nonce, konfig):
         if iss != f"https://login.microsoftonline.com/{angaben.get('tid')}/v2.0":
             raise ValueError("iss")
         tenant = os.environ.get("OIDC_MICROSOFT_TENANT") or ""
-        if tenant and tenant not in ("organizations", "common") and angaben.get("tid") != tenant:
+        if angaben.get("tid") != tenant:
             raise ValueError("tenant")
     elif iss not in ("https://accounts.google.com", "accounts.google.com"):
         raise ValueError("iss")

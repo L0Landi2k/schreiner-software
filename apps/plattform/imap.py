@@ -8,12 +8,15 @@ import email
 import email.policy
 import hashlib
 import imaplib
+import logging
+import os
 import re
 from datetime import timezone as tz
 from email.utils import parseaddr, parsedate_to_datetime
 
 from django.core.files.base import ContentFile
 from django.utils import timezone
+from django.utils.text import get_valid_filename
 
 from . import abgleich, sicherheit
 from .models import Datei
@@ -21,6 +24,27 @@ from .models import Datei
 ERSTABRUF = 50  # beim ersten Abruf nur die letzten N Mails
 JE_ABRUF = 100
 MAX_ANHANG = 15_000_000
+log = logging.getLogger("plattform.imap")
+# Typ wird am Inhalt erkannt, nie aus der Angabe des Absenders übernommen
+SIGNATUREN = [(b"%PDF-", "application/pdf", ".pdf"), (b"\x89PNG\r\n\x1a\n", "image/png", ".png"), (b"\xff\xd8\xff", "image/jpeg", ".jpg"),
+              (b"GIF87a", "image/gif", ".gif"), (b"GIF89a", "image/gif", ".gif")]
+
+
+def typ_erkennen(inhalt):
+    for kopf, typ, endung in SIGNATUREN:
+        if inhalt.startswith(kopf):
+            return typ, endung
+    if inhalt[:4] == b"RIFF" and inhalt[8:12] == b"WEBP":
+        return "image/webp", ".webp"
+    return None, None
+
+
+def dateiname_saeubern(name, endung):
+    name = os.path.basename(str(name or "").replace("\\", "/").replace("\x00", "")).strip() or "anhang"
+    name = get_valid_filename(name)[:120] or "anhang"
+    if not name.lower().endswith(endung):
+        name += endung
+    return name
 
 BEKANNT = {
     "gmail.com": "imap.gmail.com", "googlemail.com": "imap.gmail.com", "gmx.de": "imap.gmx.net", "gmx.net": "imap.gmx.net",
@@ -77,8 +101,13 @@ def _text(nachricht):
     return re.sub(r"[ \t]+", " ", t).strip()
 
 
-def mail_zu_datensatz(betrieb, postfach, uid, roh):
-    n = email.message_from_bytes(roh, policy=email.policy.default)
+def mail_schluessel(postfach, uid, n):
+    mid = str(n.get("Message-ID") or f"{postfach.pk}-{uid}")
+    return "imap-" + hashlib.sha1(mid.encode("utf-8", "replace")).hexdigest()[:20]
+
+
+def mail_zu_datensatz(betrieb, postfach, uid, roh, n=None):
+    n = n or email.message_from_bytes(roh, policy=email.policy.default)
     name, adresse = parseaddr(str(n.get("From", "")))
     try:
         datum = parsedate_to_datetime(str(n.get("Date"))).astimezone(tz.utc).isoformat()
@@ -87,22 +116,24 @@ def mail_zu_datensatz(betrieb, postfach, uid, roh):
     text = _text(n)
     anhaenge = []
     for teil in n.iter_attachments():
-        dateiname = teil.get_filename() or "anhang"
-        typ = teil.get_content_type()
-        if not (typ == "application/pdf" or dateiname.lower().endswith(".pdf") or typ.startswith("image/")):
+        try:
+            inhalt = teil.get_payload(decode=True) or b""
+        except Exception:  # noqa: BLE001 - kaputter Anhang
             continue
-        inhalt = teil.get_payload(decode=True) or b""
         if not inhalt or len(inhalt) > MAX_ANHANG:
             continue
-        d = Datei(betrieb=betrieb, name=dateiname[:255], typ=typ, groesse=len(inhalt))
-        d.inhalt.save(dateiname[-80:], ContentFile(inhalt), save=False)
+        typ, endung = typ_erkennen(inhalt)
+        if not typ:
+            continue  # nur PDF und Bilder; alles andere (HTML, SVG, Office) bleibt im Postfach
+        dateiname = dateiname_saeubern(teil.get_filename(), endung)
+        d = Datei(betrieb=betrieb, name=dateiname, typ=typ, groesse=len(inhalt))
+        d.inhalt.save(dateiname, ContentFile(inhalt), save=False)
         d.save()
         anhaenge.append({"dateiId": d.pk, "name": dateiname, "typ": typ})
-    mid = str(n.get("Message-ID") or f"{postfach.pk}-{uid}")
-    schluessel = "imap-" + hashlib.sha1(mid.encode()).hexdigest()[:20]
+    schluessel = mail_schluessel(postfach, uid, n)
     return schluessel, {
         "id": schluessel, "von": adresse, "vonName": name, "betreff": str(n.get("Subject") or "(ohne Betreff)")[:300],
-        "datum": datum, "vorschau": text[:180], "text": text[:20000], "anhang": bool(anhaenge) or any(True for _ in n.iter_attachments()),
+        "datum": datum, "vorschau": text[:180].replace("\x00", ""), "text": text[:20000].replace("\x00", ""), "anhang": bool(anhaenge) or any(True for _ in n.iter_attachments()),
         "anhaenge": anhaenge, "link": "", "lieferscheinId": "", "quelle": "IMAP", "postfach": postfach.name, "neu": True,
     }
 
@@ -122,21 +153,29 @@ def abrufen(postfach):
         if postfach.letzte_uid == 0:
             uids = uids[-ERSTABRUF:]
         uids = uids[:JE_ABRUF]
-        neu = []
+        neu = 0
+        vorhanden = set(abgleich.liste_lesen(postfach.betrieb, "post"))
         for uid in uids:
-            typ, teile = m.uid("fetch", str(uid), "(BODY.PEEK[])")
-            roh = next((t[1] for t in teile if isinstance(t, tuple)), None)
-            if roh:
-                neu.append(mail_zu_datensatz(postfach.betrieb, postfach, uid, roh))
+            # Jede Mail für sich: eine kaputte Mail hält das Postfach nicht auf
+            try:
+                typ, teile = m.uid("fetch", str(uid), "(BODY.PEEK[])")
+                roh = next((t[1] for t in teile if isinstance(t, tuple)), None)
+                if roh:
+                    n = email.message_from_bytes(roh, policy=email.policy.default)
+                    if mail_schluessel(postfach, uid, n) not in vorhanden:
+                        s, x = mail_zu_datensatz(postfach.betrieb, postfach, uid, roh, n)
+                        abgleich.system_schreiben(postfach.betrieb, [("post", s, x)], "Mail-Abruf", geraet=f"IMAP {postfach.name}")
+                        vorhanden.add(s)
+                        neu += 1
+            except Exception as e:  # noqa: BLE001
+                log.warning("Postfach %s, Mail %s übersprungen: %s", postfach.name, uid, e)
             postfach.letzte_uid = uid
+            postfach.save(update_fields=["letzte_uid", "uid_validity"])
     finally:
         try:
             m.logout()
         except Exception:  # noqa: BLE001
             pass
-    if neu:
-        vorhanden = set(abgleich.liste_lesen(postfach.betrieb, "post"))
-        abgleich.system_schreiben(postfach.betrieb, [("post", s, x) for s, x in neu if s not in vorhanden], "Mail-Abruf", geraet=f"IMAP {postfach.name}")
     postfach.zuletzt, postfach.fehler = timezone.now(), ""
     postfach.save()
-    return len(neu)
+    return neu

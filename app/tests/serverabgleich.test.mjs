@@ -69,3 +69,18 @@ test("Abgelehnte Änderung wird zurückgesetzt und nicht ständig wiederholt", (
   assert.deepEqual(lesen(db2, "_einstellung", "werte.stundensatz"), { w: 80 });
   assert.ok(!aenderungenFinden(b2, db2).some((y) => y.s === "werte.stundensatz"));
 });
+
+test("Liste mit kaputtem Eintrag (ohne id) löscht nichts am Server", () => {
+  const db = db0(), b = neueBasis();
+  const { a, erg } = server(b, db);
+  uebernehmenVomServer(b, db, erg, new Map(a.map((x) => [k(x.l, x.s), x.d])));
+  db.projekte.push({ titel: "ohne id" });
+  db.kunden = undefined;
+  assert.deepEqual(aenderungenFinden(b, db).filter((x) => x.d === null), []);
+});
+
+test("Rechte-Filter: nicht erlaubte Datensätze werden gar nicht erst geschickt", () => {
+  const db = db0(), b = neueBasis();
+  const nur = aenderungenFinden(b, db, 1, (l) => l === "projekte");
+  assert.deepEqual(nur.map((x) => x.l), ["projekte"]);
+});

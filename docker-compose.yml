@@ -45,8 +45,8 @@ services:
       MEDIA_ROOT: /daten/dateien
       MIGRATIONEN: "1"
     ports:
-      # Nur für den ersten Test im Büro-Netz. Mit HTTPS (Caddy) auf 127.0.0.1 begrenzen: PORT_BIND=127.0.0.1
-      - "${PORT_BIND:-0.0.0.0}:${PORT:-8000}:8000"
+      # Direkt nur vom Server selbst. Für einen ersten Test im Büro-Netz ohne HTTPS: PORT_BIND=0.0.0.0
+      - "${PORT_BIND:-127.0.0.1}:${PORT:-8000}:8000"
 
   worker:
     # Holt alle 5 Minuten Mails aus den Postfächern (IMAP) und ruft Lieferantenpreise nach Zeitplan ab

@@ -5,6 +5,7 @@ self.addEventListener("activate", (e) => e.waitUntil(self.clients.claim()));
 self.addEventListener("fetch", (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== "GET" || url.origin !== location.origin) return;
+  if (url.pathname.includes("/api/")) return; // Daten vom Server nie zwischenspeichern (Anmeldung, Preise, Anhänge)
   e.respondWith(
     fetch(e.request, { cache: "no-cache" })
       .then((antwort) => {

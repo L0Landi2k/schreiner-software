@@ -208,6 +208,15 @@ def test_anonym_wird_umgeleitet(client):
 
 
 @override_settings(ROOT_URLCONF="apps.mobil.tests.urls_dev")
+def test_web_app_wird_an_der_wurzel_ausgeliefert(client):
+    # Seit dem Server-Betrieb liefert die Wurzel die Web-App (app/) mit ihrem eigenen Manifest und Service Worker
+    r = client.get("/manifest.webmanifest")
+    assert r.status_code == 200 and b"Schreiner" in b"".join(r.streaming_content)
+    r = client.get("/sw.js")
+    assert r.status_code == 200 and b"/api/" in b"".join(r.streaming_content)
+
+
+@pytest.mark.skip(reason="Frühere Mobil-Ansicht: Manifest und Service Worker an der Wurzel gehören jetzt der Web-App")
 def test_pwa_dateien(client, monteur):
     r = client.get("/manifest.webmanifest")
     m = json.loads(r.content)

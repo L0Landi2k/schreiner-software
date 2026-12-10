@@ -21,8 +21,9 @@ from .mischen import zerlegen
 from .models import Anmeldeversuch, Betrieb, Datei, Datensatz, Mitglied, Postfach, Preiszugang, Protokoll, Zugangsschluessel
 
 SPERRE_MIN = 15
-MAX_FEHLER_NAME = 5
-MAX_FEHLER_IP = 30
+MAX_FEHLER_NAME_IP = 5   # je Zugang und Gerät
+MAX_FEHLER_NAME = 25     # je Zugang von überall (höher, damit Fremde niemanden einfach aussperren)
+MAX_FEHLER_IP = 30       # je Gerät, nur mit verlässlicher Adresse
 
 
 def _json(request):
@@ -57,10 +58,18 @@ def zwei_faktor_noetig(m, sicht=None):
     return sicht.verwalter or sicht.preise
 
 
+def _no_store(antwort):
+    antwort["Cache-Control"] = "no-store"
+    return antwort
+
+
 def api(verwalter=False, ohne_zweiten_faktor=False):
     def deko(view):
         @wraps(view)
         def innen(request, *args, **kwargs):
+            return _no_store(_innen(request, *args, **kwargs))
+
+        def _innen(request, *args, **kwargs):
             u = request.user
             if not u.is_authenticated or not u.is_active:
                 return fehler("Bitte anmelden.", 401, code="anmelden")
@@ -103,21 +112,25 @@ def _ich(request):
         "zweiterFaktorNoetig": zwei_faktor_noetig(m, s) and not m.totp_aktiv,
         "passwortAendern": m.passwort_aendern,
         "stand": m.betrieb.stand,
+        "sicht": s.kennung,
     }
 
 
 @ensure_csrf_cookie
 def ich(request):
     u = request.user
-    if not u.is_authenticated or not getattr(u, "mitglied", None) or request.session.get("gen") != u.mitglied.sitzung_generation:
-        return JsonResponse({"angemeldet": False, "server": True, "anbieter": oidc.anbieter_liste()}, status=401)
-    return JsonResponse({**_ich(request), "server": True, "anbieter": oidc.anbieter_liste()})
+    if not u.is_authenticated or not u.is_active or not getattr(u, "mitglied", None) or request.session.get("gen") != u.mitglied.sitzung_generation:
+        return _no_store(JsonResponse({"angemeldet": False, "server": True, "anbieter": oidc.anbieter_liste()}, status=401))
+    return _no_store(JsonResponse({**_ich(request), "server": True, "anbieter": oidc.anbieter_liste()}))
 
 
 def _gesperrt(name, ip):
     seit = timezone.now() - timedelta(minutes=SPERRE_MIN)
     f = Anmeldeversuch.objects.filter(zeit__gte=seit, erfolgreich=False)
-    return f.filter(benutzername=name.lower()).count() >= MAX_FEHLER_NAME or (ip and f.filter(ip=ip).count() >= MAX_FEHLER_IP)
+    n = f.filter(benutzername=name.lower())
+    if n.count() >= MAX_FEHLER_NAME:
+        return True
+    return bool(ip) and (n.filter(ip=ip).count() >= MAX_FEHLER_NAME_IP or f.filter(ip=ip).count() >= MAX_FEHLER_IP)
 
 
 def sitzung_starten(request, user):
@@ -149,7 +162,7 @@ def anmelden(request):
             return fehler("Der Code stimmt nicht. Bitte den aktuellen Code aus der Authenticator-App eingeben.", 401, zweiterFaktor=True)
         Mitglied.objects.filter(pk=m.pk).update(totp_zuletzt=schritt)
     sitzung_starten(request, user)
-    return JsonResponse(_ich(request))
+    return _no_store(JsonResponse(_ich(request)))
 
 
 @require_http_methods(["POST"])
@@ -214,7 +227,9 @@ def stand(request):
             seit = int(request.GET.get("seit") or 0)
         except ValueError:
             seit = 0
-        return JsonResponse(abgleich.stand_holen(request.sicht, m.betrieb, seit))
+        return JsonResponse({**abgleich.stand_holen(request.sicht, m.betrieb, seit), "sicht": request.sicht.kennung})
+    if request.headers.get("X-Sicht") != request.sicht.kennung:
+        return fehler("Deine Rolle wurde geändert. Das Gerät lädt den Datenstand neu.", 409, code="sicht_geaendert", sicht=request.sicht.kennung)
     d = _json(request)
     aenderungen = d.get("aenderungen")
     if not isinstance(aenderungen, list) or len(aenderungen) > 5000:
@@ -222,12 +237,20 @@ def stand(request):
     return JsonResponse(abgleich.aenderungen_einspielen(request.sicht, m.betrieb_id, request.user, aenderungen, _geraet(request)))
 
 
+SICHERE_TYPEN = {"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"}
+
+
 @api()
 def datei(request, pk):
     d = Datei.objects.filter(pk=pk, betrieb=request.mitglied.betrieb).first()
     if not d or (d.nur_preise and not request.sicht.voll):
         raise Http404
-    return FileResponse(d.inhalt.open("rb"), filename=d.name, content_type=d.typ or "application/octet-stream")
+    sicher = d.typ in SICHERE_TYPEN
+    antwort = FileResponse(d.inhalt.open("rb"), filename=d.name, as_attachment=not sicher,
+                           content_type=d.typ if sicher else "application/octet-stream")
+    antwort["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
+    antwort["X-Content-Type-Options"] = "nosniff"
+    return antwort
 
 
 # ---------------- Verwaltung ----------------
@@ -432,6 +455,9 @@ def lieferanten_schluessel(request):
         elif d.get("lieferantId"):
             roh, h = sicherheit.neuer_schluessel()
             z = Zugangsschluessel.objects.create(betrieb=b, lieferant_id=str(d["lieferantId"])[:60], name=str(d.get("name") or "")[:120], hash=h, anfang=roh[:10])
+            from .preise import schluessel_quelle
+
+            schluessel_quelle(b, z.lieferant_id)
             _protokoll(request, f"Lieferanten-Schlüssel für {z.lieferant_id} erzeugt")
             return JsonResponse({"schluessel": roh, "id": z.pk})
         if d.get("zugang"):
