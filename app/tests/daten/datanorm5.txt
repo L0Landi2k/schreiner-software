@@ -1,0 +1,3 @@
+V;050;A;20261210;EUR;Musterbeschlag GmbH;Kundenpreise;
+A;N;B-71B3550;00;Blum Clip top Blumotion 110°;Topfband;2;1;Stk;4,35;BE;30;
+A;N;B-T60;00;Blum Tip-On;fuer Tueren;2;1;Stk;6,10;BE;30;
