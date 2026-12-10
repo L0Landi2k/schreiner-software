@@ -51,7 +51,7 @@ def test_datanorm4():
     a = {x["artnr"]: x for x in d["artikel"]}
     assert d["version"] == 4
     assert a["100200"]["preis"] == pytest.approx(9.9)
-    assert a["100200"]["ean"] == "4007654321098"
+    assert a["100200"]["ean"] == "4007654321098" and a["100200"]["hersteller"] == ""
     assert a["100400"]["preiseinheit"] == 100 and a["100400"]["preisart"] == "liste"
     assert d["geloescht"] == ["100900"]
 
@@ -76,7 +76,7 @@ def test_abgleich_und_uebernehmen():
     mats = materialien()
     m = {x["id"]: x for x in mats}
     m["sp-weiss"]["artnr"] = "100200"
-    m["kante-weiss"].update(artnr="100300", umrechnung=100)
+    m["kante-weiss"].update(artnr="100300", umrechnung=100, liefereinheit="Pak")
     m["band"].update(artnr="100400", lieferant="kloepfer")
     m["mdf-roh"]["artnr"] = "100500"
     m["rueckwand"]["artnr"] = "100600"
@@ -96,7 +96,10 @@ def test_abgleich_und_uebernehmen():
     assert next(x for x in ab2["zeilen"] if x["materialId"] == "band")["neu"] == pytest.approx(3.64)
 
     kopie = copy.deepcopy(mats)
-    fertig, _ = P.automatisch_anwenden(kopie, "kloepfer", liste, {"rabatt": 20}, 15, datum="2026-12-10", herkunft="Datanorm", verlauf_max=2)
+    ohne, ab0 = P.automatisch_anwenden(kopie, "kloepfer", liste, {"rabatt": 20}, 15, datum="2026-12-10")
+    assert ohne == [] and ab0["bestaetigt"] is False  # neue Datei-Art: erst ein Mensch
+    q = {"rabatt": 20, "geprueft": P.quelle_signatur(liste)}
+    fertig, _ = P.automatisch_anwenden(kopie, "kloepfer", liste, q, 15, datum="2026-12-10", herkunft="Datanorm", verlauf_max=2)
     k = {x["id"]: x for x in kopie}
     assert len(fertig) == 4
     assert k["sp-weiss"]["preis"] == pytest.approx(9.9) and k["sp-weiss"]["preisStand"] == "2026-12-10"
@@ -108,3 +111,30 @@ def test_faellig():
     assert P.preisquelle_faellig({"rhythmusTage": 7, "letzterAbruf": "2026-12-01"}, "2026-12-08")
     assert not P.preisquelle_faellig({"rhythmusTage": 7, "letzterAbruf": "2026-12-02"}, "2026-12-08")
     assert not P.preisquelle_faellig({"rhythmusTage": 0}, "2026-12-08")
+
+
+FAELLE = json.loads(datei("faelle.json"))
+
+
+@pytest.mark.parametrize("ein,punkt,soll", FAELLE["zahlen"])
+def test_gemeinsame_zahlen(ein, punkt, soll):
+    ist = P.zahl_lesen(ein, punkt)
+    assert math.isnan(ist) if soll is None else ist == pytest.approx(soll, abs=1e-9)
+
+
+@pytest.mark.parametrize("f", FAELLE["abgleich"], ids=[f["name"] for f in FAELLE["abgleich"]])
+def test_gemeinsame_faelle(f):
+    mats = copy.deepcopy(f["materialien"])
+    liste = P.preisliste_lesen(text=f["text"], format=f["format"], quelle=f.get("quelle") or {})
+    ab = P.preisabgleich(mats, "L", liste, f.get("quelle") or {}, f.get("schwelle", 15))
+    for mid, (status, neu) in f["erwartet"].items():
+        z = next(x for x in ab["zeilen"] if x["materialId"] == mid)
+        assert z["status"] == status, (mid, z["grund"])
+        assert z["neu"] is None if neu is None else z["neu"] == pytest.approx(neu, abs=1e-3)
+
+
+def test_json_eingang_robust():
+    for kaputt in ("[null]", '"x"', '{"artikel":[1]}', '{"artikel":null}', '{"artikel":[],"geloescht":5}', "{"):
+        d = P.json_preise_lesen(kaputt)
+        assert d["artikel"] == []
+    assert P.json_preise_lesen('{"artikel":[{"artnr":null,"artikelnummer":"A","preis":1}]}')["artikel"][0]["artnr"] == "A"
