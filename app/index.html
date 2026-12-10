@@ -417,11 +417,18 @@
             </div>
 
             <div class="card fahrt-karte" x-data="{ get a() { return sp.anfahrt }, get e() { return spErg.anfahrt } }">
-              <div class="card-head"><h2><i class="nr" x-text="(spTypObj?.art === 'korpus' ? 5 : (spTypObj?.art === 'stueck' ? 2 : 4)) + 1"></i>An- und Abfahrt</h2><label class="schalter klein"><input type="checkbox" :checked="!a.aus" @change="a.aus = !$event.target.checked"><i></i><span>einrechnen</span></label></div>
-              <div class="card-body stapel eng" x-show="!a.aus">
+              <button type="button" class="fahrt-kopf" @click="fahrtUmschalten()" :aria-expanded="fahrtOffen()">
+                <h2><i class="nr" x-text="(spTypObj?.art === 'korpus' ? 5 : (spTypObj?.art === 'stueck' ? 2 : 4)) + 1"></i>An- und Abfahrt</h2>
+                <span class="fahrt-kurz" x-text="fahrtKurz(a, e)"></span>
+                <b class="betrag fahrt-kurz-preis" x-show="!a.aus" x-text="euro0(e.preis)"></b>
+                <svg class="icon dim dreh" :class="{ auf: fahrtOffen() }"><use href="#i-down"/></svg>
+              </button>
+              <div class="card-body stapel eng" x-show="fahrtOffen()">
+                <label class="schalter klein"><input type="checkbox" :checked="!a.aus" @change="a.aus = !$event.target.checked"><i></i><span>An- und Abfahrt einrechnen</span></label>
+                <div class="stapel eng" x-show="!a.aus">
                 <div class="fahrt-weg"><svg class="icon"><use href="#i-pin"/></svg><span>Ab <b x-text="firmaAdresse()"></b></span></div>
                 <div class="fahrt-suche">
-                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @input="adresseGeaendert(a)" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
+                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @input="adresseGeaendert(a)" @change="if (a.geaendert && (a.adresse || '').trim().length > 5) entfernungBerechnen(a)" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
                   <button class="btn tonal" :class="{ laedt: fahrtLaeuft }" :disabled="fahrtLaeuft || !(a.adresse || '').trim()" @click="entfernungBerechnen(a)"><svg class="icon"><use href="#i-truck"/></svg>Entfernung berechnen</button>
                 </div>
                 <div class="felder zwei fahrt-km">
@@ -436,6 +443,7 @@
                   <div class="fahrt-gesamt"><small>mit Wagnis und Gewinn</small><b x-text="euro(e.preis)"></b></div>
                 </div>
                 <p class="klein-text">Fließt anteilig in den Preis ein und erscheint im Angebot nicht als eigene Position. Pauschalen und km-Satz unter <a href="#/werte" @click="werteTab = 'anfahrt'">Kalkulationswerte › Anfahrt</a>.</p>
+              </div>
               </div>
             </div>
           </div>
@@ -709,11 +717,18 @@
             </div>
             <template x-if="projekt.anfahrt">
             <div class="card fahrt-karte" x-data="{ get a() { return projekt.anfahrt }, get e() { return rech(projekt).anfahrt } }">
-              <div class="card-head"><h2>An- und Abfahrt</h2><label class="schalter klein"><input type="checkbox" :checked="!a.aus" @change="a.aus = !$event.target.checked"><i></i><span>einrechnen</span></label></div>
-              <div class="card-body stapel eng" x-show="!a.aus">
+              <button type="button" class="fahrt-kopf" @click="fahrtUmschalten()" :aria-expanded="fahrtOffen()">
+                <h2>An- und Abfahrt</h2>
+                <span class="fahrt-kurz" x-text="fahrtKurz(a, e)"></span>
+                <b class="betrag fahrt-kurz-preis" x-show="!a.aus" x-text="euro0(e.preis)"></b>
+                <svg class="icon dim dreh" :class="{ auf: fahrtOffen() }"><use href="#i-down"/></svg>
+              </button>
+              <div class="card-body stapel eng" x-show="fahrtOffen()">
+                <label class="schalter klein"><input type="checkbox" :checked="!a.aus" @change="a.aus = !$event.target.checked"><i></i><span>An- und Abfahrt einrechnen</span></label>
+                <div class="stapel eng" x-show="!a.aus">
                 <div class="fahrt-weg"><svg class="icon"><use href="#i-pin"/></svg><span>Ab <b x-text="firmaAdresse()"></b></span></div>
                 <div class="fahrt-suche">
-                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @input="adresseGeaendert(a)" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
+                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @input="adresseGeaendert(a)" @change="if (a.geaendert && (a.adresse || '').trim().length > 5) entfernungBerechnen(a)" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
                   <button class="btn tonal" :class="{ laedt: fahrtLaeuft }" :disabled="fahrtLaeuft || !(a.adresse || '').trim()" @click="entfernungBerechnen(a)"><svg class="icon"><use href="#i-truck"/></svg>Entfernung berechnen</button>
                 </div>
                 <button class="link" x-show="kundeAdresse(projekt) && kundeAdresse(projekt) !== a.adresse" @click="a.adresse = kundeAdresse(projekt)" x-text="'Adresse von ' + kundeName(projekt.kundeId) + ' übernehmen: ' + kundeAdresse(projekt)"></button>
@@ -747,6 +762,7 @@
                 <p class="fahrt-hinweis warn" x-show="e.festgeschrieben">Seit dem Auftrag steht die Anfahrt fest im beauftragten Preis. Änderungen hier zählen nur noch in der Nachkalkulation.</p>
                 <p class="fahrt-hinweis warn" x-show="e.nichtVerteilt">Alle Positionen haben einen Preis von Hand: Die Anfahrt ist darin nicht enthalten.</p>
                 <p class="klein-text" x-show="!e.festgeschrieben && !e.nichtVerteilt">Wird anteilig nach Wert auf die Positionen umgelegt und erscheint im Angebot nicht als eigene Position.</p>
+              </div>
               </div>
             </div>
             </template>
