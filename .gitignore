@@ -9,5 +9,5 @@ staticfiles/
 /backups/
 
 .claude/worktrees/
-daten/
+/daten/
 sicherung/

@@ -1,0 +1,10 @@
+V 101226Musterholz GmbH Kundenpreisliste fuer Kd-Nr 4711                   04EUR
+A;N;100200;00;Spanplatte melaminbesch. W1000 ST9;19 mm 2800x2070;2;0;M2;950;SP1;10;
+B;N;100200;;;;;;;4007654321098;;;EGGER;W1000ST9-19;
+A;N;100300;00;ABS-Kante weiss;23x1 mm Rolle 100 m;2;0;RO;4500;KA;20;
+A;N;100400;00;Topfband Clip top Blumotion;110 Grad;1;2;STK;52000;BE;30;
+A;N;100500;00;MDF roh;19 mm Platte 2800x2070;2;0;PL;5150;MDF;10;
+A;N;100600;00;Rueckwand weiss;8 mm;2;0;M2;990;HF;10;
+A;N;100700;00;Spanplatte roh;19 mm;2;0;M2;520;SP2;10;
+A;L;100900;00;Altartikel;;2;0;STK;100;;;
+P;A;100200;2;990;;;;;100300;2;4700;;;;;
