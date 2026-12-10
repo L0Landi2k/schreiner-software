@@ -20,6 +20,11 @@ function ergaenzen(d) {
   const s = standard();
   for (const k of Object.keys(s)) if (d[k] === undefined || d[k] === null) d[k] = s[k];
   for (const k of TEIL_OBJEKTE) d[k] = { ...s[k], ...d[k] };
+  // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
+  for (const l of d.lieferanten || []) {
+    const st = s.lieferanten.find((x) => x.id === l.id);
+    if (l.shopUrl === undefined) { l.shopUrl = st?.shopUrl || ""; l.shopArtikel = st?.shopArtikel || ""; }
+  }
   // frühere Namensliste in Benutzer mit Rolle überführen
   if (Array.isArray(d.personen) && d.personen.length) {
     const namen = d.personen.filter((n) => n && n.trim());
@@ -523,7 +528,7 @@ document.addEventListener("alpine:init", () => {
       if (Object.values(this.db.regeln).includes(l.id)) return this.melde("Diese Leistung wird vom Schnellpreis automatisch verwendet und bleibt erhalten.");
       if (confirm(`Leistung „${l.name}“ löschen?`)) this.db.leistungen = this.db.leistungen.filter((x) => x.id !== l.id);
     },
-    lieferantNeu() { this.db.lieferanten.push({ id: id(), name: "Neuer Lieferant", sortiment: "", email: "", telefon: "", kundennr: "" }); },
+    lieferantNeu() { this.db.lieferanten.push({ id: id(), name: "Neuer Lieferant", sortiment: "", email: "", telefon: "", kundennr: "", shopUrl: "", shopArtikel: "" }); },
     lieferantLoeschen(l) {
       if (!confirm(`Lieferant „${l.name}“ löschen?`)) return;
       this.db.materialien.forEach((m) => { if (m.lieferant === l.id) m.lieferant = ""; });

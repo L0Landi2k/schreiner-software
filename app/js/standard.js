@@ -114,10 +114,11 @@ export function standard() {
       B("b-wartung", "Service", "Reparatur vor Ort (2 Std.)", "Reparatur- und Einstellarbeiten vor Ort, Abrechnung nach Aufwand. Inklusive Anfahrt.", null, [{ typ: "leistung", ref: "montagestunde", menge: 2 }, { typ: "leistung", ref: "anfahrt", menge: 1 }]),
     ],
     lieferanten: [
-      { id: "kloepfer", name: "Klöpfer Holz", sortiment: "Platten, Massivholz, Kanten", email: "", telefon: "", kundennr: "" },
-      { id: "roggemann", name: "Roggemann", sortiment: "Türen, Platten, Massivholz", email: "", telefon: "", kundennr: "" },
-      { id: "seefelder", name: "Seefelder", sortiment: "Beschläge, Blum", email: "", telefon: "", kundennr: "" },
-      { id: "wuerth", name: "Würth", sortiment: "Kleinmaterial, Befestigung", email: "", telefon: "", kundennr: "" },
+      // shopUrl = Startseite des Online-Shops, shopArtikel = Link-Vorlage zum Artikel ({artnr} oder {suche}); in den Einstellungen änderbar
+      { id: "kloepfer", name: "Klöpfer Holz", sortiment: "Platten, Massivholz, Kanten", email: "", telefon: "", kundennr: "", shopUrl: "https://www.kloepfer.de/", shopArtikel: "https://www.kloepfer.de/search/?text={suche}" },
+      { id: "roggemann", name: "Roggemann", sortiment: "Türen, Platten, Massivholz", email: "", telefon: "", kundennr: "", shopUrl: "https://www.roggemann.de/shop/", shopArtikel: "" },
+      { id: "seefelder", name: "Seefelder", sortiment: "Beschläge, Blum", email: "", telefon: "", kundennr: "", shopUrl: "https://www.seefelder.net/de_DE", shopArtikel: "" },
+      { id: "wuerth", name: "Würth", sortiment: "Kleinmaterial, Befestigung", email: "", telefon: "", kundennr: "", shopUrl: "https://eshop.wuerth.de/", shopArtikel: "" },
     ],
     materialarten: ["Platte", "Massivholz", "Kante", "Beschlag", "Schubkasten", "Tür", "Glas", "Sonstiges"],
     materialien: [

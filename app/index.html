@@ -924,8 +924,9 @@
                 </template>
               </div>
               <div class="card-body reihe">
-                <button class="btn primary" @click="vorschlagBestellen(g)"><svg class="icon"><use href="#i-mail"/></svg>Bestell-Mail öffnen</button>
-                <button class="btn" @click="vorschlagKopieren(g)"><svg class="icon"><use href="#i-copy"/></svg>Text kopieren</button>
+                <button class="btn primary" x-show="lieferant(g.lieferantId)?.shopUrl" @click="shopDialog(g)"><svg class="icon"><use href="#i-link"/></svg>Im Online-Shop bestellen</button>
+                <button class="btn" :class="{ primary: !lieferant(g.lieferantId)?.shopUrl }" @click="vorschlagBestellen(g)"><svg class="icon"><use href="#i-mail"/></svg>Bestell-Mail</button>
+                <button class="btn ghost" @click="vorschlagKopieren(g)"><svg class="icon"><use href="#i-copy"/></svg>Text kopieren</button>
                 <button class="btn ghost" @click="vorschlagBestellen(g, false)">Nur anlegen</button>
                 <a class="link" x-show="!lieferant(g.lieferantId)?.email && g.lieferantId" href="#/einstellungen" @click="einstTab = 'lieferanten'">E-Mail des Lieferanten eintragen</a>
               </div>
@@ -1456,15 +1457,16 @@
             <div class="card-head"><h2>Lieferanten</h2><button class="btn klein" @click="lieferantNeu()"><svg class="icon"><use href="#i-plus"/></svg>Lieferant</button></div>
             <div class="tabelle-rahmen">
               <table class="tabelle eingabe">
-                <thead><tr><th>Name</th><th>Sortiment</th><th>Bestell-E-Mail</th><th>Telefon</th><th>Unsere Kundennr.</th><th></th></tr></thead>
+                <thead><tr><th>Name</th><th>Sortiment</th><th>Bestell-E-Mail</th><th>Telefon</th><th>Unsere Kundennr.</th><th>Online-Shop</th><th>Link zum Artikel <small class="dim">{artnr} oder {suche}</small></th><th></th></tr></thead>
                 <tbody>
                   <template x-for="l in db.lieferanten" :key="l.id">
-                    <tr><td><input x-model="l.name" aria-label="Name"></td><td><input x-model="l.sortiment" aria-label="Sortiment"></td><td><input type="email" x-model="l.email" placeholder="bestellung@…" aria-label="E-Mail"></td><td><input x-model="l.telefon" aria-label="Telefon"></td><td><input x-model="l.kundennr" aria-label="Kundennummer"></td>
+                    <tr><td><input x-model="l.name" aria-label="Name"></td><td><input x-model="l.sortiment" aria-label="Sortiment"></td><td><input type="email" x-model="l.email" placeholder="bestellung@…" aria-label="E-Mail"></td><td><input x-model="l.telefon" aria-label="Telefon"></td><td><input x-model="l.kundennr" aria-label="Kundennummer"></td><td><input type="url" x-model="l.shopUrl" placeholder="https://…" aria-label="Online-Shop"></td><td><input x-model="l.shopArtikel" placeholder="https://…/suche?q={suche}" aria-label="Link-Vorlage zum Artikel"></td>
                       <td class="r"><button class="btn icon-btn ghost" @click="lieferantLoeschen(l)" aria-label="Löschen"><svg class="icon"><use href="#i-x"/></svg></button></td></tr>
                   </template>
                 </tbody>
               </table>
             </div>
+            <div class="card-body klein-text">So landet der Bestellvorschlag mit einem Klick beim richtigen Artikel: Im Shop einen Artikel suchen, die Adresse aus der Adresszeile kopieren und die Artikelnummer darin durch <code>{artnr}</code> ersetzen (oder den Suchbegriff durch <code>{suche}</code>, das ist die Artikelnummer oder, wenn keine gepflegt ist, die Bezeichnung). Die Artikelnummer des Lieferanten steht beim Material.</div>
           </div>
         </div>
 
@@ -1670,7 +1672,7 @@
         <label class="feld"><span>Einkaufspreis netto</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.preis"><em x-text="'€ / ' + dialog.daten.einheit"></em></div></label>
         <label class="feld"><span>Verschnitt</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.verschnitt"><em>%</em></div></label>
         <label class="feld"><span>Lieferant</span><select x-model="dialog.daten.lieferant"><option value="">–</option><template x-for="l in db.lieferanten" :key="l.id"><option :value="l.id" :selected="l.id === dialog.daten.lieferant" x-text="l.name"></option></template></select></label>
-        <label class="feld"><span>Artikelnummer <small class="dim">des Lieferanten</small></span><input x-model="dialog.daten.artnr"></label>
+        <label class="feld"><span>Artikelnummer <small class="dim">des Lieferanten</small> <a class="link" href="#" x-show="shopLinkVon(dialog.daten.lieferant, dialog.daten)" @click.prevent="shopOeffnen(dialog.daten.lieferant, shopLinkVon(dialog.daten.lieferant, dialog.daten))">im Shop</a></span><input x-model="dialog.daten.artnr"></label>
         <label class="feld" x-show="dialog.daten.art === 'Platte'"><span>Passende Kante</span><select x-model="dialog.daten.kante"><option value="">Standardkante</option><template x-for="k in db.materialien.filter(m => m.art === 'Kante')" :key="k.id"><option :value="k.id" :selected="k.id === dialog.daten.kante" x-text="k.name"></option></template></select></label>
         <label class="feld" x-show="dialog.daten.einheit === 'm²'"><span>Plattenlänge</span><div class="mit-einheit"><input type="number" step="10" min="0" x-model.number="dialog.daten.formatL"><em>mm</em></div></label>
         <label class="feld" x-show="dialog.daten.einheit === 'm²'"><span>Plattenbreite</span><div class="mit-einheit"><input type="number" step="10" min="0" x-model.number="dialog.daten.formatB"><em>mm</em></div></label>
@@ -1892,6 +1894,31 @@
     </div>
   </template>
 
+
+  <template x-if="dialog?.art === 'shop'">
+    <div class="dialog breit" role="dialog" aria-modal="true" x-data="{ get g() { return dialog?.gruppe || { zeilen: [] } } }">
+      <div class="dialog-kopf"><h2 x-text="'Im Shop bestellen: ' + lieferantName(g.lieferantId)"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
+        <p class="klein-text">Der Shop öffnet sich in einem eigenen Fenster, in dem du angemeldet bleibst. Artikel öffnen, Menge eintragen, in den Warenkorb legen, hier abhaken. Am Ende im Shop einmal zur Kasse.</p>
+        <div class="reihe">
+          <button class="btn" @click="shopOeffnen(g.lieferantId, lieferant(g.lieferantId)?.shopUrl)"><svg class="icon"><use href="#i-link"/></svg>Shop öffnen</button>
+          <button class="btn" x-show="shopSchnellerfassung(g)" @click="shopKopieren(shopSchnellerfassung(g), 'Liste für die Schnellerfassung')"><svg class="icon"><use href="#i-copy"/></svg>Liste für Schnellerfassung kopieren</button>
+        </div>
+        <div class="liste rand">
+          <template x-for="z in g.zeilen" :key="z.material.id">
+            <div class="todo">
+              <button class="haken" :class="{ an: dialog.drin[z.material.id] }" @click="dialog.drin[z.material.id] = !dialog.drin[z.material.id]" aria-label="Im Warenkorb"><svg class="icon"><use href="#i-check"/></svg></button>
+              <div class="todo-text" :class="{ durch: dialog.drin[z.material.id] }"><b x-text="z.material.name"></b><small x-text="(z.material.artnr ? 'Art.-Nr. ' + z.material.artnr : 'keine Artikelnummer gepflegt') + (z.projekte.length ? ' · Kommission ' + z.projekte.map(x => x.nr).join(', ') : '')"></small></div>
+              <b class="zahl" x-text="z.platten ? z.platten + (z.platten === 1 ? ' Platte' : ' Platten') : fmt(z.menge) + ' ' + z.material.einheit"></b>
+              <button class="btn klein ghost" x-show="z.material.artnr" @click="shopKopieren(z.material.artnr)" aria-label="Artikelnummer kopieren"><svg class="icon"><use href="#i-copy"/></svg></button>
+              <button class="btn klein" @click="shopOeffnen(g.lieferantId, shopLinkVon(g.lieferantId, z.material)); dialog.drin[z.material.id] = true">Im Shop</button>
+            </div>
+          </template>
+        </div>
+      </div>
+      <div class="dialog-fuss"><span class="dim" x-text="Object.values(dialog.drin).filter(Boolean).length + ' von ' + g.zeilen.length + ' im Warenkorb'"></span><span class="wachsen"></span><button class="btn primary" @click="shopFertig(g)"><svg class="icon"><use href="#i-check"/></svg>Im Shop bestellt</button></div>
+    </div>
+  </template>
   <template x-if="dialog?.art === 'bausteine'">
     <div class="dialog breit" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><h2>Bauteil-Bibliothek</h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>

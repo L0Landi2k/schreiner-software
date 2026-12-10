@@ -301,3 +301,23 @@ export function kundenAusTabelle(zeilen, vorhandene = []) {
   }
   return { kunden, doppelt, spalten: s };
 }
+
+// ---------- Bestellen im Online-Shop des Lieferanten ----------
+/**
+ * Link zum Artikel im Shop aus der Vorlage des Lieferanten: {artnr} = Artikelnummer, {suche} = Artikelnummer
+ * oder (ohne Nummer) die Bezeichnung. Ohne Vorlage oder ohne Platzhalter-Wert: Startseite des Shops.
+ */
+export function shopLink(lieferant, material) {
+  const l = lieferant || {}, m = material || {};
+  const vorlage = (l.shopArtikel || "").trim();
+  const artnr = String(m.artnr || "").trim();
+  const suche = artnr || String(m.name || "").trim();
+  if (vorlage && (vorlage.includes("{artnr}") ? artnr : suche)) return vorlage.replaceAll("{artnr}", encodeURIComponent(artnr)).replaceAll("{suche}", encodeURIComponent(suche));
+  return (l.shopUrl || "").trim();
+}
+/** Menge, wie sie im Shop bestellt wird: Platten als Stück, sonst die Menge in der Einheit des Materials. */
+export const shopMenge = (z) => (z.platten ? z.platten : z.menge);
+/** Liste für die Schnellerfassung im Shop: je Zeile Artikelnummer und Menge, durch Tabulator getrennt. */
+export function schnellerfassung(zeilen) {
+  return zeilen.filter((z) => z.material.artnr).map((z) => `${z.material.artnr}\t${String(shopMenge(z)).replace(".", ",")}`).join("\n");
+}
