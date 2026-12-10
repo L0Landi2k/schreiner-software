@@ -22,6 +22,7 @@ SICHTBAR_OHNE_PREISE = {
 PREIS_WERTE = {
     "stundensatz", "stundensatzMontage", "materialzuschlag", "kleinmaterial", "fremdzuschlag", "gewinn",
     "gewinnImStundensatz", "rundung", "abschlagProzent", "abschlagAb",
+    "fahrtKmPreis",  # An- und Abfahrt: km-Satz ist ein Preis; Personen, Zeiten und km bleiben sichtbar
 }
 # Pfade je Liste: "a" = Feld, "a[].b" = Feld b in jedem Eintrag der Liste a
 PREIS_PFADE = {

@@ -23,12 +23,25 @@ const TEIL_OBJEKTE = ["firma", "werte", "texte", "regeln", "nummern", "meta", "k
 
 function ergaenzen(d) {
   const s = standard();
+  const anfahrtUmstellen = !d.meta?.anfahrtUmgestellt; // vor dem Auffüllen prüfen, sonst setzt der Standard den Merker
   for (const k of Object.keys(s)) if (d[k] === undefined || d[k] === null) d[k] = s[k];
   for (const k of TEIL_OBJEKTE) d[k] = { ...s[k], ...d[k] };
   // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
   for (const l of d.lieferanten || []) {
     const st = s.lieferanten.find((x) => x.id === l.id);
     if (l.shopUrl === undefined) { l.shopUrl = st?.shopUrl || ""; l.shopArtikel = st?.shopArtikel || ""; }
+  }
+  // Seit der An- und Abfahrts-Kalkulation (12/2026) steckt die Fahrt nicht mehr als Zeile in Bausteinen:
+  // einmalig die alte Anfahrt-Zeile aus der Bibliothek nehmen, sonst zählt die Fahrt doppelt.
+  if (anfahrtUmstellen) {
+    const alt = new Set(["anfahrt", d.regeln?.leistungAnfahrt].filter(Boolean));
+    for (const b of d.bausteine || []) {
+      if (!Array.isArray(b.zeilen)) continue;
+      const vorher = b.zeilen.length;
+      b.zeilen = b.zeilen.filter((z) => !(z.typ === "leistung" && alt.has(z.ref)));
+      if (b.id === "b-anfahrt" && b.zeilen.length < vorher) Object.assign(b, { name: "Verpacken und Lieferung", titel: "Verpacken und Lieferung", beschreibung: "Verpacken, Verladen und Lieferung." });
+    }
+    d.meta.anfahrtUmgestellt = true;
   }
   // frühere Namensliste in Benutzer mit Rolle überführen
   if (Array.isArray(d.personen) && d.personen.length) {
@@ -292,11 +305,13 @@ document.addEventListener("alpine:init", () => {
     },
     spUebernehmen() {
       let p = this.db.projekte.find((x) => x.id === this.spZiel);
+      const neu = !p;
       if (!p) {
         p = this.projektAnlegen(this.spTitel());
       }
-      // Anfahrt aus dem Schnellpreis übernehmen, wenn das Projekt noch keine Entfernung kennt
-      if (!p.auftragStand && (!p.anfahrt || (!R.zahl(p.anfahrt.km) && !p.anfahrt.aus))) p.anfahrt = { ...JSON.parse(JSON.stringify(this.sp.anfahrt)), fahrten: p.anfahrt?.fahrten?.length ? p.anfahrt.fahrten : R.fahrtenSchnell(this.db) };
+      // Anfahrt aus dem Schnellpreis übernehmen, wenn das Projekt noch keine Entfernung kennt. Ältere Projekte
+      // ohne Anfahrt (Fahrt steckt dort noch als Zeile in den Positionen) bleiben unberührt.
+      if (!p.auftragStand && (neu || p.anfahrt) && !p.anfahrt?.aus && !R.zahl(p.anfahrt?.km)) p.anfahrt = { ...JSON.parse(JSON.stringify(this.sp.anfahrt)), fahrten: p.anfahrt?.fahrten?.length ? p.anfahrt.fahrten : R.fahrtenSchnell(this.db) };
       const pos = this.posHinzu(p, this.spPosition());
       this.melde(`Position in Kommission ${p.nr} übernommen${pos.nachtrag ? " (als Nachtrag)" : ""}.`);
       this.spZiel = "";

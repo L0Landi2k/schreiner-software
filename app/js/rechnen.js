@@ -124,7 +124,7 @@ export function projektRechnen(db, projekt) {
   const verteilt = r2(k("umlage"));
   return {
     positionen, summe: r2(summe), rabatt, netto, mwst, brutto: r2(netto + mwst), stunden: k("stunden"), material: k("material"), lohn: k("lohn"), fremd: k("fremd"), selbstkosten: k("selbstkosten"),
-    anfahrt: { ...anfahrt, verteilt, festgeschrieben: !!fest, nichtVerteilt: !fest && anfahrt.preis > 0 && verteilt === 0 },
+    anfahrt: { ...anfahrt, verteilt, festgeschrieben: !!fest, nichtVerteilt: !fest && anfahrt.preis > 0 && verteilt === 0 && positionen.length > 0 },
   };
 }
 

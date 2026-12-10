@@ -421,14 +421,14 @@
               <div class="card-body stapel eng" x-show="!a.aus">
                 <div class="fahrt-weg"><svg class="icon"><use href="#i-pin"/></svg><span>Ab <b x-text="firmaAdresse()"></b></span></div>
                 <div class="fahrt-suche">
-                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
+                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @input="adresseGeaendert(a)" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
                   <button class="btn tonal" :class="{ laedt: fahrtLaeuft }" :disabled="fahrtLaeuft || !(a.adresse || '').trim()" @click="entfernungBerechnen(a)"><svg class="icon"><use href="#i-truck"/></svg>Entfernung berechnen</button>
                 </div>
                 <div class="felder zwei fahrt-km">
                   <label class="feld"><span>Entfernung, einfache Strecke</span><div class="mit-einheit"><input type="number" inputmode="decimal" step="0.1" min="0" x-model="a.km" @input="kmVonHand(a)" :placeholder="fmt(db.werte.fahrtStandardKm)"><em>km</em></div></label>
                   <label class="feld"><span>Fahrzeit, einfache Strecke</span><div class="mit-einheit"><input type="number" inputmode="numeric" step="1" min="0" x-model="a.minuten" @input="a.quelle = 'hand'" :placeholder="fmt(e.minuten, 0)"><em>Min.</em></div></label>
                 </div>
-                <p class="fahrt-quelle" :class="{ warn: e.richtwert }"><span x-text="fahrtQuelle(e)"></span><span x-show="a.ziel && a.quelle !== 'hand'" x-text="' · ' + a.ziel"></span><span x-show="a.quelle === 'route'" x-text="' · Fahrzeit mit ' + fmt(db.werte.fahrtVerkehr) + ' % Verkehrsaufschlag: ' + fmt(e.minuten, 0) + ' Min.'"></span></p>
+                <p class="fahrt-quelle" :class="{ warn: e.richtwert || (a.adresse && !a.ziel && a.quelle === 'hand') }"><span x-text="fahrtQuelle(e)"></span><span x-show="a.adresse && !a.ziel && a.quelle === 'hand'"> · Adresse geändert? Entfernung neu berechnen</span><span x-show="a.ziel && a.quelle !== 'hand'" x-text="' · ' + a.ziel"></span><span x-show="a.quelle === 'route'" x-text="' · Fahrzeit mit ' + fmt(db.werte.fahrtVerkehr) + ' % Verkehrsaufschlag: ' + fmt(e.minuten, 0) + ' Min.'"></span></p>
                 <div class="fahrt-summe">
                   <div class="fahrt-pauschal"><small>Pauschal</small><b x-text="fmt(db.regeln.fahrtenJeAuftrag) + (db.regeln.fahrtenJeAuftrag == 1 ? ' Fahrt' : ' Fahrten') + ' · ' + fmt(db.werte.fahrtFahrzeuge) + (db.werte.fahrtFahrzeuge == 1 ? ' Fahrzeug' : ' Fahrzeuge') + ' · ' + fmt(db.werte.fahrtPersonen) + ' Personen je Fahrzeug'"></b></div>
                   <div><small x-text="fmt(e.kmGesamt, 1) + ' km × ' + euro(db.werte.fahrtKmPreis)"></small><b x-text="euro(e.fahrtkosten)"></b></div>
@@ -705,7 +705,7 @@
             </div>
 
             <div class="card fahrt-karte" x-show="!projekt.anfahrt">
-              <div class="card-body reihe zwischen"><span><b>An- und Abfahrt</b><br><span class="klein-text">Dieses Projekt rechnet noch ohne Fahrtkosten (angelegt vor der Anfahrts-Kalkulation).</span></span><button class="btn tonal klein" @click="anfahrtEinrichten(projekt)" :disabled="!!projekt.auftragStand"><svg class="icon"><use href="#i-truck"/></svg>Anfahrt einrechnen</button></div>
+              <div class="card-body reihe zwischen"><span><b>An- und Abfahrt</b><br><span class="klein-text">Angelegt vor der Anfahrts-Kalkulation: Die Fahrt steckt hier noch als Zeile in den Positionen. Beim Einrichten werden diese Zeilen ersetzt.</span></span><button class="btn tonal klein" @click="anfahrtEinrichten(projekt)" :disabled="!!projekt.auftragStand"><svg class="icon"><use href="#i-truck"/></svg>Anfahrt einrechnen</button></div>
             </div>
             <template x-if="projekt.anfahrt">
             <div class="card fahrt-karte" x-data="{ get a() { return projekt.anfahrt }, get e() { return rech(projekt).anfahrt } }">
@@ -713,7 +713,7 @@
               <div class="card-body stapel eng" x-show="!a.aus">
                 <div class="fahrt-weg"><svg class="icon"><use href="#i-pin"/></svg><span>Ab <b x-text="firmaAdresse()"></b></span></div>
                 <div class="fahrt-suche">
-                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
+                  <label class="feld"><span>Adresse des Kunden</span><input x-model="a.adresse" placeholder="Straße Nr., PLZ Ort" autocomplete="off" @input="adresseGeaendert(a)" @keydown.enter.prevent="entfernungBerechnen(a)"></label>
                   <button class="btn tonal" :class="{ laedt: fahrtLaeuft }" :disabled="fahrtLaeuft || !(a.adresse || '').trim()" @click="entfernungBerechnen(a)"><svg class="icon"><use href="#i-truck"/></svg>Entfernung berechnen</button>
                 </div>
                 <button class="link" x-show="kundeAdresse(projekt) && kundeAdresse(projekt) !== a.adresse" @click="a.adresse = kundeAdresse(projekt)" x-text="'Adresse von ' + kundeName(projekt.kundeId) + ' übernehmen: ' + kundeAdresse(projekt)"></button>
@@ -721,7 +721,7 @@
                   <label class="feld"><span>Entfernung, einfache Strecke</span><div class="mit-einheit"><input type="number" inputmode="decimal" step="0.1" min="0" x-model="a.km" @input="kmVonHand(a)" :placeholder="fmt(db.werte.fahrtStandardKm)"><em>km</em></div></label>
                   <label class="feld"><span>Fahrzeit, einfache Strecke</span><div class="mit-einheit"><input type="number" inputmode="numeric" step="1" min="0" x-model="a.minuten" @input="a.quelle = 'hand'" :placeholder="fmt(e.minuten, 0)"><em>Min.</em></div></label>
                 </div>
-                <p class="fahrt-quelle" :class="{ warn: e.richtwert }"><span x-text="fahrtQuelle(e)"></span><span x-show="a.ziel && a.quelle !== 'hand'" x-text="' · ' + a.ziel"></span><span x-show="a.quelle === 'route'" x-text="' · Fahrzeit mit ' + fmt(db.werte.fahrtVerkehr) + ' % Verkehrsaufschlag: ' + fmt(e.minuten, 0) + ' Min.'"></span></p>
+                <p class="fahrt-quelle" :class="{ warn: e.richtwert || (a.adresse && !a.ziel && a.quelle === 'hand') }"><span x-text="fahrtQuelle(e)"></span><span x-show="a.adresse && !a.ziel && a.quelle === 'hand'"> · Adresse geändert? Entfernung neu berechnen</span><span x-show="a.ziel && a.quelle !== 'hand'" x-text="' · ' + a.ziel"></span><span x-show="a.quelle === 'route'" x-text="' · Fahrzeit mit ' + fmt(db.werte.fahrtVerkehr) + ' % Verkehrsaufschlag: ' + fmt(e.minuten, 0) + ' Min.'"></span></p>
                 <div class="fahrten">
                   <div class="fahrten-kopf"><span>Fahrt</span><span>Anzahl</span><span>Fahrzeuge</span><span>Personen je Fz.</span><span class="r">Betrag</span><span></span></div>
                   <template x-for="(f, fi) in a.fahrten" :key="fi">
