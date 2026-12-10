@@ -112,9 +112,10 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
       if (this.geraet.cloud) { delete this.geraet.cloud; this.geraetSpeichern(); }
       Object.assign(this.team, { verbunden: false, brauchtFreigabe: false, anmelden: false, name: "", art: "", zeit: null, status: "", fehler: "" });
     },
-    teamAnstossen() { if (!this.team.verbunden) return; clearTimeout(timer); timer = setTimeout(() => this.abgleichen(), 1200); },
+    teamAnstossen() { if (this.srv?.aktiv) return this.serverAnstossen(); if (!this.team.verbunden) return; clearTimeout(timer); timer = setTimeout(() => this.abgleichen(), 1200); },
     /** erzwingen: Datei auf jeden Fall lesen. frisch: Wartezeit der Ablage (Microsoft 365) überspringen. */
     async abgleichen(erzwingen = false, frisch = false) {
+      if (this.srv?.aktiv) return this.serverAbgleich();
       if (!ablage || !this.team.verbunden || laeuft) return;
       laeuft = true;
       let nochmal = false;
@@ -151,6 +152,10 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
       if (nochmal) setTimeout(() => this.abgleichen(true), 400 + Math.random() * 600);
     },
     teamText() {
+      if (this.srv?.aktiv) {
+        if (this.team.status === "fehler") return navigator.onLine === false ? "Offline, wird nachgeholt" : "Server nicht erreichbar";
+        return "Abgeglichen" + (this.team.zeit ? " " + new Date(this.team.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "");
+      }
       if (this.team.brauchtFreigabe) return "Teamdatei freigeben";
       if (this.team.anmelden) return "Bei Microsoft anmelden";
       if (!this.team.verbunden) return this.gespeichert ? "Auf diesem Gerät gespeichert" : "Speichert …";

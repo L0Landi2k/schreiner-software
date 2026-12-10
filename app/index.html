@@ -90,10 +90,65 @@
     <div class="nav-fuss">
       <button class="nav-status" @click="team.brauchtFreigabe ? teamFreigeben() : (team.anmelden ? cloudAnmelden() : (werkstatt() ? abgleichen(true) : (einstTab = 'daten', gehe('einstellungen'))))"><span class="punkt" :class="{ ok: team.verbunden ? team.status !== 'fehler' : gespeichert && !team.brauchtFreigabe && !team.anmelden }"></span><span x-text="teamText()"></span></button>
       <a class="nav-status uhr-chip" x-show="meineUhr()" href="#/start"><span class="punkt" :class="{ ok: meineUhr() && !meineUhr().pauseSeit }"></span><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · ' + uhrTitel(meineUhr()) : ''"></span></a>
-      <button class="nav-status" @click="benutzerWahl()"><svg class="icon"><use href="#i-user"/></svg><span x-text="ich() ? ich().name + ' · ' + rolleName(ich()) : 'Benutzer wählen'"></span></button>
+      <button class="nav-status" @click="benutzerWahl()"><svg class="icon"><use href="#i-user"/></svg><span x-text="ich() ? ich().name + ' · ' + rolleName(ich()) : (srv.ich ? srv.ich.name : 'Benutzer wählen')"></span></button>
     </div>
   </aside>
   <div class="nav-schleier" x-show="menuOffen" @click="menuOffen = false"></div>
+
+  <!-- ============ SERVER: ANMELDUNG, PASSWORT, ZWEITER FAKTOR ============ -->
+  <template x-if="serverSperre()">
+    <div class="anmeldung">
+      <div class="anmeldung-karte">
+        <div class="anmeldung-marke"><img :src="logoQuelle()" alt="" x-show="logoOk"><b x-show="!logoOk" x-text="srv.ich?.betrieb?.name || db.firma.name || 'Schreiner-Plattform'"></b></div>
+        <template x-if="serverSperre() === 'anmelden'">
+          <form class="stapel eng" @submit.prevent="serverAnmelden()">
+            <h1>Anmelden</h1>
+            <p class="dim" x-show="!srv.code">Mit deinem Zugang zur Plattform deines Betriebs.</p>
+            <label class="feld" x-show="!srv.code"><span>Benutzername</span><input x-model="srv.eingabe.benutzername" autocomplete="username" autocapitalize="none" spellcheck="false" autofocus></label>
+            <label class="feld" x-show="!srv.code"><span>Passwort</span><input type="password" x-model="srv.eingabe.passwort" autocomplete="current-password"></label>
+            <label class="feld" x-show="srv.code"><span>Code aus der Authenticator-App</span><input id="srv-code" x-model="srv.eingabe.code" inputmode="numeric" autocomplete="one-time-code" maxlength="8" placeholder="123456"></label>
+            <p class="fehlertext" x-show="srv.fehler" x-text="srv.fehler"></p>
+            <button class="btn primary gross voll" :class="{ laedt: srv.laeuft }" :disabled="srv.laeuft" type="submit" x-text="srv.code ? 'Bestätigen' : 'Anmelden'"></button>
+            <button class="link" type="button" x-show="srv.code" @click="srv.code = false; srv.eingabe.code = ''">Zurück</button>
+            <template x-if="srv.anbieter.length && !srv.code">
+              <div class="stapel eng"><div class="trenner"><span>oder</span></div>
+                <template x-for="a in srv.anbieter" :key="a.id"><button class="btn voll" type="button" @click="serverAnbieter(a)" x-text="'Mit ' + a.name + ' anmelden'"></button></template>
+              </div>
+            </template>
+            <small class="klein-text dim">Kein Zugang oder Passwort vergessen? Der Verwalter deines Betriebs legt Zugänge an und setzt Passwörter zurück.</small>
+          </form>
+        </template>
+        <template x-if="serverSperre() === 'passwort'">
+          <form class="stapel eng" @submit.prevent="serverPasswort()">
+            <h1>Eigenes Passwort festlegen</h1>
+            <p class="dim">Du bist mit einem Startpasswort angemeldet. Lege jetzt ein eigenes fest, mindestens 10 Zeichen.</p>
+            <label class="feld"><span>Startpasswort</span><input type="password" x-model="srv.pw.alt" autocomplete="current-password"></label>
+            <label class="feld"><span>Neues Passwort</span><input type="password" x-model="srv.pw.neu" autocomplete="new-password"></label>
+            <label class="feld"><span>Neues Passwort wiederholen</span><input type="password" x-model="srv.pw.neu2" autocomplete="new-password"></label>
+            <p class="fehlertext" x-show="srv.fehler" x-text="srv.fehler"></p>
+            <button class="btn primary gross voll" :class="{ laedt: srv.laeuft }" :disabled="srv.laeuft" type="submit">Speichern</button>
+          </form>
+        </template>
+        <template x-if="serverSperre() === 'zweiterFaktor'">
+          <div class="stapel eng">
+            <h1>Zweiten Faktor einrichten</h1>
+            <p class="dim">Wer Preise sieht, meldet sich zusätzlich mit einem Code vom Handy an. Dafür eine Authenticator-App installieren (z. B. Microsoft Authenticator oder Google Authenticator).</p>
+            <button class="btn primary voll" x-show="!srv.zf" @click="serverZfStart()">Einrichten</button>
+            <template x-if="srv.zf">
+              <div class="stapel eng">
+                <p>1. In der App „Konto hinzufügen“ wählen und diesen Code scannen:</p>
+                <div class="qr" x-html="srv.zf.qr"></div>
+                <small class="klein-text dim">Oder den Schlüssel von Hand eintragen: <code x-text="srv.zf.geheimnis"></code></small>
+                <label class="feld"><span>2. Den 6-stelligen Code aus der App eingeben</span><input x-model="srv.zfCode" inputmode="numeric" autocomplete="one-time-code" maxlength="8" @keydown.enter="serverZfBestaetigen()"></label>
+                <button class="btn primary voll" :class="{ laedt: srv.laeuft }" :disabled="srv.laeuft" @click="serverZfBestaetigen()">Bestätigen</button>
+              </div>
+            </template>
+            <p class="fehlertext" x-show="srv.fehler" x-text="srv.fehler"></p>
+          </div>
+        </template>
+      </div>
+    </div>
+  </template>
 
   <main class="haupt">
     <div class="mobilkopf">
@@ -1217,7 +1272,7 @@
             <template x-for="m in postGefiltert()" :key="m.id">
               <div class="liste-zeile">
                 <div><b x-text="m.betreff"></b><small x-text="(m.vonName || m.von) + ' · ' + datum(m.datum) + (m.vorschau ? ' · ' + m.vorschau : '')"></small></div>
-                <div class="rechts"><a class="link nur-breit" x-show="postBezug(m)" :href="postBezug(m)?.link" x-text="postBezug(m)?.text"></a><span class="badge" :class="{ ok: m.art === 'Lieferschein', info: m.art === 'Kunde', warn: m.art === 'Rechnung' }" x-text="m.art"></span><a class="btn icon-btn ghost" x-show="m.link" :href="m.link" target="_blank" rel="noopener" aria-label="In Outlook öffnen"><svg class="icon"><use href="#i-arrow"/></svg></a></div>
+                <div class="rechts"><a class="link nur-breit" x-show="postBezug(m)" :href="postBezug(m)?.link" x-text="postBezug(m)?.text"></a><span class="badge" :class="{ ok: m.art === 'Lieferschein', info: m.art === 'Kunde', warn: m.art === 'Rechnung' }" x-text="m.art"></span><a class="btn icon-btn ghost" x-show="m.link" :href="m.link" target="_blank" rel="noopener" aria-label="In Outlook öffnen"><svg class="icon"><use href="#i-arrow"/></svg></a><template x-for="a in (m.anhaenge || [])" :key="a.dateiId"><button class="btn klein ghost" @click="serverDatei(a)" :title="a.name"><svg class="icon"><use href="#i-file"/></svg></button></template></div>
               </div>
             </template>
           </div>
@@ -1380,8 +1435,8 @@
       <section class="seite">
         <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div><div class="kopf-aktion" x-show="db.firma.checkliste"><a class="btn" :href="db.firma.checkliste" target="_blank" rel="noopener"><svg class="icon"><use href="#i-check"/></svg>Checkliste bis zum Live-Gang</a></div></header>
         <div class="tabs">
-          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ['outlook', 'Microsoft 365'], ['ki', 'KI'], ['daten', 'Daten']]" :key="t[0]">
-            <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]" x-text="t[1]"></button>
+          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['ki', 'KI'], ['daten', 'Daten']]" :key="t[0]">
+            <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]; if (t[0] === 'zugaenge') verwLaden(); if (t[0] === 'protokoll') verwProtokoll()" x-text="t[1]"></button>
           </template>
         </div>
 
@@ -1466,6 +1521,34 @@
         </div>
 
         <div x-show="einstTab === 'lieferanten'" class="stapel">
+          <div class="card" x-show="srv.ich?.verwalter">
+            <div class="card-head"><h2>Preisschnittstelle für Lieferanten</h2><button class="btn klein" @click="verwLaden()">Aktualisieren</button></div>
+            <div class="card-body stapel eng">
+              <small class="klein-text">Ein Lieferant kann eure Einkaufspreise selbst einspielen: Er bekommt eine Adresse und einen Schlüssel und schickt seine Preisliste (DATANORM, BMEcat, CSV oder JSON). Übernommen werden nur eindeutige Änderungen, große Sprünge bleiben zur Prüfung. Den Schlüssel seht ihr nur einmal; gespeichert wird nur ein Abdruck.</small>
+              <div class="reihe"><span class="klein-text">Schlüssel erzeugen für</span><template x-for="l in db.lieferanten" :key="l.id"><button class="btn klein tonal" @click="verwSchluessel(l.id)" x-text="l.name"></button></template></div>
+              <div class="card hinweis" x-show="srv.verw.lief"><div class="card-body stapel eng">
+                <b x-text="'Für ' + (lieferant(srv.verw.lief?.lieferantId)?.name || '') + ' (nur jetzt sichtbar)'"></b>
+                <p class="klein-text">Adresse: <code x-text="srv.verw.lief?.adresse"></code></p>
+                <p class="klein-text">Schlüssel: <code x-text="srv.verw.lief?.schluessel"></code></p>
+                <small class="klein-text">Aufruf: POST an die Adresse, Kopfzeile <code>Authorization: Bearer &lt;Schlüssel&gt;</code>, Inhalt die Preisdatei. Beschreibung für Lieferanten: docs/LIEFERANTEN-PREISDATEN.md im Projekt.</small>
+                <div><button class="btn klein" @click="srv.verw.lief = null">Erledigt</button></div>
+              </div></div>
+              <template x-for="z in srv.verw.schluessel" :key="z.id">
+                <div class="wahl-karte fest"><svg class="icon"><use href="#i-lock"/></svg><div><b x-text="(lieferant(z.lieferantId)?.name || z.lieferantId) + ' · ' + z.anfang + '…'"></b><small x-text="(z.aktiv ? 'aktiv' : 'gesperrt') + ' · erzeugt ' + datum(z.erstellt) + (z.zuletzt ? ' · zuletzt genutzt ' + datum(z.zuletzt) : ' · noch nicht genutzt')"></small></div><button class="btn klein ghost gefahr" x-show="z.aktiv" @click="verwSchluesselSperren(z)">Sperren</button></div>
+              </template>
+              <details class="stapel eng"><summary class="klein-text">Zugangsdaten für Preis-Links mit Anmeldung (Abruf nach Zeitplan)</summary>
+                <div class="felder" x-data="{ z: { lieferantId: '', benutzername: '', passwort: '', kopfzeile: '', kopfwert: '' } }">
+                  <label class="feld"><span>Lieferant</span><select x-model="z.lieferantId"><option value="">wählen</option><template x-for="l in db.lieferanten" :key="l.id"><option :value="l.id" x-text="l.name"></option></template></select></label>
+                  <label class="feld"><span>Benutzername</span><input x-model="z.benutzername" autocomplete="off"></label>
+                  <label class="feld"><span>Passwort</span><input type="password" x-model="z.passwort" autocomplete="new-password"></label>
+                  <label class="feld"><span>oder Kopfzeile <small class="dim">z. B. X-Api-Key</small></span><input x-model="z.kopfzeile"></label>
+                  <label class="feld"><span>Wert der Kopfzeile</span><input type="password" x-model="z.kopfwert" autocomplete="new-password"></label>
+                  <div class="reihe ganz"><button class="btn" :disabled="!z.lieferantId" @click="verwZugang(z); z.passwort = ''; z.kopfwert = ''">Verschlüsselt am Server speichern</button></div>
+                  <small class="klein-text ganz" x-text="srv.verw.zugaenge.length ? 'Hinterlegt für: ' + srv.verw.zugaenge.map(x => lieferant(x.lieferantId)?.name || x.lieferantId).join(', ') : 'Noch keine Zugangsdaten hinterlegt.'"></small>
+                </div>
+              </details>
+            </div>
+          </div>
           <div class="card">
             <div class="card-head"><h2>Lieferanten</h2><button class="btn klein" @click="lieferantNeu()"><svg class="icon"><use href="#i-plus"/></svg>Lieferant</button></div>
             <div class="tabelle-rahmen">
@@ -1567,7 +1650,7 @@
                 </tbody>
               </table>
             </div>
-            <div class="card-body"><small class="klein-text">Die Rolle steuert, was ein Gerät anzeigt. Sie ist ein Sichtschutz und kein Passwortschutz: Die Daten liegen im Browser. Mit der Büro-PIN unten kann niemand aus der Werkstatt in eine Rolle mit Preisen wechseln.</small></div>
+            <div class="card-body"><small class="klein-text" x-show="srv.aktiv">Die Rolle bestimmt, was eine Person sieht und ändern darf. Das prüft der Server: Wer keine Preise sehen darf, bekommt sie gar nicht erst auf sein Gerät. Die Zugänge dazu legst du unter Zugänge an.</small><small class="klein-text" x-show="!srv.aktiv">Die Rolle steuert, was ein Gerät anzeigt. Sie ist ein Sichtschutz und kein Passwortschutz: Die Daten liegen im Browser. Mit der Büro-PIN unten kann niemand aus der Werkstatt in eine Rolle mit Preisen wechseln.</small></div>
           </div>
           <div class="card">
             <div class="card-head"><h2>Terminarten für die Auslastung</h2><button class="btn klein" @click="db.terminarten.push({ id: Date.now().toString(36), name: 'Neue Art', stunden: 1 })"><svg class="icon"><use href="#i-plus"/></svg>Art</button></div>
@@ -1588,7 +1671,101 @@
           </div>
         </div>
 
+        <div x-show="einstTab === 'zugaenge'" class="stapel">
+          <div class="card">
+            <div class="card-head"><h2>Zugänge</h2><span class="dim klein-text" x-show="srv.verw.laden">lädt …</span></div>
+            <div class="card-body"><small class="klein-text">Jede Person meldet sich mit eigenem Zugang an. Was sie sieht, bestimmt die Rolle der zugeordneten Person (Einstellungen, Team) und wird am Server geprüft: Rollen ohne Preise bekommen keine Preise, Rechnungen und Mails auf ihr Gerät. Verwalter dürfen Zugänge, Rollen, Firmendaten und Kalkulationswerte ändern.</small></div>
+            <div class="tabelle-rahmen">
+              <table class="tabelle">
+                <thead><tr><th>Person</th><th>Benutzername</th><th>Rolle</th><th>Zweiter Faktor</th><th>Zuletzt</th><th></th></tr></thead>
+                <tbody>
+                  <template x-for="m in srv.verw.mitglieder" :key="m.id">
+                    <tr :class="{ dim: !m.aktiv }">
+                      <td><select :value="m.personId" @change="verwAendern(m, { personId: $event.target.value })"><option value="">nicht zugeordnet</option><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :value="b.id" :selected="b.id === m.personId" x-text="b.name"></option></template></select></td>
+                      <td><b x-text="m.benutzername"></b><span class="badge" x-show="m.verwalter">Verwalter</span><span class="badge warn" x-show="!m.aktiv">gesperrt</span><span class="badge" x-show="m.passwortAendern">Startpasswort</span></td>
+                      <td x-text="verwPerson(m.personId) ? rolleName(verwPerson(m.personId)) : '–'"></td>
+                      <td><span class="badge" :class="m.zweiterFaktor ? 'ok' : ''" x-text="m.zweiterFaktor ? 'aktiv' : 'aus'"></span></td>
+                      <td class="klein-text" x-text="m.letzteAnmeldung ? datum(m.letzteAnmeldung) : 'nie'"></td>
+                      <td class="r"><div class="reihe eng ende">
+                        <button class="btn klein tonal" @click="verwAendern(m, { passwortZuruecksetzen: true }, 'Neues Startpasswort für ' + m.benutzername + ' erzeugen? Alle Geräte dieses Zugangs werden abgemeldet.')">Passwort</button>
+                        <button class="btn klein ghost" x-show="m.zweiterFaktor" @click="verwAendern(m, { zweiterFaktorZuruecksetzen: true }, 'Zweiten Faktor von ' + m.benutzername + ' zurücksetzen (z. B. neues Handy)?')">2FA zurück</button>
+                        <button class="btn klein ghost" @click="verwAendern(m, { abmelden: true }, 'Alle Geräte von ' + m.benutzername + ' abmelden?')">Abmelden</button>
+                        <button class="btn klein ghost" @click="verwAendern(m, { verwalter: !m.verwalter })" x-text="m.verwalter ? 'Kein Verwalter' : 'Verwalter'"></button>
+                        <button class="btn klein ghost gefahr" @click="verwAendern(m, { aktiv: !m.aktiv }, m.aktiv ? 'Zugang ' + m.benutzername + ' sperren? Die Person wird sofort abgemeldet.' : '')" x-text="m.aktiv ? 'Sperren' : 'Entsperren'"></button>
+                      </div></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-body stapel eng">
+              <div class="reihe"><span class="klein-text">Zugang anlegen für</span>
+                <template x-for="b in db.benutzer.filter(b => b.name && !srv.verw.mitglieder.some(m => m.personId === b.id))" :key="b.id"><button class="btn klein tonal" @click="verwNeu(b)" x-text="b.name"></button></template>
+                <button class="btn klein ghost" @click="verwNeu(null)">andere Person</button>
+              </div>
+              <template x-if="srv.verw.neu">
+                <div class="felder">
+                  <label class="feld"><span>Benutzername</span><input x-model="srv.verw.neu.benutzername" autocapitalize="none" spellcheck="false"></label>
+                  <label class="feld"><span>E-Mail <small class="dim">für Anmeldung mit Microsoft/Google</small></span><input type="email" x-model="srv.verw.neu.email"></label>
+                  <label class="schalter ganz"><input type="checkbox" x-model="srv.verw.neu.verwalter"><i></i><span>Verwalter (Zugänge, Rollen, Firmendaten, Kalkulationswerte)</span></label>
+                  <div class="reihe ganz"><button class="btn primary" @click="verwAnlegen()">Zugang anlegen</button><button class="btn ghost" @click="srv.verw.neu = null">Abbrechen</button></div>
+                </div>
+              </template>
+              <div class="card hinweis" x-show="srv.verw.start"><div class="card-body stapel eng">
+                <b>Zugangsdaten für <span x-text="srv.verw.start?.name"></span></b>
+                <p>Startpasswort: <code class="gross-code" x-text="srv.verw.start?.passwort"></code></p>
+                <small class="klein-text">Nur jetzt sichtbar. Persönlich oder telefonisch weitergeben, nicht per Mail. Bei der ersten Anmeldung legt die Person ein eigenes Passwort fest.</small>
+                <div><button class="btn klein" @click="srv.verw.start = null">Erledigt</button></div>
+              </div></div>
+            </div>
+          </div>
+          <div class="card" x-show="srv.verw.betrieb">
+            <div class="card-head"><h2>Sicherheit</h2></div>
+            <div class="card-body stapel eng">
+              <label class="schalter"><input type="checkbox" :checked="srv.verw.betrieb?.zweiFaktorPflicht" @change="verwBetrieb({ zweiFaktorPflicht: $event.target.checked })"><i></i><span>Zweiter Faktor Pflicht für alle mit Preisen und für Verwalter (empfohlen, sobald die Plattform aus dem Internet erreichbar ist)</span></label>
+              <p class="klein-text dim" x-text="'Am Server: ' + (srv.verw.betrieb?.datensaetze || 0) + ' Datensätze, Stand ' + (srv.verw.betrieb?.stand || 0)"></p>
+            </div>
+          </div>
+        </div>
+
+        <div x-show="einstTab === 'protokoll'" class="stapel">
+          <div class="card">
+            <div class="card-head"><h2>Änderungsprotokoll</h2>
+              <select x-model="srv.verw.filter" @change="verwProtokoll()"><option value="">Alles</option><template x-for="l in [['projekte','Projekte'],['kunden','Kunden'],['rechnungen','Rechnungen'],['materialien','Material'],['zeiten','Zeiten'],['termine','Termine'],['_einstellung','Einstellungen'],['benutzer','Benutzer'],['rollen','Rollen']]" :key="l[0]"><option :value="l[0]" x-text="l[1]"></option></template></select>
+            </div>
+            <div class="card-body"><small class="klein-text">Jede Änderung mit Person und Zeit, auch abgelehnte Versuche und Anmeldungen. Das Protokoll lässt sich nicht bearbeiten.</small></div>
+            <div class="liste">
+              <template x-for="e in srv.verw.protokoll" :key="e.id">
+                <div class="liste-zeile kompakt"><div><b x-text="e.wer + ' · ' + ({ neu: 'angelegt', geaendert: 'geändert', geloescht: 'gelöscht', abgelehnt: 'abgelehnt', anmeldung: 'angemeldet', verwaltung: 'Verwaltung' }[e.aktion] || e.aktion) + (e.titel ? ': ' + e.titel : '')"></b><small x-text="new Date(e.zeit).toLocaleString('de-DE') + (e.liste ? ' · ' + e.liste : '') + (e.text ? ' · ' + e.text : '')"></small></div><span class="badge" :class="{ warn: e.aktion === 'abgelehnt' }" x-text="e.aktion"></span></div>
+              </template>
+            </div>
+            <div class="card-body" x-show="srv.verw.protokoll.length >= 200"><button class="btn klein" @click="verwProtokoll(true)">Ältere laden</button></div>
+          </div>
+        </div>
+
         <div x-show="einstTab === 'outlook'" class="stapel schmal-spalte">
+          <div class="card" x-show="srv.ich?.verwalter">
+            <div class="card-head"><h2>Postfächer (Gmail, GMX, Web.de, Zoho, IONOS …)</h2><button class="btn klein" @click="verwPostfachNeu(); verwLaden()"><svg class="icon"><use href="#i-plus"/></svg>Postfach</button></div>
+            <div class="card-body stapel eng">
+              <small class="klein-text">Der Server holt alle 5 Minuten neue Mails ab, nur lesend: nichts wird verschoben oder gelöscht. Lieferscheine darin werden wie bei Outlook erkannt. Das Passwort liegt verschlüsselt am Server. Microsoft 365 (Outlook) verbindest du darunter.</small>
+              <template x-for="p in srv.verw.postfaecher" :key="p.id">
+                <div class="wahl-karte fest"><svg class="icon"><use href="#i-mail"/></svg><div><b x-text="p.name"></b><small x-text="p.fehler ? 'Fehler: ' + p.fehler : (p.zuletzt ? 'zuletzt abgerufen ' + new Date(p.zuletzt).toLocaleString('de-DE') : 'noch nicht abgerufen')"></small></div><button class="btn klein ghost gefahr" @click="verwPostfachLoeschen(p)">Entfernen</button></div>
+              </template>
+              <template x-if="srv.verw.pf">
+                <div class="felder">
+                  <label class="feld ganz"><span>E-Mail-Adresse / Benutzername</span><input x-model="srv.verw.pf.benutzername" @change="verwServerVorschlag()" autocapitalize="none"></label>
+                  <label class="feld"><span>IMAP-Server</span><input x-model="srv.verw.pf.server" placeholder="imap.gmx.net"></label>
+                  <label class="feld"><span>Port</span><input type="number" x-model.number="srv.verw.pf.port"></label>
+                  <label class="feld ganz"><span>Passwort <small class="dim">Gmail: App-Passwort, Zoho: anwendungsspezifisches Passwort</small></span><input type="password" x-model="srv.verw.pf.passwort" autocomplete="new-password"></label>
+                  <label class="feld"><span>Anzeigename</span><input x-model="srv.verw.pf.name"></label>
+                  <label class="feld"><span>Ordner</span><input x-model="srv.verw.pf.ordner"></label>
+                  <p class="ganz fehlertext" x-show="srv.verw.test && !srv.verw.test.ok" x-text="srv.verw.test?.text"></p>
+                  <div class="reihe ganz"><button class="btn primary" @click="verwPostfachSpeichern(true)">Verbinden und testen</button><button class="btn ghost" @click="srv.verw.pf = null">Abbrechen</button></div>
+                </div>
+              </template>
+              <p class="klein-text" x-show="srv.verw.test?.ok" x-text="srv.verw.test?.text"></p>
+            </div>
+          </div>
           <div class="card">
             <div class="card-head"><h2>Microsoft 365 verbinden</h2><span class="badge" :class="postStatus.angemeldet ? 'ok' : ''" x-text="postStatus.angemeldet ? 'angemeldet' : 'nicht angemeldet'"></span></div>
             <div class="card-body felder">
@@ -1640,7 +1817,21 @@
         </div>
 
         <div x-show="einstTab === 'daten'" class="stapel schmal-spalte">
-          <div class="card">
+          <div class="card" x-show="srv.aktiv">
+            <div class="card-head"><h2>Server</h2><span class="badge" :class="team.status === 'fehler' ? 'warn' : 'ok'" x-text="team.status === 'fehler' ? 'nicht erreichbar' : 'verbunden'"></span></div>
+            <div class="card-body stapel eng">
+              <p>Alle Geräte arbeiten mit dem Datenstand von <b x-text="srv.ich?.betrieb?.name"></b> auf eurem Server. Ohne Netz geht die Arbeit weiter; Änderungen werden nachgeholt.</p>
+              <p class="dim" x-show="team.zeit" x-text="'Zuletzt abgeglichen ' + new Date(team.zeit).toLocaleTimeString('de-DE')"></p>
+              <p class="klein-text" x-show="team.status === 'fehler' && team.fehler" x-text="'Letzter Versuch: ' + team.fehler"></p>
+              <div class="reihe"><button class="btn" @click="serverAbgleich()">Jetzt abgleichen</button></div>
+              <div class="stapel eng" x-show="srv.ich?.verwalter">
+                <h3>Bestehende Daten übernehmen</h3>
+                <p class="klein-text">Sicherungsdatei oder Teamdatei aus der bisherigen Browser-Version einspielen. Kunden, Projekte, Rechnungen, Material und Einstellungen kommen auf den Server; Zugänge bleiben.</p>
+                <label class="btn"><svg class="icon"><use href="#i-upload"/></svg>Datei einspielen<input type="file" accept=".json,application/json" hidden @change="verwEinspielen($event.target.files[0]); $event.target.value = ''"></label>
+              </div>
+            </div>
+          </div>
+          <div class="card" x-show="!srv.aktiv">
             <div class="card-head"><h2>Gemeinsamer Datenstand</h2><span class="badge" :class="team.anmelden || team.brauchtFreigabe ? 'warn' : (team.verbunden ? 'ok' : '')" x-text="team.anmelden ? 'Anmeldung nötig' : (team.verbunden ? 'verbunden' : (team.brauchtFreigabe ? 'Freigabe nötig' : 'nicht verbunden'))"></span></div>
             <div class="card-body stapel eng">
               <p>Damit alle mit denselben Daten arbeiten, verbindet jedes Gerät dieselbe <b>Teamdatei</b>. Die Plattform gleicht Änderungen automatisch ab, auch Zeiten und Scans vom Handy.</p>
@@ -1839,6 +2030,18 @@
     </div>
   </template>
 
+  <template x-if="dialog?.art === 'zugang'">
+    <div class="dialog schmal" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><div><h2 x-text="srv.ich?.name"></h2><small class="dim" x-text="(srv.ich?.betrieb?.name || '') + ' · ' + (srv.ich?.verwalter ? 'Verwalter' : (ich() ? rolleName(ich()) : ''))"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <p class="klein-text">Angemeldet als <b x-text="srv.ich?.benutzername"></b>. Zweiter Faktor: <b x-text="srv.ich?.zweiterFaktor ? 'eingerichtet' : 'nicht eingerichtet'"></b>.</p>
+        <p class="klein-text" x-show="!ich()">Dein Zugang ist noch keiner Person im Team zugeordnet. Das macht der Verwalter unter Einstellungen, Zugänge.</p>
+        <button class="btn" x-show="!srv.ich?.zweiterFaktor" @click="dialog = null; srv.ich.zweiterFaktorNoetig = true">Zweiten Faktor einrichten</button>
+        <button class="btn" @click="dialog = null; srv.ich.passwortAendern = true">Passwort ändern</button>
+      </div>
+      <div class="dialog-fuss"><button class="btn" @click="dialog = null">Schließen</button><button class="btn gefahr" @click="serverAbmelden()">Abmelden</button></div>
+    </div>
+  </template>
   <template x-if="dialog?.art === 'benutzer'">
     <div class="dialog" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><div><h2>Wer arbeitet an diesem Gerät?</h2><small class="dim">Danach richten sich Ansicht, Kalender und Zeiterfassung.</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>

@@ -33,6 +33,7 @@ PY
 if [ "${MIGRATIONEN:-0}" = "1" ]; then
     python manage.py migrate --noinput
     python manage.py plattform_einrichten
+    python manage.py betrieb_anlegen --aus-umgebung
 fi
 
 exec "$@"

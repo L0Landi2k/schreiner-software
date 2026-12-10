@@ -1,0 +1,195 @@
+"""Rechte am Server: was eine Person sehen und schreiben darf.
+
+Die Rolle kommt aus dem Mitglied (Person ``db.benutzer[person_id].rolle`` → ``db.rollen``). Verwalter sehen und
+dürfen alles. Unbekannte Rolle oder Person: keine Preise, nur eigene Termine (sicherer Ausfall).
+
+Für Rollen ohne Preise werden Preisfelder entfernt, bevor Daten das Gerät erreichen. Die Liste ist bewusst fest und
+aus dem Code der Web-App abgeleitet (Feldnamen ohne „preis“ im Namen wie ``leistungen[].material`` sind Eurobeträge).
+Zurückschreiben dürfen diese Rollen nur eine Positivliste von Feldern.
+"""
+import copy
+from dataclasses import dataclass
+
+from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER
+
+# Listen, die Rollen ohne Preise überhaupt sehen (alles andere, auch künftige Listen, bleibt verborgen)
+SICHTBAR_OHNE_PREISE = {
+    "kunden", "projekte", "bestellungen", "lieferscheine", "termine", "zeiten", "benutzer", "rollen", "terminarten",
+    "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "aufgaben",
+    EINSTELLUNG, NUMMER, LAGERBUCH,
+}
+# Kalkulationswerte (db.werte.*) ohne Preise ausblenden
+PREIS_WERTE = {
+    "stundensatz", "stundensatzMontage", "materialzuschlag", "kleinmaterial", "fremdzuschlag", "gewinn",
+    "gewinnImStundensatz", "rundung", "abschlagProzent", "abschlagAb",
+}
+# Pfade je Liste: "a" = Feld, "a[].b" = Feld b in jedem Eintrag der Liste a
+PREIS_PFADE = {
+    "materialien": ["preis", "preisVerlauf", "ek", "vk"],
+    "leistungen": ["material", "verschleiss", "fremd"],
+    "projekte": ["rabatt", "auftragStand", "nachkalkulation", "positionen[].preisManuell", "positionen[].zeilen[].betrag",
+                 "positionen[].einzel", "positionen[].gesamt"],
+    "bausteine": ["zeilen[].betrag"],
+    "moebeltypen": ["vorlage[].betrag"],
+    "bestellungen": ["zeilen[].preis", "summe"],
+    "belege": ["betrag", "netto", "mwst", "brutto"],
+    "lieferscheine": ["zeilen[].preis"],
+}
+# Was Rollen ohne Preise schreiben dürfen
+EIGENE_LISTEN = {"zeiten", "uhren", "termine"}  # nur eigene Einträge, ganz
+FREI_OHNE_PREISE = {"aufgaben", "lieferscheine", LAGERBUCH}
+FELDER_OHNE_PREISE = {
+    "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "notizen", "aufmass", "abnahme"},
+    "materialien": {"bestand"},
+}
+# Nur Verwalter
+NUR_VERWALTER_LISTEN = {"benutzer", "rollen"}
+NUR_VERWALTER_EINSTELLUNG = ("firma.", "werte.", "regeln.", "outlook.")
+# Rechnungen: nach dem Anlegen nur diese Änderungen
+RECHNUNG_AENDERBAR = {"bezahltAm"}
+
+
+@dataclass
+class Sicht:
+    verwalter: bool
+    preise: bool
+    alle_termine: bool
+    person_id: str
+    person_name: str
+
+    @property
+    def voll(self):
+        return self.verwalter or self.preise
+
+
+def sicht_fuer(mitglied):
+    from .models import Datensatz
+
+    person = None
+    if mitglied.person_id:
+        d = Datensatz.objects.filter(betrieb=mitglied.betrieb, liste="benutzer", schluessel=mitglied.person_id, geloescht=False).first()
+        person = d.daten if d else None
+    rolle = None
+    if person and person.get("rolle"):
+        d = Datensatz.objects.filter(betrieb=mitglied.betrieb, liste="rollen", schluessel=str(person["rolle"]), geloescht=False).first()
+        rolle = d.daten if d else None
+    if mitglied.verwalter:
+        return Sicht(True, True, True, mitglied.person_id, (person or {}).get("name", ""))
+    return Sicht(
+        verwalter=False,
+        preise=bool(rolle and rolle.get("preise") is True),
+        alle_termine=bool(rolle and rolle.get("kalender") == "alle"),
+        person_id=mitglied.person_id,
+        person_name=(person or {}).get("name", ""),
+    )
+
+
+def _entfernen(obj, pfad):
+    teile = pfad.split("[].", 1)
+    if len(teile) == 1:
+        if isinstance(obj, dict):
+            obj.pop(pfad, None)
+        return
+    kopf, rest = teile
+    for x in (obj.get(kopf) or []) if isinstance(obj, dict) else []:
+        _entfernen(x, rest)
+
+
+def ist_eigen(sicht, liste, daten):
+    if not isinstance(daten, dict):
+        return False
+    if daten.get("benutzerId"):
+        return daten.get("benutzerId") == sicht.person_id
+    return bool(sicht.person_name) and daten.get("person") == sicht.person_name
+
+
+def lesbar(sicht, liste, schluessel, daten):
+    """Gefilterte Kopie für diese Sicht oder None (nicht sichtbar)."""
+    if sicht.verwalter:
+        return daten
+    if liste in EIGENE_LISTEN and not sicht.alle_termine and daten is not None and not ist_eigen(sicht, liste, daten):
+        return None
+    if sicht.preise:
+        return daten
+    if liste not in SICHTBAR_OHNE_PREISE:
+        return None
+    if liste == EINSTELLUNG and schluessel.startswith("werte.") and schluessel[6:] in PREIS_WERTE:
+        return None
+    if daten is None or liste not in PREIS_PFADE:
+        return daten
+    d = copy.deepcopy(daten)
+    for p in PREIS_PFADE[liste]:
+        _entfernen(d, p)
+    return d
+
+
+def sichtbar(sicht, liste, schluessel, daten):
+    """Ob ein (auch gelöschter) Datensatz dieser Sicht überhaupt gemeldet wird."""
+    if sicht.verwalter or sicht.preise:
+        if liste in EIGENE_LISTEN and not sicht.alle_termine and daten is not None:
+            return ist_eigen(sicht, liste, daten)
+        return True
+    return lesbar(sicht, liste, schluessel, daten) is not None or (daten is None and liste in SICHTBAR_OHNE_PREISE)
+
+
+class Abgelehnt(Exception):
+    pass
+
+
+def schreiben(sicht, liste, schluessel, alt, neu):
+    """Prüft eine Änderung. alt/neu = gespeicherter/eingehender Inhalt (None = gibt es nicht / löschen).
+
+    Liefert den Inhalt, der gespeichert werden soll (bei Rollen ohne Preise auf erlaubte Felder beschränkt),
+    oder wirft ``Abgelehnt``.
+    """
+    if liste == "rechnungen":
+        if not sicht.voll:
+            raise Abgelehnt("Rechnungen nur mit Preisrecht")
+        if alt is not None:
+            if neu is None:
+                raise Abgelehnt("Rechnungen können nicht gelöscht werden, nur storniert")
+            erlaubt = dict(alt)
+            for k in RECHNUNG_AENDERBAR:
+                if k in neu:
+                    erlaubt[k] = neu[k]
+            if neu.get("storniert") is True:
+                erlaubt["storniert"] = True
+            unterschiede = {k for k in set(alt) | set(neu) if k not in RECHNUNG_AENDERBAR | {"storniert", "_g"} and alt.get(k) != neu.get(k)}
+            if unterschiede:
+                raise Abgelehnt("Rechnungen sind festgeschrieben (geändert: " + ", ".join(sorted(unterschiede)[:5]) + ")")
+            return erlaubt
+        return neu
+    if sicht.verwalter:
+        return neu
+    if liste in NUR_VERWALTER_LISTEN:
+        raise Abgelehnt("Benutzer und Rollen ändert nur der Verwalter")
+    if liste == EINSTELLUNG and schluessel.startswith(NUR_VERWALTER_EINSTELLUNG):
+        raise Abgelehnt("Firmendaten und Kalkulationswerte ändert nur der Verwalter")
+    if liste in EIGENE_LISTEN:
+        if not sicht.alle_termine:
+            if alt is not None and not ist_eigen(sicht, liste, alt):
+                raise Abgelehnt("Nur eigene Einträge")
+            if neu is not None:
+                neu = {**neu, "benutzerId": sicht.person_id, "person": sicht.person_name or neu.get("person", "")}
+        return neu
+    if sicht.preise:
+        return neu
+    # Ab hier: Rollen ohne Preise
+    if liste in FREI_OHNE_PREISE or liste == NUMMER:
+        return neu
+    if liste == "belege":
+        if alt is None:
+            return neu
+        if neu is None:
+            raise Abgelehnt("Belege löscht das Büro")
+        aus = {**alt, **{k: v for k, v in neu.items() if k not in {p for p in PREIS_PFADE["belege"]}}}
+        return aus
+    if liste in FELDER_OHNE_PREISE:
+        if alt is None or neu is None:
+            raise Abgelehnt("Anlegen und Löschen nur mit Preisrecht")
+        aus = copy.deepcopy(alt)
+        for k in FELDER_OHNE_PREISE[liste]:
+            if k in neu:
+                aus[k] = neu[k]
+        return aus
+    raise Abgelehnt("Keine Berechtigung für " + liste)

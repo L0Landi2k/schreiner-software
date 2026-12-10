@@ -1,0 +1,126 @@
+// Abgleich mit dem Plattform-Server (apps/plattform). Reine Funktionen, ohne Oberfläche und ohne Netz.
+// Der Datenstand wird in Datensätze (liste, schluessel) zerlegt, genau wie am Server (apps/plattform/mischen.py):
+// Listen mit id → je Eintrag; Einstellungsobjekte feldweise als „_einstellung“; Nummernkreise als „_nummer“;
+// Lagerbuch als „_lagerbuch“. Der Server führt zusammen und prüft Rechte, das Gerät merkt sich nur die Basis
+// (letzter Server-Stand je Datensatz mit Version) und schickt, was sich seitdem geändert hat.
+import { kanon, OBJEKTE, EINFACH } from "./abgleich.js";
+
+export const EINSTELLUNG = "_einstellung", NUMMER = "_nummer", LAGERBUCH = "_lagerbuch";
+const NIE = new Set(["pinHash", "ki", "geraet", "version", "geloescht", "stempel", "meta"]);
+// Neue Einträge dieser Listen erscheinen oben (neueste zuerst), sonst unten
+const OBEN = new Set(["projekte", "kunden", "rechnungen", "post", "lieferscheine", "belege", "zeiten", "bestellungen", "aufgaben", "preisabrufe"]);
+const istObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+export const k = (l, s) => l + "\u0001" + s;
+export const teile = (key) => key.split("\u0001");
+export const lagerSchluessel = (e) => e.id || `${e.datum}|${e.materialId}|${e.menge}`;
+
+/** Datenstand → Map(key → daten). Entspricht zerlegen() in mischen.py. */
+export function zerlegen(db) {
+  const out = new Map();
+  for (const [name, v] of Object.entries(db)) {
+    if (NIE.has(name) || name.startsWith("_")) continue;
+    if (OBJEKTE.includes(name) && istObj(v)) { for (const [f, w] of Object.entries(v)) if (w !== undefined) out.set(k(EINSTELLUNG, `${name}.${f}`), { w }); }
+    else if (EINFACH.includes(name)) { if (v !== undefined) out.set(k(EINSTELLUNG, name), { w: v }); }
+    else if (name === "nummern" && istObj(v)) { for (const [n, w] of Object.entries(v)) out.set(k(NUMMER, n), { w }); }
+    else if (name === "lagerbuch" && Array.isArray(v)) { for (const e of v) if (istObj(e)) out.set(k(LAGERBUCH, lagerSchluessel(e)), e); }
+    else if (Array.isArray(v) && v.every((x) => istObj(x) && x.id != null)) {
+      for (const x of v) { const { _g, ...rest } = x; out.set(k(name, String(x.id)), rest); }
+    }
+  }
+  return out;
+}
+
+/** Leere Basis. */
+export const neueBasis = (konto = "") => ({ konto, stand: 0, v: {}, d: {}, abgelehnt: {} });
+
+/**
+ * Was hat sich auf dem Gerät seit der Basis geändert? Liefert Änderungen im Format des Servers.
+ * Abgelehnte Änderungen werden nicht wiederholt, solange sich ihr Inhalt nicht ändert.
+ */
+export function aenderungenFinden(basis, db, jetzt = Date.now()) {
+  const jetztStand = zerlegen(db), aus = [];
+  for (const [key, d] of jetztStand) {
+    const text = kanon(d);
+    if (basis.d[key] !== undefined && kanon(basis.d[key]) === text) continue;
+    if (basis.abgelehnt[key] === text) continue;
+    const [l, s] = teile(key);
+    aus.push({ l, s, d, b: basis.v[key] || 0, z: jetzt });
+  }
+  for (const key of Object.keys(basis.d)) {
+    if (jetztStand.has(key) || basis.d[key] === null) continue;
+    const [l, s] = teile(key);
+    if (l === EINSTELLUNG || l === NUMMER) continue; // Einstellungen werden nie durch Fehlen gelöscht
+    if (basis.abgelehnt[key] === "null") continue;
+    aus.push({ l, s, d: null, b: basis.v[key] || 0, z: jetzt });
+  }
+  return aus;
+}
+
+/** Inhalt eines Datensatzes auf dem Gerät (undefined = nicht vorhanden). */
+export function lesen(db, l, s) {
+  if (l === EINSTELLUNG) {
+    const [o, f] = s.split(/\.(.*)/s);
+    if (f !== undefined && OBJEKTE.includes(o)) return db[o]?.[f] === undefined ? undefined : { w: db[o][f] };
+    return db[s] === undefined ? undefined : { w: db[s] };
+  }
+  if (l === NUMMER) return db.nummern?.[s] === undefined ? undefined : { w: db.nummern[s] };
+  if (l === LAGERBUCH) { const e = (db.lagerbuch || []).find((x) => lagerSchluessel(x) === s); return e; }
+  const x = (db[l] || []).find((y) => String(y.id) === s);
+  if (!x) return undefined;
+  const { _g, ...rest } = x;
+  return rest;
+}
+
+/** Datensatz in den Datenstand des Geräts schreiben (d = null: entfernen). Verändert db. */
+export function einsetzen(db, l, s, d) {
+  if (l === EINSTELLUNG) {
+    const [o, f] = s.split(/\.(.*)/s);
+    if (f !== undefined && OBJEKTE.includes(o)) { db[o] ||= {}; if (d) db[o][f] = d.w; return; }
+    if (d) db[s] = d.w;
+    return;
+  }
+  if (l === NUMMER) { db.nummern ||= {}; if (d) db.nummern[s] = d.w; return; }
+  if (l === LAGERBUCH) {
+    const liste = (db.lagerbuch ||= []);
+    const i = liste.findIndex((x) => lagerSchluessel(x) === s);
+    if (!d) { if (i >= 0) liste.splice(i, 1); return; }
+    if (i >= 0) liste[i] = d;
+    else { liste.unshift(d); liste.sort((a, b) => String(b.datum).localeCompare(String(a.datum))); }
+    return;
+  }
+  const liste = (db[l] ||= []);
+  const i = liste.findIndex((x) => String(x.id) === s);
+  if (!d) { if (i >= 0) liste.splice(i, 1); return; }
+  const kopie = JSON.parse(JSON.stringify(d));
+  if (i >= 0) liste[i] = kopie;
+  else if (OBEN.has(l)) liste.unshift(kopie);
+  else liste.push(kopie);
+}
+
+/**
+ * Antwort des Servers übernehmen (Ergebnisse eines POST oder Datensätze eines GET).
+ * gesendet: Map(key → Inhalt, der geschickt wurde). Hat das Gerät den Datensatz seitdem wieder geändert,
+ * bleibt die lokale Fassung stehen; sie geht mit der neuen Basis-Version beim nächsten Mal an den Server.
+ * Liefert true, wenn sich am Datenstand etwas geändert hat.
+ */
+export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map()) {
+  let geaendert = false;
+  for (const e of eintraege) {
+    const key = k(e.l, e.s);
+    if (e.status === "fehler") continue;
+    const vorher = basis.d[key];
+    const lokal = lesen(db, e.l, e.s);
+    const lokalText = lokal === undefined ? "null" : kanon(lokal);
+    const erwartet = gesendet.has(key) ? kanon(gesendet.get(key)) : vorher === undefined || vorher === null ? "null" : kanon(vorher);
+    if (e.status === "abgelehnt" || e.status === "verworfen") basis.abgelehnt[key] = gesendet.has(key) ? kanon(gesendet.get(key)) : lokalText;
+    else delete basis.abgelehnt[key];
+    basis.v[key] = e.v || 0;
+    basis.d[key] = e.d === undefined ? null : e.d;
+    if (lokalText !== erwartet && lokalText !== kanon(e.d ?? null)) continue; // inzwischen lokal geändert: lokale Fassung bleibt
+    if (e.status === "abgelehnt" && e.d === null && lokal !== undefined && (e.l === EINSTELLUNG || e.l === NUMMER)) continue; // verborgene Einstellung: lokal lassen
+    if (lokalText === kanon(e.d ?? null)) continue;
+    einsetzen(db, e.l, e.s, e.d);
+    geaendert = true;
+  }
+  return geaendert;
+}

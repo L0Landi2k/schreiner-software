@@ -99,6 +99,8 @@ export function post(SCHLUESSEL) {
       return ps.join(", ") || "noch nicht zugeordnet";
     },
     /** Erkannten Text als Lieferschein anlegen; eindeutige Lieferscheine werden sofort gebucht. */
+    pdfLesen(bytes) { return pdfText(bytes); },
+    mailEinordnenFuer(mail) { return E.mailEinordnen(this.db, mail); },
     lieferscheinAusText(text, hinweis = {}) {
       const gelesen = E.lieferscheinLesen(this.db, text, hinweis);
       if (!gelesen.zeilen.length) return null;

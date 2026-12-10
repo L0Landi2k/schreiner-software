@@ -1,0 +1,191 @@
+"""Abgleich der Web-App mit dem Server: Änderungen holen und einspielen, mit Rechten und Protokoll."""
+import re
+import time
+
+from django.db import transaction
+
+from . import rechte
+from .mischen import LAGERBUCH, NUMMER, gleich, kanon, mischen_datensatz
+from .models import Betrieb, Datensatz, Protokoll
+
+SEITE = 2000
+MAX_BYTES = 3_000_000
+LISTE_RE = re.compile(r"^_?[a-z][a-zA-Z0-9]{0,39}$")
+RECHNUNG_RE = re.compile(r"^(.*?)(\d+)$")
+
+
+def jetzt_ms():
+    return int(time.time() * 1000)
+
+
+def liste_sichtbar(sicht, liste):
+    return sicht.voll or liste in rechte.SICHTBAR_OHNE_PREISE
+
+
+def stand_holen(sicht, betrieb, seit=0):
+    """Alle seit ``seit`` geänderten Datensätze, gefiltert für diese Sicht. ``d`` = None heißt: auf dem Gerät entfernen."""
+    qs = Datensatz.objects.filter(betrieb=betrieb, version__gt=seit).order_by("version")
+    zeilen = list(qs[: SEITE + 1])
+    weiter = len(zeilen) > SEITE
+    zeilen = zeilen[:SEITE]
+    aus = []
+    for d in zeilen:
+        if not liste_sichtbar(sicht, d.liste):
+            continue
+        daten = None if d.geloescht else rechte.lesbar(sicht, d.liste, d.schluessel, d.daten)
+        if daten is None and seit == 0:
+            continue  # beim Erstabruf nichts zum Entfernen melden
+        aus.append({"l": d.liste, "s": d.schluessel, "v": d.version, "d": daten})
+    bis = zeilen[-1].version if (weiter and zeilen) else betrieb.stand
+    return {"stand": bis, "weiter": weiter, "datensaetze": aus}
+
+
+def _geaenderte_felder(alt, neu):
+    if not isinstance(alt, dict) or not isinstance(neu, dict):
+        return ""
+    return ", ".join(sorted(k for k in set(alt) | set(neu) if not gleich(alt.get(k), neu.get(k))))[:250]
+
+
+def _basis(betrieb, liste, schluessel, version):
+    if not version:
+        return None
+    p = Protokoll.objects.filter(betrieb=betrieb, liste=liste, schluessel=schluessel, version=version).only("nachher").first()
+    return p.nachher if p else None
+
+
+def _rechnungsnummer_frei(betrieb, schluessel, daten):
+    """Offline doppelt vergebene Rechnungsnummer: neue, freie Nummer am Server vergeben."""
+    nr = str(daten.get("nr") or "")
+    belegt = set(
+        Datensatz.objects.filter(betrieb=betrieb, liste="rechnungen").exclude(schluessel=schluessel).values_list("daten__nr", flat=True)
+    )
+    if nr and nr not in belegt:
+        return daten, None
+    m = RECHNUNG_RE.match(nr) or RECHNUNG_RE.match("RE-" + time.strftime("%Y") + "-0000")
+    kopf, zahl = m.group(1), m.group(2)
+    n = int(zahl)
+    for b in belegt:
+        mb = RECHNUNG_RE.match(str(b or ""))
+        if mb and mb.group(1) == kopf:
+            n = max(n, int(mb.group(2)))
+    n += 1
+    neu = f"{kopf}{str(n).zfill(len(zahl))}"
+    return {**daten, "nr": neu, "nrUrspruenglich": nr}, n
+
+
+def _speichern(betrieb, alt_obj, liste, schluessel, daten, benutzer, zeit, aktion, vorher, geraet, text=""):
+    betrieb.stand += 1
+    if alt_obj is None:
+        alt_obj = Datensatz(betrieb=betrieb, liste=liste, schluessel=schluessel)
+    alt_obj.daten = daten
+    alt_obj.geloescht = daten is None
+    alt_obj.version = betrieb.stand
+    alt_obj.geaendert_zeit = zeit
+    alt_obj.geaendert_von = benutzer
+    alt_obj.save()
+    Protokoll.objects.create(
+        betrieb=betrieb, benutzer=benutzer, aktion=aktion, liste=liste, schluessel=schluessel, version=betrieb.stand,
+        vorher=vorher, nachher=daten, text=text or _geaenderte_felder(vorher, daten), geraet=geraet[:200],
+    )
+    return alt_obj
+
+
+def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet=""):
+    """aenderungen: [{l, s, d (None = löschen), b (Basis-Version), z (Zeit am Gerät, ms)}]"""
+    ergebnisse = []
+    with transaction.atomic():
+        betrieb = Betrieb.objects.select_for_update().get(pk=betrieb_id)
+        for a in aenderungen:
+            liste, schluessel, neu = a.get("l"), a.get("s"), a.get("d")
+            if not isinstance(liste, str) or not LISTE_RE.match(liste) or not isinstance(schluessel, str) or not 0 < len(schluessel) <= 200:
+                ergebnisse.append({"l": liste, "s": schluessel, "status": "fehler", "grund": "Ungültiger Datensatz"})
+                continue
+            if neu is not None and (not isinstance(neu, dict) or len(kanon(neu)) > MAX_BYTES):
+                ergebnisse.append({"l": liste, "s": schluessel, "status": "fehler", "grund": "Inhalt ungültig oder zu groß"})
+                continue
+            if isinstance(neu, dict):
+                neu.pop("_g", None)
+            zeit = min(int(a.get("z") or 0) or jetzt_ms(), jetzt_ms())
+            basis_v = int(a.get("b") or 0)
+            obj = Datensatz.objects.select_for_update().filter(betrieb=betrieb, liste=liste, schluessel=schluessel).first()
+            alt = obj.daten if obj and not obj.geloescht else None
+
+            def antwort(status="ok", grund="", obj=obj):
+                aktuell = obj.daten if obj and not obj.geloescht else None
+                d = rechte.lesbar(sicht, liste, schluessel, aktuell) if aktuell is not None else None
+                e = {"l": liste, "s": schluessel, "v": obj.version if obj else 0, "d": d, "status": status}
+                if grund:
+                    e["grund"] = grund
+                return e
+
+            if alt is None and neu is None:
+                ergebnisse.append(antwort())
+                continue
+            # Zusammenführen, wenn der Server-Stand neuer ist als die Basis der Änderung
+            if obj and obj.version != basis_v and alt is not None and neu is not None and liste != "rechnungen":
+                if liste == NUMMER:
+                    neu = {"w": max(_zahl(alt.get("w")), _zahl(neu.get("w")))}
+                else:
+                    basis = _basis(betrieb, liste, schluessel, basis_v)
+                    b = rechte.lesbar(sicht, liste, schluessel, basis) if basis is not None else None
+                    neu = mischen_datensatz(b, neu, rechte.lesbar(sicht, liste, schluessel, alt), zeit >= obj.geaendert_zeit)
+            elif obj and obj.version != basis_v and neu is None and alt is not None and obj.geaendert_zeit > zeit:
+                # Gelöscht auf einem Gerät, aber später woanders geändert: Änderung bleibt
+                ergebnisse.append(antwort("verworfen", "Inzwischen geändert, nicht gelöscht"))
+                continue
+            elif liste == NUMMER and alt is not None and neu is not None:
+                neu = {"w": max(_zahl(alt.get("w")), _zahl(neu.get("w")))}
+            try:
+                ziel = rechte.schreiben(sicht, liste, schluessel, alt, neu)
+            except rechte.Abgelehnt as e:
+                Protokoll.objects.create(
+                    betrieb=betrieb, benutzer=benutzer, aktion="abgelehnt", liste=liste, schluessel=schluessel,
+                    text=str(e)[:300], geraet=geraet[:200],
+                )
+                ergebnisse.append(antwort("abgelehnt", str(e)))
+                continue
+            if liste == "rechnungen" and alt is None and ziel is not None:
+                ziel, n = _rechnungsnummer_frei(betrieb, schluessel, ziel)
+                if n:
+                    _nummer_mindestens(betrieb, benutzer, "rechnung", n, geraet)
+            if ziel is not None and alt is not None and gleich(ziel, alt):
+                ergebnisse.append(antwort())
+                continue
+            aktion = "geloescht" if ziel is None else ("neu" if alt is None else "geaendert")
+            obj = _speichern(betrieb, obj, liste, schluessel, ziel, benutzer, zeit, aktion, alt, geraet)
+            ergebnisse.append(antwort(obj=obj))
+        betrieb.save(update_fields=["stand"])
+    return {"stand": betrieb.stand, "ergebnisse": ergebnisse}
+
+
+def _zahl(x):
+    try:
+        return int(float(x))
+    except (TypeError, ValueError):
+        return 0
+
+
+def _nummer_mindestens(betrieb, benutzer, art, n, geraet):
+    obj = Datensatz.objects.select_for_update().filter(betrieb=betrieb, liste=NUMMER, schluessel=art).first()
+    alt = obj.daten if obj and not obj.geloescht else None
+    if alt and _zahl(alt.get("w")) >= n:
+        return
+    _speichern(betrieb, obj, NUMMER, art, {"w": n}, benutzer, jetzt_ms(), "geaendert" if alt else "neu", alt, geraet, "Nummer am Server vergeben")
+
+
+def system_schreiben(betrieb, aenderungen, text, benutzer=None, geraet="Server"):
+    """Änderungen ohne Rechteprüfung (Import, Mail-Abruf, Preisabruf). aenderungen: [(liste, schluessel, daten)]."""
+    alle = rechte.Sicht(True, True, True, "", "")
+    return aenderungen_einspielen(
+        alle, betrieb.pk, benutzer,
+        [{"l": l, "s": s, "d": d, "b": _aktuelle_version(betrieb, l, s), "z": jetzt_ms()} for l, s, d in aenderungen],
+        geraet=geraet,
+    )
+
+
+def _aktuelle_version(betrieb, liste, schluessel):
+    return Datensatz.objects.filter(betrieb=betrieb, liste=liste, schluessel=schluessel).values_list("version", flat=True).first() or 0
+
+
+def liste_lesen(betrieb, liste):
+    return {d.schluessel: d.daten for d in Datensatz.objects.filter(betrieb=betrieb, liste=liste, geloescht=False)}
