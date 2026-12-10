@@ -4,7 +4,8 @@
 
 const MM = { links: 24, rechts: 20, oben: 18, fuss: 24 };
 const BREITE = 210, HOEHE = 297;
-const FARBE = { text: [27, 28, 26], grau: [85, 87, 79], hell: [122, 124, 116], linie: [207, 202, 189], dunkel: [27, 28, 26] };
+// Farben und Linien wie in der Druckansicht (app.css, Abschnitt „Briefbogen“)
+const FARBE = { text: [27, 28, 26], grau: [85, 87, 79], hell: [122, 124, 116], kopf: [109, 112, 104], linie: [217, 212, 200], dunkel: [27, 28, 26], band: [243, 240, 233], marke: [196, 192, 181] };
 
 let schriften = null;
 async function schriftenLaden() {
@@ -76,7 +77,9 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
       schrift(s.tagName === "B" ? 9.5 : 8.5, s.tagName === "B" ? "bold" : "normal", s.tagName === "B" ? FARBE.text : FARBE.grau);
       doc.text(t, BREITE - MM.rechts, fy + 3, { align: "right" }); fy += 3.9;
     }
-    y = Math.max(y + 22, fy) + 6;
+    y = Math.max(y + 22, fy) + 4;
+    doc.setDrawColor(...FARBE.linie); doc.setLineWidth(0.18); doc.line(MM.links, y, MM.links + innen, y);
+    y += 2;
   }
 
   // ---------- Inhalt (ein Block je Belegart) ----------
@@ -98,7 +101,7 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
       }
       y = Math.max(y, dy, start + 36) + 8;
     } else if (el.tagName === "H1") {
-      platz(14); absatz(text(el), { pt: 14, art: "bold", abstand: 4 });
+      platz(14); absatz(text(el), { pt: 15, art: "bold", abstand: 4 });
     } else if (el.tagName === "P") {
       const nurFett = el.children.length === 1 && el.firstElementChild.tagName === "B" && text(el) === text(el.firstElementChild);
       if (el.classList.contains("gruss")) { platz(12); absatz(text(el), { vorformatiert: true, abstand: 4 }); }
@@ -114,11 +117,15 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
       const x0 = BREITE - MM.rechts - 96;
       for (const d of zeilen) {
         const gesamt = d.classList.contains("gesamt");
-        if (gesamt) { y += 1.2; doc.setDrawColor(...FARBE.dunkel); doc.setLineWidth(0.3); doc.line(x0, y, BREITE - MM.rechts, y); y += 1.6; }
-        schrift(gesamt ? 11.5 : 10.5, gesamt ? "bold" : "normal");
+        if (gesamt) {
+          y += 1.4;
+          doc.setFillColor(...FARBE.band); doc.rect(x0 - 3, y, 96 + 6, 8.4, "F");
+          doc.setDrawColor(...FARBE.dunkel); doc.setLineWidth(0.3); doc.line(x0 - 3, y, BREITE - MM.rechts + 3, y); y += 1.9;
+        }
+        schrift(gesamt ? 12 : 10.5, gesamt ? "bold" : "normal");
         doc.text(text(d.querySelector("dt")), x0, y + 3.8);
         doc.text(text(d.querySelector("dd")), BREITE - MM.rechts, y + 3.8, { align: "right" });
-        y += gesamt ? 6.5 : 5.2;
+        y += gesamt ? 7.5 : 5.2;
       }
       y += 6;
     } else if (el.matches(".brief-daten")) {
@@ -171,7 +178,7 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
     const breiten = fest.map((w) => w || frei / flex);
     const xs = breiten.map((_, i) => MM.links + breiten.slice(0, i).reduce((a, b) => a + b, 0));
     const kopfZeichnen = () => {
-      schrift(8.5, "bold", FARBE.grau);
+      schrift(8, "bold", FARBE.kopf);
       kopfZellen.forEach((th, i) => doc.text(text(th), rechts[i] ? xs[i] + breiten[i] - 1.5 : xs[i] + 1.5, y + 4, rechts[i] ? { align: "right" } : {}));
       y += 6; doc.setDrawColor(...FARBE.dunkel); doc.setLineWidth(0.3); doc.line(MM.links, y, MM.links + innen, y); y += 1;
     };
@@ -189,7 +196,7 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
       zellen.forEach((z, i) => {
         let zy = y + 2;
         const x = rechts[i] ? xs[i] + breiten[i] - 1.5 : xs[i] + 1.5, opt = rechts[i] ? { align: "right" } : {};
-        if (z.t) { schrift(10); for (const l of z.t) { doc.text(l, x, zy + 3.5, opt); zy += zeilenHoehe(10); } return; }
+        if (z.t) { schrift(10, "normal", i === 0 && fest[0] ? FARBE.kopf : FARBE.text); for (const l of z.t) { doc.text(l, x, zy + 3.5, opt); zy += zeilenHoehe(10); } return; }
         schrift(10, "bold"); for (const l of z.t1) { doc.text(l, x, zy + 3.5, opt); zy += zeilenHoehe(10); }
         schrift(9, "normal", [68, 70, 63]); for (const l of z.t2) { doc.text(l, x, zy + 3.3, opt); zy += zeilenHoehe(9); }
       });
@@ -206,9 +213,11 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
   for (let s = 1; s <= seiten; s++) {
     doc.setPage(s);
     const fy = HOEHE - MM.fuss + 4;
-    doc.setDrawColor(187); doc.setLineWidth(0.1); doc.line(MM.links, fy, MM.links + innen, fy);
+    doc.setDrawColor(...FARBE.linie); doc.setLineWidth(0.18); doc.line(MM.links, fy, MM.links + innen, fy);
     const sb = (innen - 12) / 3;
     spalten.forEach((sp, i) => sp.forEach((z, k) => { schrift(7.5, z.fett ? "bold" : "normal", z.fett ? [59, 61, 56] : [109, 112, 104]); doc.text(doc.splitTextToSize(z.t, sb)[0], MM.links + i * (sb + 6), fy + 4 + k * 3.4); }));
+    // Falz- und Lochmarken (DIN 5008) nur auf dem ersten Blatt
+    if (s === 1) { doc.setDrawColor(...FARBE.marke); doc.setLineWidth(0.1); doc.line(4, 105, 8, 105); doc.line(4, 148.5, 10, 148.5); doc.line(4, 210, 8, 210); }
     if (seiten > 1) { schrift(7.5, "normal", FARBE.hell); doc.text(`Seite ${s} von ${seiten}`, BREITE - MM.rechts, MM.oben - 8, { align: "right" }); }
   }
   return doc.output("blob");

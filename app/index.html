@@ -5,7 +5,8 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Schreiner-Plattform</title>
 <meta name="description" content="Schnellpreis, Kalkulation, Angebot, Lager und Bestellung für die Schreinerei.">
-<meta name="theme-color" content="#1b1c1a">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#1c1d1a" media="(prefers-color-scheme: dark)">
 <meta name="robots" content="noindex">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="img/icon.svg" type="image/svg+xml">
@@ -151,7 +152,7 @@
                   <template x-for="x in heuteListe()" :key="x.p.id">
                     <div class="todo">
                       <a class="todo-text" :href="'#/projekt/' + x.p.id + '/' + (x.s.tab || '')"><b x-text="x.s.text"></b><small x-text="x.p.titel + ' · ' + kundeName(x.p.kundeId) + ' · ' + x.s.unter"></small></a>
-                      <button class="btn klein primary" @click="schrittAusfuehren(x.p, x.s)" x-text="schrittKnopf(x.s)"></button>
+                      <button class="btn klein tonal" @click="schrittAusfuehren(x.p, x.s)" x-text="schrittKnopf(x.s)"></button>
                     </div>
                   </template>
                   <template x-for="r in ueberfaellige()" :key="r.id">
@@ -418,7 +419,7 @@
                 <div class="rechts"><span class="badge" :class="'s-' + db.status.indexOf(p.status)" x-text="p.status"></span><b class="betrag nur-buero" x-text="euro0(rech(p).netto)"></b><svg class="icon dim"><use href="#i-chevron"/></svg></div>
               </a>
             </template>
-            <div class="leer" x-show="!projekteGefiltert().length">Keine Projekte gefunden.</div>
+            <div class="leer" x-show="!projekteGefiltert().length"><b>Keine Projekte gefunden.</b> Anderen Filter wählen oder Suchwort kürzen. <button class="link nur-buero" @click="projektNeu()">Neues Projekt anlegen</button></div>
           </div>
         </div>
       </section>
@@ -486,7 +487,7 @@
                   <p class="klein-text" x-show="a.notiz" x-text="a.notiz"></p>
                   <div class="fotos-mini" x-show="(a.fotos || []).length"><template x-for="(f, i) in (a.fotos || [])" :key="i"><img :src="fotoSrc(f)" alt="" @click="fotoZeigen(f)"></template></div>
                   <div class="reihe">
-                    <button class="btn klein primary nur-buero" @click="aufmassKalkulieren(projekt, a)"><svg class="icon"><use href="#i-zap"/></svg>Kalkulieren</button>
+                    <button class="btn klein tonal nur-buero" @click="aufmassKalkulieren(projekt, a)"><svg class="icon"><use href="#i-zap"/></svg>Kalkulieren</button>
                     <button class="btn klein" @click="aufmassBearbeiten(projekt, a)">Bearbeiten</button>
                   </div>
                 </div>
@@ -613,7 +614,7 @@
               <b>Noch keine Positionen</b><span>Am schnellsten: Schnellpreis (Maße eingeben) oder ein fertiger Baustein aus der Bibliothek<span x-show="(projekt.aufmass || []).length">, oder direkt aus dem Aufmaß</span>.</span>
             </div>
             <div class="reihe">
-              <button class="btn primary" @click="posAusSchnellpreis(projekt)"><svg class="icon"><use href="#i-zap"/></svg>Möbel über Schnellpreis</button>
+              <button class="btn" @click="posAusSchnellpreis(projekt)"><svg class="icon"><use href="#i-zap"/></svg>Möbel über Schnellpreis</button>
               <button class="btn" @click="bibliothekOeffnen(projekt)"><svg class="icon"><use href="#i-folder"/></svg>Aus der Bibliothek</button>
               <button class="btn ghost" @click="posNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Leere Position</button>
             </div>
@@ -631,7 +632,7 @@
                   <div><dt x-text="'MwSt. ' + fmt(db.werte.mwst) + ' %'"></dt><dd x-text="euro(rech(projekt).mwst)"></dd></div>
                   <div class="fett"><dt>Brutto</dt><dd x-text="euro(rech(projekt).brutto)"></dd></div>
                 </dl>
-                <button class="btn primary voll" @click="gehe('projekt', projekt.id, 'angebot')" :disabled="!projekt.positionen.length">Weiter zum Angebot<svg class="icon"><use href="#i-arrow"/></svg></button>
+                <button class="btn tonal voll" @click="gehe('projekt', projekt.id, 'angebot')" :disabled="!projekt.positionen.length">Weiter zum Angebot<svg class="icon"><use href="#i-arrow"/></svg></button>
               </div>
             </div>
           </aside>
@@ -1003,7 +1004,7 @@
               </div>
             </div>
           </template>
-          <div class="card leer-karte" x-show="!kalenderTage().length"><b>Keine Termine</b><span>Montagetermine trägst du im Projekt unter „Akte“ ein, alles andere hier über „Termin“.</span></div>
+          <div class="card leer-karte" x-show="!kalenderTage().length"><b>Keine Termine</b><span>Montagetermine trägst du im Projekt unter „Akte“ ein, alles andere hier über „Termin“.</span><button class="link" @click="terminNeu()">Termin eintragen</button></div>
         </div>
       </section>
     </template>
@@ -1044,7 +1045,7 @@
                 <div class="rechts"><span class="dim" x-text="kundenProjekte(k).length + (kundenProjekte(k).length === 1 ? ' Projekt' : ' Projekte')"></span><svg class="icon dim"><use href="#i-chevron"/></svg></div>
               </a>
             </template>
-            <div class="leer" x-show="!kundenGefiltert().length">Keine Kunden gefunden.</div>
+            <div class="leer" x-show="!kundenGefiltert().length"><b>Keine Kunden gefunden.</b> Schreibweise prüfen oder Suchwort kürzen. <button class="link" @click="kundeNeu()">Kunde anlegen</button></div>
           </div>
         </div>
       </section>
@@ -1606,7 +1607,7 @@
                   <p class="klein-text">Die Teamdatei liegt in OneDrive oder SharePoint. Jede Person meldet sich mit ihrem Microsoft-Konto an. Geht in jedem Browser.</p>
                   <div class="reihe" x-show="!outlookBereit()"><span class="klein-text">Dafür trägt eure IT einmalig zwei Kennungen ein.</span><button class="btn klein" @click="einstTab = 'outlook'">Zu Microsoft 365</button></div>
                   <div class="stapel eng" x-show="outlookBereit()">
-                    <div class="reihe"><button class="btn primary" :disabled="cloudLaeuft" @click="cloudMit({ art: 'neu' })"><svg class="icon"><use href="#i-plus"/></svg>Neue Teamdatei in meinem OneDrive anlegen</button></div>
+                    <div class="reihe"><button class="btn primary" :class="{ laedt: cloudLaeuft }" :disabled="cloudLaeuft" @click="cloudMit({ art: 'neu' })"><svg class="icon"><use href="#i-plus"/></svg>Neue Teamdatei in meinem OneDrive anlegen</button></div>
                     <label class="feld ganz"><span>Oder Link zu einer vorhandenen Teamdatei <small class="dim">in OneDrive: Teilen, Link kopieren</small></span><span class="reihe"><input class="wachsen" x-model="cloudLinkText" placeholder="https://…sharepoint.com/…" autocomplete="off"><button class="btn" :disabled="cloudLaeuft || !cloudLinkText.trim()" @click="cloudMit({ art: 'link', link: cloudLinkText })">Verbinden</button></span></label>
                   </div>
                 </div>
@@ -1913,7 +1914,7 @@
         <button class="btn ghost" @click="versandAbschicken('mail')" :disabled="dialog.laeuft" x-show="kannOutlookSenden() || kannPdfTeilen()">E-Mail-Programm</button>
         <button class="btn" :class="{ primary: !kannOutlookSenden() }" @click="versandAbschicken('teilen')" :disabled="dialog.laeuft" x-show="kannPdfTeilen()"><svg class="icon"><use href="#i-share"/></svg>Teilen</button>
         <span class="wachsen"></span>
-        <button class="btn primary" @click="versandAbschicken(kannOutlookSenden() ? 'outlook' : 'mail')" :disabled="dialog.laeuft" x-show="kannOutlookSenden() || !kannPdfTeilen()"><svg class="icon"><use href="#i-send"/></svg><span x-text="dialog.laeuft ? 'Wird gesendet …' : kannOutlookSenden() ? 'Senden' : 'PDF laden und E-Mail öffnen'"></span></button>
+        <button class="btn primary" :class="{ laedt: dialog.laeuft }" @click="versandAbschicken(kannOutlookSenden() ? 'outlook' : 'mail')" :disabled="dialog.laeuft" x-show="kannOutlookSenden() || !kannPdfTeilen()"><svg class="icon"><use href="#i-send"/></svg><span x-text="dialog.laeuft ? 'Wird gesendet …' : kannOutlookSenden() ? 'Senden' : 'PDF laden und E-Mail öffnen'"></span></button>
       </div>
     </div>
   </template>
@@ -1979,7 +1980,7 @@
               <div class="rechts">
                 <b class="betrag" x-text="euro(bausteinPreis(b))"></b>
                 <div class="mit-einheit mini"><input type="number" min="1" step="1" x-model.number="dialog.anzahl[b.id]" placeholder="1" aria-label="Anzahl"><em>×</em></div>
-                <button class="btn klein primary" @click="bausteinEinfuegen(dialog.projekt, b, dialog.anzahl[b.id] || 1); dialog.anzahl[b.id] = ''">Einfügen</button>
+                <button class="btn klein tonal" @click="bausteinEinfuegen(dialog.projekt, b, dialog.anzahl[b.id] || 1); dialog.anzahl[b.id] = ''">Einfügen</button>
               </div>
             </div>
           </template>
@@ -2058,8 +2059,8 @@
     <button class="btn" @click="druck = null"><svg class="icon"><use href="#i-back"/></svg>Zurück</button>
     <span class="wachsen"></span>
     <button class="btn" @click="drucken()"><svg class="icon"><use href="#i-printer"/></svg>Drucken</button>
-    <button class="btn" @click="pdfHerunterladen()" :disabled="pdfLaeuft"><svg class="icon"><use href="#i-download"/></svg>PDF</button>
-    <button class="btn primary" @click="versandStart()" :disabled="pdfLaeuft" x-show="!werkstatt() || druckAbnahme()"><svg class="icon"><use href="#i-mail"/></svg><span x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Per E-Mail senden'"></span></button>
+    <button class="btn" :class="{ laedt: pdfLaeuft }" @click="pdfHerunterladen()" :disabled="pdfLaeuft"><svg class="icon"><use href="#i-download"/></svg>PDF</button>
+    <button class="btn primary" :class="{ laedt: pdfLaeuft }" @click="versandStart()" :disabled="pdfLaeuft" x-show="!werkstatt() || druckAbnahme()"><svg class="icon"><use href="#i-mail"/></svg><span x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Per E-Mail senden'"></span></button>
   </div>
   <template x-if="druck">
     <article class="papier">
