@@ -1169,3 +1169,10 @@ tr.pq-pruefen td { background: var(--warn-soft); }
 .fahrt-summe .fahrt-pauschal b { font-size: 13.5px; font-weight: 560; color: var(--ink-2); }
 .fahrten .chip .icon { width: 14px; height: 14px; margin-right: 2px; }
 .fahrten .chip { display: inline-flex; align-items: center; gap: 4px; }
+.fahrt-kopf { all: unset; box-sizing: border-box; width: 100%; display: flex; align-items: center; gap: 12px; padding: 16px 20px; cursor: pointer; border-radius: var(--r); }
+.fahrt-kopf:focus-visible { box-shadow: var(--focus); }
+.fahrt-kopf h2 { margin: 0; font-size: 15px; font-weight: 640; display: flex; align-items: center; gap: 10px; white-space: nowrap; }
+.fahrt-kurz { flex: 1; min-width: 0; color: var(--muted); font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.fahrt-kurz-preis { font-size: 15px; font-weight: 620; }
+.fahrt-karte .card-body { border-top: 1px solid var(--line); }
+@media (max-width: 640px) { .fahrt-kopf { flex-wrap: wrap; row-gap: 2px; padding: 14px 16px; } .fahrt-kurz { order: 3; flex-basis: 100%; } .fahrt-kurz-preis { margin-left: auto; } }

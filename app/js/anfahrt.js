@@ -77,6 +77,7 @@ export function anfahrt(SCHLUESSEL) {
       if (!e.aktiv || !e.adressdienst) { this.melde("Die automatische Entfernung ist ausgeschaltet. Bitte die km von Hand eintragen."); return; }
       if (navigator.onLine === false) { this.melde("Keine Internetverbindung. Bitte die km von Hand eintragen."); return; }
       this.fahrtLaeuft = true;
+      a.geaendert = false;
       try {
         let start, ziel;
         try {
@@ -118,6 +119,16 @@ export function anfahrt(SCHLUESSEL) {
       p.anfahrt = this.anfahrtNeu(this.kundeAdresse(p));
       this.melde(n ? `Anfahrt eingerichtet. ${n === 1 ? "Die alte Anfahrt-Zeile wurde" : n + " alte Anfahrt-Zeilen wurden"} entfernt, damit nichts doppelt zählt.` : "Anfahrt eingerichtet.");
     },
-    adresseGeaendert(a) { if (a.ziel || a.quelle === "route" || a.quelle === "luftlinie") { a.ziel = ""; a.quelle = R.zahl(a.km) > 0 ? "hand" : ""; } },
+    adresseGeaendert(a) { a.geaendert = true; if (a.ziel || a.quelle === "route" || a.quelle === "luftlinie") { a.ziel = ""; a.quelle = R.zahl(a.km) > 0 ? "hand" : ""; } },
+    // Karte auf/zu, je Gerät gemerkt. Zu: eine Zeile mit Zusammenfassung.
+    fahrtOffen() { return !!this.geraet.anfahrtOffen; },
+    fahrtUmschalten() { this.geraet.anfahrtOffen = !this.geraet.anfahrtOffen; this.geraetSpeichern(); },
+    fahrtKurz(a, e) {
+      if (a.aus) return "nicht eingerechnet";
+      const n = (e.zeilen || []).reduce((s, z) => s + z.anzahl, 0);
+      const fahrten = n === 1 ? "1 Fahrt" : `${this.fmt(n)} Fahrten`;
+      if (e.richtwert) return `noch keine Adresse · Richtwert ${this.fmt(e.km)} km · ${fahrten}`;
+      return `${this.fmt(e.km, 1)} km · ${fahrten}${a.ziel ? " · " + a.ziel.split(",").pop().trim() : ""}`;
+    },
   };
 }
