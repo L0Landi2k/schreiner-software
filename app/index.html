@@ -564,6 +564,7 @@
                 <template x-for="k in db.kunden" :key="k.id"><option :value="k.id" :selected="k.id === projekt.kundeId" x-text="(k.name || k.firma) + (k.ort ? ', ' + k.ort : '')"></option></template>
               </select>
               <a class="link" x-show="projekt.kundeId" :href="'#/kunde/' + projekt.kundeId">Kundenordner</a>
+              <button class="link nur-buero" x-show="projekt.kundeId" @click="kundeMailen({ projekt })">E-Mail an Kunden</button>
               <button class="link" x-show="!projekt.kundeId" @click="kundeNeu(projekt)">+ Neuer Kunde</button>
             </div>
           </div>
@@ -848,9 +849,10 @@
                   <button class="btn primary" x-show="['gesendet', 'faellig'].includes(angebotStand(projekt).stand)" @click="nachfassenDialog(projekt)"><svg class="icon"><use href="#i-mail"/></svg>Nachfassen oder Antwort eintragen</button>
                   <button class="btn" :class="{ primary: angebotStand(projekt).stand === 'angenommen' }" @click="angebotZeigen(projekt)"><svg class="icon"><use href="#i-file"/></svg>Angebot ansehen und drucken</button>
                   <button class="btn" x-show="hatNachtrag(projekt)" @click="nachtragZeigen(projekt)"><svg class="icon"><use href="#i-file"/></svg>Nachtragsangebot</button>
+                  <button class="btn tonal" x-show="angebotStand(projekt).stand === 'angenommen'" @click="kundeMailen({ projekt, anlass: 'auftrag' })"><svg class="icon"><use href="#i-mail"/></svg>Auftragsbestätigung senden</button>
                   <button class="link" x-show="angebotStand(projekt).stand === 'abgelehnt'" @click="angebotWiederOeffnen(projekt)">Wieder öffnen</button>
                 </div>
-                <p class="klein-text">Die Texte des Angebots änderst du unter <a href="#/einstellungen">Einstellungen</a>. Über „Drucken“ kannst du das Angebot auch als PDF speichern.</p>
+                <p class="klein-text">Die Texte des Angebots änderst du unter <a href="#/einstellungen" @click="einstTab = 'texte'">Einstellungen</a>, die Mail-Texte unter <a href="#/einstellungen" @click="einstTab = 'bausteine'">Textbausteine</a>. Über „Drucken“ kannst du das Angebot auch als PDF speichern.</p>
               </div>
             </div>
           </div>
@@ -1239,7 +1241,7 @@
         <a class="zurueck" href="#/kunden"><svg class="icon"><use href="#i-back"/></svg>Kunden</a>
         <header class="kopf">
           <div><h1 x-text="k.name || k.firma"></h1><p class="sub" x-text="['Kunde ' + k.nr, k.name && k.firma, [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '), k.telefon, k.email].filter(Boolean).join(' · ')"></p></div>
-          <div class="kopf-aktion"><button class="btn" @click="kundeBearbeiten(k)">Bearbeiten</button><button class="btn primary nur-buero" @click="projektFuerKunde(k)"><svg class="icon"><use href="#i-plus"/></svg>Projekt</button></div>
+          <div class="kopf-aktion"><button class="btn" @click="kundeMailen({ kunde: k, projekt: o.projekte.find(p => p.id === kundeFilter) || null })"><svg class="icon"><use href="#i-mail"/></svg>E-Mail</button><button class="btn" @click="kundeBearbeiten(k)">Bearbeiten</button><button class="btn primary nur-buero" @click="projektFuerKunde(k)"><svg class="icon"><use href="#i-plus"/></svg>Projekt</button></div>
         </header>
         <div class="kennzahlen">
           <div><small>Projekte</small><b x-text="o.projekte.length"></b></div>
@@ -1522,6 +1524,7 @@
                           <div><h2 x-text="(d.rechnung.art || 'Rechnung') + ' ' + d.rechnung.nr"></h2><small class="dim" x-text="[d.rechnung.kunde?.name || d.rechnung.kunde?.firma, datum(d.rechnung.datum)].filter(Boolean).join(' · ')"></small></div>
                         </template>
                       </div>
+                      <button class="btn klein tonal" x-show="m?.von && !['spam', 'werbung'].includes(m?.klasse)" @click="mailAntworten(m)"><svg class="icon"><use href="#i-send"/></svg>Antworten</button>
                       <a class="btn klein ghost" x-show="m?.link" :href="m?.link" target="_blank" rel="noopener"><svg class="icon"><use href="#i-arrow"/></svg>In Outlook öffnen</a>
                       <button class="btn icon-btn ghost" @click="pf.detail = false" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button>
                     </div>
@@ -1871,7 +1874,7 @@
       <section class="seite">
         <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div><div class="kopf-aktion" x-show="db.firma.checkliste"><a class="btn" :href="db.firma.checkliste" target="_blank" rel="noopener"><svg class="icon"><use href="#i-check"/></svg>Checkliste bis zum Live-Gang</a></div></header>
         <div class="tabs">
-          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
+          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['bausteine', 'Textbausteine'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]; if (t[0] === 'zugaenge') verwLaden(); if (t[0] === 'protokoll') verwProtokoll()" x-text="t[1]"></button>
           </template>
         </div>
@@ -1944,16 +1947,58 @@
             </div>
           </div>
           <div class="card">
-            <div class="card-head"><h2>E-Mails an Kunden</h2></div>
+            <div class="card-head"><h2>Abnahmeprotokoll</h2></div>
             <div class="card-body felder">
-              <label class="feld ganz"><span>Angebot senden</span><textarea rows="4" x-model="db.texte.angebotMail"></textarea></label>
-              <label class="feld ganz"><span>Nachfassen</span><textarea rows="5" x-model="db.texte.nachfassen"></textarea></label>
-              <label class="feld ganz"><span>Rechnung senden</span><textarea rows="3" x-model="db.texte.rechnungMail"></textarea></label>
-              <label class="feld ganz"><span>Abnahmeprotokoll senden</span><textarea rows="3" x-model="db.texte.abnahmeMail"></textarea></label>
-              <label class="feld ganz"><span>Abnahmeprotokoll (Schlusstext)</span><textarea rows="3" x-model="db.texte.abnahme"></textarea></label>
+              <label class="feld ganz"><span>Schlusstext</span><textarea rows="3" x-model="db.texte.abnahme"></textarea></label>
             </div>
           </div>
-          <p class="klein-text">{zahlungsziel} und {gueltig} werden durch die Tage aus den Kalkulationswerten ersetzt, {faellig} durch das Fälligkeitsdatum der Rechnung. In E-Mails stehen {anrede}, {angebot}, {betreff} und {beleg} für Anrede, Angebotsnummer, Betreff und Belegname.</p>
+          <p class="klein-text">{zahlungsziel} und {gueltig} werden durch die Tage aus den Kalkulationswerten ersetzt, {faellig} durch das Fälligkeitsdatum der Rechnung. Die Texte für E-Mails an Kunden stehen unter <button class="link" @click="einstTab = 'bausteine'">Textbausteine</button>.</p>
+        </div>
+
+        <div x-show="einstTab === 'bausteine'" class="stapel">
+          <div class="tb-raster">
+            <div class="card tb-liste">
+              <div class="card-head"><h2>Textbausteine</h2><button class="btn klein tonal" @click="tbNeu()"><svg class="icon"><use href="#i-plus"/></svg>Neu</button></div>
+              <div class="liste">
+                <template x-for="b in db.textbausteine" :key="b.id">
+                  <button class="liste-zeile" :class="{ an: tbWahl()?.id === b.id }" @click="tbAktiv = b.id">
+                    <div><b x-text="b.name || 'Ohne Namen'"></b><small x-text="tbAnlassName(b.anlass)"></small></div><svg class="icon dim"><use href="#i-chevron"/></svg>
+                  </button>
+                </template>
+              </div>
+              <div class="card-body"><p class="klein-text dim">Beim Senden von Angebot, Rechnung oder Antwort wird der passende Baustein vorgeschlagen und automatisch mit Kunde, Projekt und deinem Namen gefüllt. Vor dem Senden lässt sich alles noch ändern.</p></div>
+            </div>
+            <template x-if="tbWahl()">
+              <div class="card tb-editor" x-data="{ get b() { return tbWahl() || {} } }">
+                <div class="card-head"><h2 x-text="b.name || 'Baustein'"></h2><button class="btn klein ghost gefahr" @click="tbLoeschen(b)">Löschen</button></div>
+                <div class="card-body felder zwei">
+                  <label class="feld"><span>Name</span><input x-model="b.name"></label>
+                  <label class="feld"><span>Vorschlagen bei</span><select x-model="b.anlass"><template x-for="a in tbAnlaesse()" :key="a.id"><option :value="a.id" :selected="a.id === b.anlass" x-text="a.name"></option></template></select></label>
+                  <label class="feld ganz"><span>Betreff</span><input x-model="b.betreff" @focus="tbFokus($el)"></label>
+                  <label class="feld ganz"><span>Text</span><textarea rows="11" x-model="b.text" @focus="tbFokus($el)" class="tb-text"></textarea></label>
+                  <div class="feld ganz"><span>Platzhalter einfügen <small class="dim">an der Stelle im Betreff oder Text, wo der Cursor steht</small></span>
+                    <div class="tb-chips"><template x-for="ph in tbPlatzhalter()" :key="ph.id"><button class="chip klein" type="button" :title="ph.hilfe" @mousedown.prevent @click="tbEinfuegen(b, ph.id)" x-text="ph.name"></button></template></div>
+                  </div>
+                  <div class="feld ganz"><span>Vorschau <small class="dim" x-text="'mit ' + tbBeispielName()"></small></span>
+                    <div class="tb-vorschau"><b x-text="tbVorschau(b).betreff"></b><pre x-text="tbVorschau(b).text"></pre></div>
+                    <small class="rot" x-show="tbVorschau(b).unbekannt.length" x-text="'Unbekannter Platzhalter: ' + tbVorschau(b).unbekannt.map(x => '{' + x + '}').join(', ') + '. Bitte aus der Liste oben einfügen.'"></small>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+          <div class="card schmal-spalte">
+            <div class="card-head"><h2>Unterschrift</h2></div>
+            <div class="card-body felder">
+              <label class="feld ganz"><span>Block für {unterschrift}</span><textarea rows="6" x-model="db.texte.signatur"></textarea></label>
+              <label class="feld"><span>Grußformel des Betriebs</span><input x-model="db.texte.gruss"></label>
+              <template x-if="ich()">
+                <label class="feld"><span x-text="'Eigene Grußformel (' + ich().name + ')'"></span><input x-model="ich().gruss" placeholder="z. B. Liebe Grüße" :disabled="srv.aktiv && !srv.ich?.verwalter"></label>
+              </template>
+              <p class="klein-text dim ganz">Zeilen, deren Platzhalter leer bleiben (z. B. Telefon), fallen weg. {benutzer} ist die Person, die an diesem Gerät angemeldet ist<span x-show="!ich()"> (noch keine gewählt: oben rechts unter „Wer bist du?“)</span>. Eigene Grußformel, Telefon und E-Mail je Person lassen sich auch unter Team pflegen.</p>
+            </div>
+          </div>
+          <button class="btn ghost schmal-spalte" @click="tbStandardZurueck()">Fehlende Standard-Bausteine wieder ergänzen</button>
         </div>
 
         <div x-show="einstTab === 'lieferanten'" class="stapel">
@@ -2107,6 +2152,23 @@
               <small class="klein-text">Das ist ein Sichtschutz für gemeinsam genutzte Geräte, kein Ersatz für getrennte Benutzerkonten.</small>
             </div>
           </div>
+          <div class="card">
+            <div class="card-head"><h2>Unterschrift in E-Mails</h2></div>
+            <div class="tabelle-rahmen">
+              <table class="tabelle eingabe">
+                <thead><tr><th>Name</th><th>Eigene Grußformel</th><th>Telefon / Durchwahl</th><th>E-Mail</th></tr></thead>
+                <tbody>
+                  <template x-for="b in db.benutzer" :key="b.id">
+                    <tr><td x-text="b.name"></td>
+                      <td><input x-model="b.gruss" :placeholder="db.texte.gruss" aria-label="Grußformel"></td>
+                      <td><input x-model.trim="b.telefon" :placeholder="db.firma.telefon" aria-label="Telefon"></td>
+                      <td><input type="email" x-model.trim="b.email" :placeholder="db.firma.email" aria-label="E-Mail"></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-body"><p class="klein-text dim">Leer gelassen gilt der Wert des Betriebs. Erscheint über {unterschrift} in den <button class="link" @click="einstTab = 'bausteine'">Textbausteinen</button>.</p></div>
+          </div>
         </div>
 
         <div x-show="einstTab === 'zugaenge'" class="stapel">
@@ -2185,9 +2247,9 @@
           <div class="card" x-show="srv.ich?.verwalter">
             <div class="card-head"><h2>Postfächer (Gmail, GMX, Web.de, Zoho, IONOS …)</h2><button class="btn klein" @click="verwPostfachNeu(); verwLaden()"><svg class="icon"><use href="#i-plus"/></svg>Postfach</button></div>
             <div class="card-body stapel eng">
-              <small class="klein-text">Der Server holt alle 5 Minuten neue Mails ab, nur lesend: nichts wird verschoben oder gelöscht. Lieferscheine darin werden wie bei Outlook erkannt. Das Passwort liegt verschlüsselt am Server. Microsoft 365 (Outlook) verbindest du darunter.</small>
+              <small class="klein-text">Der Server holt alle 5 Minuten neue Mails ab, nur lesend: nichts wird verschoben oder gelöscht. Mit „Auch zum Senden nutzen“ gehen Mails aus der Plattform über dasselbe Postfach raus und liegen dort unter „Gesendet“. Lieferscheine darin werden wie bei Outlook erkannt. Das Passwort liegt verschlüsselt am Server. Microsoft 365 (Outlook) verbindest du darunter.</small>
               <template x-for="p in srv.verw.postfaecher" :key="p.id">
-                <div class="wahl-karte fest"><svg class="icon"><use href="#i-mail"/></svg><div><b x-text="p.name"></b><small :class="{ rot: verwPostfachAbweichung(p) }" x-text="verwPostfachText(p)"></small></div><button class="btn klein ghost gefahr" @click="verwPostfachLoeschen(p)">Entfernen</button></div>
+                <div class="wahl-karte fest"><svg class="icon"><use href="#i-mail"/></svg><div><b x-text="p.name"></b><small :class="{ rot: verwPostfachAbweichung(p) }" x-text="verwPostfachText(p)"></small></div><button class="btn klein ghost" @click="verwPostfachBearbeiten(p)">Ändern</button><button class="btn klein ghost gefahr" @click="verwPostfachLoeschen(p)">Entfernen</button></div>
               </template>
               <template x-if="srv.verw.pf">
                 <div class="felder">
@@ -2197,6 +2259,15 @@
                   <label class="feld ganz"><span>Passwort <small class="dim">Gmail: App-Passwort, Zoho: anwendungsspezifisches Passwort</small></span><input type="password" x-model="srv.verw.pf.passwort" autocomplete="new-password"></label>
                   <label class="feld"><span>Anzeigename</span><input x-model="srv.verw.pf.name"></label>
                   <label class="feld"><span>Ordner</span><input x-model="srv.verw.pf.ordner"></label>
+                  <label class="schalter ganz"><input type="checkbox" x-model="srv.verw.pf.senden"><i></i><span>Auch zum Senden nutzen: Angebote, Rechnungen und Antworten gehen mit Textbaustein und PDF direkt über dieses Postfach raus (SMTP, gleiche Zugangsdaten)</span></label>
+                  <template x-if="srv.verw.pf.senden">
+                    <div class="felder zwei ganz">
+                      <label class="feld"><span>SMTP-Server <small class="dim">leer = automatisch</small></span><input x-model="srv.verw.pf.smtpServer" placeholder="z. B. mail.gmx.net"></label>
+                      <label class="feld"><span>Port</span><input type="number" x-model.number="srv.verw.pf.smtpPort" placeholder="465 oder 587"></label>
+                      <label class="feld ganz"><span>Absendername</span><input x-model="srv.verw.pf.absenderName" :placeholder="db.firma.name"></label>
+                    </div>
+                  </template>
+                  <p class="klein-text dim ganz" x-show="srv.verw.pf.id">Passwort leer lassen, um das gespeicherte zu behalten.</p>
                   <p class="ganz fehlertext" x-show="srv.verw.test && !srv.verw.test.ok" x-text="srv.verw.test?.text"></p>
                   <div class="reihe ganz"><button class="btn primary" @click="verwPostfachSpeichern(true)">Verbinden und testen</button><button class="btn ghost" @click="srv.verw.pf = null">Abbrechen</button></div>
                 </div>
@@ -2212,7 +2283,8 @@
               <label class="feld ganz"><span>Verzeichnis-ID (Tenant-ID)</span><input x-model="db.outlook.tenantId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
               <label class="feld ganz"><span>Gemeinsames Postfach <small class="dim">leer lassen für das eigene Postfach</small></span><input type="email" x-model="db.outlook.postfach" placeholder="z. B. bestellung@firma.de" autocomplete="off"></label>
               <label class="schalter"><input type="checkbox" x-model="db.outlook.kategorien"><i></i><span>Sortierung auch in Outlook als Kategorie setzen (braucht das Recht Mail.ReadWrite)</span></label>
-              <label class="schalter"><input type="checkbox" x-model="db.outlook.senden"><i></i><span>Belege direkt senden: Angebote, Rechnungen und Protokolle gehen als PDF über das eigene Outlook raus und liegen dort unter „Gesendete Elemente“ (braucht das Recht Mail.Send)</span></label>
+              <label class="schalter"><input type="checkbox" x-model="db.outlook.senden"><i></i><span>Mails direkt senden: Angebote, Rechnungen, Antworten und andere Mails mit Textbaustein gehen über das eigene Outlook raus und liegen dort unter „Gesendete Elemente“ (braucht das Recht Mail.Send)</span></label>
+              <label class="schalter"><input type="checkbox" x-model="db.outlook.entwuerfe"><i></i><span>Auch „Als Entwurf in Outlook“ anbieten: Die fertige Mail mit Anhang landet unter „Entwürfe“ und lässt sich in Outlook noch bearbeiten (braucht das Recht Mail.ReadWrite)</span></label>
               <div class="reihe">
                 <button class="btn primary" :disabled="!outlookBereit()" @click="outlookAnmelden()" x-text="postStatus.angemeldet ? 'Neu anmelden' : 'Bei Microsoft anmelden'"></button>
                 <button class="btn" x-show="postStatus.angemeldet" @click="outlookAbmelden()">Abmelden</button>
@@ -2590,6 +2662,7 @@
         <label class="feld"><span>Ort</span><input x-model="dialog.daten.ort"></label>
         <label class="feld"><span>Telefon</span><input x-model="dialog.daten.telefon"></label>
         <label class="feld"><span>E-Mail</span><input type="email" x-model="dialog.daten.email"></label>
+        <label class="feld ganz"><span>Briefanrede <small class="dim">leer = automatisch</small></span><input x-model="dialog.daten.briefanrede" :placeholder="anrede(null, { ...dialog.daten, briefanrede: '' })"></label>
         <label class="feld ganz"><span>Notiz</span><textarea rows="2" x-model="dialog.daten.notiz"></textarea></label>
         <div class="feld ganz" x-show="!dialog.neu && kundenProjekte(dialog.daten).length"><span>Projekte</span>
           <div class="liste rand"><template x-for="p in kundenProjekte(dialog.daten)" :key="p.id"><a class="liste-zeile" :href="'#/projekt/' + p.id"><div><b x-text="p.titel"></b><small x-text="p.nr + ' · ' + p.status"></small></div><b class="betrag" x-text="euro0(rech(p).netto)"></b></a></template></div>
@@ -2823,7 +2896,7 @@
         <label class="feld ganz"><span>Projekt</span><select x-model="dialog.daten.projektId"><option value="">–</option><template x-for="p in db.projekte" :key="p.id"><option :value="p.id" :selected="p.id === dialog.daten.projektId" x-text="p.nr + ' ' + p.titel"></option></template></select></label>
         <label class="feld ganz"><span>Notiz</span><input x-model="dialog.daten.notiz"></label>
       </div>
-      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="terminLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="terminSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="terminLoeschen(dialog.daten)">Löschen</button><button class="btn ghost" x-show="dialog.daten.projektId && dialog.daten.titel && dialog.daten.datum" @click="terminSpeichernBestaetigen()"><svg class="icon"><use href="#i-mail"/></svg>Speichern und bestätigen</button><span class="wachsen"></span><button class="btn primary" @click="terminSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
     </div>
   </template>
 
@@ -2863,20 +2936,32 @@
   </template>
 
   <template x-if="dialog?.art === 'versand'">
-    <div class="dialog" role="dialog" aria-modal="true">
-      <div class="dialog-kopf"><div><h2 x-text="dialog.info.titel + ' senden'"></h2><small class="dim">Das PDF hängt an. Text und Empfänger kannst du anpassen.</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+    <div class="dialog mail-dialog" role="dialog" aria-modal="true" aria-label="E-Mail">
+      <div class="dialog-kopf"><div><h2 x-text="dialog.info.art === 'mail' ? 'Antworten' : dialog.anhaenge.some(a => a.beleg) ? dialog.info.titel + ' senden' : 'E-Mail an ' + (dialog.info.kunde?.name || dialog.info.kunde?.firma || 'Kunden')"></h2><small class="dim">Fertig vorbereitet. Kurz lesen, bei Bedarf ändern, dann senden.</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt felder">
-        <label class="feld ganz"><span>An</span><input type="email" multiple x-model.trim="dialog.an" placeholder="kunde@beispiel.de"></label>
-        <label class="feld ganz"><span>Betreff</span><input x-model="dialog.betreff"></label>
-        <label class="feld ganz"><span>Text</span><textarea rows="8" x-model="dialog.text"></textarea></label>
-        <div class="anhang ganz"><svg class="icon"><use href="#i-file"/></svg><span x-text="dialog.name"></span><small class="dim" x-text="Math.max(1, Math.round(dialog.groesse / 1024)) + ' KB'"></small><button class="link" @click="pdfHerunterladen()">ansehen</button></div>
-        <p class="klein-text dim ganz" x-show="!kannOutlookSenden()">Direkt aus der Plattform senden geht, sobald unter Einstellungen, Microsoft 365 „Belege direkt senden“ eingeschaltet ist (die IT gibt dafür das Recht Mail.Send frei). Bis dahin öffnet sich dein E-Mail-Programm und das PDF wird heruntergeladen.</p>
+        <label class="feld ganz" x-show="dialog.info.art !== 'bestellung'"><span>Textbaustein</span>
+          <select :value="dialog.bausteinId" @change="mailBaustein($event.target.value)"><template x-for="b in mailBausteine()" :key="b.id"><option :value="b.id" :selected="b.id === dialog.bausteinId" x-text="b.name"></option></template></select>
+        </label>
+        <label class="feld ganz"><span>An</span><input type="email" multiple x-model.trim="dialog.an" placeholder="kunde@beispiel.de" autocomplete="off"></label>
+        <label class="feld ganz"><span>Betreff</span><input x-model="dialog.betreff" @input="dialog.geaendert = true"></label>
+        <label class="feld ganz"><span>Text</span><textarea class="mail-text" rows="12" x-model="dialog.text" @input="dialog.geaendert = true"></textarea></label>
+        <p class="hinweis-zeile ganz" x-show="dialog.fehlt.length"><svg class="icon"><use href="#i-alert"/></svg><span x-text="'Noch nicht ausgefüllt: ' + dialog.fehlt.join(', ') + '. Bitte im Text ergänzen oder beim Kunden bzw. Projekt nachtragen.'"></span></p>
+        <div class="anhaenge ganz">
+          <template x-for="(a, i) in dialog.anhaenge" :key="i">
+            <div class="anhang"><svg class="icon"><use href="#i-file"/></svg><span x-text="a.name"></span><small class="dim" x-text="Math.max(1, Math.round((a.blob?.size || 0) / 1024)) + ' KB'"></small><button class="link" @click="pdfHerunterladen(a.blob, a.name)">ansehen</button><button class="btn icon-btn ghost klein" x-show="!a.beleg" @click="dialog.anhaenge.splice(i, 1)" aria-label="Anhang entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+          </template>
+          <label class="link anhang-dazu"><svg class="icon"><use href="#i-clip"/></svg>Datei anhängen<input type="file" multiple hidden @change="mailAnhangDazu($event)"></label>
+        </div>
+        <p class="klein-text dim ganz" x-show="!kannOutlookSenden() && !sendePostfach()">Direkt aus der Plattform senden geht, sobald unter Einstellungen, Microsoft 365 „Mails direkt senden“ eingeschaltet ist (oder im Server-Betrieb ein Postfach mit Versand eingerichtet ist). Bis dahin öffnet „Im E-Mail-Programm öffnen“ eine fertige Mail mit Anhang in Outlook.</p>
       </div>
-      <div class="dialog-fuss">
-        <button class="btn ghost" @click="versandAbschicken('mail')" :disabled="dialog.laeuft" x-show="kannOutlookSenden() || kannPdfTeilen()">E-Mail-Programm</button>
-        <button class="btn" :class="{ primary: !kannOutlookSenden() }" @click="versandAbschicken('teilen')" :disabled="dialog.laeuft" x-show="kannPdfTeilen()"><svg class="icon"><use href="#i-share"/></svg>Teilen</button>
+      <div class="dialog-fuss mail-fuss">
+        <template x-for="(w, i) in mailWege().slice(1).reverse()" :key="w.id">
+          <button class="btn ghost" :class="{ laedt: dialog.weg === w.id }" :title="w.hilfe" @click="mailAbschicken(w.id)" :disabled="dialog.laeuft"><svg class="icon" x-show="w.id === 'teilen'"><use href="#i-share"/></svg><span x-text="w.name"></span></button>
+        </template>
         <span class="wachsen"></span>
-        <button class="btn primary" :class="{ laedt: dialog.laeuft }" @click="versandAbschicken(kannOutlookSenden() ? 'outlook' : 'mail')" :disabled="dialog.laeuft" x-show="kannOutlookSenden() || !kannPdfTeilen()"><svg class="icon"><use href="#i-send"/></svg><span x-text="dialog.laeuft ? 'Wird gesendet …' : kannOutlookSenden() ? 'Senden' : 'PDF laden und E-Mail öffnen'"></span></button>
+        <template x-if="mailWege()[0]">
+          <button class="btn primary" :class="{ laedt: dialog.weg === mailWege()[0].id }" :title="mailWege()[0].hilfe" @click="mailAbschicken(mailWege()[0].id)" :disabled="dialog.laeuft"><svg class="icon"><use :href="mailWege()[0].id === 'teilen' ? '#i-share' : '#i-send'"/></svg><span x-text="dialog.laeuft && dialog.weg === mailWege()[0].id ? 'Wird gesendet …' : mailWege()[0].name"></span></button>
+        </template>
       </div>
     </div>
   </template>

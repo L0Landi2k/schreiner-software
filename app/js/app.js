@@ -2,6 +2,7 @@
 // und werden über „Einstellungen → Daten“ als Datei gesichert oder auf ein anderes Gerät übertragen.
 import { standard, postRegelnStandard, lieferantZusatz } from "./standard.js";
 import { datevStandard } from "./datev.js";
+import { textbausteineErgaenzen, anredeText } from "./textbausteine.js";
 import { postfach } from "./postfach.js";
 import * as EG from "./eingang.js";
 import * as R from "./rechnen.js";
@@ -27,6 +28,7 @@ const TEIL_OBJEKTE = ["firma", "werte", "texte", "regeln", "nummern", "meta", "k
 function ergaenzen(d) {
   const s = standard();
   const anfahrtUmstellen = !d.meta?.anfahrtUmgestellt; // vor dem Auffüllen prüfen, sonst setzt der Standard den Merker
+  textbausteineErgaenzen(d); // vor dem Auffüllen, damit eigene alte Mail-Texte übernommen werden
   for (const k of Object.keys(s)) if (d[k] === undefined || d[k] === null) d[k] = s[k];
   for (const k of TEIL_OBJEKTE) d[k] = { ...s[k], ...d[k] };
   // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
@@ -426,14 +428,7 @@ document.addEventListener("alpine:init", () => {
     text(schluessel) {
       return (this.db.texte[schluessel] || "").replaceAll("{zahlungsziel}", this.db.werte.zahlungszielTage).replaceAll("{gueltig}", this.db.werte.angebotGueltigTage).replaceAll("{faellig}", this.datum(this.druckRechnung()?.faelligAm));
     },
-    anrede(p, kunde) {
-      const k = kunde || this.kunde(p.kundeId);
-      if (!k || !k.name) return "Sehr geehrte Damen und Herren,";
-      if (k.anrede !== "Herr" && k.anrede !== "Frau" && k.firma) return "Sehr geehrte Damen und Herren,";
-      if (k.anrede === "Herr") return `Sehr geehrter Herr ${k.name.split(" ").pop()},`;
-      if (k.anrede === "Frau") return `Sehr geehrte Frau ${k.name.split(" ").pop()},`;
-      return `Guten Tag ${k.name},`;
-    },
+    anrede(p, kunde) { return anredeText(kunde || this.kunde(p?.kundeId)); },
     drucken() { document.body.classList.add("druckt"); setTimeout(() => window.print(), 50); },
     get druckProjekt() { return this.druck?.art === "angebot" ? this.db.projekte.find((p) => p.id === this.druck.id) : null; },
     get druckBestellung() { return this.druck?.art === "bestellung" ? this.db.bestellungen.find((b) => b.id === this.druck.id) : null; },

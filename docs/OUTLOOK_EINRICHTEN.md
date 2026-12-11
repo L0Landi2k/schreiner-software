@@ -25,6 +25,10 @@ für beides.
      Lesezugriff auf das gemeinsame Postfach)
    - nur wenn die Sortierung auch in Outlook als Kategorie erscheinen soll (Schalter in der App):
      `Mail.ReadWrite` (bzw. `Mail.ReadWrite.Shared`) statt der Lese-Rechte. Für alles andere ist es nicht nötig.
+   - `Mail.Send`, wenn Angebote, Rechnungen und Antworten mit Textbaustein direkt aus der App rausgehen sollen
+     (Schalter „Mails direkt senden“). Gesendet wird immer aus dem eigenen Postfach der angemeldeten Person.
+   - `Mail.ReadWrite` zusätzlich nur, wenn „Als Entwurf in Outlook“ angeboten werden soll (Schalter in der App):
+     Die fertige Mail mit Anhang landet dann unter „Entwürfe“ und lässt sich in Outlook weiter bearbeiten.
    - danach **Administratorzustimmung erteilen**.
 3. **Übersicht**: *Anwendungs-ID (Client)* und *Verzeichnis-ID (Mandant)* kopieren.
 4. In der App unter **Einstellungen → Microsoft 365** beide IDs eintragen, bei Bedarf die Adresse des gemeinsamen

@@ -57,7 +57,7 @@ export function server(SCHLUESSEL) {
 
   return {
     srv: {
-      aktiv: false, ich: null, anmelden: false, anbieter: [], fehler: "", laeuft: false, code: false,
+      aktiv: false, ich: null, anmelden: false, sendePostfaecher: [], anbieter: [], fehler: "", laeuft: false, code: false,
       eingabe: { benutzername: "", passwort: "", code: "" },
       pw: { alt: "", neu: "", neu2: "" }, zf: null, zfCode: "",
       verw: { mitglieder: [], neu: null, start: null, protokoll: [], postfaecher: [], pf: null, test: null, lief: null, schluessel: [], zugaenge: [], betrieb: null, laden: false, filter: "" },
@@ -108,6 +108,7 @@ export function server(SCHLUESSEL) {
       this.geraetSpeichern();
       Object.assign(this.team, { verbunden: true, art: "server", name: ich.betrieb?.name || "Server", brauchtFreigabe: false, anmelden: false });
       this.db.meta.eingerichtet = true;
+      if (ich.preise && !offline) anfrage("mail/senden").then((d) => { this.srv.sendePostfaecher = d.postfaecher || []; }).catch(() => { this.srv.sendePostfaecher = []; });
       this.assistent = null;
       this.route();
       if (ich.passwortAendern || ich.zweiterFaktorNoetig) return;
@@ -334,6 +335,7 @@ export function server(SCHLUESSEL) {
     verwPostfachText(p) {
       const t = [];
       if (p.fehler) t.push("Fehler: " + p.fehler);
+      if (p.senden) t.push("sendet auch");
       t.push(p.zuletzt ? "zuletzt abgerufen " + new Date(p.zuletzt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "noch nicht abgerufen");
       if (p.seit) t.push("erfasst seit " + new Date(p.seit).toLocaleDateString("de-DE"));
       const g = p.gezaehlt;
@@ -341,7 +343,12 @@ export function server(SCHLUESSEL) {
       return t.join(" · ");
     },
     verwPostfachAbweichung(p) { const g = p.gezaehlt; return !!p.fehler || !!(g && Number.isFinite(g.anbieter) && (g.rueckstand || (g.plattform ?? g.anbieter) < g.anbieter)); },
-    verwPostfachNeu() { this.srv.verw.pf = { name: "", server: "", port: 993, benutzername: "", passwort: "", ordner: "INBOX", aktiv: true }; this.srv.verw.test = null; },
+    verwPostfachNeu() { this.srv.verw.pf = { name: "", server: "", port: 993, benutzername: "", passwort: "", ordner: "INBOX", aktiv: true, senden: true, smtpServer: "", smtpPort: null, absenderName: this.db.firma.name || "" }; this.srv.verw.test = null; },
+    verwPostfachBearbeiten(p) {
+      const { id, name, server, port, benutzername, ordner, aktiv, senden, smtpServer, smtpPort, absenderName } = p;
+      this.srv.verw.pf = { id, name, server, port, benutzername, ordner, aktiv, senden: !!senden, smtpServer: smtpServer || "", smtpPort: smtpPort || null, absenderName: absenderName || "", passwort: "" };
+      this.srv.verw.test = null;
+    },
     verwServerVorschlag() {
       const pf = this.srv.verw.pf, dom = (pf.benutzername.split("@")[1] || "").toLowerCase();
       const vorschlag = { "gmail.com": "imap.gmail.com", "googlemail.com": "imap.gmail.com", "gmx.de": "imap.gmx.net", "gmx.net": "imap.gmx.net", "web.de": "imap.web.de", "zoho.com": "imap.zoho.eu", "zohomail.eu": "imap.zoho.eu", "t-online.de": "secureimap.t-online.de", "ionos.de": "imap.ionos.de", "strato.de": "imap.strato.de" }[dom];
@@ -355,8 +362,11 @@ export function server(SCHLUESSEL) {
         v.test = d.test || null;
         if (d.test?.ok) v.pf = null;
         await this.verwLaden();
+        anfrage("mail/senden").then((x) => { this.srv.sendePostfaecher = x.postfaecher || []; }).catch(() => {});
       } catch (e) { this.melde(e.message); }
     },
+    /** Mail über das Postfach am Server senden oder als Entwurf ablegen (SMTP/IMAP am Server). */
+    async serverMailSenden(daten) { return anfrage("mail/senden", { methode: "POST", daten }); },
     async verwPostfachLoeschen(p) {
       if (!confirm(`Postfach ${p.name} entfernen? Bereits abgerufene Mails bleiben.`)) return;
       await anfrage("verwaltung/postfaecher", { methode: "POST", daten: { id: p.id, loeschen: true } }).catch((e) => this.melde(e.message));

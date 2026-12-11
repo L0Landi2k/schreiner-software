@@ -110,6 +110,12 @@ class Postfach(models.Model):
     passwort_verschluesselt = models.TextField(blank=True)
     ordner = models.CharField(max_length=100, default="INBOX")
     aktiv = models.BooleanField(default=True)
+    # Senden über dasselbe Postfach (SMTP, gleiche Zugangsdaten); leer = vom Anbieter abgeleitet
+    senden = models.BooleanField(default=False, help_text="Mails aus der Plattform über dieses Postfach senden")
+    smtp_server = models.CharField(max_length=200, blank=True)
+    smtp_port = models.PositiveIntegerField(default=0, help_text="0 = automatisch (465 bzw. Anbieter)")
+    absender = models.CharField(max_length=200, blank=True, help_text="Absenderadresse, leer = Benutzername")
+    absender_name = models.CharField(max_length=200, blank=True, help_text="Anzeigename, z. B. Firmenname")
     letzte_uid = models.BigIntegerField(default=0, help_text="Veraltet, siehe ordner_stand (bleibt für ältere Stände)")
     uid_validity = models.BigIntegerField(default=0, help_text="Veraltet, siehe ordner_stand")
     ordner_stand = models.JSONField(

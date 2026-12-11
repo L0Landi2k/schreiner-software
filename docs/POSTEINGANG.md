@@ -185,7 +185,8 @@ stand         "neu" | "erkannt" | "pruefen" | "geprueft" | "abgelegt"
 prio          1..4
 ordnerId      nur wenn von Hand in einen eigenen Ordner gelegt; sonst ergibt sich der Ort aus Klasse/Zeitraum
 lieferantId, kundeId, projektId, belegIds[], lieferscheinId
-antwort       { noetig: bool, am: ISO|"" , wie: "mail"|"hand"|"" }   (für kundenanfrage, reklamation, kunde)
+antwort       { noetig: bool, am: ISO|"" , wie: "mail"|"hand"|"" }   (für kundenanfrage, reklamation, kunde; "mail" auch nach
+              „Antworten“ mit Textbaustein über Outlook oder Server-Postfach, siehe docs/TEXTBAUSTEINE.md)
 erledigt      bool
 nachweis[]    { zeit, wer, was }   nur anhängen
 stub          true = verdichtet (nur noch id, mid, datum, von, betreff, klasse, stand, ordnerId)

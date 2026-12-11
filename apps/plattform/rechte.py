@@ -16,7 +16,7 @@ from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER
 # Nicht darin: post (Posteingang), belege (Eingangsrechnungen mit Beträgen), ordner, rechnungen, preisquellen ...
 SICHTBAR_OHNE_PREISE = {
     "kunden", "projekte", "bestellungen", "lieferscheine", "termine", "zeiten", "benutzer", "rollen", "terminarten",
-    "uhren", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "aufgaben",
+    "uhren", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben",
     EINSTELLUNG, NUMMER, LAGERBUCH,
 }
 # Mail-Klassen, die Rollen ohne Preise nie bekommen (zweite Sperre, falls „post“ für sie einmal sichtbar wird)

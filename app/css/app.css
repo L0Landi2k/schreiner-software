@@ -1415,3 +1415,27 @@ td.nowrap .btn { vertical-align: middle; }
   .pf-kopf .kopf-aktion { width: 100%; }
   .pf-kopf .kopf-aktion .btn.primary { flex: 1; }
 }
+
+/* =====================================================================
+   TEXTBAUSTEINE UND MAIL-DIALOG
+   ===================================================================== */
+.tb-raster { display: grid; grid-template-columns: minmax(240px, 320px) minmax(0, 1fr); gap: 18px; align-items: start; }
+.tb-liste .liste-zeile.an { background: var(--oak-soft, var(--surface-3)); box-shadow: inset 3px 0 0 var(--oak, var(--accent)); }
+.tb-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.tb-chips .chip { height: 30px; padding: 0 11px; font-size: 13px; }
+.tb-vorschau { border: 1px solid var(--line); border-radius: 12px; padding: 14px 16px; background: var(--surface-2, var(--bg)); }
+.tb-vorschau b { display: block; margin-bottom: 10px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+.tb-vorschau pre { margin: 0; font: inherit; font-size: 14px; white-space: pre-wrap; word-break: break-word; color: var(--ink-2); }
+.mail-dialog { width: min(720px, 100%); }
+.mail-dialog .mail-text { min-height: 240px; line-height: 1.5; }
+.mail-dialog .anhaenge { display: grid; gap: 8px; }
+.mail-dialog .anhang .link { margin-left: auto; }
+.mail-dialog .anhang .link + .btn { margin-left: 0; }
+.anhang-dazu { display: inline-flex; align-items: center; gap: 6px; justify-self: start; cursor: pointer; }
+.mail-fuss .btn.ghost { padding-inline: 12px; }
+@media (max-width: 860px) {
+  .tb-raster { grid-template-columns: 1fr; }
+  .mail-fuss { flex-direction: column-reverse; align-items: stretch; }
+  .mail-fuss .wachsen { display: none; }
+  .mail-fuss .btn { width: 100%; justify-content: center; }
+}
