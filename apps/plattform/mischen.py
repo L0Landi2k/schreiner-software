@@ -10,7 +10,7 @@ import json
 LISTEN = [
     "kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer",
     "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine",
-    "aufgaben", "preisquellen", "preisabrufe", "ordner",
+    "textbausteine", "aufgaben", "preisquellen", "preisabrufe", "ordner",
 ]
 # Einstellungsobjekte, feldweise als ``_einstellung`` „objekt.feld“ abgelegt (wie OBJEKTE in app/js/abgleich.js;
 # ``ki`` nur am Server, siehe SERVER_OBJEKTE in app/js/serverabgleich.js)

@@ -4,6 +4,8 @@
 // Firmendaten: Impressum von www.schreinereirauscher.de (Stand 12/2026).
 // Kalkulationswerte: branchenübliche Richtwerte, ausgerichtet am Stundensatz von 80 €.
 
+import { textbausteineStandard, SIGNATUR_STANDARD } from "./textbausteine.js";
+
 const M = (id, name, art, einheit, preis, verschnitt, lieferant, extra = {}) =>
   ({ id, name, art, einheit, preis, verschnitt, lieferant, artnr: "", formatL: 0, formatB: 0, bestand: 0, mindest: 0, lager: false, ...extra });
 const L = (id, gruppe, name, einheit, minuten, material = 0, verschleiss = 0, fremd = 0) =>
@@ -223,12 +225,12 @@ export function standard() {
       rechnungSchluss: "Vielen Dank für Ihren Auftrag.",
       rechnungHinweis: "Bitte überweisen Sie den Betrag bis zum {faellig} ohne Abzug unter Angabe der Rechnungsnummer. Privatkunden sind verpflichtet, diese Rechnung zwei Jahre aufzubewahren (§ 14b UStG).",
       gruss: "Mit freundlichen Grüßen",
-      rechnungMail: "{anrede}\n\nanbei erhalten Sie unsere {beleg} als PDF.\n\nVielen Dank für Ihren Auftrag.",
-      abnahmeMail: "{anrede}\n\nanbei erhalten Sie das {beleg} zu „{betreff}“ für Ihre Unterlagen.",
-      angebotMail: "{anrede}\n\nanbei erhalten Sie unser Angebot {angebot} für „{betreff}“.\n\nWenn Sie Fragen haben oder etwas anpassen möchten, rufen Sie uns gerne an.",
-      nachfassen: "{anrede}\n\nvor einigen Tagen haben wir Ihnen unser Angebot {angebot} für „{betreff}“ geschickt. Passt alles für Sie, oder sollen wir noch etwas anpassen?\n\nGerne besprechen wir die Details auch persönlich oder bei einem Termin bei Ihnen vor Ort.",
+      // Gruß- und Unterschriftsblock unter E-Mails ({unterschrift}); die Mail-Texte selbst stehen in textbausteine
+      signatur: SIGNATUR_STANDARD,
       abnahme: "Die oben genannten Leistungen wurden heute gemeinsam besichtigt und abgenommen. Festgestellte Mängel sind im Protokoll aufgeführt und werden von uns innerhalb der vereinbarten Frist behoben.",
     },
+    // Textbausteine für E-Mails an Kunden (Einstellungen › Textbausteine), Platzhalter siehe textbausteine.js
+    textbausteine: textbausteineStandard(),
     personen: [],
     // Rollen steuern nur die Ansicht je Gerät (kein Passwortschutz): Preise sichtbar, alle Termine sichtbar
     rollen: [
@@ -408,7 +410,7 @@ export function standard() {
     kiVerbrauch: {}, // { "JJJJ-MM": { eur, aufrufe } }
     postStand: {}, // je Postfach { marke, zuletzt, fehler, gezaehlt { anbieter, plattform, seit } }
     datev: datevStandard(), // Einstellungen für den DATEV-Export (mit dem Steuerberater abstimmen)
-    outlook: { clientId: "", tenantId: "", postfach: "", kategorien: false, teamLink: "", anmeldung: false, senden: false },
+    outlook: { clientId: "", tenantId: "", postfach: "", kategorien: false, teamLink: "", anmeldung: false, senden: false, entwuerfe: false },
     termine: [],
     pinHash: "",
     lagerbuch: [],

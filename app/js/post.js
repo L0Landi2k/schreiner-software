@@ -145,8 +145,9 @@ export function post(SCHLUESSEL) {
     },
     msToken(zweck) { const t = token(); return !!t && (!zweck || (t.zwecke || ["mail"]).includes(zweck)); },
     outlookRechte(zwecke = this.msZwecke()) {
-      const o = this.db.outlook, mail = o.kategorien ? "Mail.ReadWrite" : "Mail.Read";
-      return ["openid", "profile", "offline_access", ...(zwecke.includes("mail") ? [mail, ...(o.postfach ? [mail + ".Shared"] : [])] : []), ...(zwecke.includes("datei") ? ["Files.ReadWrite.All"] : []), ...(o.senden && (zwecke.includes("mail") || zwecke.includes("senden")) ? ["Mail.Send"] : [])].join(" ");
+      const o = this.db.outlook, mail = o.kategorien || o.entwuerfe ? "Mail.ReadWrite" : "Mail.Read";
+      const senden = zwecke.includes("mail") || zwecke.includes("senden");
+      return [...new Set(["openid", "profile", "offline_access", ...(zwecke.includes("mail") ? [mail, ...(o.postfach ? [mail + ".Shared"] : [])] : []), ...(zwecke.includes("datei") ? ["Files.ReadWrite.All"] : []), ...(o.senden && senden ? ["Mail.Send"] : []), ...(o.entwuerfe && senden ? ["Mail.ReadWrite"] : [])])].join(" ");
     },
     /** still: ohne Rückfrage versuchen (klappt, solange das Gerät bei Microsoft noch angemeldet ist). */
     async outlookAnmelden(zweck = "mail", still = false) {

@@ -4,6 +4,7 @@ Anmeldung über Django-Sitzung (Cookie, HttpOnly) plus CSRF-Kopfzeile. Jede Anfr
 angemeldet, Mitglied eines aktiven Betriebs, Sitzung nicht widerrufen, zweiter Faktor erledigt.
 """
 import json
+import re
 from datetime import timedelta
 from functools import wraps
 
@@ -433,6 +434,7 @@ def _postfach_json(p):
             "aktiv": p.aktiv, "zuletzt": p.zuletzt.isoformat() if p.zuletzt else None, "fehler": p.fehler,
             "passwortGesetzt": bool(p.passwort_verschluesselt), "seit": p.seit.isoformat() if p.seit else None,
             "gezaehlt": p.gezaehlt or {}, "ordner": p.ordner,
+            "senden": p.senden, "smtpServer": p.smtp_server, "smtpPort": p.smtp_port or None, "absender": p.absender, "absenderName": p.absender_name,
             "ordnerStand": {o: {"art": (st or {}).get("art", ""), "uid": (st or {}).get("uid", 0), "erst": bool((st or {}).get("erst"))}
                             for o, st in (p.ordner_stand or {}).items()}}
 
@@ -448,11 +450,16 @@ def postfaecher(request):
             p.delete()
             _protokoll(request, f"Postfach {p.name} entfernt")
             return JsonResponse({"ok": True})
-        for feld, key in (("name", "name"), ("server", "server"), ("benutzername", "benutzername"), ("ordner", "ordner")):
+        for feld, key in (("name", "name"), ("server", "server"), ("benutzername", "benutzername"), ("ordner", "ordner"),
+                          ("smtp_server", "smtpServer"), ("absender", "absender"), ("absender_name", "absenderName")):
             if key in d:
                 setattr(p, feld, str(d[key] or "").strip()[:200])
         if "port" in d:
             p.port = int(d["port"] or 993)
+        if "smtpPort" in d:
+            p.smtp_port = max(0, min(65535, int(d["smtpPort"] or 0)))
+        if "senden" in d:
+            p.senden = bool(d["senden"])
         if "aktiv" in d:
             p.aktiv = bool(d["aktiv"])
         if d.get("passwort"):
@@ -466,8 +473,56 @@ def postfaecher(request):
             from .imap import verbindung_testen
 
             ok, text = verbindung_testen(p)
+            if ok and p.senden:
+                from .smtp import smtp_test
+
+                ok, zusatz = smtp_test(p)
+                text = f"{text} {zusatz}"
             return JsonResponse({"postfach": _postfach_json(p), "test": {"ok": ok, "text": text}})
     return JsonResponse({"postfaecher": [_postfach_json(p) for p in b.postfaecher.order_by("name")]})
+
+
+# ---------------- Mails senden (Textbausteine, Belege) ----------------
+
+@require_http_methods(["GET", "POST"])
+@api()
+def mail_senden(request):
+    """GET: Postfächer, über die gesendet werden darf. POST: senden oder als Entwurf ablegen.
+
+    Nur Rollen mit Preisen (Büro): Angebote und Rechnungen tragen Preise, und die Absenderadresse ist die des Betriebs.
+    """
+    import base64
+    import binascii
+
+    from . import smtp
+
+    if not request.sicht.preise:
+        return fehler("Senden aus der Plattform ist dem Büro vorbehalten.", 403, code="preise")
+    b = request.mitglied.betrieb
+    liste = b.postfaecher.filter(aktiv=True, senden=True).order_by("name")
+    if request.method == "GET":
+        return JsonResponse({"postfaecher": [{"id": p.pk, "name": p.name, "absender": p.absender or p.benutzername} for p in liste]})
+    d = _json(request)
+    p = liste.filter(pk=d.get("postfach")).first() if d.get("postfach") else liste.first()
+    if not p:
+        return fehler("Kein Postfach zum Senden eingerichtet (Einstellungen › E-Mail › Postfach › „Auch senden“).", 400, code="kein_postfach")
+    an = d.get("an") or []
+    if isinstance(an, str):
+        an = [x for x in re.split(r"[;,\s]+", an) if x]
+    try:
+        anhaenge = []
+        for a in d.get("anhaenge") or []:
+            try:
+                anhaenge.append((str(a.get("name") or "Anhang"), str(a.get("typ") or ""), base64.b64decode(str(a.get("inhalt") or ""), validate=True)))
+            except (binascii.Error, ValueError):
+                return fehler("Ein Anhang ist beschädigt.")
+        n = smtp.nachricht_bauen(p, [str(x) for x in an], str(d.get("betreff") or ""), str(d.get("text") or ""), anhaenge, str(d.get("inReplyTo") or ""))
+        text = smtp.entwurf(p, n) if d.get("entwurf") else smtp.senden(p, n)
+    except smtp.SendeFehler as e:
+        return fehler(str(e), 400, code="senden")
+    Protokoll.objects.create(betrieb=b, benutzer=request.user, aktion="mail", geraet=_geraet(request),
+                             text=(f"{'Entwurf' if d.get('entwurf') else 'Mail'} über {p.name} an {', '.join(an)[:120]}: {n['Subject']}")[:300])
+    return JsonResponse({"ok": True, "text": text, "messageId": n["Message-ID"]})
 
 
 # ---------------- Lieferanten: Schlüssel und Preiszugänge ----------------

@@ -125,16 +125,7 @@ export function vorgang() {
 
     // ---------- Angebot senden, nachfassen, Ergebnis ----------
     angebotStand(p) { return A.angebotsStand(this.db, p, heute()); },
-    mailText(schluessel, p) {
-      const k = this.kunde(p.kundeId);
-      return (this.db.texte[schluessel] || "").replaceAll("{anrede}", this.anrede(p, k)).replaceAll("{angebot}", p.angebotNr || "").replaceAll("{betreff}", p.betreff || p.titel) + "\n\n" + this.db.texte.gruss + "\n" + (this.ich()?.name ? this.ich().name + "\n" : "") + this.db.firma.name + (this.db.firma.telefon ? "\nTel. " + this.db.firma.telefon : "");
-    },
-    kundenMail(p, schluessel, betreff) {
-      const k = this.kunde(p.kundeId);
-      location.href = `mailto:${encodeURIComponent(k?.email || "")}?subject=${encodeURIComponent(betreff)}&body=${encodeURIComponent(this.mailText(schluessel, p))}`;
-    },
     angebotSendenDialog(p) { this.angebotErstellen(p); this.dialog = { art: "angebotSenden", projekt: p }; },
-    angebotMailOeffnen(p) { this.kundenMail(p, "angebotMail", `Angebot ${p.angebotNr}: ${p.betreff || p.titel}`); },
     angebotAlsGesendet(p) {
       A.angebotGesendet(this.db, p, heute());
       if (A.phase(this.db, p) < 1) this.statusSetzen(p, this.db.status[1]);
@@ -143,7 +134,7 @@ export function vorgang() {
       this.melde(`Gesendet. Wiedervorlage am ${this.datum(p.angebotInfo.wiedervorlage)}.`);
     },
     nachfassenDialog(p) { this.dialog = { art: "nachfassen", projekt: p, grund: "" }; },
-    nachfassMail(p) { this.kundenMail(p, "nachfassen", `Unser Angebot ${p.angebotNr}: ${p.betreff || p.titel}`); this.nachgefasstVermerken(p, "per E-Mail"); },
+    nachfassMail(p) { this.kundeMailen({ projekt: p, anlass: "nachfassen" }); },
     nachgefasstVermerken(p, wie) {
       A.nachgefasst(this.db, p, heute());
       this.verlauf(p, `Nachgefasst ${wie}, nächste Wiedervorlage ${this.datum(p.angebotInfo.wiedervorlage)}`);
