@@ -226,6 +226,7 @@ export function versand() {
     },
     /** Vor der Microsoft-Anmeldung den Dialog merken (abwarten, sonst ist die Seite schon weg). */
     async mailAnmelden(d, text) {
+      d.laeuft = true; // bis zur Umleitung nicht noch einmal senden
       await this.mailMerken(d, true);
       this.melde(text);
       return this.outlookAnmelden("senden");
@@ -242,7 +243,7 @@ export function versand() {
       this.mailOeffnen(info, anh);
       Object.assign(this.dialog, { an: m.an, cc: m.cc || "", betreff: m.betreff, text: m.text, bausteinId: m.bausteinId, bausteinIdVorher: m.bausteinId, geaendert: true, fehlt: [], nochmal: !!m.nochmal });
       if (r.nachtrag && p) this.druck = { art: "angebot", id: p.id, nachtrag: true };
-      this.melde(!ok ? "Die Anmeldung bei Microsoft hat nicht geklappt. Die Mail ist wieder da." : m.ohneAnhang ? "Bei Microsoft angemeldet. Der Anhang war zu groß zum Merken: bitte den Beleg erneut öffnen und senden." : "Bei Microsoft angemeldet. Die Mail ist wieder da, jetzt senden.");
+      this.melde(!ok ? "Die Anmeldung bei Microsoft hat nicht geklappt. Die Mail ist wieder da" + (m.ohneAnhang ? ", aber ohne Anhang (zu groß zum Merken): bitte den Beleg erneut öffnen." : ".") : m.ohneAnhang ? "Bei Microsoft angemeldet. Der Anhang war zu groß zum Merken: bitte den Beleg erneut öffnen und senden." : "Bei Microsoft angemeldet. Die Mail ist wieder da, jetzt senden.");
     },
     async mailAbschicken(weg) {
       const d = this.dialog;
@@ -275,7 +276,7 @@ export function versand() {
           if (!this.msToken("senden") || (rechte && !rechte.includes(noetig))) {
             // Schon einmal neu angemeldet und das Recht fehlt weiter: nicht im Kreis schicken, sondern erklären
             if (d.nochmal && this.msToken("senden")) return this.melde(`Microsoft gibt das Recht „${noetig}“ nicht frei. Die IT muss es in der App-Registrierung ergänzen und zustimmen.`);
-            return this.mailAnmelden(d, "Einmal bei Microsoft anmelden, danach ist die Mail wieder da.");
+            return await this.mailAnmelden(d, "Einmal bei Microsoft anmelden, danach ist die Mail wieder da.");
           }
           const empf = (l) => l.map((a) => ({ emailAddress: { address: a } }));
           const nachricht = {
@@ -317,9 +318,9 @@ export function versand() {
         }
       } catch (e) {
         if (e.name === "AbortError") return; // Teilen abgebrochen
-        if (e.status === 403 && (weg === "outlook" || weg === "entwurf") && !d.nochmal) return this.mailAnmelden(d, "Microsoft verlangt eine neue Anmeldung mit dem Recht dafür.");
+        if (e.status === 403 && (weg === "outlook" || weg === "entwurf") && !d.nochmal) return await this.mailAnmelden(d, "Microsoft verlangt eine neue Anmeldung mit dem Recht dafür.");
         this.melde(e.status === 403 ? (weg === "entwurf" ? "Microsoft erlaubt keine Entwürfe. Die IT muss das Recht „Mail.ReadWrite“ freigeben." : "Microsoft erlaubt das Senden nicht. Die IT muss das Recht „Mail.Send“ freigeben.") : "Senden fehlgeschlagen: " + (e.message || e));
-        if (e.anmelden) return this.mailAnmelden(d, "Bitte neu bei Microsoft anmelden.");
+        if (e.anmelden) return await this.mailAnmelden(d, "Bitte neu bei Microsoft anmelden.");
       } finally { if (this.dialog === d) { d.laeuft = false; d.weg = ""; } }
     },
     /** Nach Mail-Programm, Mail-Datei oder Teilen: erst vermerken, wenn die Person bestätigt, dass die Mail raus ist. */
