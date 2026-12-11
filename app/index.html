@@ -1241,7 +1241,7 @@
         <a class="zurueck" href="#/kunden"><svg class="icon"><use href="#i-back"/></svg>Kunden</a>
         <header class="kopf">
           <div><h1 x-text="k.name || k.firma"></h1><p class="sub" x-text="['Kunde ' + k.nr, k.name && k.firma, [k.strasse, [k.plz, k.ort].filter(Boolean).join(' ')].filter(Boolean).join(', '), k.telefon, k.email].filter(Boolean).join(' · ')"></p></div>
-          <div class="kopf-aktion"><button class="btn" @click="kundeMailen({ kunde: k, projekt: o.projekte.find(p => p.id === kundeFilter) || null })"><svg class="icon"><use href="#i-mail"/></svg>E-Mail</button><button class="btn" @click="kundeBearbeiten(k)">Bearbeiten</button><button class="btn primary nur-buero" @click="projektFuerKunde(k)"><svg class="icon"><use href="#i-plus"/></svg>Projekt</button></div>
+          <div class="kopf-aktion"><button class="btn nur-buero" @click="kundeMailen({ kunde: k, projekt: o.projekte.find(p => p.id === kundeFilter) || null })"><svg class="icon"><use href="#i-mail"/></svg>E-Mail</button><button class="btn" @click="kundeBearbeiten(k)">Bearbeiten</button><button class="btn primary nur-buero" @click="projektFuerKunde(k)"><svg class="icon"><use href="#i-plus"/></svg>Projekt</button></div>
         </header>
         <div class="kennzahlen">
           <div><small>Projekte</small><b x-text="o.projekte.length"></b></div>
@@ -2942,7 +2942,8 @@
         <label class="feld ganz" x-show="dialog.info.art !== 'bestellung'"><span>Textbaustein</span>
           <select :value="dialog.bausteinId" @change="mailBaustein($event.target.value)"><template x-for="b in mailBausteine()" :key="b.id"><option :value="b.id" :selected="b.id === dialog.bausteinId" x-text="b.name"></option></template></select>
         </label>
-        <label class="feld ganz"><span>An</span><input type="email" multiple x-model.trim="dialog.an" placeholder="kunde@beispiel.de" autocomplete="off"></label>
+        <div class="feld ganz"><span class="mail-an">An <button class="link" type="button" x-show="!dialog.ccZeigen && !dialog.cc" @click="dialog.ccZeigen = true">Cc hinzufügen</button></span><input type="email" multiple x-model.trim="dialog.an" placeholder="kunde@beispiel.de" autocomplete="off" aria-label="An"></div>
+        <label class="feld ganz" x-show="dialog.ccZeigen || dialog.cc"><span>Cc</span><input type="email" multiple x-model.trim="dialog.cc" placeholder="z. B. kollege@firma.de" autocomplete="off"></label>
         <label class="feld ganz"><span>Betreff</span><input x-model="dialog.betreff" @input="dialog.geaendert = true"></label>
         <label class="feld ganz"><span>Text</span><textarea class="mail-text" rows="12" x-model="dialog.text" @input="dialog.geaendert = true"></textarea></label>
         <p class="hinweis-zeile ganz" x-show="dialog.fehlt.length"><svg class="icon"><use href="#i-alert"/></svg><span x-text="'Noch nicht ausgefüllt: ' + dialog.fehlt.join(', ') + '. Bitte im Text ergänzen oder beim Kunden bzw. Projekt nachtragen.'"></span></p>
@@ -2952,9 +2953,20 @@
           </template>
           <label class="link anhang-dazu"><svg class="icon"><use href="#i-clip"/></svg>Datei anhängen<input type="file" multiple hidden @change="mailAnhangDazu($event)"></label>
         </div>
-        <p class="klein-text dim ganz" x-show="!kannOutlookSenden() && !sendePostfach()">Direkt aus der Plattform senden geht, sobald unter Einstellungen, Microsoft 365 „Mails direkt senden“ eingeschaltet ist (oder im Server-Betrieb ein Postfach mit Versand eingerichtet ist). Bis dahin öffnet „Im E-Mail-Programm öffnen“ eine fertige Mail mit Anhang in Outlook.</p>
+        <p class="klein-text dim ganz" x-show="mailAbsender()" x-text="'Absender: ' + mailAbsender()"></p>
+        <p class="klein-text dim ganz" x-show="!kannOutlookSenden() && !sendePostfach()" x-text="mailWege()[0]?.id === 'teilen' ? 'Teilen öffnet deine Mail-App mit dem PDF im Anhang; die Empfänger-Adresse wird dafür kopiert.' : dialog.anhaenge.length ? 'Ohne Direktversand lädt „Im E-Mail-Programm öffnen“ eine fertige Mail-Datei mit Anhang. Im klassischen Outlook öffnet sie sich als neue Mail zum Senden. Direkt aus der Plattform senden: Einstellungen › Microsoft 365 › „Mails direkt senden“ (oder im Server-Betrieb ein Postfach mit Versand).' : 'Ohne Direktversand öffnet sich dein E-Mail-Programm mit Empfänger, Betreff und Text.'"></p>
       </div>
-      <div class="dialog-fuss mail-fuss">
+      <div class="dialog-fuss mail-erledigt" x-show="dialog.offen">
+        <div class="wachsen"><b>Ist die Mail raus?</b><small class="dim" x-text="dialog.offen?.text"></small></div>
+        <button class="btn ghost" @click="dialog.offen = null">Noch nicht</button>
+        <button class="btn primary" @click="mailIstRaus()"><svg class="icon"><use href="#i-check"/></svg>Ja, als gesendet vermerken</button>
+      </div>
+      <div class="dialog-fuss mail-erledigt" x-show="dialog.fertig">
+        <div class="wachsen"><b>Entwurf angelegt</b><small class="dim" x-text="dialog.fertig?.text"></small></div>
+        <a class="btn" x-show="dialog.fertig?.link" :href="dialog.fertig?.link" target="_blank" rel="noopener"><svg class="icon"><use href="#i-arrow"/></svg>In Outlook öffnen</a>
+        <button class="btn primary" @click="dialog = null">Fertig</button>
+      </div>
+      <div class="dialog-fuss mail-fuss" x-show="!dialog.offen && !dialog.fertig">
         <template x-for="(w, i) in mailWege().slice(1).reverse()" :key="w.id">
           <button class="btn ghost" :class="{ laedt: dialog.weg === w.id }" :title="w.hilfe" @click="mailAbschicken(w.id)" :disabled="dialog.laeuft"><svg class="icon" x-show="w.id === 'teilen'"><use href="#i-share"/></svg><span x-text="w.name"></span></button>
         </template>

@@ -152,3 +152,21 @@ def test_postfach_senden_einstellbar(betrieb, django_user_model, post, monkeypat
     assert r.status_code == 200, r.content
     assert r.json()["postfach"]["senden"] is True
     assert "Senden über mail.gmx.net:587 möglich" in r.json()["test"]["text"]
+
+
+def test_cc_falsche_postfach_id_und_fehler_beim_ablegen_nach_versand(betrieb, django_user_model, post, monkeypatch):
+    _postfach(betrieb, absender_name="Esser,\nSchreinerei")
+    c, _ = _zugang(betrieb, django_user_model, "anna", person="b1")
+    _login(c, "anna")
+    assert c.post("/api/v1/mail/senden", json.dumps({"postfach": "abc", "an": ["k@example.org"], "betreff": "x", "text": "y"}), content_type="application/json").status_code == 400
+
+    def kaputt(*a, **k):
+        raise RuntimeError("IMAP spinnt")
+
+    monkeypatch.setattr(smtp, "ablegen", kaputt)
+    r = c.post("/api/v1/mail/senden", json.dumps({"an": ["k@example.org"], "cc": "chef@example.org", "betreff": "x", "text": "y"}), content_type="application/json")
+    assert r.status_code == 200, r.content
+    assert "ließ sich nicht ablegen" in r.json()["text"]
+    (_, n), = FalscherSmtp.gesendet
+    assert n["Cc"] == "chef@example.org"
+    assert "\n" not in str(n["From"])

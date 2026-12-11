@@ -3,6 +3,7 @@
 // Listen mit id → je Eintrag; Einstellungsobjekte feldweise als „_einstellung“; Nummernkreise als „_nummer“;
 // Lagerbuch als „_lagerbuch“. Der Server führt zusammen und prüft Rechte, das Gerät merkt sich nur die Basis
 // (letzter Server-Stand je Datensatz mit Version) und schickt, was sich seitdem geändert hat.
+import { istStandardSaat } from "./textbausteine.js";
 import { kanon, OBJEKTE, EINFACH } from "./abgleich.js";
 
 export const EINSTELLUNG = "_einstellung", NUMMER = "_nummer", LAGERBUCH = "_lagerbuch";
@@ -38,6 +39,8 @@ export function zerlegen(db) {
   return out;
 }
 
+const saat = (l, s, d) => (l === EINSTELLUNG ? s.startsWith("texte.") && istStandardSaat("texte", s.slice(6), d?.w) : istStandardSaat(l, s, d));
+
 /** Leere Basis. */
 export const neueBasis = (konto = "") => ({ konto, stand: 0, v: {}, d: {}, abgelehnt: {} });
 
@@ -53,6 +56,9 @@ export function aenderungenFinden(basis, db, jetzt = Date.now(), darf = () => tr
     if (basis.abgelehnt[key] === text) continue;
     const [l, s] = teile(key);
     if (!darf(l, s, basis.d[key] === undefined || basis.d[key] === null)) continue;
+    // Startwerte, die ein Update auf diesem Gerät angelegt hat, nicht über den Stand am Server schreiben
+    // (der Server liefert seine Fassung beim nächsten Holen; angepasste Bausteine bleiben so erhalten)
+    if (basis.stand > 0 && basis.d[key] === undefined && saat(l, s, d)) continue;
     aus.push({ l, s, d, b: basis.v[key] || 0, z: jetzt });
   }
   for (const key of Object.keys(basis.d)) {
@@ -127,7 +133,8 @@ export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map(),
     else delete basis.abgelehnt[key];
     basis.v[key] = e.v || 0;
     basis.d[key] = e.d === undefined ? null : e.d;
-    if (lokalText !== erwartet && lokalText !== kanon(e.d ?? null)) continue; // inzwischen lokal geändert: lokale Fassung bleibt
+    const nurSaat = vorher === undefined && lokal !== undefined && saat(e.l, e.s, lokal); // Startwert nach Update: Server gilt
+    if (lokalText !== erwartet && lokalText !== kanon(e.d ?? null) && !nurSaat) continue; // inzwischen lokal geändert: lokale Fassung bleibt
     if (e.status === "abgelehnt" && e.d === null && lokal !== undefined && (e.l === EINSTELLUNG || e.l === NUMMER)) continue; // verborgene Einstellung: lokal lassen
     if (lokalText === kanon(e.d ?? null)) continue;
     if (neuaufbau && lokal !== undefined) continue; // Neuaufbau der Basis: Stand des Geräts bleibt und wird zusammengeführt

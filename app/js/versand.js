@@ -12,6 +12,7 @@ function outlookBereitText(o, guid) {
   if (!guid.test(o.clientId.trim())) return "Die Anwendungs-ID hat nicht das übliche Format (8-4-4-4-12 Zeichen).";
   return "Beide Kennungen sind eingetragen.";
 }
+const MAIL_MERK = "schreiner-plattform-mail-entwurf";
 const dateiname = (t) => t.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "_").slice(0, 80) + ".pdf";
 
 export function versand() {
@@ -91,7 +92,7 @@ export function versand() {
     },
     /** Werte für die Platzhalter aus dem Vorgang. */
     mailKontext(info) {
-      return { db: this.db, kunde: info.kunde || null, projekt: info.projekt || null, rechnung: info.rechnung || null, termin: info.termin || null, mail: info.mail || null, benutzer: this.ich(), beleg: info.titel && info.art !== "mail" ? info.titel : "", betrag: info.betrag, gueltigBis: info.gueltigBis || "", heute: heute() };
+      return { db: this.db, kunde: info.kunde || null, projekt: info.projekt || null, rechnung: info.rechnung || null, termin: info.termin || null, mail: info.mail || null, benutzer: this.ich(), beleg: info.titel && info.art !== "mail" ? info.titel : "", betrag: this.werkstatt() ? undefined : info.betrag, gueltigBis: info.gueltigBis || "", heute: heute() };
     },
     /** Baustein in den offenen Mail-Dialog übernehmen (ersetzt Betreff und Text). */
     mailBaustein(bid, fragen = true) {
@@ -109,7 +110,7 @@ export function versand() {
      * anhaenge: [{ name, blob }]. Bestellungen bringen ihren Text selbst mit (kein Kunden-Baustein).
      */
     mailOeffnen(info, anhaenge = []) {
-      this.dialog = { art: "versand", info, an: info.an || "", betreff: info.betreff || "", text: info.text || "", anhaenge, bausteinId: "", bausteinIdVorher: "", fehlt: [], unbekannt: [], geaendert: false, laeuft: false, weg: "" };
+      this.dialog = { art: "versand", info, an: info.an || "", cc: "", ccZeigen: false, offen: null, fertig: null, nochmal: false, betreff: info.betreff || "", text: info.text || "", anhaenge, bausteinId: "", bausteinIdVorher: "", fehlt: [], unbekannt: [], geaendert: false, laeuft: false, weg: "" };
       if (info.art !== "bestellung") {
         const b = TB.bausteinFuer(this.db.textbausteine, info.anlass || "allgemein");
         if (b) this.mailBaustein(b.id, false);
@@ -205,11 +206,42 @@ export function versand() {
       else w.push({ id: "mailto", name: "Im E-Mail-Programm öffnen", hilfe: "neue Mail mit Empfänger, Betreff und Text" });
       return w;
     },
+    /** Absender, der beim gewählten Weg in der Mail steht (zur Anzeige im Dialog). */
+    mailAbsender() {
+      const w = this.mailWege()[0]?.id;
+      if (w === "outlook" || w === "entwurf") return this.geraet.msKonto ? `dein Outlook-Postfach (${this.geraet.msKonto})` : "dein Outlook-Postfach";
+      if (w === "server") return this.sendePostfach()?.absender || this.sendePostfach()?.name || "";
+      return "";
+    },
+    /** Offenen Mail-Dialog vor der Microsoft-Anmeldung merken (die Seite wird dabei neu geladen). */
+    mailMerken(d) {
+      try {
+        const i = d.info;
+        const ref = { art: i.art, anlass: i.anlass, titel: i.titel, betrag: i.betrag, gueltigBis: i.gueltigBis, termin: i.termin || null, projektId: i.projekt?.id || "", rechnungId: i.rechnung?.id || "", mailId: i.mail?.id || "", kundeId: i.kunde?.id || "", kunde: i.kunde?.id ? null : i.kunde || null, nachtrag: !!this.druck?.nachtrag };
+        Promise.all(d.anhaenge.map(async (a) => ({ name: a.name, typ: a.blob.type, beleg: !!a.beleg, b64: bytesB64(new Uint8Array(await a.blob.arrayBuffer())) }))).then((anh) => {
+          try { sessionStorage.setItem(MAIL_MERK, JSON.stringify({ ref, an: d.an, cc: d.cc, betreff: d.betreff, text: d.text, bausteinId: d.bausteinId, anh })); } catch { /* zu groß: dann eben neu öffnen */ }
+        });
+      } catch { /* egal */ }
+    },
+    /** Nach der Rückkehr von Microsoft: gemerkten Mail-Dialog wieder öffnen. */
+    mailWiederherstellen() {
+      let m = null;
+      try { m = JSON.parse(sessionStorage.getItem(MAIL_MERK) || "null"); } catch { m = null; }
+      sessionStorage.removeItem(MAIL_MERK);
+      if (!m) return;
+      const r = m.ref, p = this.db.projekte.find((x) => x.id === r.projektId) || null;
+      const info = { art: r.art, anlass: r.anlass, titel: r.titel, betrag: r.betrag, gueltigBis: r.gueltigBis, termin: r.termin, projekt: p, rechnung: this.db.rechnungen.find((x) => x.id === r.rechnungId) || null, mail: this.db.post.find((x) => x.id === r.mailId) || null, kunde: this.kunde(r.kundeId) || r.kunde || null };
+      const anh = (m.anh || []).map((a) => ({ name: a.name, beleg: a.beleg, blob: new Blob([Uint8Array.from(atob(a.b64), (c) => c.charCodeAt(0))], { type: a.typ }) }));
+      this.mailOeffnen(info, anh);
+      Object.assign(this.dialog, { an: m.an, cc: m.cc || "", betreff: m.betreff, text: m.text, bausteinId: m.bausteinId, bausteinIdVorher: m.bausteinId, geaendert: true });
+      if (r.nachtrag && p) this.druck = { art: "angebot", id: p.id, nachtrag: true };
+      this.melde("Bei Microsoft angemeldet. Die Mail ist wieder da, jetzt senden.");
+    },
     async mailAbschicken(weg) {
       const d = this.dialog;
       if (!d || d.art !== "versand" || d.laeuft) return;
-      const { gueltig: an, ungueltig } = TB.adressenTeilen(d.an);
-      if (ungueltig.length) return this.melde(`Diese Adresse stimmt nicht: ${ungueltig.join(", ")}`);
+      const { gueltig: an, ungueltig } = TB.adressenTeilen(d.an), cc = TB.adressenTeilen(d.cc);
+      if (ungueltig.length || cc.ungueltig.length) return this.melde(`Diese Adresse stimmt nicht: ${[...ungueltig, ...cc.ungueltig].join(", ")}`);
       if (["outlook", "server"].includes(weg) && !an.length) return this.melde("Bitte eine E-Mail-Adresse eintragen.");
       const rest = (d.unbekannt || []).filter((x) => d.text.includes(`{${x}}`) || d.betreff.includes(`{${x}}`));
       if (rest.length && !confirm(`Im Text steht noch ${rest.map((x) => "{" + x + "}").join(", ")}. Trotzdem weiter?`)) return;
@@ -217,64 +249,67 @@ export function versand() {
       // Microsoft nimmt Anhänge auf diesem Weg nur bis etwa 3 MB an
       if (["outlook", "entwurf"].includes(weg) && groesse > 2.8e6) return this.melde("Die Anhänge sind für den direkten Weg zu groß (über 2,8 MB, meist wegen vieler Fotos). Bitte „Im E-Mail-Programm öffnen“ nehmen.");
       d.laeuft = true; d.weg = weg;
-      const m = d.info.mail;
+      // Bezug nur als IDs festhalten: der Teamabgleich kann Datensätze während des Sendens ersetzen
+      const mailId = d.info.mail?.id || "", mid = d.info.mail?.mid || "", quelle = d.info.mail?.quelle || "";
       try {
         const anhaenge = await Promise.all(d.anhaenge.map(async (a) => ({ name: a.name, typ: a.blob.type || "application/pdf", bytes: new Uint8Array(await a.blob.arrayBuffer()) })));
-        let wie = "";
         if (weg === "outlook" || weg === "entwurf") {
-          const rechte = this.msRechte() || [];
+          const rechte = this.msRechte();
           const noetig = weg === "outlook" ? "Mail.Send" : "Mail.ReadWrite";
-          if (!this.msToken("senden") && !rechte.includes(noetig)) { this.melde("Einmal bei Microsoft anmelden, danach erneut drücken."); return this.outlookAnmelden("senden"); }
+          // Fehlt das Recht in der aktuellen Anmeldung (z. B. Schalter erst danach eingeschaltet), neu anmelden
+          if (!this.msToken("senden") || (rechte && !rechte.includes(noetig))) { this.mailMerken(d); this.melde("Einmal bei Microsoft anmelden, danach ist die Mail wieder da."); return this.outlookAnmelden("senden"); }
+          const empf = (l) => l.map((a) => ({ emailAddress: { address: a } }));
           const nachricht = {
             subject: d.betreff, body: { contentType: "Text", content: d.text },
-            toRecipients: an.map((a) => ({ emailAddress: { address: a } })),
+            toRecipients: empf(an), ccRecipients: empf(cc.gueltig),
             attachments: anhaenge.map((a) => ({ "@odata.type": "#microsoft.graph.fileAttachment", name: a.name, contentType: a.typ, contentBytes: bytesB64(a.bytes) })),
           };
-          // Antwort auf eine Outlook-Mail ohne Anhang: echte Antwort im selben Verlauf (Outlook hängt das Zitat an)
-          const echteAntwort = m && m.quelle === "Outlook" && m.id && !this.db.outlook.postfach.trim() && !anhaenge.length;
+          // Antwort auf eine Outlook-Mail: im selben Verlauf (Outlook hängt das Zitat an). `comment` wird als HTML eingesetzt.
+          const verlauf = quelle === "Outlook" && mailId && !this.db.outlook.postfach.trim();
           const kopf = { headers: { Prefer: 'IdType="ImmutableId"' } };
+          const antwortKoerper = JSON.stringify({ message: { toRecipients: nachricht.toRecipients, ccRecipients: nachricht.ccRecipients }, comment: TB.htmlAbsatz(d.text) });
           if (weg === "outlook") {
-            if (echteAntwort) await this.graph(`me/messages/${encodeURIComponent(m.id)}/reply`, { method: "POST", ...kopf, body: JSON.stringify({ message: { toRecipients: nachricht.toRecipients }, comment: d.text }) });
+            if (verlauf && !anhaenge.length) await this.graph(`me/messages/${encodeURIComponent(mailId)}/reply`, { method: "POST", ...kopf, body: antwortKoerper });
             else await this.graph("me/sendMail", { method: "POST", body: JSON.stringify({ message: nachricht, saveToSentItems: true }) });
-            wie = "per Outlook an " + an.join(", ");
+            this.versandVermerken(d.info, "per Outlook an " + an.join(", "), true);
             this.melde(`Gesendet an ${an.join(", ")}. Die Mail liegt in Outlook unter „Gesendete Elemente“.`);
           } else {
             let e;
-            if (m && m.quelle === "Outlook" && m.id && !this.db.outlook.postfach.trim()) {
-              e = await this.graph(`me/messages/${encodeURIComponent(m.id)}/createReply`, { method: "POST", ...kopf, body: JSON.stringify({ message: { toRecipients: nachricht.toRecipients }, comment: d.text }) });
+            if (verlauf) {
+              e = await this.graph(`me/messages/${encodeURIComponent(mailId)}/createReply`, { method: "POST", ...kopf, body: antwortKoerper });
               for (const a of nachricht.attachments) await this.graph(`me/messages/${encodeURIComponent(e.id)}/attachments`, { method: "POST", ...kopf, body: JSON.stringify(a) });
             } else e = await this.graph("me/messages", { method: "POST", body: JSON.stringify(nachricht) });
-            if (e?.webLink) window.open(e.webLink, "_blank", "noopener");
-            this.melde("Entwurf liegt in Outlook unter „Entwürfe“. Dort noch einmal ansehen und senden.");
-            this.dialog = null;
-            return;
+            // Fenster nach dem Warten öffnen blockieren Browser oft: darum Link im Dialog
+            Object.assign(d, { fertig: { text: "Der Entwurf liegt in Outlook unter „Entwürfe“. Dort ansehen und senden.", link: e?.webLink || "", wie: "als Entwurf in Outlook" } });
           }
         } else if (weg === "server" || weg === "serverEntwurf") {
           const pf = this.sendePostfach();
-          const r = await this.serverMailSenden({ postfach: pf.id, an, betreff: d.betreff, text: d.text, entwurf: weg === "serverEntwurf", inReplyTo: m?.mid || "", anhaenge: anhaenge.map((a) => ({ name: a.name, typ: a.typ, inhalt: bytesB64(a.bytes) })) });
-          if (weg === "serverEntwurf") { this.melde(r.text || "Entwurf liegt im Postfach unter „Entwürfe“."); this.dialog = null; return; }
-          wie = `über ${pf.name} an ${an.join(", ")}`;
-          this.melde(r.text || `Gesendet an ${an.join(", ")}.`);
+          const r = await this.serverMailSenden({ postfach: pf.id, an, cc: cc.gueltig, betreff: d.betreff, text: d.text, entwurf: weg === "serverEntwurf", inReplyTo: mid, anhaenge: anhaenge.map((a) => ({ name: a.name, typ: a.typ, inhalt: bytesB64(a.bytes) })) });
+          if (weg === "serverEntwurf") Object.assign(d, { fertig: { text: r.text || "Der Entwurf liegt im Postfach unter „Entwürfe“.", link: "", wie: "als Entwurf im Postfach" } });
+          else { this.versandVermerken(d.info, `über ${pf.name} an ${an.join(", ")}`, true); this.melde(r.text || `Gesendet an ${an.join(", ")}.`); }
         } else if (weg === "teilen") {
+          // Teilen kennt keinen Empfänger: Adresse in die Zwischenablage, damit sie in der Mail-App nur eingefügt wird
+          if (an.length) await navigator.clipboard?.writeText(an.join(", ")).catch(() => {});
           await navigator.share({ files: d.anhaenge.map((a) => new File([a.blob], a.name, { type: a.blob.type || "application/pdf" })), title: d.betreff, text: d.text });
-          wie = "über Teilen";
+          Object.assign(d, { offen: { wie: "über Teilen", text: an.length ? `Die Adresse ${an.join(", ")} ist kopiert: in der Mail-App bei „An“ einfügen.` : "" } });
         } else if (weg === "eml") {
           const ich = this.ich();
-          const eml = TB.emlBauen({ von: this.db.outlook.postfach?.trim() || ich?.email || this.db.firma.email || "", vonName: this.db.firma.name, an, betreff: d.betreff, text: d.text, anhaenge, inReplyTo: m?.mid || "", entwurf: true });
+          const eml = TB.emlBauen({ von: this.db.outlook.postfach?.trim() || ich?.email || this.db.firma.email || "", vonName: this.db.firma.name, an, cc: cc.gueltig, betreff: d.betreff, text: d.text, anhaenge, inReplyTo: mid, entwurf: true });
           this.dateiLaden(new Blob([eml], { type: "message/rfc822" }), dateiname((d.betreff || "E-Mail").replace(/:\s*/g, " ")).replace(/\.pdf$/, ".eml"));
-          this.melde("Die Mail-Datei ist heruntergeladen. Öffnen: Outlook zeigt sie als neue Mail mit Anhang, bereit zum Senden.");
-          wie = "als Mail-Datei";
+          Object.assign(d, { offen: { wie: "als Mail-Datei", text: "Die Mail-Datei ist heruntergeladen. Öffnen: Outlook zeigt sie als neue Mail mit Anhang, dort auf Senden." } });
         } else {
-          location.href = `mailto:${encodeURIComponent(an.join(","))}?subject=${encodeURIComponent(d.betreff)}&body=${encodeURIComponent(d.text)}`;
-          wie = "per E-Mail-Programm";
+          location.href = `mailto:${encodeURIComponent(an.join(","))}?subject=${encodeURIComponent(d.betreff)}${cc.gueltig.length ? "&cc=" + encodeURIComponent(cc.gueltig.join(",")) : ""}&body=${encodeURIComponent(d.text)}`;
+          Object.assign(d, { offen: { wie: "per E-Mail-Programm", text: "Dein E-Mail-Programm hat die Mail geöffnet." } });
         }
-        this.versandVermerken(d.info, wie, weg);
       } catch (e) {
         if (e.name === "AbortError") return; // Teilen abgebrochen
+        if (e.status === 403 && (weg === "outlook" || weg === "entwurf") && !d.nochmal) { d.nochmal = true; this.mailMerken(d); this.melde("Microsoft verlangt eine neue Anmeldung mit dem Recht dafür."); return this.outlookAnmelden("senden"); }
         this.melde(e.status === 403 ? (weg === "entwurf" ? "Microsoft erlaubt keine Entwürfe. Die IT muss das Recht „Mail.ReadWrite“ freigeben." : "Microsoft erlaubt das Senden nicht. Die IT muss das Recht „Mail.Send“ freigeben.") : "Senden fehlgeschlagen: " + (e.message || e));
-        if (e.anmelden) this.outlookAnmelden("senden");
+        if (e.anmelden) { this.mailMerken(d); this.outlookAnmelden("senden"); }
       } finally { if (this.dialog === d) { d.laeuft = false; d.weg = ""; } }
     },
+    /** Nach Mail-Programm, Mail-Datei oder Teilen: erst vermerken, wenn die Person bestätigt, dass die Mail raus ist. */
+    mailIstRaus() { const d = this.dialog; if (d?.offen) this.versandVermerken(d.info, d.offen.wie, true); },
     versandAbschicken(weg) { return this.mailAbschicken(weg === "mail" ? "eml" : weg); },
     // ---------- Microsoft 365 selbst prüfen ----------
     async msPruefen() {
@@ -316,19 +351,29 @@ export function versand() {
       const t = (this.msTest?.erg || []).map((e) => `${e.ok === true ? "OK" : e.ok === false ? "FEHLER" : "HINWEIS"} – ${e.name}: ${e.text}`).join("\n");
       try { await navigator.clipboard.writeText("Verbindungstest Microsoft 365, " + new Date().toLocaleString("de-DE") + "\n" + t); this.melde("Ergebnis kopiert."); } catch { this.melde("Kopieren nicht möglich."); }
     },
-    /** Nach dem Versand: Angebot → Wiedervorlage, Rechnung → versendet, Antwort → beantwortet, Verlauf im Projekt. */
-    versandVermerken(info, wie, weg) {
-      const p = info.projekt, sicher = ["outlook", "server"].includes(weg);
+    /**
+     * Nach dem Versand (sicher = über Outlook/Server gesendet oder von der Person bestätigt): Angebot → Wiedervorlage,
+     * Nachfassen → vermerkt, Rechnung → versendet, Antwort → beantwortet, Verlauf im Projekt. Alles per ID neu gelesen.
+     */
+    versandVermerken(info, wie, sicher) {
+      const d = this.dialog;
+      const anlass = this.db.textbausteine.find((b) => b.id === d?.bausteinId)?.anlass;
+      const p = this.db.projekte.find((x) => x.id === info.projekt?.id) || null;
       this.dialog = null;
+      if (!sicher) return;
       if (info.art === "angebot" && p && !this.druck?.nachtrag) { this.druck = null; this.angebotAlsGesendet(p); return; }
-      if (info.art === "nachfassen" && p?.angebotInfo) { this.nachgefasstVermerken(p, "per E-Mail"); return; }
-      if (info.art === "rechnung" && info.rechnung && !info.rechnung.versendet) info.rechnung.versendet = heute();
-      if (info.art === "mail" && info.mail) {
-        const m = info.mail, zeit = new Date().toISOString();
-        if (sicher) m.antwort = { ...(m.antwort || {}), am: m.antwort?.am || zeit, wie: "mail" };
-        (m.nachweis ||= []).push({ zeit, wer: this.ich()?.name || "Gerät", was: sicher ? `beantwortet ${wie}` : `Antwort vorbereitet ${wie} (als beantwortet markieren, sobald sie raus ist)` });
+      // Nachfassen auch, wenn aus „E-Mail an Kunden“ der Nachfass-Baustein gewählt wurde
+      if ((info.art === "nachfassen" || anlass === "nachfassen") && p?.angebotInfo?.gesendet) { this.nachgefasstVermerken(p, "per E-Mail"); return; }
+      const r = info.rechnung && this.db.rechnungen.find((x) => x.id === info.rechnung.id);
+      if (info.art === "rechnung" && r && !r.versendet) r.versendet = heute();
+      const m = info.mail && this.db.post.find((x) => x.id === info.mail.id);
+      if (info.art === "mail" && m) {
+        const zeit = new Date().toISOString();
+        m.antwort = { ...(m.antwort || {}), am: m.antwort?.am || zeit, wie: "mail" };
+        (m.nachweis ||= []).push({ zeit, wer: this.ich()?.name || "Gerät", was: `beantwortet ${wie}` });
       }
-      if (p) this.verlauf(p, `${info.art === "mail" ? "Antwort" : info.titel === "E-Mail" ? (TB.ANLAESSE.find((a) => a.id === info.anlass)?.name || "E-Mail") : info.titel} ${sicher ? "gesendet" : "vorbereitet"} ${wie}`);
+      const name = info.art === "mail" ? "Antwort" : info.titel === "E-Mail" ? (TB.ANLAESSE.find((a) => a.id === (anlass || info.anlass))?.name || "E-Mail") : info.titel;
+      if (p) this.verlauf(p, `${name} gesendet ${wie}`);
     },
   };
 }

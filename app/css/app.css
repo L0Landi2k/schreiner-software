@@ -1439,3 +1439,8 @@ td.nowrap .btn { vertical-align: middle; }
   .mail-fuss .wachsen { display: none; }
   .mail-fuss .btn { width: 100%; justify-content: center; }
 }
+.mail-erledigt { background: var(--oak-soft); }
+.mail-erledigt > div { display: grid; gap: 2px; min-width: 0; }
+@media (max-width: 860px) { .mail-erledigt { flex-direction: column; align-items: stretch; } .mail-erledigt .btn { width: 100%; justify-content: center; } }
+.mail-an { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.mail-an .link { font-size: 13px; font-weight: 500; }
