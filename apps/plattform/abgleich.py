@@ -18,6 +18,9 @@ LISTE_RE = re.compile(r"^_?[a-z][a-zA-Z0-9]{0,39}$")
 RECHNUNG_RE = re.compile(r"^(.*?)(\d+)$")
 
 
+# Zeit, mit der Geräte Startwerte nach einem Update schicken (SAAT_ZEIT in app/js/serverabgleich.js)
+SAAT_ZEIT = 1
+
 def jetzt_ms():
     return int(time.time() * 1000)
 
@@ -144,9 +147,10 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
             if alt is None and neu is None:
                 ergebnisse.append(antwort())
                 continue
+            # Nur Startwerte (echte Änderungen beleben weiter wieder, im Zweifel nicht löschen).
             # Startwert eines Geräts nach einem Update (Zeit 1, siehe SAAT_ZEIT in app/js/serverabgleich.js) belebt
             # nichts wieder, was ein anderes Gerät inzwischen gelöscht hat
-            if obj and obj.geloescht and neu is not None and obj.version != basis_v and zeit < obj.geaendert_zeit:
+            if obj and obj.geloescht and neu is not None and obj.version != basis_v and zeit <= SAAT_ZEIT:
                 ergebnisse.append(antwort("verworfen", "Inzwischen gelöscht"))
                 continue
             if neu is None and zu_viele:

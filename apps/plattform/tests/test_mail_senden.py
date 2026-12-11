@@ -6,7 +6,7 @@ from email import message_from_bytes, policy
 import pytest
 
 from apps.plattform import sicherheit, smtp
-from apps.plattform.models import Postfach, Protokoll
+from apps.plattform.models import Datensatz, Postfach, Protokoll
 from apps.plattform.tests.test_server import _login, _zugang, betrieb  # noqa: F401  (Fixture)
 
 
@@ -196,3 +196,16 @@ def abgleich_version(b, s):
     from apps.plattform.models import Datensatz
 
     return Datensatz.objects.get(betrieb=b, liste="textbausteine", schluessel=s).version
+
+
+def test_echte_aeltere_aenderung_belebt_geloeschten_datensatz_wie_bisher(betrieb, django_user_model):
+    from apps.plattform.tests.test_server import _schicken
+
+    a, _ = _zugang(betrieb, django_user_model, "anna", person="b1")
+    _login(a, "anna")
+    _schicken(a, [{"l": "kunden", "s": "k9", "d": {"id": "k9", "name": "Alt"}, "b": 0, "z": 5000}])
+    v = Datensatz.objects.get(betrieb=betrieb, liste="kunden", schluessel="k9").version
+    _schicken(a, [{"l": "kunden", "s": "k9", "d": None, "b": v, "z": 9000}])
+    r = _schicken(a, [{"l": "kunden", "s": "k9", "d": {"id": "k9", "name": "Offline geändert"}, "b": v, "z": 7000}])
+    assert r["ergebnisse"][0]["status"] != "verworfen"
+    assert r["ergebnisse"][0]["d"]["name"] == "Offline geändert"
