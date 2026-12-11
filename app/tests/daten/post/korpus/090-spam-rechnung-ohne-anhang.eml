@@ -1,0 +1,21 @@
+Return-Path: <noreply@online-rechnung-portal.example>
+Received: from mail.online-rechnung-portal.example (mail.online-rechnung-portal.example [192.0.2.203])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id B92FDFEF29
+	for <info@schreinerei-muster.example>; Wed, 09 Dec 2026 01:22:00 +0100
+From: Rechnungsstelle <noreply@online-rechnung-portal.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: =?utf-8?B?SWhyZSBSZWNobnVuZyBOci4gMjAyNi03NzgxMiBpc3Qgw7xiZXJm?=
+ =?utf-8?B?w6RsbGln?=
+Date: Wed, 09 Dec 2026 01:22:00 +0100
+Message-ID: <3caf47a77e98.78e63a67@mail.online-rechnung-portal.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Ihre Rechnung Nr. 2026-77812 ist =C3=BCberf=C3=A4llig.
+
+Klicken Sie hier, um die Rechnung herunterzuladen: http://online-rechnung-p=
+ortal.example/r/77812
+
+Ohne Zahlung innerhalb von 3 Tagen erfolgt die =C3=9Cbergabe an ein Inkasso=
+b=C3=BCro.

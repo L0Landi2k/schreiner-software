@@ -1,0 +1,72 @@
+Return-Path: <geschaeftsstelle@innung-musterkreis.example>
+Received: from mail.innung-musterkreis.example (mail.innung-musterkreis.example [203.0.113.81])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 51F12B870B
+	for <info@schreinerei-muster.example>; Tue, 01 Dec 2026 09:00:00 +0100
+From: Schreinerinnung Musterkreis <geschaeftsstelle@innung-musterkreis.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: Einladung: Innungsversammlung am 21.01.2027
+Date: Tue, 01 Dec 2026 09:00:00 +0100
+Message-ID: <b508779748f7.7f73af48@mail.innung-musterkreis.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed;
+	boundary="----=_Part_b50877_538141567.73af4851"
+
+This is a multi-part message in MIME format.
+
+------=_Part_b50877_538141567.73af4851
+Content-Type: multipart/alternative;
+	boundary="----=_Part_1d4e07_205704730.9150d75e"
+
+This is a multi-part message in MIME format.
+
+------=_Part_1d4e07_205704730.9150d75e
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Einladung zur Innungsversammlung am 21.01.2027, 19:00 Uhr, Gasthof Kreuz.
+
+Tagesordnung: Jahresbericht, Freisprechung, Neuwahl Lehrlingswart.
+
+Schreinerinnung Musterkreis
+------=_Part_1d4e07_205704730.9150d75e
+Content-Type: text/calendar; charset="utf-8"; method=REQUEST
+Content-Transfer-Encoding: 7bit
+
+BEGIN:VCALENDAR
+PRODID:-//Innung Musterkreis//Termine//DE
+VERSION:2.0
+METHOD:REQUEST
+BEGIN:VEVENT
+UID:innung-2027-01-21@innung-musterkreis.example
+DTSTAMP:20261201T090000Z
+DTSTART;TZID=Europe/Berlin:20270121T190000
+DTEND;TZID=Europe/Berlin:20270121T213000
+SUMMARY:Innungsversammlung Schreinerinnung Musterkreis
+LOCATION:Gasthof Kreuz\, Saal
+ORGANIZER;CN=Schreinerinnung Musterkreis:mailto:geschaeftsstelle@innung-musterkreis.example
+ATTENDEE;RSVP=TRUE;CN=Schreinerei Muster GmbH:mailto:info@schreinerei-muster.example
+END:VEVENT
+END:VCALENDAR
+
+------=_Part_1d4e07_205704730.9150d75e--
+
+------=_Part_b50877_538141567.73af4851
+Content-Type: application/ics;
+	name="einladung.ics"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+	filename="einladung.ics";
+	size=558
+
+QkVHSU46VkNBTEVOREFSDQpQUk9ESUQ6LS8vSW5udW5nIE11c3RlcmtyZWlzLy9UZXJtaW5lLy9E
+RQ0KVkVSU0lPTjoyLjANCk1FVEhPRDpSRVFVRVNUDQpCRUdJTjpWRVZFTlQNClVJRDppbm51bmct
+MjAyNy0wMS0yMUBpbm51bmctbXVzdGVya3JlaXMuZXhhbXBsZQ0KRFRTVEFNUDoyMDI2MTIwMVQw
+OTAwMDBaDQpEVFNUQVJUO1RaSUQ9RXVyb3BlL0JlcmxpbjoyMDI3MDEyMVQxOTAwMDANCkRURU5E
+O1RaSUQ9RXVyb3BlL0JlcmxpbjoyMDI3MDEyMVQyMTMwMDANClNVTU1BUlk6SW5udW5nc3ZlcnNh
+bW1sdW5nIFNjaHJlaW5lcmlubnVuZyBNdXN0ZXJrcmVpcw0KTE9DQVRJT046R2FzdGhvZiBLcmV1
+elwsIFNhYWwNCk9SR0FOSVpFUjtDTj1TY2hyZWluZXJpbm51bmcgTXVzdGVya3JlaXM6bWFpbHRv
+Omdlc2NoYWVmdHNzdGVsbGVAaW5udW5nLW11c3RlcmtyZWlzLmV4YW1wbGUNCkFUVEVOREVFO1JT
+VlA9VFJVRTtDTj1TY2hyZWluZXJlaSBNdXN0ZXIgR21iSDptYWlsdG86aW5mb0BzY2hyZWluZXJl
+aS1tdXN0ZXIuZXhhbXBsZQ0KRU5EOlZFVkVOVA0KRU5EOlZDQUxFTkRBUg0K
+
+------=_Part_b50877_538141567.73af4851--

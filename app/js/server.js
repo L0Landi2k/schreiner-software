@@ -13,11 +13,16 @@ function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) |
 // nur sinnlose Versuche und Einträge im Protokoll)
 const OHNE_PREISE = new Set(["projekte", "materialien", "bestellungen", "zeiten", "uhren", "termine", "aufgaben", "lieferscheine", "belege", "_lagerbuch"]);
 function darfSenden(ich, l, s, neu) {
+  if (l === "_einstellung" && /^postStand\./.test(s)) return false; // Abrufstand führt der Server selbst
   if (!ich || ich.verwalter) return true;
   if (["benutzer", "rollen", "preisquellen"].includes(l)) return false;
-  if (l === "_einstellung" && /^(firma|werte|regeln|outlook)\./.test(s)) return false;
+  if (l === "_einstellung" && /^(firma|werte|regeln|outlook|datev|ki)\./.test(s)) return false;
   if (l === "_nummer" && !ich.preise) return false;
-  if (!ich.preise) return OHNE_PREISE.has(l) && (!neu || !["projekte", "materialien", "bestellungen"].includes(l));
+  if (!ich.preise) {
+    if (l === "_einstellung" && /^(postRegeln|datev|kiVerbrauch|ki)\./.test(s)) return false;
+    if (l === "belege") return neu; // ohne Preisrecht nur neue Belege (Scan in der Werkstatt)
+    return OHNE_PREISE.has(l) && (!neu || !["projekte", "materialien", "bestellungen"].includes(l));
+  }
   return true;
 }
 const SICHERE_TYPEN = new Set(["application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"]);
@@ -216,7 +221,8 @@ export function server(SCHLUESSEL) {
         }
         if (basis.neuaufbau) { await this.serverHolen(true); basis.neuaufbau = false; }
         const ich = this.srv.ich;
-        const aenderungen = aenderungenFinden(basis, this.db, Date.now(), (l, s, neu) => darfSenden(ich, l, s, neu));
+        // Mails werden nie vom Gerät aus gelöscht (auch nicht nach Verdichten oder Leeren)
+        const aenderungen = aenderungenFinden(basis, this.db, Date.now(), (l, s, neu) => darfSenden(ich, l, s, neu)).filter((x) => !(x.l === "post" && x.d === null));
         for (let i = 0; i < aenderungen.length; i += 500) {
           const teil = aenderungen.slice(i, i + 500);
           const gesendet = new Map(teil.map((x) => [k(x.l, x.s), x.d]));
@@ -260,32 +266,16 @@ export function server(SCHLUESSEL) {
     },
 
     // =============== Posteingang vom Server (IMAP) ===============
-    async serverPostVerarbeiten() {
-      if (this.werkstatt() || this._postLaeuft) return;
-      const neu = this.db.post.filter((m) => m.neu);
-      if (!neu.length) return;
-      this._postLaeuft = true;
-      try {
-        for (const mail of neu) {
-          Object.assign(mail, this.mailEinordnenFuer(mail));
-          let l = null;
-          if (mail.art === "Lieferschein" || (mail.lieferantId && mail.anhang && mail.art !== "Rechnung")) {
-            const h = { quelle: mail.postfach || "Postfach", betreff: mail.betreff, absender: mail.von, mailId: mail.id };
-            for (const a of mail.anhaenge || []) {
-              if (!/pdf/i.test(a.typ || "") && !/\.pdf$/i.test(a.name || "")) continue;
-              try {
-                const bytes = new Uint8Array(await (await anfrage(`dateien/${a.dateiId}`, { roh: true })).arrayBuffer());
-                l = this.lieferscheinAusText(await this.pdfLesen(bytes), { ...h, datei: a.name }) || l;
-              } catch (e) { console.warn(e); }
-            }
-            if (!l && mail.text) l = this.lieferscheinAusText(mail.text, h);
-            if (l) { mail.lieferscheinId = l.id; mail.art = "Lieferschein"; mail.projektId ||= l.zeilen.find((z) => z.projektId)?.projektId || ""; }
-          }
-          delete mail.neu;
-          delete mail.text; // nur zum Erkennen gebraucht
-        }
-      } finally { this._postLaeuft = false; }
+    /** Vom Server abgerufene Mails auf dem Gerät fertig lesen (gleicher Weg wie Outlook, siehe postfach.js). */
+    async serverPostVerarbeiten() { return this.postServerMails?.(); },
+    async serverDateiBytes(dateiId) {
+      const antwort = await anfrage(`dateien/${encodeURIComponent(dateiId)}`, { roh: true });
+      if (!antwort.ok) throw Object.assign(new Error(`Server meldet Fehler ${antwort.status}`), { status: antwort.status });
+      return new Uint8Array(await antwort.arrayBuffer());
     },
+    /** KI über den Server: Stand (bereit, Budget, Verbrauch) und Anfrage (der Server bucht den Verbrauch). */
+    serverKiStand() { return anfrage("ki"); },
+    serverKi(daten) { return anfrage("ki", { methode: "POST", daten }); },
     async serverDatei(a) {
       const antwort = await anfrage(`dateien/${a.dateiId}`, { roh: true });
       if (!antwort.ok) return this.melde("Anhang nicht verfügbar.");
@@ -340,6 +330,17 @@ export function server(SCHLUESSEL) {
         v.protokoll = mehr ? [...v.protokoll, ...d.eintraege] : d.eintraege;
       } catch (e) { this.melde(e.message); }
     },
+    /** Zustand eines Server-Postfachs in einer Zeile: Fehler, letzter Abruf, erfasst seit, Zählprobe. */
+    verwPostfachText(p) {
+      const t = [];
+      if (p.fehler) t.push("Fehler: " + p.fehler);
+      t.push(p.zuletzt ? "zuletzt abgerufen " + new Date(p.zuletzt).toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short" }) : "noch nicht abgerufen");
+      if (p.seit) t.push("erfasst seit " + new Date(p.seit).toLocaleDateString("de-DE"));
+      const g = p.gezaehlt;
+      if (g && Number.isFinite(g.anbieter)) t.push(`Zählprobe: ${g.plattform ?? "?"} von ${g.anbieter} Mails${g.seit ? " seit " + new Date(g.seit).toLocaleDateString("de-DE") : ""}${g.rueckstand ? `, ${g.rueckstand} noch abzuholen` : ""}`);
+      return t.join(" · ");
+    },
+    verwPostfachAbweichung(p) { const g = p.gezaehlt; return !!p.fehler || !!(g && Number.isFinite(g.anbieter) && (g.rueckstand || (g.plattform ?? g.anbieter) < g.anbieter)); },
     verwPostfachNeu() { this.srv.verw.pf = { name: "", server: "", port: 993, benutzername: "", passwort: "", ordner: "INBOX", aktiv: true }; this.srv.verw.test = null; },
     verwServerVorschlag() {
       const pf = this.srv.verw.pf, dom = (pf.benutzername.split("@")[1] || "").toLowerCase();

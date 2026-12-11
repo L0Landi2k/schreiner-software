@@ -5,13 +5,15 @@ import time
 from django.db import transaction
 
 from . import rechte
-from .mischen import LAGERBUCH, NUMMER, gleich, kanon, mischen_datensatz
+from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER, VEREINIGEN, gleich, kanon, mischen_datensatz, vereinigung
 from .models import Betrieb, Datensatz, Protokoll
 
 SEITE = 2000
 MAX_BYTES = 3_000_000
 MAX_LOESCHEN = {False: 50, True: 200}  # je Benutzer in LOESCH_FENSTER: sonst Verdacht auf Fehler am Gerät
 LOESCH_FENSTER_MIN = 10
+# Listen, deren Verlaufsfelder (nachweis, datev) nur wachsen dürfen
+NUR_ANHAENGEN = {"post", "belege"}
 LISTE_RE = re.compile(r"^_?[a-z][a-zA-Z0-9]{0,39}$")
 RECHNUNG_RE = re.compile(r"^(.*?)(\d+)$")
 
@@ -155,6 +157,8 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
                 # Gelöscht auf einem Gerät, das den neuesten Stand nicht kannte: Änderung bleibt
                 ergebnisse.append(antwort("verworfen", "Inzwischen geändert, nicht gelöscht"))
                 continue
+            if liste in NUR_ANHAENGEN and isinstance(alt, dict) and isinstance(neu, dict):
+                neu = nachweis_bewahren(alt, neu)
             try:
                 ziel = rechte.schreiben(sicht, liste, schluessel, alt, neu)
             except rechte.Abgelehnt as e:
@@ -178,6 +182,20 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
     return {"stand": betrieb.stand, "ergebnisse": ergebnisse}
 
 
+def nachweis_bewahren(alt, neu):
+    """``nachweis`` und ``datev`` werden nie überschrieben, nur ergänzt (auch wenn ein Gerät Einträge weglässt).
+    Ausnahme: ``stub`` (verdichtete Mail) darf ``nachweis`` ablegen; ``datev`` bleibt immer."""
+    aus = dict(neu)
+    for feld, zeit in VEREINIGEN.items():
+        if feld == "nachweis" and neu.get("stub") is True and "nachweis" not in neu:
+            continue
+        if isinstance(alt.get(feld), list) or isinstance(neu.get(feld), list):
+            if alt.get(feld) is None or isinstance(alt.get(feld), list):
+                if neu.get(feld) is None or isinstance(neu.get(feld), list):
+                    aus[feld] = vereinigung(neu.get(feld), alt.get(feld), zeit)
+    return aus
+
+
 def _zahl(x):
     try:
         return int(float(x))
@@ -194,13 +212,37 @@ def _nummer_mindestens(betrieb, benutzer, art, n, geraet):
 
 
 def system_schreiben(betrieb, aenderungen, text, benutzer=None, geraet="Server", bremse=True):
-    """Änderungen ohne Rechteprüfung (Import, Mail-Abruf, Preisabruf). aenderungen: [(liste, schluessel, daten)]."""
-    alle = rechte.Sicht(True, True, True, "", "")
+    """Änderungen ohne Rechteprüfung (Import, Mail-Abruf, Preisabruf). aenderungen: [(liste, schluessel, daten)] oder
+    [(liste, schluessel, daten, basis_version)]: mit Basis wird bei inzwischen geändertem Datensatz feldweise
+    zusammengeführt (Änderung nur einzelner Felder), sonst gilt der übergebene Inhalt."""
+    alle = rechte.Sicht(True, True, True, "", "", system=True)
     return aenderungen_einspielen(
         alle, betrieb.pk, benutzer,
-        [{"l": l, "s": s, "d": d, "b": _aktuelle_version(betrieb, l, s), "z": jetzt_ms()} for l, s, d in aenderungen],
+        [{"l": a[0], "s": a[1], "d": a[2], "b": a[3] if len(a) > 3 else _aktuelle_version(betrieb, a[0], a[1]), "z": jetzt_ms()}
+         for a in aenderungen],
         geraet=geraet, bremse=bremse,
     )
+
+
+def einstellung_lesen(betrieb, schluessel, standard=None):
+    """Wert einer Einstellung (``_einstellung`` „objekt.feld“ = {"w": wert}) oder ``standard``."""
+    d = Datensatz.objects.filter(betrieb=betrieb, liste=EINSTELLUNG, schluessel=schluessel, geloescht=False).values_list("daten", flat=True).first()
+    return d["w"] if isinstance(d, dict) and "w" in d and d["w"] is not None else standard
+
+
+def ki_buchen(betrieb, monat, eur, benutzer=None, geraet="KI"):
+    """KI-Kosten atomar auf ``kiVerbrauch.<monat>`` buchen (Sperre auf den Betrieb, wie beim Abgleich)."""
+    with transaction.atomic():
+        b = Betrieb.objects.select_for_update().get(pk=betrieb.pk)
+        schluessel = f"kiVerbrauch.{monat}"
+        obj = Datensatz.objects.select_for_update().filter(betrieb=b, liste=EINSTELLUNG, schluessel=schluessel).first()
+        alt = obj.daten if obj and not obj.geloescht else None
+        w = (alt or {}).get("w") if isinstance((alt or {}).get("w"), dict) else {}
+        neu = {"w": {"eur": round(float(w.get("eur") or 0) + float(eur), 4), "aufrufe": int(w.get("aufrufe") or 0) + 1}}
+        _speichern(b, obj, EINSTELLUNG, schluessel, neu, benutzer, jetzt_ms(), "geaendert" if alt else "neu", alt, geraet,
+                   f"KI-Aufruf gebucht: {eur:.4f} EUR")
+        b.save(update_fields=["stand"])
+    return neu["w"]
 
 
 def _aktuelle_version(betrieb, liste, schluessel):

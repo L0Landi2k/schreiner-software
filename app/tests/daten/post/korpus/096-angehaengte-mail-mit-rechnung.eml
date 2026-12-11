@@ -1,0 +1,115 @@
+Return-Path: <s.kern@schreinerei-muster.example>
+Received: from mail.schreinerei-muster.example (mail.schreinerei-muster.example [198.51.100.54])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 914A10562C
+	for <info@schreinerei-muster.example>; Mon, 07 Dec 2026 08:12:00 +0100
+From: Stefan Kern <s.kern@schreinerei-muster.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: Fwd: Rechnung 2026-RE-119310
+Date: Mon, 07 Dec 2026 08:12:00 +0100
+Message-ID: <4358694eeb09.8c6708ae@mail.schreinerei-muster.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed;
+	boundary="----=_Part_435869_324026252.6708ae91"
+
+This is a multi-part message in MIME format.
+
+------=_Part_435869_324026252.6708ae91
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hallo,
+
+die Rechnung kam an meine Adresse statt an info@. H=C3=A4nge dir die Origin=
+al-Mail an.
+
+Stefan
+------=_Part_435869_324026252.6708ae91
+Content-Type: message/rfc822;
+	name="Rechnung 2026-RE-119310.eml"
+Content-Transfer-Encoding: 7bit
+Content-Disposition: attachment;
+	filename="Rechnung 2026-RE-119310.eml"
+
+Return-Path: <rechnung@roggemann.example>
+Received: from mail.roggemann.example (mail.roggemann.example [198.51.100.212])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 0C61C1CC9D
+	for <info@schreinerei-muster.example>; Mon, 07 Dec 2026 06:30:00 +0100
+From: Roggemann Rechnungsversand <rechnung@roggemann.example>
+To: Stefan Kern <s.kern@schreinerei-muster.example>
+Subject: Rechnung 2026-RE-119310
+Date: Mon, 07 Dec 2026 06:30:00 +0100
+Message-ID: <4d3c771e0c89.f4b3e257@mail.roggemann.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed;
+	boundary="----=_Part_6761ba_688421977.53f01c31"
+
+This is a multi-part message in MIME format.
+
+------=_Part_6761ba_688421977.53f01c31
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Sehr geehrte Damen und Herren,
+
+anbei Ihre Rechnung 2026-RE-119310.
+
+Mit freundlichen Gr=C3=BC=C3=9Fen
+Roggemann
+------=_Part_6761ba_688421977.53f01c31
+Content-Type: application/pdf;
+	name="2026-RE-119310.pdf"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+	filename="2026-RE-119310.pdf";
+	size=2611
+
+JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3Vy
+Y2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSIC9GMiAzIDAgUgo+PgplbmRvYmoKMiAwIG9iago8PAov
+QmFzZUZvbnQgL0hlbHZldGljYSAvRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZyAvTmFtZSAvRjEg
+L1N1YnR5cGUgL1R5cGUxIC9UeXBlIC9Gb250Cj4+CmVuZG9iagozIDAgb2JqCjw8Ci9CYXNlRm9u
+dCAvSGVsdmV0aWNhLUJvbGQgL0VuY29kaW5nIC9XaW5BbnNpRW5jb2RpbmcgL05hbWUgL0YyIC9T
+dWJ0eXBlIC9UeXBlMSAvVHlwZSAvRm9udAo+PgplbmRvYmoKNCAwIG9iago8PAovQ29udGVudHMg
+OCAwIFIgL01lZGlhQm94IFsgMCAwIDU5NS4yNzU2IDg0MS44ODk4IF0gL1BhcmVudCA3IDAgUiAv
+UmVzb3VyY2VzIDw8Ci9Gb250IDEgMCBSIC9Qcm9jU2V0IFsgL1BERiAvVGV4dCAvSW1hZ2VCIC9J
+bWFnZUMgL0ltYWdlSSBdCj4+IC9Sb3RhdGUgMCAvVHJhbnMgPDwKCj4+IAogIC9UeXBlIC9QYWdl
+Cj4+CmVuZG9iago1IDAgb2JqCjw8Ci9QYWdlTW9kZSAvVXNlTm9uZSAvUGFnZXMgNyAwIFIgL1R5
+cGUgL0NhdGFsb2cKPj4KZW5kb2JqCjYgMCBvYmoKPDwKL0F1dGhvciAoUm9nZ2VtYW5uKSAvQ3Jl
+YXRpb25EYXRlIChEOjIwMDAwMTAxMDAwMDAwKzAwJzAwJykgL0NyZWF0b3IgKGFub255bW91cykg
+L0tleXdvcmRzICgpIC9Nb2REYXRlIChEOjIwMDAwMTAxMDAwMDAwKzAwJzAwJykgL1Byb2R1Y2Vy
+IChSZXBvcnRMYWIgUERGIExpYnJhcnkgLSBcKG9wZW5zb3VyY2VcKSkgCiAgL1N1YmplY3QgKHVu
+c3BlY2lmaWVkKSAvVGl0bGUgKFJlY2hudW5nKSAvVHJhcHBlZCAvRmFsc2UKPj4KZW5kb2JqCjcg
+MCBvYmoKPDwKL0NvdW50IDEgL0tpZHMgWyA0IDAgUiBdIC9UeXBlIC9QYWdlcwo+PgplbmRvYmoK
+OCAwIG9iago8PAovRmlsdGVyIFsgL0FTQ0lJODVEZWNvZGUgL0ZsYXRlRGVjb2RlIF0gL0xlbmd0
+aCAxMjE3Cj4+CnN0cmVhbQpHYXRVMjlsSyZNJkFAUDlRcU4hSSZbTmIlY1RTW1JndGNBRWZnWTc4
+SzQkP1NiZkZOTS1EOUcuYUtQJjdQJjg9LGlXK1o1KkdFMV9HVmVyRyRuMipXb3RBWlBgXFtEXzpC
+bGNxbGlFSXIhYlJjUVJEI1pIM0E9VSxTLEZkTyRqYXQyQVInbD1ROlMubmJdN3JYcktPMENHOVFr
+bVpiS29BYkteZSg2WV1oaW4vY0EiJmtYVFY7ay1CakZfMHFhL0NtNi0xRVdyYkp0UURFcWFeanAm
+aTdsTyZpNUpIPUtbVHBuQkYsbjBPTWtCb1gtKFBpIzVsT0phZ1NqLElqaTUxVlksIUtpSlBXUF4l
+NkxiVlojJmotc1AtMXBJY1RxWU9pK0xcLydjVjFcUG0/MmhNLWEwYiU+LkFrQWVmIVxPRz1gM2E6
+USxJJm8/JiU7Qzx1TVB0V19aRDs/ZShaSXAjckJwY0VmOVwoaFcnN1ZZQTl0WmYoP1U/ZFBkNW4x
+Z1BibDZnMV42NDlOQFg6JSdxaF8xPTY8P2FCIkAjPlNqXFlyb25JPSpTPD0taW1dJ19FaU06a1cm
+ci8jODo/M1ZoYEA0TzJoQm1GXW5DOFYzLjYlLj1nSmgzOFlXLDVMXyMxQzoxcTVZZWouPnUqcUtm
+bjlmVmRiXmdkIkQ9YFBfZkpuXm8tJUkhK107XlUzc19obWooLjM/UFRRRFAvU05EWGtCMG8lMFI+
+JCJNYzI2ZjUoSlVxbDJYJjpQLUA+UT11WXFeanJcdFVdSUMqRERDRGJeVkY0RVdlUTlxIkBuOzdD
+NWIiKG5mKC5KRVgjZFhJLT8zWS5YRC5KJzwwNylZTiRLZVlNPTA0QnFcUG10cTszblMxdVwhOnA7
+TWc6JWZnXkg+b2deKyRkNCs6NyJXOUVYWjZIcXBzaC9xR1ZMbWA9OVg2YmhNJENNTCEvM1gnQT5p
+X15JVyZeI0ZRXkRMP25mayREcWBGJXNyKE9ibzteW0otS1NBNWhYZkdqLzsqVW1TMW1GVSNnbVtD
+SmZHZjJeUEE3RkouUz0kRlNaKlohRV9GIy9mJ2VjLV1lMiNmMjtlOCJyRyojcltUcExOTyQobTNV
+Z3IkJFMjIXJYPWBQUHUhSzJBclZJK24qbG8mN1EpYm5FX11GNj1ibF88PWM3SVhkKkRKR2QqPEpG
+TTpuLkliR1ZtKFVEbW4nYzFpY0BNVml1JVdQQVtbYU4nZTEmQFN1PkRYdFowMD1aYmZcOzZOK1Q4
+JSp0TG5aOyYqQUcyXWM7XTlFci9JdEtlcTJWVThRIydcUEZMa09naVZKNW43NDVFPHU5RCkwV0lY
+KVVAZyYnYzdOKz0oRXBcRk1SW1RmT0MzXk9lLT84S2xHNVM1SjE/MCNUVW9uPW0uMCg3ZFtGZzVz
+JFVrYG1dNV9QZG9PTFZNbV9fbWorImFMbDlCMGBqbGcwKUNDOD83PTlYKC1AS0ludSJKVihYVW8l
+YmpfVzBOO2M4NSkzZExTJFtHNEVycEtubF8sXDYtO0dCXTlzMUlZQnQpWiNFJlY6aWxrI2ZwZTxg
+OkpkXEw+TjpXK0AhWyttb21GWFBtSG5hQCY6IXBrJTgzRlx+PmVuZHN0cmVhbQplbmRvYmoKeHJl
+ZgowIDkKMDAwMDAwMDAwMCA2NTUzNSBmIAowMDAwMDAwMDYxIDAwMDAwIG4gCjAwMDAwMDAxMDIg
+MDAwMDAgbiAKMDAwMDAwMDIwOSAwMDAwMCBuIAowMDAwMDAwMzIxIDAwMDAwIG4gCjAwMDAwMDA1
+MjQgMDAwMDAgbiAKMDAwMDAwMDU5MiAwMDAwMCBuIAowMDAwMDAwODUzIDAwMDAwIG4gCjAwMDAw
+MDA5MTIgMDAwMDAgbiAKdHJhaWxlcgo8PAovSUQgCls8NzRlZTA5NDRjYmU4MTU0MDAwNzAxNjhi
+NGQ0NmNhNTU+PDc0ZWUwOTQ0Y2JlODE1NDAwMDcwMTY4YjRkNDZjYTU1Pl0KJSBSZXBvcnRMYWIg
+Z2VuZXJhdGVkIFBERiBkb2N1bWVudCAtLSBkaWdlc3QgKG9wZW5zb3VyY2UpCgovSW5mbyA2IDAg
+UgovUm9vdCA1IDAgUgovU2l6ZSA5Cj4+CnN0YXJ0eHJlZgoyMjIwCiUlRU9GCg==
+
+------=_Part_6761ba_688421977.53f01c31--
+
+------=_Part_435869_324026252.6708ae91--

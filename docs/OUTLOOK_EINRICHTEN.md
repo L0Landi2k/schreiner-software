@@ -17,11 +17,14 @@ für beides.
 2. **API-Berechtigungen → Berechtigung hinzufügen → Microsoft Graph → Delegierte Berechtigungen**
    - `Files.ReadWrite.All` (Teamdatei in OneDrive/SharePoint lesen und schreiben; delegiert, also nur Dateien,
      auf die die angemeldete Person ohnehin Zugriff hat)
-   - `Mail.Read` (Posteingang lesen; nur für Personen nötig, die den Posteingang nutzen)
+   - `Mail.Read` (Posteingang lesen; nur für Personen nötig, die den Posteingang nutzen). Das Recht reicht für
+     **alle** Ordner des Postfachs: Unterordner, Junk-E-Mail und Gesendete Elemente (daraus erkennt die App,
+     welche Mails schon beantwortet sind). Die App ändert mit diesem Recht nichts im Postfach.
    - `offline_access` (Anmeldung während der Sitzung erneuern)
-   - nur bei gemeinsamem Postfach zusätzlich `Mail.Read.Shared`
-   - nur wenn die Sortierung auch in Outlook als Kategorie erscheinen soll: `Mail.ReadWrite`
-     (bzw. `Mail.ReadWrite.Shared`) statt der Lese-Rechte
+   - nur bei gemeinsamem Postfach zusätzlich `Mail.Read.Shared` (und die Person braucht in Exchange
+     Lesezugriff auf das gemeinsame Postfach)
+   - nur wenn die Sortierung auch in Outlook als Kategorie erscheinen soll (Schalter in der App):
+     `Mail.ReadWrite` (bzw. `Mail.ReadWrite.Shared`) statt der Lese-Rechte. Für alles andere ist es nicht nötig.
    - danach **Administratorzustimmung erteilen**.
 3. **Übersicht**: *Anwendungs-ID (Client)* und *Verzeichnis-ID (Mandant)* kopieren.
 4. In der App unter **Einstellungen → Microsoft 365** beide IDs eintragen, bei Bedarf die Adresse des gemeinsamen
@@ -59,12 +62,23 @@ Hinweise für die IT:
 
 ## Was die App mit den Mails macht
 
-- Sie holt die neuesten 50 Mails des Posteingangs (Betreff, Absender, Datum, Vorschau) und sortiert sie vor:
-  Lieferschein, Auftragsbestätigung, Rechnung, Kunde, Lieferant, Werbung, Sonstiges.
-- Bei Lieferschein-Mails liest sie den PDF-Anhang (sonst den Mailtext), erkennt die Artikel und ordnet sie dem
-  Auftrag zu. Eindeutige Lieferscheine werden gebucht, unklare bleiben unter *Posteingang* zur Prüfung.
-- Gespeichert werden nur Betreff, Absender, Datum, eine kurze Vorschau und der Link zur Mail in Outlook.
-  Anhänge und Mailtexte werden nicht abgelegt. Zugangsdaten bleiben nur im Browser-Tab.
+- Sie liest beim Öffnen des Posteingangs und danach alle paar Minuten (Einstellung *Posteingang → Abrufen alle*, nur
+  in der Büro-Ansicht) **alle neuen Mails aus allen Ordnern** außer Gesendet, Entwürfe, Gelöscht und Postausgang,
+  ab der Marke des letzten Abrufs mit einigen Tagen Überlappung, über alle Seiten. Eine Mail, die schon da ist,
+  wird nicht doppelt angelegt (gleiche Outlook-ID oder gleiche Message-ID). Beim ersten Abruf reicht der
+  Zeitraum so weit zurück wie unter *Posteingang → Erster Abruf holt* eingestellt.
+- Jede Mail wird eingeordnet (Kundenanfrage, Rechnung, Lieferschein, Werbung …). Anhänge werden einzeln geladen
+  und gelesen (PDF, Bilder, XML/E-Rechnung, ZIP, angehängte Mails). Zu große Anhänge, Cloud-Links und
+  beschädigte Dateien werden mit Grund vermerkt, nie stillschweigend übergangen. Rechnungen werden als Beleg
+  angelegt, die Datei im Gerät (bzw. mit Teamdatei im OneDrive-Ordner `Belege`) aufbewahrt.
+- Nach jedem Abruf zählt die App bei Microsoft nach (`$count`), wie viele Mails seit Beginn im Postfach
+  angekommen sind, und zeigt im Kopf „Alles erfasst: X von Y“ oder wie viele fehlen.
+- Microsoft drosselt bei vielen Anfragen (Antwort 429). Die App wartet dann die genannte Zeit ab und macht
+  weiter; die Marke rückt nur über Mails vor, die gespeichert sind.
+- Vom Mailtext wird nur eine kurze Vorschau gespeichert, die ganze Mail öffnet der Link „In Outlook öffnen“.
+  Zugangsdaten bleiben nur im Browser-Tab (sessionStorage), nie in der Teamdatei.
+- Ist ein KI-Schlüssel hinterlegt (*Einstellungen → KI*), gehen nur unklare Mails und Scans an die KI, im
+  Rahmen des Monatsbudgets.
 
 ## Ohne Outlook-Anbindung
 

@@ -14,6 +14,7 @@ urlpatterns = [
     path("oidc/<str:anbieter>/zurueck", oidc.zurueck, name="oidc_zurueck"),
     path("stand", views.stand, name="stand"),
     path("dateien/<int:pk>", views.datei, name="datei"),
+    path("ki", views.ki, name="ki"),
     path("verwaltung/mitglieder", views.mitglieder, name="mitglieder"),
     path("verwaltung/mitglieder/<int:pk>", views.mitglied_aendern, name="mitglied_aendern"),
     path("verwaltung/betrieb", views.betrieb, name="betrieb"),

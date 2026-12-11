@@ -6,7 +6,10 @@
 import { kanon, OBJEKTE, EINFACH } from "./abgleich.js";
 
 export const EINSTELLUNG = "_einstellung", NUMMER = "_nummer", LAGERBUCH = "_lagerbuch";
-const NIE = new Set(["pinHash", "ki", "geraet", "version", "geloescht", "stempel", "meta"]);
+const NIE = new Set(["pinHash", "geraet", "version", "geloescht", "stempel", "meta"]);
+// Am Server zusätzlich „ki“ (Modell, Budget, Preise für die KI über den Server) – ohne den Schlüssel
+export const SERVER_OBJEKTE = [...OBJEKTE, "ki"];
+const GEHEIM = { ki: new Set(["schluessel"]) };
 // Neue Einträge dieser Listen erscheinen oben (neueste zuerst), sonst unten
 const OBEN = new Set(["projekte", "kunden", "rechnungen", "post", "lieferscheine", "belege", "zeiten", "bestellungen", "aufgaben", "preisabrufe"]);
 const istObj = (x) => x && typeof x === "object" && !Array.isArray(x);
@@ -21,7 +24,7 @@ export function zerlegen(db) {
   out.unvollstaendig = new Set();
   for (const [name, v] of Object.entries(db)) {
     if (NIE.has(name) || name.startsWith("_")) continue;
-    if (OBJEKTE.includes(name) && istObj(v)) { for (const [f, w] of Object.entries(v)) if (w !== undefined) out.set(k(EINSTELLUNG, `${name}.${f}`), { w }); }
+    if (SERVER_OBJEKTE.includes(name) && istObj(v)) { for (const [f, w] of Object.entries(v)) if (w !== undefined && !GEHEIM[name]?.has(f)) out.set(k(EINSTELLUNG, `${name}.${f}`), { w }); }
     else if (EINFACH.includes(name)) { if (v !== undefined) out.set(k(EINSTELLUNG, name), { w: v }); }
     else if (name === "nummern" && istObj(v)) { for (const [n, w] of Object.entries(v)) out.set(k(NUMMER, n), { w }); }
     else if (name === "lagerbuch" && Array.isArray(v)) { for (const e of v) if (istObj(e)) out.set(k(LAGERBUCH, lagerSchluessel(e)), e); }
@@ -68,7 +71,7 @@ export function aenderungenFinden(basis, db, jetzt = Date.now(), darf = () => tr
 export function lesen(db, l, s) {
   if (l === EINSTELLUNG) {
     const [o, f] = s.split(/\.(.*)/s);
-    if (f !== undefined && OBJEKTE.includes(o)) return db[o]?.[f] === undefined ? undefined : { w: db[o][f] };
+    if (f !== undefined && SERVER_OBJEKTE.includes(o)) return GEHEIM[o]?.has(f) || db[o]?.[f] === undefined ? undefined : { w: db[o][f] };
     return db[s] === undefined ? undefined : { w: db[s] };
   }
   if (l === NUMMER) return db.nummern?.[s] === undefined ? undefined : { w: db.nummern[s] };
@@ -83,7 +86,7 @@ export function lesen(db, l, s) {
 export function einsetzen(db, l, s, d) {
   if (l === EINSTELLUNG) {
     const [o, f] = s.split(/\.(.*)/s);
-    if (f !== undefined && OBJEKTE.includes(o)) { db[o] ||= {}; if (d) db[o][f] = d.w; return; }
+    if (f !== undefined && SERVER_OBJEKTE.includes(o)) { if (GEHEIM[o]?.has(f)) return; db[o] ||= {}; if (d) db[o][f] = d.w; return; }
     if (d) db[s] = d.w;
     return;
   }

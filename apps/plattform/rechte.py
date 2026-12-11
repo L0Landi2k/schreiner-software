@@ -13,11 +13,20 @@ from dataclasses import dataclass
 from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER
 
 # Listen, die Rollen ohne Preise überhaupt sehen (alles andere, auch künftige Listen, bleibt verborgen)
+# Nicht darin: post (Posteingang), belege (Eingangsrechnungen mit Beträgen), ordner, rechnungen, preisquellen ...
 SICHTBAR_OHNE_PREISE = {
     "kunden", "projekte", "bestellungen", "lieferscheine", "termine", "zeiten", "benutzer", "rollen", "terminarten",
-    "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "aufgaben",
+    "uhren", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "aufgaben",
     EINSTELLUNG, NUMMER, LAGERBUCH,
 }
+# Mail-Klassen, die Rollen ohne Preise nie bekommen (zweite Sperre, falls „post“ für sie einmal sichtbar wird)
+POST_KLASSEN_NUR_PREISE = {"eingangsrechnung", "mahnung", "zahlung", "lieferantenangebot"}
+# Einstellungen, die Rollen ohne Preise weder sehen noch ändern (Posteingang, DATEV, KI-Kosten)
+NUR_PREISE_EINSTELLUNG = ("postRegeln.", "datev.", "kiVerbrauch.", "postStand.", "ki.")
+# Schreibt nur der Server selbst (Mail-Abruf); Geräte nie
+NUR_SERVER_EINSTELLUNG = ("postStand.",)
+# Nie am Server speichern (Geheimnisse), egal von wem
+GEHEIM_EINSTELLUNG = {"ki.schluessel"}
 # Kalkulationswerte (db.werte.*) ohne Preise ausblenden
 PREIS_WERTE = {
     "stundensatz", "stundensatzMontage", "materialzuschlag", "kleinmaterial", "fremdzuschlag", "gewinn",
@@ -46,7 +55,7 @@ FELDER_OHNE_PREISE = {
 }
 # Nur Verwalter
 NUR_VERWALTER_LISTEN = {"benutzer", "rollen", "preisquellen"}
-NUR_VERWALTER_EINSTELLUNG = ("firma.", "werte.", "regeln.", "outlook.")
+NUR_VERWALTER_EINSTELLUNG = ("firma.", "werte.", "regeln.", "outlook.", "datev.", "ki.")
 # Rechnungen: nach dem Anlegen nur diese Änderungen
 RECHNUNG_AENDERBAR = {"bezahltAm", "versendet"}
 # Nummernkreise: höchstens so weit auf einmal vorstellen (Schutz vor Verstellen)
@@ -62,6 +71,7 @@ class Sicht:
     alle_termine: bool
     person_id: str
     person_name: str
+    system: bool = False  # Server selbst (Mail-Abruf, Import), nie ein Gerät
 
     @property
     def voll(self):
@@ -125,6 +135,10 @@ def lesbar(sicht, liste, schluessel, daten):
         return None
     if liste == EINSTELLUNG and schluessel.startswith("werte.") and schluessel[6:] in PREIS_WERTE:
         return None
+    if liste == EINSTELLUNG and schluessel.startswith(NUR_PREISE_EINSTELLUNG):
+        return None
+    if liste == "post" and isinstance(daten, dict) and daten.get("klasse") in POST_KLASSEN_NUR_PREISE:
+        return None
     if daten is None or liste not in PREIS_PFADE:
         return daten
     d = copy.deepcopy(daten)
@@ -152,6 +166,18 @@ def schreiben(sicht, liste, schluessel, alt, neu):
     Liefert den Inhalt, der gespeichert werden soll (bei Rollen ohne Preise auf erlaubte Felder beschränkt),
     oder wirft ``Abgelehnt``.
     """
+    if liste == EINSTELLUNG and schluessel in GEHEIM_EINSTELLUNG:
+        raise Abgelehnt("Schlüssel und Passwörter werden nicht am Server gespeichert")
+    if liste == EINSTELLUNG and schluessel.startswith(NUR_SERVER_EINSTELLUNG) and not sicht.system:
+        if neu is not None and alt is not None and _gleich(alt, neu):
+            return alt
+        raise Abgelehnt("Der Abrufstand der Postfächer wird nur vom Server geschrieben")
+    if liste == "post" and neu is None and alt is not None and not sicht.system:
+        raise Abgelehnt("Mails werden nicht gelöscht, nur verdichtet (stub)")
+    if liste == EINSTELLUNG and schluessel.startswith("kiVerbrauch.") and neu is not None and not sicht.system:
+        if not sicht.voll:
+            raise Abgelehnt("KI-Verbrauch nur mit Preisrecht")
+        return ki_verbrauch_max(alt, neu)
     if liste == "rechnungen":
         if not sicht.voll:
             raise Abgelehnt("Rechnungen nur mit Preisrecht")
@@ -189,7 +215,7 @@ def schreiben(sicht, liste, schluessel, alt, neu):
     if liste in NUR_VERWALTER_LISTEN:
         raise Abgelehnt("Benutzer und Rollen ändert nur der Verwalter")
     if liste == EINSTELLUNG and schluessel.startswith(NUR_VERWALTER_EINSTELLUNG):
-        raise Abgelehnt("Firmendaten und Kalkulationswerte ändert nur der Verwalter")
+        raise Abgelehnt("Firmendaten, Kalkulationswerte, DATEV und KI-Einstellungen ändert nur der Verwalter")
     if liste in EIGENE_LISTEN:
         if not sicht.alle_termine:
             if alt is not None and not ist_eigen(sicht, liste, alt):
@@ -202,13 +228,13 @@ def schreiben(sicht, liste, schluessel, alt, neu):
     # Ab hier: Rollen ohne Preise
     if liste in FREI_OHNE_PREISE:
         return neu
+    if liste == EINSTELLUNG and schluessel.startswith(NUR_PREISE_EINSTELLUNG):
+        raise Abgelehnt("Posteingang-Regeln und DATEV nur mit Preisrecht")
     if liste == "belege":
-        if alt is None:
+        # Abgeben (z. B. Quittung fotografiert) ja, danach sieht und ändert ihn nur das Büro
+        if alt is None and neu is not None:
             return neu
-        if neu is None:
-            raise Abgelehnt("Belege löscht das Büro")
-        aus = {**alt, **{k: v for k, v in neu.items() if k not in {p for p in PREIS_PFADE["belege"]}}}
-        return aus
+        raise Abgelehnt("Belege bearbeitet das Büro")
     if liste in FELDER_OHNE_PREISE:
         if alt is None or neu is None:
             raise Abgelehnt("Anlegen und Löschen nur mit Preisrecht")
@@ -230,3 +256,24 @@ def _zahl(x):
         return int(float(x))
     except (TypeError, ValueError):
         return 0
+
+
+def _gleich(a, b):
+    from .mischen import gleich
+
+    return gleich(a, b)
+
+
+def _betrag(x):
+    try:
+        return float(x)
+    except (TypeError, ValueError):
+        return 0.0
+
+
+def ki_verbrauch_max(alt, neu):
+    """KI-Verbrauch eines Monats ({"w": {eur, aufrufe}}) sinkt nie: je Feld das Maximum aus Server und Gerät."""
+    a = (alt or {}).get("w") if isinstance((alt or {}).get("w"), dict) else {}
+    n = (neu or {}).get("w") if isinstance((neu or {}).get("w"), dict) else {}
+    return {"w": {"eur": round(max(_betrag(a.get("eur")), _betrag(n.get("eur"))), 4),
+                  "aufrufe": max(_zahl(a.get("aufrufe")), _zahl(n.get("aufrufe")))}}

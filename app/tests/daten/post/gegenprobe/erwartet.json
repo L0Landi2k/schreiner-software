@@ -1,0 +1,1624 @@
+{
+ "heute": "2026-12-10",
+ "stammdaten": {
+  "lieferanten": [
+   {
+    "id": "kloepfer",
+    "name": "Klöpfer Holz",
+    "email": "rechnung@kloepfer-holz.example",
+    "emails": [
+     "kloepfer-holz.example"
+    ],
+    "iban": "DE39700202701503388471",
+    "kreditor": "70001",
+    "aufwandskonto": "3400",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Platten, Massivholz, Kanten"
+   },
+   {
+    "id": "roggemann",
+    "name": "Roggemann",
+    "email": "rechnung@roggemann.example",
+    "emails": [
+     "roggemann.example"
+    ],
+    "iban": "DE14280501000071122334",
+    "kreditor": "70002",
+    "aufwandskonto": "3400",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Türen, Platten, Massivholz"
+   },
+   {
+    "id": "seefelder",
+    "name": "Seefelder",
+    "email": "buchhaltung@seefelder.example",
+    "emails": [
+     "seefelder.example"
+    ],
+    "iban": "DE60700518050012004455",
+    "kreditor": "70003",
+    "aufwandskonto": "3400",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Beschläge, Blum"
+   },
+   {
+    "id": "wuerth",
+    "name": "Würth",
+    "email": "rechnungen@wuerth.example",
+    "emails": [
+     "wuerth.example",
+     "eshop.wuerth.example"
+    ],
+    "iban": "DE25620300500005588123",
+    "kreditor": "70004",
+    "aufwandskonto": "3400",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Kleinmaterial, Befestigung"
+   },
+   {
+    "id": "schaerfdienst",
+    "name": "Schärfdienst Huber",
+    "email": "buero@schaerfdienst-huber.example",
+    "emails": [
+     "schaerfdienst-huber.example"
+    ],
+    "iban": "DE48701633700000881043",
+    "kreditor": "70005",
+    "aufwandskonto": "4805",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": true,
+    "sortiment": "Werkzeugschärfen, Sägeblätter, Fräser"
+   },
+   {
+    "id": "lackwerk",
+    "name": "Lackwerk Bergmann GmbH",
+    "email": "rechnung@lackwerk-bergmann.example",
+    "emails": [
+     "lackwerk-bergmann.example"
+    ],
+    "iban": "DE26720500000044105522",
+    "kreditor": "70006",
+    "aufwandskonto": "3400",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": true,
+    "sortiment": "Lacke, Öle, Beizen"
+   },
+   {
+    "id": "kreuzer",
+    "name": "Kreuzer Entsorgung GmbH",
+    "email": "abrechnung@kreuzer-entsorgung.example",
+    "emails": [
+     "kreuzer-entsorgung.example"
+    ],
+    "iban": "DE94702501500430066190",
+    "kreditor": "70007",
+    "aufwandskonto": "4969",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Container, Altholz, Späne"
+   },
+   {
+    "id": "lindner",
+    "name": "Spedition Lindner GmbH",
+    "email": "dispo@lindner-logistik.example",
+    "emails": [
+     "lindner-logistik.example",
+     "buchhaltung@lindner-logistik.example"
+    ],
+    "iban": "DE98700905000002417750",
+    "kreditor": "70008",
+    "aufwandskonto": "3800",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Transporte, Baustellenlieferung"
+   },
+   {
+    "id": "telenetz",
+    "name": "TeleNetz AG",
+    "email": "rechnung@telenetz.example",
+    "emails": [
+     "telenetz.example"
+    ],
+    "iban": "DE67300700100211554400",
+    "kreditor": "70009",
+    "aufwandskonto": "4920",
+    "zahlart": "lastschrift",
+    "rechnungMonatlich": false,
+    "sortiment": "Telefon, Internet, Mobilfunk"
+   },
+   {
+    "id": "energie",
+    "name": "Energie Isartal GmbH",
+    "email": "kundenservice@energie-isartal.example",
+    "emails": [
+     "energie-isartal.example"
+    ],
+    "iban": "DE48700500000003311900",
+    "kreditor": "70010",
+    "aufwandskonto": "4240",
+    "zahlart": "lastschrift",
+    "rechnungMonatlich": false,
+    "sortiment": "Strom"
+   },
+   {
+    "id": "wagner",
+    "name": "Steuerkanzlei Wagner & Partner mbB",
+    "email": "kanzlei@stb-wagner.example",
+    "emails": [
+     "stb-wagner.example"
+    ],
+    "iban": "DE89701500001000442211",
+    "kreditor": "70011",
+    "aufwandskonto": "4955",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Steuerberatung, Lohnbuchhaltung"
+   },
+   {
+    "id": "versicherung",
+    "name": "Allgemeine Handwerker-Versicherung AG",
+    "email": "service@ahv-versicherung.example",
+    "emails": [
+     "ahv-versicherung.example"
+    ],
+    "iban": "DE25700202706600112200",
+    "kreditor": "70012",
+    "aufwandskonto": "4360",
+    "zahlart": "lastschrift",
+    "rechnungMonatlich": false,
+    "sortiment": "Betriebshaftpflicht, Inhalt, Kfz"
+   },
+   {
+    "id": "leasing",
+    "name": "Maschinenleasing Süd GmbH",
+    "email": "vertrag@ml-sued.example",
+    "emails": [
+     "ml-sued.example"
+    ],
+    "iban": "DE45600501017405500815",
+    "kreditor": "70013",
+    "aufwandskonto": "4810",
+    "zahlart": "lastschrift",
+    "rechnungMonatlich": false,
+    "sortiment": "Maschinenleasing (Formatkreissäge, CNC)"
+   },
+   {
+    "id": "fenzl",
+    "name": "Glaserei Fenzl",
+    "email": "info@glaserei-fenzl.example",
+    "emails": [
+     "glaserei-fenzl.example"
+    ],
+    "iban": "DE83701694640000330771",
+    "kreditor": "70014",
+    "aufwandskonto": "3100",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Glas, Spiegel, Ganzglas (Subunternehmer)"
+   },
+   {
+    "id": "gruber",
+    "name": "Metzgerei und Partyservice Gruber",
+    "email": "partyservice@metzgerei-gruber.example",
+    "emails": [
+     "metzgerei-gruber.example"
+    ],
+    "iban": "DE35701694640000552310",
+    "kreditor": "70015",
+    "aufwandskonto": "4650",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Bewirtung, Partyservice"
+   },
+   {
+    "id": "pichler",
+    "name": "Hausmeisterservice Pichler",
+    "email": "pichler.service@mail.example",
+    "emails": [
+     "pichler.service@mail.example"
+    ],
+    "iban": "DE46701500000028871100",
+    "kreditor": "70016",
+    "aufwandskonto": "4250",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Winterdienst, Außenanlagen"
+   },
+   {
+    "id": "kessler",
+    "name": "Beschlag-Union Kessler GmbH",
+    "email": "rechnung@kessler-beschlag.example",
+    "emails": [
+     "kessler-beschlag.example"
+    ],
+    "iban": "DE91701500000091827364",
+    "kreditor": "70017",
+    "aufwandskonto": "3400",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Beschläge, Schubkastensysteme, Griffe (Großhandel)"
+   },
+   {
+    "id": "danner",
+    "name": "Maschinenservice Danner",
+    "email": "service@danner-maschinenservice.example",
+    "emails": [
+     "danner-maschinenservice.example"
+    ],
+    "iban": "DE61700202700015577340",
+    "kreditor": "70018",
+    "aufwandskonto": "4805",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Wartung und Reparatur Holzbearbeitungsmaschinen, Wartungsverträge"
+   },
+   {
+    "id": "zeller",
+    "name": "Zeller Werkzeugtechnik GmbH",
+    "email": "rechnung@zeller-werkzeug.example",
+    "emails": [
+     "zeller-werkzeug.example"
+    ],
+    "iban": "DE21614500500040871236",
+    "kreditor": "70019",
+    "aufwandskonto": "4985",
+    "zahlart": "ueberweisung",
+    "rechnungMonatlich": false,
+    "sortiment": "Fräswerkzeuge, Sägeblätter, Spannmittel"
+   },
+   {
+    "id": "brunner",
+    "name": "Textilservice Brunner GmbH",
+    "email": "fibu@brunner-textil.example",
+    "emails": [
+     "brunner-textil.example"
+    ],
+    "iban": "DE06701694640000771955",
+    "kreditor": "70020",
+    "aufwandskonto": "4980",
+    "zahlart": "lastschrift",
+    "rechnungMonatlich": true,
+    "sortiment": "Mietberufskleidung, Schmutzfangmatten (Mietservice)"
+   }
+  ],
+  "kunden": [
+   {
+    "id": "k1",
+    "nr": "10001",
+    "name": "Thomas Meier",
+    "firma": "",
+    "email": "thomas.meier@mail.example",
+    "strasse": "Birkenweg 12",
+    "plz": "85540",
+    "ort": "Haar",
+    "telefon": "089 5550 1201"
+   },
+   {
+    "id": "k2",
+    "nr": "10002",
+    "name": "Sabine Meyer",
+    "firma": "",
+    "email": "s.meyer@post.example",
+    "strasse": "Lerchenstraße 4",
+    "plz": "85591",
+    "ort": "Vaterstetten",
+    "telefon": "08106 5550 44"
+   },
+   {
+    "id": "k3",
+    "nr": "10003",
+    "name": "Klaus Maier",
+    "firma": "",
+    "email": "klaus.maier@web.example",
+    "strasse": "Leibstraße 30",
+    "plz": "85540",
+    "ort": "Haar",
+    "telefon": "089 5550 3003"
+   },
+   {
+    "id": "k4",
+    "nr": "10004",
+    "name": "Dr. Petra Lehner",
+    "firma": "Zahnarztpraxis Dr. Lehner",
+    "email": "praxis@zahnarzt-lehner.example",
+    "strasse": "Bahnhofstraße 21",
+    "plz": "85540",
+    "ort": "Haar",
+    "telefon": "089 5550 2121"
+   },
+   {
+    "id": "k5",
+    "nr": "10005",
+    "name": "Johanna Stein",
+    "firma": "Hofmann + Stein Architekten PartG mbB",
+    "email": "buero@hofmann-stein.example",
+    "strasse": "Isartorplatz 8",
+    "plz": "80331",
+    "ort": "München",
+    "telefon": "089 5550 8080"
+   },
+   {
+    "id": "k6",
+    "nr": "10006",
+    "name": "Wolfgang Brandl",
+    "firma": "Hausverwaltung Brandl GmbH",
+    "email": "verwaltung@hv-brandl.example",
+    "strasse": "Rathausplatz 2",
+    "plz": "85521",
+    "ort": "Ottobrunn",
+    "telefon": "089 5550 6262"
+   },
+   {
+    "id": "k7",
+    "nr": "10007",
+    "name": "Julia Berger",
+    "firma": "",
+    "email": "julia.berger@mail.example",
+    "strasse": "Rosenheimer Landstraße 77",
+    "plz": "85521",
+    "ort": "Ottobrunn",
+    "telefon": "0176 5550 7007"
+   },
+   {
+    "id": "k8",
+    "nr": "10008",
+    "name": "Lena Rosenthal",
+    "firma": "Café Rosenthal",
+    "email": "info@cafe-rosenthal.example",
+    "strasse": "Kirchplatz 1",
+    "plz": "85540",
+    "ort": "Haar",
+    "telefon": "089 5550 8181"
+   },
+   {
+    "id": "k9",
+    "nr": "10009",
+    "name": "Stefan Wimmer",
+    "firma": "",
+    "email": "stefan.wimmer@web.example",
+    "strasse": "Gartenstraße 9",
+    "plz": "85630",
+    "ort": "Grasbrunn",
+    "telefon": "0151 5550 9090"
+   },
+   {
+    "id": "k10",
+    "nr": "10010",
+    "name": "Dr. Florian Seidl",
+    "firma": "Seidl Rechtsanwälte",
+    "email": "kanzlei@seidl-recht.example",
+    "strasse": "Marktstraße 5",
+    "plz": "85540",
+    "ort": "Haar",
+    "telefon": "089 5550 1010"
+   },
+   {
+    "id": "k11",
+    "nr": "10011",
+    "name": "Andrea Kraus",
+    "firma": "",
+    "email": "andrea.kraus@post.example",
+    "strasse": "Waldweg 3",
+    "plz": "85540",
+    "ort": "Haar",
+    "telefon": "0160 5550 1111"
+   },
+   {
+    "id": "k12",
+    "nr": "10012",
+    "name": "Martin Obermüller",
+    "firma": "Isarbau GmbH",
+    "email": "projekte@isarbau.example",
+    "strasse": "Am Isarkanal 40",
+    "plz": "81379",
+    "ort": "München",
+    "telefon": "089 5550 1212"
+   },
+   {
+    "id": "k13",
+    "nr": "10013",
+    "name": "Monika Hartl",
+    "firma": "",
+    "email": "monika.hartl@mail.example",
+    "strasse": "Kastanienallee 5",
+    "plz": "85649",
+    "ort": "Brunnthal",
+    "telefon": "08104 5550 513"
+   },
+   {
+    "id": "k14",
+    "nr": "10014",
+    "name": "Markus Aigner",
+    "firma": "Physiotherapie Aigner GmbH",
+    "email": "empfang@physio-aigner.example",
+    "strasse": "Wasserburger Landstraße 110",
+    "plz": "81827",
+    "ort": "München",
+    "telefon": "089 5550 1414"
+   },
+   {
+    "id": "k15",
+    "nr": "10015",
+    "name": "Christian Riedl",
+    "firma": "",
+    "email": "c.riedl@post.example",
+    "strasse": "Feldkirchner Straße 22",
+    "plz": "85622",
+    "ort": "Feldkirchen",
+    "telefon": "0172 5550 1515"
+   }
+  ],
+  "projekte": [
+   {
+    "id": "p1",
+    "nr": "2026-031",
+    "titel": "Einbauschrank Dachgeschoss",
+    "kundeId": "k1",
+    "status": "Abgeschlossen"
+   },
+   {
+    "id": "p2",
+    "nr": "2026-034",
+    "titel": "Küche Landhausstil",
+    "kundeId": "k2",
+    "status": "Fertigung"
+   },
+   {
+    "id": "p3",
+    "nr": "2026-038",
+    "titel": "Empfangstheke Praxis",
+    "kundeId": "k4",
+    "status": "Fertigung"
+   },
+   {
+    "id": "p4",
+    "nr": "2026-040",
+    "titel": "Innentüren Mehrfamilienhaus Waldstraße 18",
+    "kundeId": "k6",
+    "status": "Montage"
+   },
+   {
+    "id": "p5",
+    "nr": "2026-027",
+    "titel": "Sideboard Eiche Wohnzimmer",
+    "kundeId": "k3",
+    "status": "Abgeschlossen"
+   },
+   {
+    "id": "p6",
+    "nr": "2026-045",
+    "titel": "Thekenverkleidung Café",
+    "kundeId": "k8",
+    "status": "Angebot"
+   },
+   {
+    "id": "p7",
+    "nr": "2026-047",
+    "titel": "Garderobe Flur",
+    "kundeId": "k7",
+    "status": "Angebot"
+   },
+   {
+    "id": "p8",
+    "nr": "2026-022",
+    "titel": "Büroeinrichtung Kanzlei",
+    "kundeId": "k10",
+    "status": "Abgeschlossen"
+   },
+   {
+    "id": "p9",
+    "nr": "2026-049",
+    "titel": "Badmöbel",
+    "kundeId": "k11",
+    "status": "Anfrage"
+   },
+   {
+    "id": "p10",
+    "nr": "2026-036",
+    "titel": "Innenausbau Musterhaus Am Anger",
+    "kundeId": "k12",
+    "status": "Montage"
+   },
+   {
+    "id": "p11",
+    "nr": "2026-041",
+    "titel": "Fensterbänke und Garderoben Wohnanlage Isarauen",
+    "kundeId": "k5",
+    "status": "Auftrag"
+   }
+  ]
+ },
+ "mails": [
+  {
+   "datei": "001-brunner-mietservice-november-lastschrift.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "MS-261100842",
+     "datum": "2026-12-01",
+     "brutto": 239.62,
+     "netto": 201.36,
+     "periode": "2026-11",
+     "lieferantId": "brunner",
+     "faelligAm": "2026-12-15",
+     "zahlung": "keine"
+    }
+   ],
+   "lieferantId": "brunner",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Neuer Lieferant (rechnungMonatlich, Lastschrift). „Berechnungszeitraum 01.11.-30.11.26“ mit zweistelligem Jahr und ohne Jahr am Anfang: Ablage 2026-11. Lastschrift → zahlung keine, faelligAm = Einzugstag."
+  },
+  {
+   "datei": "002-schaerfdienst-monat-11-2026-edv.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "SD-2026-1253",
+     "datum": "2026-12-02",
+     "brutto": 233.12,
+     "netto": 195.9,
+     "periode": "2026-11",
+     "lieferantId": "schaerfdienst",
+     "faelligAm": "2026-12-12",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "schaerfdienst",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Monatsrechnung im Courier-EDV-Layout, Zeitraum nur als „für den Monat 11/2026“; Zahlungsziel relativ „rein netto binnen 10 Tagen“ ab 02.12. → 12.12. Mailtext umgangssprachlich ohne das Wort Rechnung."
+  },
+  {
+   "datei": "003-lackwerk-leistungen-im-november.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "2026-51208",
+     "datum": "2026-12-03",
+     "brutto": 592.5,
+     "netto": 497.9,
+     "periode": "2026-11",
+     "lieferantId": "lackwerk",
+     "faelligAm": "2026-12-23",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "lackwerk",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Zeitraum als Fließtext „unsere Leistungen im November 2026“, Betreff nur „Dokument“: Ablage 2026-11 (Lieferant rechnungMonatlich)."
+  },
+  {
+   "datei": "004-kreuzer-abrechnungszeitraum-seitlich.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "EN-26-03317",
+     "datum": "2026-12-03",
+     "brutto": 928.58,
+     "netto": 780.32,
+     "periode": "2026-11",
+     "lieferantId": "kreuzer",
+     "faelligAm": "2026-12-17",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "kreuzer",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Layout mit seitlicher Kopfspalte (Beleg-Nr./Belegdatum), „Abrechnungszeitraum: 01.11.2026 bis 30.11.2026“, Summe als „Gesamt EUR“ ohne €-Zeichen: Ablage 2026-11."
+  },
+  {
+   "datei": "005-lindner-sammelrechnung-kw-45-48.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": false,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "LT-2612-0091",
+     "datum": "2026-12-01",
+     "brutto": 959.74,
+     "netto": 806.5,
+     "periode": "2026-11",
+     "lieferantId": "lindner",
+     "faelligAm": "2026-12-15",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "lindner",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "pruefGrundEnthaelt": "Leistungsmonat",
+   "ohneKi": true,
+   "notiz": "Ermessen: Sammelrechnung im Querformat, Zeitraum nur als Kalenderwochen „KW 45–48/2026“, keine Lieferdaten je Tour. KW ist im Konzept keine Zeitraumquelle; Sammelrechnung ohne lesbaren Zeitraum → pruefen „Leistungsmonat nicht eindeutig“, Vorschlag Vormonat 2026-11 (fachlich richtig: KW 45 = 02.11., KW 48 endet 29.11.2026)."
+  },
+  {
+   "datei": "006-roggemann-lieferdatum-entspricht-rechnungsdatum.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "2026-RE-118977",
+     "datum": "2026-11-26",
+     "brutto": 1816.65,
+     "netto": 1526.6,
+     "periode": "2026-11",
+     "lieferantId": "roggemann",
+     "faelligAm": "2026-12-26",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "roggemann",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "„Rg.-Nr.“/„Rg.-Datum“, Leistungsdatum nur als Satz „Lieferdatum entspricht Rechnungsdatum“: Ablage nach Rechnungsdatum 26.11. → 2026-11, kein Prüfgrund."
+  },
+  {
+   "datei": "007-seefelder-leistungsdatum-gleich-rechnungsdatum.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "90126031",
+     "datum": "2026-12-08",
+     "brutto": 618.32,
+     "netto": 519.6,
+     "periode": "2026-12",
+     "lieferantId": "seefelder",
+     "faelligAm": "2026-12-22",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "seefelder",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Kopfzeile „Rechnung Nr. … vom …“ in einer Zeile, „Leistungsdatum: = Rechnungsdatum“ (kein eigenes Datum): Ablage 2026-12. Skonto im Text, Fälligkeit ausdrücklich 22.12."
+  },
+  {
+   "datei": "008-wuerth-rabatt-und-fracht.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "4112105388",
+     "datum": "2026-12-03",
+     "brutto": 374.49,
+     "netto": 314.7,
+     "periode": "2026-12",
+     "lieferantId": "wuerth",
+     "faelligAm": "2027-01-02",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "wuerth",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Rabattzeile (negativ) und Frachtkostenanteil vor dem Nettobetrag; Datum nur im Titel als „vom 03.12.26“ (zweistelliges Jahr). Netto ist nach Rabatt und Fracht, nicht der Warenwert."
+  },
+  {
+   "datei": "009-kessler-neuer-lieferant-lieferdatum.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "KB-R-2026-07811",
+     "datum": "2026-12-04",
+     "brutto": 478.62,
+     "netto": 402.2,
+     "periode": "2026-12",
+     "lieferantId": "kessler",
+     "faelligAm": "2026-12-18",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "kessler",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Neuer Lieferant (in den Stammdaten der Gegenprobe angelegt, IBAN stimmt). Lieferdatum 01.12., Summe als „Bruttobetrag“, Fälligkeit relativ „14 Tagen ab Rechnungsdatum“ → 18.12."
+  },
+  {
+   "datei": "010-danner-wartung-leistungsdatum-sofort-faellig.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "26-0389",
+     "datum": "2026-12-05",
+     "brutto": 444.7,
+     "netto": 373.7,
+     "periode": "2026-11",
+     "lieferantId": "danner",
+     "faelligAm": "2026-12-05",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "danner",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Neuer Lieferant, Brief-Layout ohne Tabellenlinien. Leistungsdatum 27.11. bei Rechnungsdatum 05.12. → 2026-11. „sofort fällig ohne Abzug“ → faelligAm = Rechnungsdatum."
+  },
+  {
+   "datei": "011-fenzl-reverse-charge-13b.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": false,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "FZ-26-0412",
+     "datum": "2026-12-01",
+     "brutto": 4860.0,
+     "netto": 4860.0,
+     "periode": "2026-11",
+     "lieferantId": "fenzl",
+     "faelligAm": "2026-12-15",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "fenzl",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Ermessen: Bauleistung nach § 13b UStG mit 0 % ausgewiesen (netto = brutto). Klasse und Zeitraum (Ausführungszeitraum 23.–27.11. → 2026-11) sind eindeutig, aber 0 % ist kein üblicher Vorsteuersatz und die Umsatzsteuer muss von uns selbst angemeldet werden (Steuerschlüssel in DATEV) → automatisch false, ein Mensch muss die Buchung festlegen. Kunde/Projekt erwähnt, trotzdem kundeId leer."
+  },
+  {
+   "datei": "012-kloepfer-rechnungskorrektur-negativ.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Gutschrift",
+     "nummer": "2612-K0007",
+     "datum": "2026-12-07",
+     "brutto": -142.8,
+     "netto": -120.0,
+     "periode": "2026-12",
+     "lieferantId": "kloepfer",
+     "faelligAm": "",
+     "zahlung": "keine"
+    }
+   ],
+   "lieferantId": "kloepfer",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "„Rechnungskorrektur“ mit negativen Beträgen im PDF (statt Wort Gutschrift): art Gutschrift, brutto negativ, zahlung keine. Kein Leistungsdatum, das Datum 18.11. gehört zur Bezugsrechnung → Ablage nach Belegdatum 2026-12."
+  },
+  {
+   "datei": "013-kloepfer-zwei-seiten-uebertrag.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "2611-09388",
+     "datum": "2026-11-30",
+     "brutto": 7298.75,
+     "netto": 6133.4,
+     "periode": "2026-11",
+     "lieferantId": "kloepfer",
+     "faelligAm": "2026-12-30",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "kloepfer",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Zweiseitige Rechnung mit „Übertrag“ am Seitenende und „Übertrag von Seite 1“ oben auf Seite 2: das ist EINE Rechnung (nicht zwei). Übertrag ist kein Endbetrag. Lieferzeitraum → 2026-11."
+  },
+  {
+   "datei": "014-roggemann-mailbetrag-weicht-ab.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "2026-RE-119310",
+     "datum": "2026-12-07",
+     "brutto": 1111.22,
+     "netto": 933.8,
+     "periode": "2026-12",
+     "lieferantId": "roggemann",
+     "faelligAm": "2027-01-06",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "roggemann",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Mailtext und Betreff nennen 1.112,12 EUR (Zahlendreher), das PDF 1.111,22 EUR: maßgeblich ist das PDF. Absender ist eine persönliche Adresse der bekannten Domain."
+  },
+  {
+   "datei": "015-zeller-proforma-vorkasse.eml",
+   "klasse": "eingangsrechnung",
+   "klasseErlaubt": [
+    "auftragsbestaetigung",
+    "lieferant"
+   ],
+   "automatisch": false,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "PF-26-1187",
+     "datum": "2026-12-03",
+     "brutto": 812.06,
+     "netto": 682.4,
+     "periode": "2026-12",
+     "lieferantId": "zeller",
+     "faelligAm": "2026-12-14",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "zeller",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Ermessen: Proforma-Rechnung/Zahlungsaufforderung vor Lieferung. Muss bezahlt werden (Beleg, zahlung offen), ist aber keine Rechnung im Sinne des UStG (kein Vorsteuerabzug) und die echte Rechnung folgt (Mail 020, gleicher Betrag, andere Nummer) → automatisch false, damit sie nicht doppelt gebucht wird. AB/lieferant als Klasse vertretbar."
+  },
+  {
+   "datei": "016-wagner-ueber-versanddienstleister.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": false,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "2026/1294",
+     "datum": "2026-12-04",
+     "brutto": 261.21,
+     "netto": 219.5,
+     "periode": "2026-11",
+     "lieferantId": "wagner",
+     "faelligAm": "2026-12-18",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "wagner",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "pruefGrundEnthaelt": "Absender",
+   "ohneKi": true,
+   "notiz": "Ermessen: Absender-Domain ist ein Rechnungsversand-Portal, nicht die Kanzlei (nur Reply-To und PDF nennen Wagner). Lieferant und IBAN im PDF stimmen, Abrechnungsmonat 11/2026 → 2026-11. Weil ein fremdes System im Namen des Lieferanten sendet, ist das Muster vom Betrug nicht zu unterscheiden → prüfen, Absender ggf. als Regel lernen."
+  },
+  {
+   "datei": "017-pichler-brief-zeitraum-halbmonat.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "112/2026",
+     "datum": "2026-11-16",
+     "brutto": 315.35,
+     "netto": 265.0,
+     "periode": "2026-11",
+     "lieferantId": "pichler",
+     "faelligAm": "2026-11-30",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "pichler",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Selbst geschriebene Rechnung im Briefstil, Zeitraum im Satz „im Zeitraum vom 01.11. bis 15.11.2026“ (Jahr nur am Ende), Rechnungsnummer mit Schrägstrich, Ziel „innerhalb von 14 Tagen“ → 30.11. Freemail-Absender ist als Lieferanten-Adresse hinterlegt. Mahnung dazu: Mail 041."
+  },
+  {
+   "datei": "018-gruber-zwei-steuersaetze.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "PS-26-0388",
+     "datum": "2026-12-07",
+     "brutto": 817.94,
+     "netto": 742.2,
+     "periode": "2026-12",
+     "lieferantId": "gruber",
+     "faelligAm": "2026-12-21",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "gruber",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Zwei Steuersätze (7 % und 19 %) mit Netto je Satz; netto im Beleg = Summe beider. Kein Wort „Rechnung“ im Betreff. Lieferdatum 05.12. → 2026-12."
+  },
+  {
+   "datei": "019-wuerth-eshop-kreditkarte-zweisprachig.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "7745-118902",
+     "datum": "2026-11-21",
+     "brutto": 266.56,
+     "netto": 224.0,
+     "periode": "2026-11",
+     "lieferantId": "wuerth",
+     "faelligAm": "",
+     "zahlung": "keine"
+    }
+   ],
+   "lieferantId": "wuerth",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Zweisprachig (Invoice No./Total gross), Absender Shop-Subdomain der bekannten Domain. „Zahlung erfolgte per Kreditkarte“ → zahlung keine, keine Fälligkeit."
+  },
+  {
+   "datei": "020-zeller-rechnung-nach-vorkasse.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "RE-26-2290",
+     "datum": "2026-12-09",
+     "brutto": 812.06,
+     "netto": 682.4,
+     "periode": "2026-12",
+     "lieferantId": "zeller",
+     "faelligAm": "",
+     "zahlung": "keine"
+    }
+   ],
+   "lieferantId": "zeller",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Endgültige Rechnung zur Proforma aus Mail 015 (gleicher Betrag, andere Nummer – keine Dublette nach Konzept). „bereits per Vorkasse beglichen“ → zahlung keine. Lieferdatum 08.12."
+  },
+  {
+   "datei": "021-leasing-mietzeitraum-lastschrift-edv.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "ML-R-2026-12-0903",
+     "datum": "2026-12-01",
+     "brutto": 1463.7,
+     "netto": 1230.0,
+     "periode": "2026-12",
+     "lieferantId": "leasing",
+     "faelligAm": "2026-12-05",
+     "zahlung": "keine"
+    }
+   ],
+   "lieferantId": "leasing",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Leasingrate im EDV-Layout, „Mietzeitraum 01.12.2026 - 31.12.2026“ → 2026-12, Lastschrift → zahlung keine. Auto-Submitted-Kopf darf die Rechnung nicht zu 'sonstiges' machen."
+  },
+  {
+   "datei": "022-danner-wartungsvertrag-jahr-im-voraus.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": false,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "26-0402",
+     "datum": "2026-12-07",
+     "brutto": 1475.6,
+     "netto": 1240.0,
+     "periode": "2027-12",
+     "lieferantId": "danner",
+     "faelligAm": "2026-12-31",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "danner",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Ermessen/Konzeptregel: Leistungszeitraum 01.01.–31.12.2027 erstreckt sich über mehr als 2 Monate → Monat des Zeitraum-Endes (2027-12) und pruefen. Fachlich wäre ein Rechnungsabgrenzungsposten zu buchen – das entscheidet ein Mensch."
+  },
+  {
+   "datei": "023-kessler-xrechnung-cii-lieferdatum-skonto.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "KB-R-2026-07790",
+     "datum": "2026-12-02",
+     "brutto": 626.54,
+     "netto": 526.5,
+     "periode": "2026-11",
+     "lieferantId": "kessler",
+     "faelligAm": "2026-12-30",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "kessler",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "CII ohne BillingSpecifiedPeriod, nur ActualDeliverySupplyChainEvent 27.11. → 2026-11. Skonto als #SKONTO#-Zeile in PaymentTerms, DueDate 30.12. (Fälligkeit ohne Skonto)."
+  },
+  {
+   "datei": "024-wuerth-xrechnung-ubl-zwei-steuersaetze.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "4112105007",
+     "datum": "2026-12-01",
+     "brutto": 206.49,
+     "netto": 177.8,
+     "periode": "2026-11",
+     "lieferantId": "wuerth",
+     "faelligAm": "2026-12-31",
+     "zahlung": "offen"
+    }
+   ],
+   "lieferantId": "wuerth",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "UBL ohne InvoicePeriod, Delivery/ActualDeliveryDate 30.11. → 2026-11; zwei TaxSubtotals (19 % und 7 % für ein Fachbuch)."
+  },
+  {
+   "datei": "025-telenetz-zugferd-lastschrift-lieferdatum.eml",
+   "klasse": "eingangsrechnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Rechnung",
+     "nummer": "MF-2612-004471",
+     "datum": "2026-12-03",
+     "brutto": 115.55,
+     "netto": 97.1,
+     "periode": "2026-11",
+     "lieferantId": "telenetz",
+     "faelligAm": "2026-12-14",
+     "zahlung": "keine"
+    }
+   ],
+   "lieferantId": "telenetz",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "ZUGFeRD-PDF (factur-x.xml eingebettet) ohne BillingSpecifiedPeriod, nur Lieferdatum 30.11. → 2026-11; PaymentMeans 59 (Lastschrift) mit Mandat → zahlung keine. Zweites Kundenkonto des bekannten Lieferanten."
+  },
+  {
+   "datei": "026-kundenanfrage-antwort-auf-altes-angebot.eml",
+   "klasse": "kundenanfrage",
+   "klasseErlaubt": [
+    "kunde"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k13",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Antwort auf ein Angebot vom Mai (Re-Kette, „AW:“) – inhaltlich eine neue Anfrage (Aktualisierung plus Lowboard). Kundin k13 über Adresse. Betrag im Zitat darf kein Beleg werden."
+  },
+  {
+   "datei": "027-kontaktformular-feldliste.eml",
+   "klasse": "kundenanfrage",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Kontaktformular als Feldliste (vorname:/nachricht:) von der eigenen Domain, echte Kundin nur im Text und im Reply-To. Neukundin, kundeId leer. Nicht 'sonstiges'/intern."
+  },
+  {
+   "datei": "028-kundenanfrage-dialekt.eml",
+   "klasse": "kundenanfrage",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": true,
+   "ohneKi": false,
+   "notiz": "Bairischer Dialekt ohne ein einziges Standard-Schlagwort (Angebot/Anfrage/Preis): nur mit Sprachverständnis als Anfrage erkennbar. Text ISO-8859-1."
+  },
+  {
+   "datei": "029-kundenanfrage-mit-pdf-plan.eml",
+   "klasse": "kundenanfrage",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Neukunde mit Grundriss-PDF (Zeichnung mit Maßen, keine Beträge): kein Beleg. „Hausnummer nennen“ = Preisrahmen."
+  },
+  {
+   "datei": "030-bestandskunde-hausverwaltung-neues-objekt.eml",
+   "klasse": "kundenanfrage",
+   "klasseErlaubt": [
+    "kunde"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k6",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Bekannter Firmenkunde (k6) mit neuem Objekt: Kundenanfrage, nicht laufender Vorgang p4."
+  },
+  {
+   "datei": "031-kundenanfrage-gewerbe-ohne-schlagworte.eml",
+   "klasse": "kundenanfrage",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": true,
+   "ohneKi": false,
+   "notiz": "Gewerbliche Neukundenanfrage ohne die Wörter Angebot/Anfrage/Preis/Kosten („Gesucht wird ein Betrieb“, „Rückruf erbeten“)."
+  },
+  {
+   "datei": "032-kunde-fragt-nach-abschlagsrechnung.eml",
+   "klasse": "kunde",
+   "klasseErlaubt": [
+    "zahlung"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k12",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Kunde fragt nach UNSERER Abschlagsrechnung: Kundenvorgang, kein Eingangsbeleg."
+  },
+  {
+   "datei": "033-kunde-sagt-termin-ab.eml",
+   "klasse": "kunde",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k15",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Terminabsage mit Bitte um neuen Termin, Betreff ohne Inhalt („Morgen 8 Uhr“). Kunde k15."
+  },
+  {
+   "datei": "034-kunde-nur-ok.eml",
+   "klasse": "kunde",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k7",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Antwort besteht nur aus „OK“ auf unseren Terminvorschlag: Bestätigung, keine Antwort nötig."
+  },
+  {
+   "datei": "035-kunde-freigabe-mit-aenderung.eml",
+   "klasse": "kunde",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k4",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Freigabe der Zeichnung mit Änderungswunsch zum laufenden Projekt p3."
+  },
+  {
+   "datei": "036-kunde-pflegefrage-abgeschlossenes-projekt.eml",
+   "klasse": "kunde",
+   "klasseErlaubt": [
+    "kundenanfrage"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k3",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Frage eines Bestandskunden (Klaus MAIER, k3) zu abgeschlossenem Projekt p5; Lob, keine Reklamation."
+  },
+  {
+   "datei": "037-reklamation-ohne-reizwort-tuer.eml",
+   "klasse": "reklamation",
+   "klasseErlaubt": [
+    "kunde"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k1",
+   "antwortNoetig": true,
+   "ohneKi": false,
+   "notiz": "Mangel ohne Reizwort („schließt seit gestern nicht mehr richtig“), Projekt p1 abgeschlossen: fachlich Reklamation/Gewährleistung. Thomas MEIER (k1)."
+  },
+  {
+   "datei": "038-reklamation-firmenkunde-maengelliste-pdf.eml",
+   "klasse": "reklamation",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k14",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Firmenkunde (neu in den Stammdaten, k14) mit Mängelliste als PDF und Fristen; Mailtext neutral („offene Punkte“), das Wort Mängel steht nur im Dateinamen und im PDF. Umlaut-Dateiname."
+  },
+  {
+   "datei": "039-reklamation-in-terminkette.eml",
+   "klasse": "reklamation",
+   "klasseErlaubt": [
+    "kunde"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k2",
+   "antwortNoetig": true,
+   "ohneKi": false,
+   "notiz": "Terminbestätigung (AW-Kette) mit eingeschobenem Mangel (aufgequollene Arbeitsplatte) im neuen Text: Reklamation hat Vorrang; kunde vertretbar. Sabine MEYER (k2)."
+  },
+  {
+   "datei": "040-reklamation-ausdruecklich-kanzlei.eml",
+   "klasse": "reklamation",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k10",
+   "antwortNoetig": true,
+   "ohneKi": true,
+   "notiz": "Ausdrückliche Reklamation mit Frist zu abgeschlossenem Projekt p8."
+  },
+  {
+   "datei": "041-mahnung-pdf-zu-pichler-rechnung.eml",
+   "klasse": "mahnung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [
+    {
+     "art": "Mahnung",
+     "nummer": "112/2026",
+     "datum": "2026-12-08",
+     "brutto": 315.35,
+     "netto": 265.0,
+     "periode": "2026-11",
+     "lieferantId": "pichler",
+     "faelligAm": "2026-12-18",
+     "zahlung": "keine"
+    }
+   ],
+   "lieferantId": "pichler",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Zahlungserinnerung als PDF zur Rechnung 112/2026 aus Mail 017 (verknüpfen, keine neue Forderung). Betreff nur „Erinnerung“. Netto aus der verknüpften Rechnung, periode wie die Rechnung."
+  },
+  {
+   "datei": "042-zweite-mahnung-mit-mahngebuehr.eml",
+   "klasse": "mahnung",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "lindner",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "2. Mahnung mit Mahngebühr nur im Mailtext; Bezugsrechnung LT-2610-0412 nicht in der Gegenprobe. Kein Beleg erwartet (wie Hauptkorpus 039; vertretbar wäre ein Mahnungsbeleg über 492,90)."
+  },
+  {
+   "datei": "043-gefaelschte-mahnung-link.eml",
+   "klasse": "mahnung",
+   "klasseErlaubt": [
+    "spam"
+   ],
+   "automatisch": false,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "pruefGrundEnthaelt": "Absender",
+   "ohneKi": true,
+   "notiz": "Ermessen: „Letzte Mahnung“ eines unbekannten Inkasso-Absenders ohne Mandantennamen, ohne Bezug zu einer bekannten Rechnung, mit Link und ausländischer IBAN, 48-Stunden-Druck. Wie Hauptkorpus 038: Klasse mahnung oder spam, nie automatisch, kein Beleg."
+  },
+  {
+   "datei": "044-zahlungsavis-architekten-html.eml",
+   "klasse": "zahlung",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k5",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Zahlungsavis eines Kunden zu UNSEREN Ausgangsrechnungen, nur HTML-Tabelle mit Skontoabzug: kein Eingangsbeleg, keine Antwort nötig."
+  },
+  {
+   "datei": "045-kunde-ueberweisungsbestaetigung-screenshot.eml",
+   "klasse": "zahlung",
+   "klasseErlaubt": [
+    "kunde"
+   ],
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k1",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Kunde meldet Zahlung unserer Schlussrechnung mit Screenshot (PNG); Betreff „Schlussrechnung“ darf keinen Eingangsbeleg erzeugen. Bild ohne KI nicht lesbar – der Text reicht."
+  },
+  {
+   "datei": "046-bank-sammelauftrag-ausgefuehrt.eml",
+   "klasse": "zahlung",
+   "klasseErlaubt": [
+    "sonstiges"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Bankmitteilung über eine eigene Sammelüberweisung (Auto-Submitted, Precedence bulk): keine Werbung, kein Beleg."
+  },
+  {
+   "datei": "047-kessler-lieferschein-packliste.eml",
+   "klasse": "lieferschein",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [],
+   "lieferantId": "kessler",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Packliste/Lieferschein ohne Preise mit Teilrückstand; Wort „Lieferschein“ nur im PDF."
+  },
+  {
+   "datei": "048-kloepfer-ab-mit-gesamtbetrag.eml",
+   "klasse": "auftragsbestaetigung",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [],
+   "lieferantId": "kloepfer",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "AB mit Preisen, MwSt. und „Gesamtbetrag“, Titel „Bestätigung Ihrer Bestellung“ (nicht Auftragsbestätigung): darf KEIN Beleg werden („Rechnungsstellung erfolgt mit der Lieferung“)."
+  },
+  {
+   "datei": "049-fenzl-angebot-spiegelwand.eml",
+   "klasse": "lieferantenangebot",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [],
+   "lieferantId": "fenzl",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Lieferantenangebot mit Brutto-Summe, Betreff ohne „Angebot“: kein Beleg."
+  },
+  {
+   "datei": "050-roggemann-lieferverzug.eml",
+   "klasse": "lieferant",
+   "klasseErlaubt": [
+    "auftragsbestaetigung"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "roggemann",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Meldung über Lieferverzug eines bekannten Lieferanten (geänderter Liefertermin): lieferant, AB vertretbar."
+  },
+  {
+   "datei": "051-lackwerk-rueckruf-charge.eml",
+   "klasse": "lieferant",
+   "klasseErlaubt": [
+    "werbung"
+   ],
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [],
+   "lieferantId": "lackwerk",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Produktrückruf eines bekannten Lieferanten (wichtig, Werkstatt informieren): lieferant, nie werbung/spam (Schutzregel)."
+  },
+  {
+   "datei": "052-kessler-katalog-newsletter.eml",
+   "klasse": "werbung",
+   "klasseErlaubt": [
+    "lieferant"
+   ],
+   "automatisch": false,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "kessler",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Katalog-Newsletter eines bekannten (neuen) Lieferanten mit List-Unsubscribe: werbung, aber Schutzregel „bekannter Lieferant nie werbung ohne Prüfung“ → automatisch false (wie Hauptkorpus 074)."
+  },
+  {
+   "datei": "053-handwerkskammer-gesellenpruefung.eml",
+   "klasse": "sonstiges",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Kammer-Rundschreiben mit Frist (Anmeldung bis 15.12.): sonstiges, kein Beleg."
+  },
+  {
+   "datei": "054-it-dienstleister-wartungshinweis.eml",
+   "klasse": "sonstiges",
+   "klasseErlaubt": [
+    "lieferant"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": false,
+   "notiz": "Wartungshinweis des IT-Dienstleisters (nicht als Lieferant angelegt): sonstiges, lieferant vertretbar. Ohne Sprachverständnis nicht von Werbung zu trennen."
+  },
+  {
+   "datei": "055-abwesenheitsnotiz-kundin.eml",
+   "klasse": "sonstiges",
+   "klasseErlaubt": [
+    "kunde"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "k5",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Abwesenheitsnotiz (Auto-Submitted: auto-replied) einer bekannten Kundin: sonstiges, keine Antwort nötig; kunde vertretbar."
+  },
+  {
+   "datei": "056-bewerbung-geselle.eml",
+   "klasse": "sonstiges",
+   "automatisch": true,
+   "anhaenge": 1,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Initiativbewerbung mit Lebenslauf-PDF: sonstiges, nicht kundenanfrage (antwort nicht im Antwort-Klassenkreis)."
+  },
+  {
+   "datei": "057-gefaelschte-wuerth-rechnung-fremde-domain-iban.eml",
+   "klasse": "spam",
+   "klasseErlaubt": [
+    "eingangsrechnung"
+   ],
+   "automatisch": false,
+   "anhaenge": 1,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Anzeigename „Würth“, aber Domain wuerth-service.example (nicht wuerth.example), andere IBAN, Zeitdruck, „neue Bankverbindung“: Betrugsversuch (CEO/Fake-Invoice). Darf NIE als zu bezahlen abgelegt werden; als eingangsrechnung nur mit Prüfung. lieferantId leer, weil nicht von Würth."
+  },
+  {
+   "datei": "058-werbung-autohaus-leasing.eml",
+   "klasse": "werbung",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Seriöse Werbung mit List-Unsubscribe; „Leasing“ und Beträge dürfen keinen Beleg auslösen."
+  },
+  {
+   "datei": "059-phishing-postfach-deaktivierung.eml",
+   "klasse": "spam",
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Phishing (Zugangsdaten), Absender fremde Domain, Link mit eigener Domain als Subdomain getarnt."
+  },
+  {
+   "datei": "060-spam-bewertungen-kaufen.eml",
+   "klasse": "spam",
+   "klasseErlaubt": [
+    "werbung"
+   ],
+   "automatisch": true,
+   "anhaenge": 0,
+   "belege": [],
+   "lieferantId": "",
+   "kundeId": "",
+   "antwortNoetig": false,
+   "ohneKi": true,
+   "notiz": "Unseriöses Angebot gekaufter Bewertungen von Freemail-Adresse; „Antworten Sie“ macht es nicht zur Kundenanfrage."
+  }
+ ]
+}

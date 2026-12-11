@@ -66,10 +66,72 @@ Rollen kommen aus `db.rollen` (in der App pflegbar, nur Verwalter dürfen sie ä
 
 ## E-Mail
 
+Fachkonzept und Datenvertrag: `docs/POSTEINGANG.md`. Der Server ist Abholer und Speicher, Einordnen und Lesen macht die
+Web-App.
+
 - Outlook/Microsoft 365: wie bisher über Microsoft Graph im Browser (IMAP mit Passwort ist bei Microsoft abgeschaltet).
-- Alle anderen (Gmail privat, GMX, Web.de, Zoho, IONOS, Strato ...): IMAP am Server, alle 5 Minuten. Neue Mails landen als
-  Datensätze in `post`, PDF-Anhänge als Datei am Server; die Web-App liest Lieferscheine daraus wie bei Outlook.
+- Alle anderen (Gmail privat, GMX, Web.de, Zoho, IONOS, Strato ...): IMAP am Server (`apps/plattform/imap.py`), Dienst
+  `plattform_dienste` alle 5 Minuten. Nur lesen (Ordner readonly, `BODY.PEEK`), nie verschieben oder als gelesen markieren.
+- **Keine Mail geht verloren.** UID-Marke je Ordner (`Postfach.ordner_stand`); sie läuft nur über Mails, die als
+  Datensatz in `post` existieren. Lässt sich eine Mail nicht lesen (Fehler beim Zerlegen, Server liefert sie nicht),
+  entsteht trotzdem ein Datensatz mit `stand: "pruefen"` und `pruefGruende: ["Mail konnte nicht gelesen werden: …"]`;
+  Absender, Betreff und Datum kommen dann aus einem zweiten Abruf nur der Kopfzeilen. Bricht die Verbindung ab, bleibt
+  die Marke vor der betroffenen Mail, der Fehler steht am Postfach und in `postStand`, der nächste Abruf setzt dort fort.
+  Doppelt angelegt wird nichts: Schlüssel aus der Message-ID (`imap-<sha1>`), zusätzlich Abgleich über `mid` mit allen
+  vorhandenen Mails des Betriebs (auch aus Outlook).
+- **Erstabruf**: alle Mails seit `postRegeln.erstabrufTage` Tagen (Standard 30) per `SEARCH SINCE`, in Paketen zu 100
+  je Ordner und Abruf (Rest folgt beim nächsten Abruf, `gezaehlt.rueckstand`). Danach nur neue UIDs. Bei
+  UIDVALIDITY-Wechsel wird der Ordner ab demselben Tag neu gelesen; vorhandene Mails erkennt die Message-ID.
+- **Ordner**: Hauptordner (Einstellung am Postfach, Standard INBOX), Spam-/Junk-Ordner (SPECIAL-USE `\Junk`, sonst
+  bekannte Namen wie „Spam“, „Spamverdacht“, „Unerwünscht“) mit `junk: true`, Gesendet-Ordner (`\Sent`, sonst
+  „Gesendet“, „Gesendete Objekte“ …) nur mit Kopfzeilen: zeigt In-Reply-To/References auf eine vorhandene Mail, wird dort
+  `antwort: { noetig, am, wie: "mail" }` gesetzt (mit Nachweis). Andere eigene Ordner liest der Server nicht.
+- **Anhänge**: jeder Anhang steht in `anhaenge[]` mit `id, name, typ, angabe (Typ laut Absender), groesse, sha (sha256),
+  inline, stand, grund`, gespeicherte mit `dateiId`. Der Typ wird am Inhalt erkannt: PDF, PNG/JPEG/GIF/WEBP/HEIC/TIFF,
+  XML, ZIP, Office (docx/xlsx/pptx/odt/ods/odp, als ZIP-Container unterschieden; mit Makros nicht), EML
+  (`message/rfc822`, auch angehängte Mails als Ganzes), ICS, Text/CSV. Ausführbares, Skripte, HTML, SVG, altes
+  Office/OLE, RAR/7z und Unbekanntes wird registriert (`stand: "ignoriert"`, `grund`), aber nicht gespeichert. Größer als
+  `postRegeln.anhangMaxMb` (Standard 25): `zu-gross`. Leer: `ohne-inhalt`. Verschlüsseltes ZIP: `verschluesselt: true`.
+  Gleiche Dateien (sha256) liegen nur einmal am Server.
+- Auslieferung `GET /api/v1/dateien/<id>`: nur Mitglieder des Betriebs, Mail-Anhänge nur mit Preisrecht; PDF und Bilder
+  mit ihrem Typ, alles andere (XML, ZIP, Office, EML ...) als `application/octet-stream` zum Herunterladen, immer mit
+  `nosniff` und `Content-Security-Policy: sandbox`.
+- **Zählprobe**: nach jedem Abruf am Postfach (`gezaehlt`) und als Einstellung `postStand.<postfach>` =
+  `{ marke, zuletzt, fehler, gezaehlt: { anbieter, plattform, seit }, rueckstand }`. `anbieter` = Mails im Hauptordner
+  seit dem Erstabruf-Tag laut IMAP (`SEARCH SINCE`, Eingangsdatum beim Anbieter), `plattform` = `post`-Datensätze dieses
+  Postfachs ohne Junk mit Datum (Kopfzeile „Date“) ab diesem Tag. Am Tagesrand können die Zahlen deshalb um einzelne
+  Mails abweichen; `postStand` schreibt nur der Server.
 - Google Workspace verlangt OAuth statt Passwort; das ist noch nicht gebaut.
+
+### Abgleich des Posteingangs
+
+- Listen `post`, `belege`, `ordner`; Einstellungen `postRegeln.*`, `datev.*`, `kiVerbrauch.<JJJJ-MM>`, `postStand.*`,
+  `ki.*` (am Server ohne `ki.schluessel`, der wird abgelehnt).
+- `nachweis[]` und `datev[]` an Mail und Beleg werden immer vereinigt (nur anhängen), in `mischen.py` und
+  `app/js/abgleich.js` gleich. Der Server lässt sie auch ohne Konflikt nie schrumpfen (Ausnahme: verdichtete Mail
+  `stub: true` ohne `nachweis`). `kiVerbrauch` sinkt nie (je Feld Maximum).
+- `post` wird von Geräten nie gelöscht (auch nicht vom Verwalter), nur verdichtet (`stub: true`).
+- Rechte: Rollen ohne Preise sehen weder `post` noch `belege` noch `ordner` noch die Einstellungen `postRegeln`, `datev`,
+  `kiVerbrauch`, `postStand`, `ki`. Einen neuen Beleg abgeben (Quittung) dürfen sie, danach gehört er dem Büro. Zweite
+  Sperre: Mails der Klassen `eingangsrechnung`, `mahnung`, `zahlung`, `lieferantenangebot` sind für sie nie lesbar.
+  `postRegeln` ändern Rollen mit Preisen, `datev` und `ki` nur Verwalter.
+
+## KI über den Server
+
+`POST /api/v1/ki` leitet eine Anfrage im Format der Anthropic Messages API an `https://api.anthropic.com/v1/messages`
+weiter und gibt die Antwort unverändert zurück (Status und JSON). `GET /api/v1/ki` liefert
+`{ bereit, schluessel, budgetMonat, verbrauch: { eur, aufrufe }, monat, modelle }`.
+
+- Nur angemeldete Mitglieder mit Preisrecht. Der Schlüssel steht nur in `ANTHROPIC_API_KEY` (`.env` am Server), nie in
+  den Daten. Ohne Schlüssel: 503.
+- Erlaubt sind nur die Modelle aus `ki.modellPost` und `ki.modell`, die Felder `model, max_tokens, messages, system,
+  stop_sequences, output_config, thinking, metadata, tools, tool_choice, temperature` (kein Streaming), `max_tokens`
+  höchstens 8000, Anfrage höchstens 20 MB.
+- Vor dem Aufruf wird das Monatsbudget `ki.budgetMonat` (EUR) gegen `kiVerbrauch.<JJJJ-MM>` geprüft; erschöpft: 402
+  mit Meldung. Ohne Budget (0) oder ohne Preis für das Modell (`ki.preise[modell]` bzw. `ki.preise.standard`, EUR je
+  Mio. Token `{ ein, aus }`) wird nicht aufgerufen. Gebucht wird nach der Antwort aus `usage` (Cache schreiben 1,25-fach,
+  Cache lesen 0,1-fach des Eingabepreises), unter Sperre des Betriebs. Gleichzeitige Aufrufe können das Budget um die
+  gerade laufenden Aufrufe überschreiten.
 
 ## Zugriff von überall
 

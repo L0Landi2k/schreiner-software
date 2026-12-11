@@ -1,0 +1,38 @@
+Return-Path: <newsletter@holzforum-magazin.example>
+Received: from mail.holzforum-magazin.example (mail.holzforum-magazin.example [203.0.113.147])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 09A16D33A3
+	for <info@schreinerei-muster.example>; Wed, 02 Dec 2026 06:00:00 +0100
+From: HolzForum Fachmagazin <newsletter@holzforum-magazin.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: =?utf-8?B?TmV3c2xldHRlciAxMi8yMDI2OiBDTkMtVHJlbmRzLCBGw7ZyZGVy?=
+ =?utf-8?B?cHJvZ3JhbW1lLCBNZXNzZWthbGVuZGVy?=
+Date: Wed, 02 Dec 2026 06:00:00 +0100
+Message-ID: <2927b4649cf4.307f9900@mail.holzforum-magazin.example>
+List-Unsubscribe: <https://holzforum-magazin.example/abmelden?e=info>
+List-Id: HolzForum Newsletter <newsletter.holzforum-magazin.example>
+Precedence: bulk
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+	boundary="----=_Part_bf186c_826713819.f03b90c5"
+
+This is a multi-part message in MIME format.
+
+------=_Part_bf186c_826713819.f03b90c5
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+HolzForum Newsletter 12/2026
+
+- CNC-Trends 2027
+- F=C3=B6rderprogramme f=C3=BCr Handwerksbetriebe
+- Messekalender
+
+Abmelden: https://holzforum-magazin.example/abmelden
+------=_Part_bf186c_826713819.f03b90c5
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><h1>HolzForum 12/2026</h1><ul><li>CNC-Trends 2027</li><li>F=C3=
+=B6rderprogramme</li></ul><p><a href=3D"https://holzforum-magazin.example/a=
+bmelden">Abmelden</a></p></body></html>
+------=_Part_bf186c_826713819.f03b90c5--

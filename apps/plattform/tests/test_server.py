@@ -442,7 +442,11 @@ def test_mail_anhang_typ_am_inhalt_erkannt(betrieb, settings, tmp_path):
     n.add_attachment(b"<svg onload=alert(1)>", maintype="image", subtype="svg+xml", filename="bild.svg")
     n.add_attachment(b"%PDF-1.4 echt", maintype="application", subtype="octet-stream", filename="../../etc/LS.pdf")
     _, d = imap.mail_zu_datensatz(betrieb, p, 1, n.as_bytes())
-    assert [(a["name"], a["typ"]) for a in d["anhaenge"]] == [("LS.pdf", "application/pdf")]
+    # Gespeichert wird nur die echte PDF; HTML und SVG sind registriert, aber nicht übernommen
+    assert [(a["name"], a["typ"]) for a in d["anhaenge"] if a.get("dateiId")] == [("LS.pdf", "application/pdf")]
+    ignoriert = {a["name"]: a for a in d["anhaenge"] if a["stand"] == "ignoriert"}
+    assert set(ignoriert) == {"Rechnung.pdf", "bild.svg"} and "HTML" in ignoriert["Rechnung.pdf"]["grund"]
+    assert "SVG" in ignoriert["bild.svg"]["grund"] and not any("dateiId" in a for a in ignoriert.values())
 
 
 def test_alte_oberflaeche_im_internet_aus(betrieb, settings, client):

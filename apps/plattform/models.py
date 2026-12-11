@@ -110,8 +110,15 @@ class Postfach(models.Model):
     passwort_verschluesselt = models.TextField(blank=True)
     ordner = models.CharField(max_length=100, default="INBOX")
     aktiv = models.BooleanField(default=True)
-    letzte_uid = models.BigIntegerField(default=0)
-    uid_validity = models.BigIntegerField(default=0)
+    letzte_uid = models.BigIntegerField(default=0, help_text="Veraltet, siehe ordner_stand (bleibt für ältere Stände)")
+    uid_validity = models.BigIntegerField(default=0, help_text="Veraltet, siehe ordner_stand")
+    ordner_stand = models.JSONField(
+        default=dict, blank=True,
+        help_text="UID-Marke je IMAP-Ordner: {ordner: {art, validity, uid, erst}}. Die Marke steht nur hinter Mails, "
+                  "die als Datensatz existieren.",
+    )
+    seit = models.DateField(null=True, blank=True, help_text="Erstabruf ab diesem Tag (aus postRegeln.erstabrufTage)")
+    gezaehlt = models.JSONField(default=dict, blank=True, help_text="Zählprobe des letzten Abrufs")
     zuletzt = models.DateTimeField(null=True, blank=True)
     fehler = models.CharField(max_length=500, blank=True)
 
@@ -128,6 +135,7 @@ class Datei(models.Model):
     typ = models.CharField(max_length=120, blank=True)
     inhalt = models.FileField(upload_to="plattform/%Y/%m/")
     groesse = models.PositiveIntegerField(default=0)
+    sha = models.CharField(max_length=64, blank=True, db_index=True, help_text="sha256 des Inhalts (gleiche Datei nur einmal)")
     nur_preise = models.BooleanField(default=True, help_text="Nur für Rollen mit Preisen sichtbar (z. B. Mail-Anhänge)")
     erstellt = models.DateTimeField(auto_now_add=True)
 

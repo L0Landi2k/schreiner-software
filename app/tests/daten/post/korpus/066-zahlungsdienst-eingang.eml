@@ -1,0 +1,39 @@
+Return-Path: <service@payflux.example>
+Received: from mail.payflux.example (mail.payflux.example [203.0.113.213])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id DB81AAB5B9
+	for <info@schreinerei-muster.example>; Sun, 29 Nov 2026 17:44:00 +0100
+From: PayFlux <service@payflux.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: Sie haben eine Zahlung erhalten
+Date: Sun, 29 Nov 2026 17:44:00 +0100
+Message-ID: <5d42ae305f74.dd2f40bb@mail.payflux.example>
+Auto-Submitted: auto-generated
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+	boundary="----=_Part_1d0aeb_186545814.0db1a03a"
+
+This is a multi-part message in MIME format.
+
+------=_Part_1d0aeb_186545814.0db1a03a
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hallo Schreinerei Muster GmbH,
+
+Sie haben eine Zahlung =C3=BCber 350,00 EUR von Stefan Wimmer (stefan.wimme=
+r@web.example) erhalten.
+
+Mitteilung: Anzahlung Reparatur Haust=C3=BCr
+Transaktionscode: 7HF22831KL0045519
+
+Das Geld ist in Ihrem PayFlux-Konto verf=C3=BCgbar.
+
+Ihr PayFlux-Team
+------=_Part_1d0aeb_186545814.0db1a03a
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>Hallo Schreinerei Muster GmbH,</p><p>Sie haben eine Zahlung =
+=C3=BCber <b>350,00 EUR</b> von Stefan Wimmer erhalten.</p><p>Mitteilung: A=
+nzahlung Reparatur Haust=C3=BCr</p></body></html>
+------=_Part_1d0aeb_186545814.0db1a03a--

@@ -45,6 +45,12 @@
   <symbol id="i-x" viewBox="0 0 24 24"><path d="M18 6 6 18"/><path d="m6 6 12 12"/></symbol>
   <symbol id="i-clock" viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/></symbol>
   <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="14" height="14" rx="2"/><path d="M4 16c-1.100 0-2-.9-2-2V4c0-1.100.9-2 2-2h10c1.100 0 2 .9 2 2"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/></symbol>
+  <symbol id="i-clip" viewBox="0 0 24 24"><path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"/></symbol>
+  <symbol id="i-folder-plus" viewBox="0 0 24 24"><path d="M12 10v6"/><path d="M9 13h6"/><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/></symbol>
+  <symbol id="i-folder-in" viewBox="0 0 24 24"><path d="M2 9V5a2 2 0 0 1 2-2h3.9a2 2 0 0 1 1.69.9l.81 1.2a2 2 0 0 0 1.67.9H20a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H2"/><path d="m8 16 3-3-3-3"/><path d="M2 13h9"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 24 24"><path d="M9.94 14.06 4 20"/><path d="m14 4 1.2 3.2L18.4 8.4l-3.2 1.2L14 12.8l-1.2-3.2L9.6 8.4l3.2-1.2Z"/><path d="M19 15v4"/><path d="M21 17h-4"/></symbol>
   <symbol id="i-file" viewBox="0 0 24 24"><path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/></symbol>
   <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 12h16"/><path d="M4 6h16"/><path d="M4 18h16"/></symbol>
   <symbol id="i-swatch" viewBox="0 0 24 24"><path d="M11 17a4 4 0 0 1-8 0V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2Z"/><path d="M16.700 13H19a2 2 0 0 1 2 2v4a2 2 0 0 1-2 2H7"/><path d="M7 17h.01"/><path d="m11 8 2.300-2.300a2.400 2.400 0 0 1 3.400 0l2.300 2.300a2.400 2.400 0 0 1 0 3.400L9.600 20.800"/></symbol>
@@ -83,7 +89,7 @@
         <div class="nav-gruppe" x-show="navSeiten(g).length">
           <div class="nav-titel" x-text="g"></div>
           <template x-for="s in navSeiten(g)" :key="s.id">
-            <a class="nav-link" :class="{ an: aktiv(s) }" :href="'#/' + s.id"><svg class="icon"><use :href="'#i-' + s.icon"/></svg><span x-text="s.name"></span><i class="nav-schritt" x-show="s.id === 'posteingang' && lieferscheineOffen()" x-text="lieferscheineOffen()"></i></a>
+            <a class="nav-link" :class="{ an: aktiv(s) }" :href="'#/' + s.id"><svg class="icon"><use :href="'#i-' + s.icon"/></svg><span x-text="s.name"></span><i class="nav-schritt" x-show="s.id === 'posteingang' && pfNavZahl()" x-text="pfNavZahl()"></i></a>
           </template>
         </div>
       </template>
@@ -218,6 +224,32 @@
                     <div class="todo"><button class="todo-text" @click="preiseOeffnen()"><b x-text="'Preise von ' + lieferantName(q.lieferantId) + ' aktualisieren'"></b><small x-text="preisAlter(q) + ' · ' + (q.hinweis || 'Preisdatei einlesen')"></small></button><button class="btn klein tonal" @click="preiseOeffnen()">Aktualisieren</button></div>
                   </template>
                   <div class="leer" x-show="!heuteListe().length && !ueberfaellige().length && !preiseFaellig().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
+                </div>
+              </div>
+            </template>
+
+            <!-- Büro: Posteingang auf einen Blick -->
+            <template x-if="!zeigeTagesplan() && !werkstatt()">
+              <div class="card post-heute" x-data="{ get h() { return pfHeute() } }">
+                <div class="card-head"><h2>Posteingang</h2><a class="link" href="#/posteingang" x-text="pfStand().zuletzt ? 'abgerufen ' + pfKurzDatum(pfStand().zuletzt) : 'Öffnen'"></a></div>
+                <div class="liste">
+                  <template x-for="z in [
+                    { an: h.pruefen, ziel: 'pruefen', icon: 'alert', text: 'Zu prüfen', unter: 'nicht sicher eingeordnet', warn: true },
+                    { an: h.kundenanfragen, ziel: 'kundenanfragen', icon: 'users', text: 'Neue Kundenanfragen', unter: 'noch nicht beantwortet' },
+                    { an: h.unbeantwortet, ziel: '@unbeantwortet', icon: 'mail', text: 'Unbeantwortet', unter: h.unbeantwortetUeberfaellig ? h.unbeantwortetUeberfaellig + ' länger als ' + db.postRegeln.antwortTage + ' Tage' : 'innerhalb der Antwortfrist', warn: h.unbeantwortetUeberfaellig > 0 },
+                    { an: h.reklamationen, ziel: 'reklamationen', icon: 'alert', text: 'Reklamationen', unter: 'offen', warn: true },
+                    { an: h.zuBezahlen, ziel: '@bezahlen', icon: 'receipt', text: 'Noch zu bezahlen', unter: h.skontoLaeuftAb ? h.skontoLaeuftAb + ' mit Skonto bald' : 'Eingangsrechnungen', betrag: h.summeOffen },
+                    { an: h.ueberfaellig, ziel: '@bezahlen', icon: 'clock', text: 'Überfällig', unter: 'Zahlungsziel überschritten', betrag: h.summeUeberfaellig, warn: true },
+                    { an: h.mahnungen, ziel: 'mahnungen', icon: 'alert', text: 'Mahnungen', unter: 'an uns', warn: true },
+                  ].filter(z => z.an)" :key="z.text">
+                    <button class="post-zeile" @click="pfOrdner(z.ziel)">
+                      <span class="post-zeichen" :class="{ warn: z.warn }"><svg class="icon"><use :href="'#i-' + z.icon"/></svg></span>
+                      <span class="wachsen"><b x-text="z.text"></b><small x-text="z.unter"></small></span>
+                      <b class="betrag nur-buero" x-show="z.betrag" x-text="euro(z.betrag)"></b>
+                      <span class="post-zahl" :class="{ warn: z.warn }" x-text="z.an"></span>
+                    </button>
+                  </template>
+                  <div class="leer" x-show="!h.pruefen && !h.kundenanfragen && !h.unbeantwortet && !h.reklamationen && !h.zuBezahlen && !h.mahnungen">Im Posteingang ist alles erledigt.</div>
                 </div>
               </div>
             </template>
@@ -1259,7 +1291,7 @@
             </div>
             <div class="card nur-buero" x-show="o.mails.length">
               <div class="card-head"><h2>E-Mails</h2></div>
-              <div class="liste"><template x-for="m in o.mails.slice(0, 8)" :key="m.id"><a class="liste-zeile kompakt" :href="m.link || '#/posteingang'" :target="m.link ? '_blank' : null" rel="noopener"><svg class="icon dim"><use href="#i-mail"/></svg><div><b x-text="m.betreff"></b><small x-text="datum(m.datum) + ' · ' + m.art"></small></div></a></template></div>
+              <div class="liste"><template x-for="m in o.mails.slice(0, 8)" :key="m.id"><a class="liste-zeile kompakt" href="#/posteingang" @click.prevent="pfMailZeigen(m.id)"><svg class="icon dim"><use href="#i-mail"/></svg><div><b x-text="m.betreff"></b><small x-text="datum(m.datum) + ' · ' + pfKlasseName(m.klasse)"></small></div></a></template></div>
             </div>
             <div class="card">
               <div class="card-head"><h2>Notiz zum Kunden</h2></div>
@@ -1295,79 +1327,354 @@
 
     <!-- ============ POSTEINGANG ============ -->
     <template x-if="seite === 'posteingang'">
-      <section class="seite">
-        <header class="kopf">
-          <div><h1>Posteingang</h1><p class="sub">Lieferscheine werden gelesen, dem richtigen Auftrag zugeordnet und ins Lager gebucht.</p></div>
-          <div class="kopf-aktion">
-            <label class="btn primary" :class="{ aus: postStatus.laeuft }"><input type="file" accept="image/*" capture="environment" hidden @change="scanDatei($event)"><svg class="icon"><use href="#i-camera"/></svg><span x-text="postStatus.laeuft ? 'Lese …' : 'Scannen'"></span></label>
-            <button class="btn nur-buero" x-show="outlookBereit()" @click="outlookAbrufen()" :disabled="postStatus.laeuft"><svg class="icon"><use href="#i-mail"/></svg><span x-text="postStatus.laeuft ? 'Lese …' : (postStatus.angemeldet ? 'Outlook abrufen' : 'Bei Outlook anmelden')"></span></button>
-            <button class="btn nur-buero" x-show="!outlookBereit()" @click="einstTab = 'outlook'; gehe('einstellungen')"><svg class="icon"><use href="#i-mail"/></svg>Outlook verbinden</button>
-          </div>
-        </header>
-        <div class="card hinweis" x-show="!db.ki.schluessel">
-          <div class="card-body stapel eng">
-            <span><b>Scannen einrichten.</b> Zum Lesen von Fotos braucht dieses Gerät einmal den KI-Schlüssel eures Betriebs. Den bekommst du im Büro.</span>
-            <span class="reihe"><input class="wachsen" type="password" autocomplete="off" x-model="kiEingabe" placeholder="sk-ant-…" aria-label="KI-Schlüssel"><button class="btn primary" :disabled="!kiEingabe.trim()" @click="db.ki.schluessel = kiEingabe.trim(); kiEingabe = ''; melde('Schlüssel gespeichert. Scannen ist bereit.')">Speichern</button></span>
-          </div>
-        </div>
-        <div class="card hinweis warn" x-show="postStatus.fehler"><div class="card-body"><b>Outlook meldet einen Fehler</b><p x-text="postStatus.fehler"></p></div></div>
-
-        <label class="ablage" :class="{ zieht: postStatus.zieht }" @dragover.prevent="postStatus.zieht = true" @dragleave="postStatus.zieht = false" @drop.prevent="postStatus.zieht = false; postDateien($event.dataTransfer.files)">
-          <input type="file" multiple accept=".pdf,.eml,.txt,image/*" hidden @change="postDateien($event.target.files); $event.target.value = ''">
-          <svg class="icon"><use href="#i-upload"/></svg>
-          <div><b x-text="postStatus.laeuft ? 'Lieferschein wird gelesen …' : 'Lieferschein hierher ziehen oder auswählen'"></b><small>PDF vom Lieferanten, gespeicherte E-Mail (.eml) oder Foto vom Papier-Lieferschein</small></div>
-        </label>
-        <div class="reihe">
-          <button class="link" @click="postStatus.textOffen = !postStatus.textOffen">Text einfügen</button>
-          <button class="link" @click="postBeispiel()">Mit einem Beispiel ausprobieren</button>
-        </div>
-        <div class="card" x-show="postStatus.textOffen">
-          <div class="card-body felder">
-            <textarea rows="7" x-model="postStatus.text" placeholder="Text des Lieferscheins hier einfügen" aria-label="Text des Lieferscheins"></textarea>
-            <div><button class="btn primary" @click="postText()">Lesen und zuordnen</button></div>
-          </div>
-        </div>
-
-        <div class="card">
-          <div class="card-head"><h2>Lieferscheine</h2><span class="badge warn" x-show="lieferscheineOffen()" x-text="lieferscheineOffen() + ' zu prüfen'"></span></div>
-          <div class="liste">
-            <template x-for="l in lieferscheineSortiert()" :key="l.id">
-              <button class="liste-zeile" @click="lieferscheinOeffnen(l)">
-                <div><b x-text="lieferantName(l.lieferantId) + (l.nummer ? ' · ' + l.nummer : '')"></b><small x-text="datum(l.datum) + ' · ' + l.zeilen.length + ' Artikel · ' + lieferscheinZiel(l)"></small></div>
-                <div class="rechts"><span class="badge" :class="l.status === 'zugeordnet' ? 'ok' : 'warn'" x-text="l.status === 'zugeordnet' ? 'zugeordnet' : 'bitte prüfen'"></span><svg class="icon dim"><use href="#i-chevron"/></svg></div>
-              </button>
-            </template>
-            <div class="leer" x-show="!db.lieferscheine.length">Noch keine Lieferscheine. Zieh einen hinein oder verbinde das Outlook-Postfach.</div>
-          </div>
-        </div>
-
-        <div class="card" x-show="db.belege.length">
-          <div class="card-head"><h2>Rechnungen und Belege</h2><span class="badge warn" x-show="belegeOffen()" x-text="belegeOffen() + ' ohne Projekt'"></span></div>
-          <div class="liste">
-            <template x-for="b in db.belege" :key="b.id">
-              <button class="liste-zeile" @click="belegOeffnen(b)">
-                <div><b x-text="belegTitel(b)"></b><small x-text="datum(b.datum) + ' · ' + (db.projekte.find(p => p.id === b.projektId)?.titel || 'noch kein Projekt')"></small></div>
-                <div class="rechts"><b class="betrag nur-buero" x-show="b.betrag" x-text="euro(b.betrag)"></b><span class="badge" :class="b.projektId ? 'ok' : 'warn'" x-text="b.projektId ? 'abgelegt' : 'bitte zuordnen'"></span></div>
-              </button>
-            </template>
-          </div>
-        </div>
-
-        <div class="card nur-buero" x-show="db.post.length">
-          <div class="card-head"><h2>E-Mails, vorsortiert</h2><small class="dim" x-show="postStatus.zuletzt" x-text="'abgerufen ' + new Date(postStatus.zuletzt).toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' })"></small></div>
-          <div class="card-body"><div class="chips schmal">
-            <button class="chip" :class="{ an: !postStatus.filter }" @click="postStatus.filter = ''">Alle</button>
-            <template x-for="a in postArten()" :key="a"><button class="chip" :class="{ an: postStatus.filter === a }" @click="postStatus.filter = a" x-text="a + ' ' + postZahl(a)"></button></template>
-          </div></div>
-          <div class="liste">
-            <template x-for="m in postGefiltert()" :key="m.id">
-              <div class="liste-zeile">
-                <div><b x-text="m.betreff"></b><small x-text="(m.vonName || m.von) + ' · ' + datum(m.datum) + (m.vorschau ? ' · ' + m.vorschau : '')"></small></div>
-                <div class="rechts"><a class="link nur-breit" x-show="postBezug(m)" :href="postBezug(m)?.link" x-text="postBezug(m)?.text"></a><span class="badge" :class="{ ok: m.art === 'Lieferschein', info: m.art === 'Kunde', warn: m.art === 'Rechnung' }" x-text="m.art"></span><a class="btn icon-btn ghost" x-show="m.link" :href="m.link" target="_blank" rel="noopener" aria-label="In Outlook öffnen"><svg class="icon"><use href="#i-arrow"/></svg></a><template x-for="a in (m.anhaenge || [])" :key="a.dateiId"><button class="btn klein ghost" @click="serverDatei(a)" :title="a.name"><svg class="icon"><use href="#i-file"/></svg></button></template></div>
+      <section class="seite" :class="{ 'pf-seite': !werkstatt() }" @dragover.prevent="if (!pf.ziehen) postStatus.zieht = true" @dragleave.self="postStatus.zieht = false" @drop.prevent="if (!pf.ziehen && $event.dataTransfer.files.length) { postStatus.zieht = false; postDateien($event.dataTransfer.files) }">
+        <!-- Werkstatt: nur Scannen, keine Mails und Beträge -->
+        <template x-if="werkstatt()">
+          <div class="stapel">
+            <header class="kopf">
+              <div><h1>Scannen</h1><p class="sub">Lieferschein oder Beleg fotografieren. Lieferscheine werden dem Auftrag zugeordnet, Belege gehen ans Büro.</p></div>
+            </header>
+            <div class="card hinweis" x-show="!db.ki.schluessel">
+              <div class="card-body stapel eng">
+                <span><b>Scannen einrichten.</b> Zum Lesen von Fotos braucht dieses Gerät einmal den KI-Schlüssel eures Betriebs. Den bekommst du im Büro.</span>
+                <span class="reihe"><input class="wachsen" type="password" autocomplete="off" x-model="kiEingabe" placeholder="sk-ant-…" aria-label="KI-Schlüssel"><button class="btn primary" :disabled="!kiEingabe.trim()" @click="db.ki.schluessel = kiEingabe.trim(); kiEingabe = ''; melde('Schlüssel gespeichert. Scannen ist bereit.')">Speichern</button></span>
               </div>
-            </template>
+            </div>
+            <label class="scan-gross" :class="{ aus: postStatus.laeuft }"><input type="file" accept="image/*,application/pdf" capture="environment" hidden @change="scanDatei($event)"><svg class="icon"><use href="#i-camera"/></svg><b x-text="postStatus.laeuft ? 'Wird gelesen …' : 'Foto aufnehmen'"></b><small>Ganzes Blatt, gerade von oben, gutes Licht.</small></label>
           </div>
-        </div>
+        </template>
+
+        <template x-if="!werkstatt()">
+          <div class="stapel pf-stapel">
+            <header class="kopf pf-kopf">
+              <div><h1>Posteingang</h1><p class="sub" x-text="pf.laeuft && pf.fortschritt ? pf.fortschritt : (pfStand().zuletzt ? 'Zuletzt abgerufen ' + pfZeit(pfStand().zuletzt) : (srv.aktiv ? 'Der Server ruft die Postfächer ab.' : (outlookBereit() ? 'Noch nicht abgerufen.' : 'Mails, Rechnungen und Lieferscheine an einem Ort.')))"></p></div>
+              <div class="kopf-aktion">
+                <label class="btn" title="Beleg oder Lieferschein fotografieren"><input type="file" accept="image/*" capture="environment" hidden @change="scanDatei($event)"><svg class="icon"><use href="#i-camera"/></svg><span class="nur-breit">Scannen</span></label>
+                <label class="btn" title="PDF, Bild, XML, ZIP oder gespeicherte Mail (.eml)"><input type="file" multiple accept=".pdf,.eml,.xml,.zip,.txt,.msg,image/*" hidden @change="postDateien($event.target.files); $event.target.value = ''"><svg class="icon"><use href="#i-upload"/></svg><span class="nur-breit">Datei</span></label>
+                <button class="btn primary" :class="{ laedt: pf.laeuft }" :disabled="pf.laeuft" @click="postAbrufen()"><svg class="icon"><use href="#i-refresh"/></svg><span x-text="pf.laeuft ? 'Läuft …' : (srv.aktiv || postStatus.angemeldet || !outlookBereit() ? 'Abrufen' : 'Bei Outlook anmelden')"></span></button>
+              </div>
+            </header>
+
+            <!-- Lage auf einen Blick -->
+            <div class="pf-lage">
+              <span class="pf-lage-teil" :class="pfStand().fehler.length ? 'schlecht' : (pfStand().zuletzt ? 'gut' : '')">
+                <svg class="icon"><use href="#i-mail"/></svg>
+                <span x-text="pfStand().fehler.length ? 'Abruf gestört: ' + pfStand().fehler[0] : (srv.aktiv ? 'Server-Postfächer' : (postStatus.angemeldet ? 'Outlook verbunden' : (outlookBereit() ? 'Outlook nicht angemeldet' : 'Kein Postfach verbunden')))"></span>
+              </span>
+              <span class="pf-lage-teil" x-show="pfStand().gezaehlt" :class="pfStand().gezaehlt?.fehlt ? 'schlecht' : 'gut'">
+                <svg class="icon"><use href="#i-shield"/></svg>
+                <span x-text="pfStand().gezaehlt ? (pfStand().gezaehlt.fehlt ? pfStand().gezaehlt.fehlt + ' Mails fehlen: ' + pfStand().gezaehlt.plattform + ' von ' + pfStand().gezaehlt.anbieter + ' erfasst' : 'Alles erfasst: ' + pfStand().gezaehlt.anbieter + ' von ' + pfStand().gezaehlt.anbieter + ' Mails') + ' seit ' + datum(pfStand().gezaehlt.seit) : ''"></span>
+              </span>
+              <button class="pf-lage-teil" :class="pfKontrolle().length ? 'warn' : 'gut'" @click="pf.kontrolleOffen = !pf.kontrolleOffen" :aria-expanded="pf.kontrolleOffen">
+                <svg class="icon"><use :href="pfKontrolle().length ? '#i-alert' : '#i-check'"/></svg>
+                <span x-text="pfKontrolle().length ? pfKontrolle().length + (pfKontrolle().length === 1 ? ' offener Punkt' : ' offene Punkte') : 'Keine offenen Punkte'"></span>
+              </button>
+              <button class="pf-lage-teil" :class="kiBereit() && kiMonatFrei() <= 0 ? 'warn' : ''" @click="einstTab = 'ki'; gehe('einstellungen')">
+                <svg class="icon"><use href="#i-spark"/></svg><span x-text="pfKiText()"></span>
+              </button>
+              <div class="pf-kontrolle card" x-show="pf.kontrolleOffen && pfKontrolle().length" x-transition.opacity @click.outside="pf.kontrolleOffen = false">
+                <div class="card-head"><h2>Kontrolle</h2><small class="dim">Was die Zusage „nichts geht verloren“ gerade verletzt</small></div>
+                <div class="liste">
+                  <template x-for="(x, i) in pfKontrolle().slice(0, 30)" :key="i">
+                    <button class="liste-zeile kompakt" @click="pfKontrolleOeffnen(x)"><div><b x-text="x.text"></b></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
+                  </template>
+                </div>
+              </div>
+            </div>
+
+            <div class="card hinweis warn" x-show="pf.speicherFehler"><div class="card-body reihe zwischen"><span><b>Nicht gespeichert.</b> <span x-text="pf.speicherFehler"></span></span><button class="btn klein" @click="sichern()"><svg class="icon"><use href="#i-download"/></svg>Jetzt sichern</button></div></div>
+            <div class="card hinweis warn" x-show="!pf.speicherFehler && speicherAnteil() >= 70"><div class="card-body reihe zwischen"><span x-text="'Der Speicher dieses Geräts ist zu ' + speicherAnteil() + ' % belegt. Alte Werbung und erledigte Mails werden auf die Kopfdaten verkürzt; bitte regelmäßig sichern.'"></span><button class="btn klein" @click="sichern()">Sichern</button></div></div>
+            <div class="card hinweis warn" x-show="postStatus.fehler && !pfStand().fehler.length"><div class="card-body"><b>Outlook meldet einen Fehler</b><p x-text="postStatus.fehler"></p></div></div>
+            <div class="pf-ablage" x-show="postStatus.zieht" x-transition.opacity><svg class="icon"><use href="#i-upload"/></svg><b>Loslassen zum Einlesen</b><small>PDF, Bild, XML, ZIP oder gespeicherte Mail</small></div>
+
+            <div class="tabs pf-tabs">
+              <button class="tab" :class="{ an: pf.bereich === 'post' }" @click="pf.bereich = 'post'">Post und Belege</button>
+              <button class="tab" :class="{ an: pf.bereich === 'lieferscheine' }" @click="pf.bereich = 'lieferscheine'"><span>Lieferscheine</span> <span class="badge warn" x-show="lieferscheineOffen()" x-text="lieferscheineOffen()"></span></button>
+            </div>
+
+            <!-- ============ Arbeitsplatz ============ -->
+            <div class="pf-platz" x-show="pf.bereich === 'post'" :class="{ 'detail-auf': pf.detail && pfDetail() }">
+              <!-- Ordnerbaum (PC) -->
+              <aside class="pf-baum card" aria-label="Ordner">
+                <nav class="pf-sichten">
+                  <template x-for="s in pfSichten()" :key="s.id">
+                    <button class="pf-knoten" :class="{ an: pf.ordner === s.id }" @click="pfOrdner(s.id)"><svg class="icon"><use :href="'#i-' + s.icon"/></svg><span class="wachsen" x-text="s.name"></span><span class="pf-zahl" :class="{ warn: s.id === '@erledigen' && s.zahl }" x-text="s.zahl || ''"></span></button>
+                  </template>
+                </nav>
+                <div class="pf-baum-titel"><span>Ordner</span><button class="btn icon-btn klein ghost" title="Neuer Ordner" aria-label="Neuer Ordner" @click="pfOrdnerDialog('neu', pfEigenerOrdner(pf.ordner) ? { id: pf.ordner } : null)"><svg class="icon"><use href="#i-folder-plus"/></svg></button></div>
+                <div class="pf-ordner" role="tree">
+                  <template x-for="k in pfBaumFlach()" :key="k.id">
+                    <div class="pf-knoten-zeile" :style="'--tiefe:' + k.tiefe" role="treeitem" :aria-expanded="k.hatKinder ? String(!pfIstZu(k)) : null">
+                      <button class="pf-auf" x-show="k.hatKinder" @click="pfAufZu(k)" :class="{ zu: pfIstZu(k) }" :aria-label="pfIstZu(k) ? 'Aufklappen' : 'Zuklappen'"><svg class="icon"><use href="#i-down"/></svg></button>
+                      <span class="pf-auf leer-auf" x-show="!k.hatKinder"></span>
+                      <button class="pf-knoten" :class="{ an: pf.ordner === k.id, ziel: pf.ueber === k.id, pruef: k.id === 'pruefen' && k.offen }" @click="pfOrdner(k.id)"
+                        @dragover.prevent="if (pf.ziehen && pfZiehbar(k.id)) pf.ueber = k.id" @dragleave="if (pf.ueber === k.id) pf.ueber = ''" @drop.prevent.stop="pfZiehbar(k.id) && pfAblegen(k.id)">
+                        <span class="wachsen" x-text="k.name"></span>
+                        <span class="pf-zahl" :class="{ warn: k.id === 'pruefen' && k.offen }" x-text="k.gesamt ? (k.offen ? k.offen + '/' + k.gesamt : k.gesamt) : ''"></span>
+                      </button>
+                    </div>
+                  </template>
+                </div>
+              </aside>
+
+              <!-- Liste -->
+              <section class="pf-liste card" aria-label="Einträge">
+                <!-- Handy: Ordnerwahl -->
+                <div class="pf-ordnerwahl">
+                  <select :value="pf.ordner" @change="pfOrdner($event.target.value)" aria-label="Ordner">
+                    <template x-for="s in pfSichten()" :key="s.id"><option :value="s.id" :selected="pf.ordner === s.id" x-text="s.name + (s.zahl ? ' (' + s.zahl + ')' : '')"></option></template>
+                    <option disabled>──────────</option>
+                    <template x-for="k in pfBaumFlach(true)" :key="k.id"><option :value="k.id" :selected="pf.ordner === k.id" x-text="' '.repeat(k.tiefe) + k.name + (k.offen ? ' (' + k.offen + ' offen)' : '')"></option></template>
+                  </select>
+                </div>
+                <div class="pf-liste-kopf">
+                  <div class="wachsen"><h2 x-text="pfOrdnerName()"></h2><small class="dim" x-text="pfListe().length + (pfListe().length === 1 ? ' Eintrag' : ' Einträge')"></small></div>
+                  <div class="reihe">
+                    <button class="btn klein ghost" x-show="pf.ordner === 'eingangsrechnungen' || /^er-/.test(pf.ordner) || pf.ordner === '@bezahlen'" @click="datevDialog('eingang')"><svg class="icon"><use href="#i-download"/></svg>DATEV</button>
+                    <button class="btn klein ghost" x-show="pf.ordner === 'ausgangsrechnungen' || /^ar-/.test(pf.ordner)" @click="datevDialog('ausgang')"><svg class="icon"><use href="#i-download"/></svg>DATEV</button>
+                    <template x-if="pfEigenerOrdner(pf.ordner)">
+                      <span class="reihe"><button class="btn klein ghost" @click="pfOrdnerDialog('neu', { id: pf.ordner })">Unterordner</button><button class="btn klein ghost" @click="pfOrdnerDialog('umbenennen', db.ordner.find(o => o.id === pf.ordner))">Umbenennen</button></span>
+                    </template>
+                  </div>
+                </div>
+                <div class="pf-filter">
+                  <div class="pf-filter-zeile">
+                    <label class="pf-suche"><svg class="icon"><use href="#i-search"/></svg><input type="search" x-model.debounce.200ms="pf.filter.text" placeholder="Suchen: Absender, Betreff, Nummer" aria-label="In diesem Ordner suchen"></label>
+                    <button class="btn klein" :class="{ tonal: pfFilterZahl() }" @click="pf.filterAuf = !pf.filterAuf" :aria-expanded="pf.filterAuf"><svg class="icon"><use href="#i-sliders"/></svg><span x-text="pfFilterZahl() ? 'Filter · ' + pfFilterZahl() : 'Filter'"></span></button>
+                  </div>
+                  <div class="pf-filter-mehr" x-show="pf.filterAuf" x-transition.opacity>
+                    <select x-model="pf.filter.klasse" aria-label="Art"><option value="">Alle Arten</option><template x-for="k in pfKlassen()" :key="k.id"><option :value="k.id" x-text="k.name"></option></template></select>
+                    <select x-model="pf.filter.stand" aria-label="Stand"><option value="">Jeder Stand</option><option value="pruefen">Prüfen</option><option value="erkannt">Erkannt</option><option value="geprueft">Geprüft</option><option value="abgelegt">Abgelegt</option></select>
+                    <select x-model="pf.filter.zeit" aria-label="Zeitraum"><option value="">Jederzeit</option><option value="7">Letzte 7 Tage</option><option value="30">Letzte 30 Tage</option><option value="jahr">Dieses Jahr</option></select>
+                    <select x-model="pf.sort" aria-label="Sortierung"><option value="datum">Neueste zuerst</option><option value="prio">Wichtigste zuerst</option><option value="betrag">Größter Betrag</option><option value="absender">Absender A–Z</option></select>
+                    <label class="pf-schalter"><input type="checkbox" x-model="pf.filter.offen"><span>nur offene</span></label>
+                    <button class="link" x-show="pfFilterZahl()" @click="pfFilterLeeren()">Zurücksetzen</button>
+                  </div>
+                </div>
+                <div class="pf-masse" x-show="pf.auswahl.length" x-transition.opacity>
+                  <b x-text="pf.auswahl.length + ' ausgewählt'"></b>
+                  <button class="btn klein tonal" @click="pfMasse('verschieben')"><svg class="icon"><use href="#i-folder-in"/></svg>Verschieben</button>
+                  <button class="btn klein tonal" @click="pfMasse('geprueft')"><svg class="icon"><use href="#i-check"/></svg>Geprüft</button>
+                  <button class="btn klein tonal nur-buero" @click="pfMasse('bezahlt')">Bezahlt</button>
+                  <button class="btn klein tonal" @click="pfMasse('spam')">Spam</button>
+                  <button class="btn klein ghost" @click="pf.auswahl = []">Aufheben</button>
+                </div>
+                <template x-if="pf.ordner === '@bezahlen'">
+                  <div class="pf-zahlen nur-buero" x-data="{ get z() { return pfZahlen() } }">
+                    <div><small>Offen</small><b class="betrag" x-text="euro(z.summe.offen)"></b><small x-text="z.summe.anzahl + ' Rechnungen'"></small></div>
+                    <div :class="{ schlecht: z.summe.anzahlUeberfaellig }"><small>Überfällig</small><b class="betrag" x-text="euro(z.summe.ueberfaellig)"></b><small x-text="z.summe.anzahlUeberfaellig + ' Rechnungen'"></small></div>
+                    <div><small>Skonto möglich</small><b class="betrag" x-text="euro(z.summe.skonto)"></b><small x-text="z.liste.filter(x => x.skontoLaeuftAb).length + ' laufen bald ab'"></small></div>
+                    <div><small>Bitte prüfen</small><b class="betrag" x-text="euro(z.summe.pruefen)"></b><small x-text="z.liste.filter(x => x.pruefen).length + ' Rechnungen'"></small></div>
+                  </div>
+                </template>
+                <div class="pf-zeilen" role="listbox" aria-multiselectable="true" tabindex="0" @keydown="pfTaste($event)">
+                  <template x-for="e in pfListeSichtbar()" :key="pfKey(e)">
+                    <div class="pf-zeile" role="option" :data-pf="pfKey(e)" tabindex="-1" :aria-selected="pfIstAktiv(e)" :class="{ an: pfIstAktiv(e), markiert: pfMarkiert(e), offen: pfOffen(e), gezogen: pf.ziehen && pf.ziehen.some(x => x.id === e.id) }"
+                      :draggable="e.typ !== 'rechnung'" @dragstart="pfZiehStart($event, e)" @dragend="pfZiehEnde()" @click="pfWaehlen(e, $event)">
+                      <input type="checkbox" class="pf-haken" :checked="pfMarkiert(e)" @click.stop="pfMarkieren(e)" :aria-label="'Auswählen: ' + e.titel">
+                      <span class="pf-marke" :class="'k-' + (e.typ === 'rechnung' ? 'ausgang' : e.klasse)" :title="pfKlasseName(e.klasse)"></span>
+                      <div class="pf-haupt">
+                        <div class="pf-reihe1"><b x-text="e.unter || (e.typ === 'mail' ? 'ohne Absender' : '')"></b><span class="pf-datum" x-text="pfKurzDatum(e.datum)"></span></div>
+                        <div class="pf-reihe2"><span class="pf-titel" x-text="e.titel"></span></div>
+                        <div class="pf-reihe3">
+                          <span class="pf-grund" :class="{ warn: pfWarnung(e) }" x-text="pfWarnung(e) || e.grund || (e.typ === 'mail' ? (pfObjekt(e)?.vorschau || '') : (e.periode ? 'Ablagemonat ' + e.periode : ''))"></span>
+                        </div>
+                      </div>
+                      <div class="pf-neben">
+                        <b class="betrag nur-buero" x-show="e.betrag != null && e.betrag !== ''" x-text="euro(e.betrag)"></b>
+                        <span class="pf-symbole">
+                          <span class="pf-anh" x-show="pfAnhaenge(e)" :title="pfAnhaenge(e) + ' Anhang/Anhänge'"><svg class="icon"><use href="#i-clip"/></svg><span x-text="pfAnhaenge(e)"></span></span>
+                          <svg class="icon pf-warn" x-show="pfWarnung(e)"><use href="#i-alert"/></svg>
+                          <span class="badge" :class="pfStandKlasse(e)" x-text="pfStandText(e)"></span>
+                        </span>
+                      </div>
+                    </div>
+                  </template>
+                  <div class="leer" x-show="!pfListe().length" x-text="pf.filter.text || pf.filter.klasse || pf.filter.stand || pf.filter.zeit || pf.filter.offen ? 'Nichts passt zu diesem Filter.' : (pf.ordner === '@erledigen' ? 'Nichts zu erledigen. Alles ist eingeordnet und bezahlt.' : (db.post.length || db.belege.length ? 'Dieser Ordner ist leer.' : 'Noch keine Post. Mit „Abrufen“ kommen die Mails, Dateien lassen sich einfach hineinziehen.'))"></div>
+                  <button class="link mitte" x-show="pfListe().length > pf.mehr" @click="pf.mehr += 200" x-text="'Weitere ' + Math.min(200, pfListe().length - pf.mehr) + ' anzeigen'"></button>
+                <template x-if="pf.ordner === '@bezahlen' && pfAbgebucht().length">
+                    <div class="pf-abgebucht nur-buero">
+                      <div class="pf-liste-kopf"><div><h2>Wird abgebucht</h2><small class="dim">Lastschrift – nicht überweisen, nur Kontoauszug prüfen</small></div></div>
+                      <template x-for="b in pfAbgebucht()" :key="b.id">
+                        <button class="liste-zeile kompakt" @click="pf.aktiv = { typ: 'beleg', id: b.id }; pf.detail = true"><div><b x-text="b.absender + (b.nummer ? ' · ' + b.nummer : '')"></b><small x-text="datum(b.datum)"></small></div><b class="betrag" x-text="euro(b.brutto ?? b.betrag)"></b></button>
+                      </template>
+                    </div>
+                  </template>
+                </div>
+              </section>
+
+              <!-- Detail (PC rechts, Handy als Blatt von unten) -->
+              <div class="pf-schleier" x-show="pf.detail && pfDetail()" @click="pf.detail = false"></div>
+              <section class="pf-detail card" aria-label="Details" :class="{ auf: pf.detail && pfDetail() }">
+                <template x-if="!pfDetail()"><div class="leer pf-detail-leer"><span>Eintrag wählen, um ihn hier zu sehen.</span></div></template>
+                <template x-if="pfDetail()">
+                  <div class="pf-detail-rahmen" x-data="{ get d() { return pfDetail() || {} }, get m() { return pfDetail()?.mail || null } }">
+                    <div class="pf-detail-kopf">
+                      <span class="pf-griff" aria-hidden="true"></span>
+                      <div class="wachsen">
+                        <template x-if="d.typ === 'mail'">
+                          <div><h2 x-text="m.betreff"></h2><small class="dim" x-text="[(m.vonName ? m.vonName + ' ' : '') + (m.von ? '<' + m.von + '>' : ''), pfZeit(m.datum), [m.quelle, m.postfach].filter(Boolean).join(' · ')].filter(Boolean).join(' · ')"></small></div>
+                        </template>
+                        <template x-if="d.typ === 'beleg'">
+                          <div><h2 x-text="(d.beleg.art || 'Rechnung') + ' ' + (d.beleg.nummer || '')"></h2><small class="dim" x-text="[d.beleg.absender, datum(d.beleg.datum), d.beleg.quelle].filter(Boolean).join(' · ')"></small></div>
+                        </template>
+                        <template x-if="d.typ === 'rechnung'">
+                          <div><h2 x-text="(d.rechnung.art || 'Rechnung') + ' ' + d.rechnung.nr"></h2><small class="dim" x-text="[d.rechnung.kunde?.name || d.rechnung.kunde?.firma, datum(d.rechnung.datum)].filter(Boolean).join(' · ')"></small></div>
+                        </template>
+                      </div>
+                      <a class="btn klein ghost" x-show="m?.link" :href="m?.link" target="_blank" rel="noopener"><svg class="icon"><use href="#i-arrow"/></svg>In Outlook öffnen</a>
+                      <button class="btn icon-btn ghost" @click="pf.detail = false" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button>
+                    </div>
+                    <div class="pf-detail-koerper">
+                      <!-- Erkennung -->
+                      <template x-if="m">
+                        <div class="pf-block">
+                          <div class="pf-erkannt">
+                            <span class="pf-marke gross" :class="'k-' + m.klasse"></span>
+                            <div class="wachsen"><b x-text="pfKlasseName(m.klasse) || 'Nicht eingeordnet'"></b><small x-text="pfSicherheit(m) + ' · ' + pfStufe(m) + (m.grund ? ' · ' + m.grund : '')"></small></div>
+                            <span class="badge" :class="pfStandKlasse({ typ: 'mail', id: m.id })" x-text="pfStandText({ typ: 'mail', id: m.id })"></span>
+                          </div>
+                          <ul class="pf-gruende" x-show="(m.pruefGruende || []).length"><template x-for="(g, i) in m.pruefGruende" :key="i"><li x-text="g"></li></template></ul>
+                          <p class="pf-vorschau" x-show="m.vorschau" x-text="m.vorschau"></p>
+                        </div>
+                      </template>
+                      <!-- Anhänge -->
+                      <template x-if="m && (m.anhaenge || []).length">
+                        <div class="pf-block">
+                          <h3 class="pf-h">Anhänge</h3>
+                          <template x-for="a in m.anhaenge" :key="a.id">
+                            <div class="pf-anhang" :class="{ dim: a.inline }">
+                              <svg class="icon"><use href="#i-file"/></svg>
+                              <div class="wachsen"><b x-text="a.name"></b><small x-text="pfGroesse(a.groesse) + (a.grund ? ' · ' + a.grund : '') + ((a.kinder || []).length ? ' · ' + a.kinder.length + ' Dateien darin' : '')"></small></div>
+                              <span class="badge" :class="pfAnhangKlasse(a)" x-text="pfAnhangStand(a)"></span>
+                              <button class="btn icon-btn klein ghost" x-show="!a.inline" @click="anhangOeffnen(m, a)" :aria-label="'Öffnen: ' + a.name"><svg class="icon"><use href="#i-download"/></svg></button>
+                            </div>
+                          </template>
+                        </div>
+                      </template>
+                      <!-- Rechnungsfelder -->
+                      <template x-for="b in (d.belege || [])" :key="b.id">
+                        <div class="pf-block pf-rechnung">
+                          <div class="reihe zwischen"><h3 class="pf-h" x-text="(b.art || 'Rechnung') + ' ' + (b.nummer || '')"></h3><span class="reihe"><span class="badge" :class="b.pruefen ? 'warn' : (b.zahlung === 'offen' ? 'info' : 'ok')" x-text="b.pruefen ? 'Prüfen' : (b.zahlung === 'bezahlt' ? 'bezahlt ' + datum(b.bezahltAm) : b.zahlung === 'keine' ? (b.lastschrift ? 'wird abgebucht' : 'nichts zu zahlen') : 'offen')"></span><button class="btn klein ghost" @click="belegDateiOeffnen(b)"><svg class="icon"><use href="#i-file"/></svg>Beleg</button></span></div>
+                          <ul class="pf-gruende" x-show="b.pruefen && (b.pruefGruende || []).length"><template x-for="(g, i) in b.pruefGruende" :key="i"><li x-text="g"></li></template></ul>
+                          <div class="felder zwei pf-felder" @change="pfFeldGeaendert(b, $event)">
+                            <label class="feld ganz"><span>Lieferant</span><span class="reihe"><select class="wachsen" x-model="b.lieferantId" data-feld="Lieferant"><option value="">unbekannt</option><template x-for="l in db.lieferanten" :key="l.id"><option :value="l.id" :selected="l.id === b.lieferantId" x-text="l.name"></option></template></select><button class="btn klein tonal" x-show="!b.lieferantId" @click="pfLieferantAnlegen(m, b)">Anlegen</button></span></label>
+                            <label class="feld"><span>Art</span><select x-model="b.art" data-feld="Art"><template x-for="a in ['Rechnung', 'Gutschrift', 'Abschlagsrechnung', 'Mahnung']" :key="a"><option :selected="a === b.art" x-text="a"></option></template></select></label>
+                            <label class="feld"><span>Nummer</span><input x-model.lazy="b.nummer" data-feld="Nummer"></label>
+                            <label class="feld"><span>Rechnungsdatum</span><input type="date" x-model.lazy="b.datum" data-feld="Rechnungsdatum"></label>
+                            <label class="feld"><span>Ablagemonat <small class="dim" x-text="pfPeriodeQuelle(b)"></small></span><input type="month" :value="b.periode" @change.stop="pfPeriode(b, $event.target.value)"></label>
+                            <label class="feld"><span>Leistung von</span><input type="date" x-model.lazy="b.leistungVon" data-feld="Leistung von"></label>
+                            <label class="feld"><span>bis</span><input type="date" x-model.lazy="b.leistungBis" data-feld="Leistung bis"></label>
+                            <label class="feld nur-buero"><span>Netto</span><div class="mit-einheit"><input type="number" step="0.01" x-model.lazy.number="b.netto" data-feld="Netto"><em>€</em></div></label>
+                            <label class="feld nur-buero"><span>USt</span><div class="mit-einheit"><input type="number" step="0.01" x-model.lazy.number="b.ust" data-feld="USt"><em>€</em></div></label>
+                            <label class="feld nur-buero"><span>Brutto</span><div class="mit-einheit"><input type="number" step="0.01" x-model.lazy.number="b.brutto" data-feld="Brutto" @change="b.betrag = b.brutto"><em>€</em></div></label>
+                            <label class="feld"><span>Fällig am</span><input type="date" x-model.lazy="b.faelligAm" data-feld="Fälligkeit"></label>
+                            <label class="feld nur-buero"><span>Skonto</span><div class="mit-einheit"><input type="number" step="0.1" :value="b.skonto?.prozent ?? ''" @change.stop="pfSkonto(b, 'prozent', $event.target.value)"><em>%</em></div></label>
+                            <label class="feld nur-buero"><span>Skonto bis</span><input type="date" :value="b.skonto?.bis || ''" @change.stop="pfSkonto(b, 'bis', $event.target.value)"></label>
+                            <label class="feld ganz nur-buero"><span>IBAN <small class="rot" x-text="pfIbanWarnung(b)"></small></span><input x-model.lazy="b.iban" data-feld="IBAN" :class="{ fehlerhaft: pfIbanWarnung(b) }"></label>
+                            <label class="feld ganz"><span>Projekt</span><select x-model="b.projektId" data-feld="Projekt"><option value="">keinem Projekt</option><template x-for="p in db.projekte" :key="p.id"><option :value="p.id" :selected="p.id === b.projektId" x-text="p.nr + ' · ' + p.titel + ' · ' + kundeName(p.kundeId)"></option></template></select></label>
+                            <label class="feld nur-buero"><span>Aufwandskonto</span><input x-model.lazy="b.konto" data-feld="Aufwandskonto" :placeholder="lieferant(b.lieferantId)?.aufwandskonto || db.datev.aufwandskonto"></label>
+                            <label class="feld nur-buero"><span>Kreditor</span><input x-model.lazy="b.kreditor" data-feld="Kreditor" :placeholder="lieferant(b.lieferantId)?.kreditor || 'automatisch'"></label>
+                          </div>
+                          <div class="reihe pf-zahlung nur-buero" x-show="b.zahlung === 'offen'">
+                            <input type="date" x-model="pf.bezahltAm" aria-label="Bezahlt am">
+                            <button class="btn tonal" @click="pfBezahlt(b, pf.bezahltAm)"><svg class="icon"><use href="#i-check"/></svg>Als bezahlt markieren</button>
+                          </div>
+                          <div class="reihe nur-buero" x-show="b.zahlung === 'bezahlt'"><button class="btn klein ghost" @click="pfBezahltZurueck(b)">Zahlung zurücknehmen</button></div>
+                        </div>
+                      </template>
+                      <!-- Verknüpfungen -->
+                      <template x-if="m">
+                        <div class="pf-block pf-links">
+                          <h3 class="pf-h">Verknüpft</h3>
+                          <div class="reihe">
+                            <a class="chip klein" x-show="m.kundeId && kunde(m.kundeId)" :href="'#/kunde/' + m.kundeId"><svg class="icon"><use href="#i-user"/></svg><span x-text="kundeName(m.kundeId)"></span></a>
+                            <a class="chip klein" x-show="m.projektId && db.projekte.some(p => p.id === m.projektId)" :href="'#/projekt/' + m.projektId + '/akte'"><svg class="icon"><use href="#i-folder"/></svg><span x-text="db.projekte.find(p => p.id === m.projektId)?.titel"></span></a>
+                            <span class="chip klein" x-show="m.lieferantId"><svg class="icon"><use href="#i-truck"/></svg><span x-text="lieferantName(m.lieferantId)"></span></span>
+                            <button class="chip klein" x-show="m.lieferscheinId && db.lieferscheine.some(l => l.id === m.lieferscheinId)" @click="lieferscheinOeffnen(db.lieferscheine.find(l => l.id === m.lieferscheinId))"><svg class="icon"><use href="#i-inbox"/></svg>Lieferschein</button>
+                            <button class="chip klein" x-show="m.dubletteVon" @click="pf.aktiv = { typ: 'mail', id: m.dubletteVon }">Doppelt zu …</button>
+                            <span class="klein-text dim" x-show="!m.kundeId && !m.projektId && !m.lieferantId && !m.lieferscheinId">noch nichts</span>
+                          </div>
+                          <div class="reihe">
+                            <button class="btn klein tonal" x-show="['kundenanfrage', 'kunde'].includes(m.klasse) && !m.kundeId" @click="pfKundeAnlegen(m)"><svg class="icon"><use href="#i-plus"/></svg>Kunde und Projekt anlegen</button>
+                            <button class="btn klein tonal" x-show="['eingangsrechnung', 'mahnung', 'lieferant', 'lieferschein', 'auftragsbestaetigung', 'lieferantenangebot'].includes(m.klasse) && !m.lieferantId" @click="pfLieferantAnlegen(m, d.belege?.[0])"><svg class="icon"><use href="#i-plus"/></svg>Lieferant anlegen</button>
+                          </div>
+                        </div>
+                      </template>
+                      <!-- Einordnung ändern -->
+                      <template x-if="m">
+                        <div class="pf-block">
+                          <h3 class="pf-h">Einordnung</h3>
+                          <div class="reihe">
+                            <select class="wachsen" :value="m.klasse" @change="pfKlasseAendern(m, $event.target.value)" aria-label="Art der Mail"><template x-for="k in pfKlassen()" :key="k.id"><option :value="k.id" :selected="k.id === m.klasse" x-text="k.name"></option></template></select>
+                            <button class="btn tonal" @click="pfVerschiebenDialog([{ typ: 'mail', id: m.id }])"><svg class="icon"><use href="#i-folder-in"/></svg>Verschieben</button>
+                          </div>
+                          <label class="pf-schalter"><input type="checkbox" x-model="pf.klasseMerken"><span x-text="'Künftig immer so für ' + (m.von || 'diesen Absender')"></span></label>
+                          <div class="reihe">
+                            <button class="btn tonal" x-show="m.antwort?.noetig && !m.antwort?.am && !m.erledigt" @click="pfErledigt(m)"><svg class="icon"><use href="#i-check"/></svg>Beantwortet / erledigt</button>
+                            <span class="klein-text dim" x-show="m.antwort?.am" x-text="'Beantwortet ' + pfZeit(m.antwort?.am) + (m.antwort?.wie === 'hand' ? ' (von Hand)' : '')"></span>
+                            <button class="btn ghost" x-show="m.klasse !== 'spam'" @click="pfVerschieben([{ typ: 'mail', id: m.id }], 'spam')">Spam</button>
+                          </div>
+                        </div>
+                      </template>
+                      <template x-if="d.typ === 'rechnung'">
+                        <div class="pf-block"><p class="klein-text">Ausgangsrechnungen sind festgeschrieben und liegen nach Rechnungsdatum.</p><button class="btn tonal" @click="rechnungOeffnen(d.rechnung)">Rechnung öffnen</button></div>
+                      </template>
+                      <!-- Nachweis -->
+                      <template x-if="(m?.nachweis || d.beleg?.nachweis || []).length">
+                        <details class="pf-block pf-nachweis">
+                          <summary class="pf-h">Nachweis</summary>
+                          <ol><template x-for="(n, i) in [...(m?.nachweis || []), ...((d.belege || []).flatMap(b => b.nachweis || []))].sort((a, b) => String(a.zeit).localeCompare(String(b.zeit)))" :key="i"><li><small x-text="pfZeit(n.zeit) + ' · ' + (n.wer || '')"></small><span x-text="n.was"></span></li></template></ol>
+                        </details>
+                      </template>
+                    </div>
+                    <div class="pf-detail-fuss" x-show="(m && ['pruefen', 'erkannt', 'neu'].includes(m.stand)) || (d.belege || []).some(b => b.pruefen)">
+                      <span class="klein-text dim wachsen">Stimmt die Einordnung?</span>
+                      <button class="btn primary" @click="pfStimmt()"><svg class="icon"><use href="#i-check"/></svg>Stimmt so</button>
+                    </div>
+                  </div>
+                </template>
+              </section>
+            </div>
+
+            <!-- ============ Lieferscheine ============ -->
+            <div class="stapel" x-show="pf.bereich === 'lieferscheine'">
+              <div class="reihe">
+                <button class="link" @click="postStatus.textOffen = !postStatus.textOffen">Text einfügen</button>
+                <button class="link" @click="postBeispiel()">Mit einem Beispiel ausprobieren</button>
+              </div>
+              <div class="card" x-show="postStatus.textOffen">
+                <div class="card-body felder">
+                  <textarea rows="7" x-model="postStatus.text" placeholder="Text des Lieferscheins hier einfügen" aria-label="Text des Lieferscheins"></textarea>
+                  <div><button class="btn tonal" @click="postText()">Lesen und zuordnen</button></div>
+                </div>
+              </div>
+              <div class="card">
+                <div class="card-head"><h2>Lieferscheine</h2><span class="badge warn" x-show="lieferscheineOffen()" x-text="lieferscheineOffen() + ' zu prüfen'"></span></div>
+                <div class="liste">
+                  <template x-for="l in lieferscheineSortiert()" :key="l.id">
+                    <button class="liste-zeile" @click="lieferscheinOeffnen(l)">
+                      <div><b x-text="lieferantName(l.lieferantId) + (l.nummer ? ' · ' + l.nummer : '')"></b><small x-text="datum(l.datum) + ' · ' + l.zeilen.length + ' Artikel · ' + lieferscheinZiel(l)"></small></div>
+                      <div class="rechts"><span class="badge" :class="l.status === 'zugeordnet' ? 'ok' : 'warn'" x-text="l.status === 'zugeordnet' ? 'zugeordnet' : 'bitte prüfen'"></span><svg class="icon dim"><use href="#i-chevron"/></svg></div>
+                    </button>
+                  </template>
+                  <div class="leer" x-show="!db.lieferscheine.length">Noch keine Lieferscheine. Sie kommen mit der Post oder per Scan.</div>
+                </div>
+              </div>
+              <div class="card" x-show="db.belege.some(b => b.richtung !== 'eingang')">
+                <div class="card-head"><h2>Gescannte Belege</h2><span class="badge warn" x-show="belegeOffen()" x-text="belegeOffen() + ' ohne Projekt'"></span></div>
+                <div class="liste">
+                  <template x-for="b in db.belege.filter(b => b.richtung !== 'eingang')" :key="b.id">
+                    <button class="liste-zeile" @click="belegOeffnen(b)">
+                      <div><b x-text="belegTitel(b)"></b><small x-text="datum(b.datum) + ' · ' + (db.projekte.find(p => p.id === b.projektId)?.titel || 'noch kein Projekt')"></small></div>
+                      <div class="rechts"><b class="betrag nur-buero" x-show="b.betrag" x-text="euro(b.betrag)"></b><span class="badge" :class="b.projektId ? 'ok' : 'warn'" x-text="b.projektId ? 'abgelegt' : 'bitte zuordnen'"></span></div>
+                    </button>
+                  </template>
+                </div>
+              </div>
+            </div>
+          </div>
+        </template>
       </section>
     </template>
 
@@ -1564,7 +1871,7 @@
       <section class="seite">
         <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div><div class="kopf-aktion" x-show="db.firma.checkliste"><a class="btn" :href="db.firma.checkliste" target="_blank" rel="noopener"><svg class="icon"><use href="#i-check"/></svg>Checkliste bis zum Live-Gang</a></div></header>
         <div class="tabs">
-          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['ki', 'KI'], ['daten', 'Daten']]" :key="t[0]">
+          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]; if (t[0] === 'zugaenge') verwLaden(); if (t[0] === 'protokoll') verwProtokoll()" x-text="t[1]"></button>
           </template>
         </div>
@@ -1686,7 +1993,7 @@
                 <tbody>
                   <template x-for="l in db.lieferanten" :key="l.id">
                     <tr><td><input x-model="l.name" aria-label="Name"></td><td><input x-model="l.sortiment" aria-label="Sortiment"></td><td><input type="email" x-model="l.email" placeholder="bestellung@…" aria-label="E-Mail"></td><td><input x-model="l.telefon" aria-label="Telefon"></td><td><input x-model="l.kundennr" aria-label="Kundennummer"></td><td><input type="url" x-model="l.shopUrl" placeholder="https://…" aria-label="Online-Shop"></td><td><input x-model="l.shopArtikel" placeholder="https://…/suche?q={suche}" aria-label="Link-Vorlage zum Artikel"></td>
-                      <td class="r"><button class="btn icon-btn ghost" @click="lieferantLoeschen(l)" aria-label="Löschen"><svg class="icon"><use href="#i-x"/></svg></button></td></tr>
+                      <td class="r nowrap"><button class="btn klein tonal" @click="lieferantBearbeiten(l)" :title="'Absender, IBAN, Kreditor, Zahlart'">Post &amp; Buchhaltung</button><button class="btn icon-btn ghost" @click="lieferantLoeschen(l)" aria-label="Löschen"><svg class="icon"><use href="#i-x"/></svg></button></td></tr>
                   </template>
                 </tbody>
               </table>
@@ -1880,7 +2187,7 @@
             <div class="card-body stapel eng">
               <small class="klein-text">Der Server holt alle 5 Minuten neue Mails ab, nur lesend: nichts wird verschoben oder gelöscht. Lieferscheine darin werden wie bei Outlook erkannt. Das Passwort liegt verschlüsselt am Server. Microsoft 365 (Outlook) verbindest du darunter.</small>
               <template x-for="p in srv.verw.postfaecher" :key="p.id">
-                <div class="wahl-karte fest"><svg class="icon"><use href="#i-mail"/></svg><div><b x-text="p.name"></b><small x-text="p.fehler ? 'Fehler: ' + p.fehler : (p.zuletzt ? 'zuletzt abgerufen ' + new Date(p.zuletzt).toLocaleString('de-DE') : 'noch nicht abgerufen')"></small></div><button class="btn klein ghost gefahr" @click="verwPostfachLoeschen(p)">Entfernen</button></div>
+                <div class="wahl-karte fest"><svg class="icon"><use href="#i-mail"/></svg><div><b x-text="p.name"></b><small :class="{ rot: verwPostfachAbweichung(p) }" x-text="verwPostfachText(p)"></small></div><button class="btn klein ghost gefahr" @click="verwPostfachLoeschen(p)">Entfernen</button></div>
               </template>
               <template x-if="srv.verw.pf">
                 <div class="felder">
@@ -1935,14 +2242,143 @@
             </div>
           </div>
         </div>
+        <div x-show="einstTab === 'posteingang'" class="stapel schmal-spalte" x-data="{ neuWort: {}, R: db.postRegeln }">
+          <div class="card">
+            <div class="card-head"><div><h2>Posteingang</h2><small class="dim">Wann automatisch abgelegt wird und wann ein Mensch draufschaut</small></div></div>
+            <div class="card-body felder zwei">
+              <label class="feld"><span>Automatisch ablegen ab</span><div class="mit-einheit"><input type="number" min="50" max="100" step="1" :value="Math.round(db.postRegeln.schwelleAuto * 100)" @change="db.postRegeln.schwelleAuto = Math.min(1, Math.max(0.5, $event.target.value / 100))"><em>% Sicherheit</em></div><small class="dim">Darunter kommt die Mail in die Prüfliste. Höher = mehr prüfen, weniger Fehler.</small></label>
+              <label class="feld"><span>Nur grober Vorschlag unter</span><div class="mit-einheit"><input type="number" min="0" max="100" step="1" :value="Math.round(db.postRegeln.schwellePruefen * 100)" @change="db.postRegeln.schwellePruefen = Math.min(db.postRegeln.schwelleAuto, Math.max(0, $event.target.value / 100))"><em>%</em></div><small class="dim">So unsicher eingeordnete Mails zeigt die Liste als „unsicher“.</small></label>
+              <label class="feld"><span>Antwort fällig nach</span><div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="db.postRegeln.antwortTage"><em>Tagen</em></div><small class="dim">Kundenanfragen und Reklamationen ohne Antwort gelten danach als überfällig.</small></label>
+              <label class="feld"><span>Abrufen alle</span><div class="mit-einheit"><input type="number" min="1" step="1" x-model.number="db.postRegeln.abrufMinuten" @change="postAutoStart()"><em>Minuten</em></div><small class="dim">Solange die App offen und bei Microsoft angemeldet ist.</small></label>
+              <label class="feld"><span>Erster Abruf holt</span><div class="mit-einheit"><input type="number" min="1" step="1" x-model.number="db.postRegeln.erstabrufTage"><em>Tage zurück</em></div></label>
+              <label class="feld"><span>Anhänge bis</span><div class="mit-einheit"><input type="number" min="1" step="1" x-model.number="db.postRegeln.anhangMaxMb"><em>MB</em></div><small class="dim">Größere bleiben in Outlook und kommen zur Prüfung.</small></label>
+              <label class="feld"><span>Skonto-Warnung</span><div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="db.postRegeln.skontoWarnTage"><em>Tage vorher</em></div></label>
+              <label class="feld"><span>Werbung verkürzen nach</span><div class="mit-einheit"><input type="number" min="1" step="1" x-model.number="db.postRegeln.verdichtenWerbungTage"><em>Tagen</em></div><small class="dim">Erledigte Mails behalten dann nur Absender, Betreff und Datum (spart Speicher).</small></label>
+              <label class="feld ganz"><span>Eigene Domains <small class="dim">Kollegen und Weiterleitungen, mit Komma getrennt</small></span><input :value="(db.postRegeln.eigeneDomains || []).join(', ')" @change="db.postRegeln.eigeneDomains = $event.target.value.split(/[\s,;]+/).map(x => x.trim().toLowerCase().replace(/^@/, '')).filter(Boolean)" placeholder="z. B. schreinerei-beispiel.de"></label>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>Schlagworte je Art</h2><small class="dim">Woran Mails erkannt werden. * steht für ein paar beliebige Wörter.</small></div></div>
+            <div class="liste">
+              <template x-for="[id, k] in Object.entries(db.postRegeln.klassen)" :key="id">
+                <details class="pf-klasse">
+                  <summary><span class="pf-marke" :class="'k-' + id"></span><b x-text="k.name"></b><small class="dim" x-text="(k.betreffWorte.length + k.worte.length) + ' Schlagworte'"></small></summary>
+                  <div class="stapel eng">
+                    <template x-for="feld in [['betreffWorte', 'im Betreff'], ['worte', 'im Text']]" :key="feld[0]">
+                      <div>
+                        <small class="dim" x-text="feld[1]"></small>
+                        <div class="chips schmal pf-worte">
+                          <template x-for="(w, i) in k[feld[0]]" :key="w + i"><span class="chip"><span x-text="w"></span><button class="pf-wort-weg" @click="k[feld[0]].splice(i, 1)" :aria-label="'Entfernen: ' + w">×</button></span></template>
+                          <input class="pf-wort-neu" :placeholder="'+ Schlagwort'" @keydown.enter.prevent="const t = $event.target.value.trim().toLowerCase(); if (t && !k[feld[0]].includes(t)) k[feld[0]].push(t); $event.target.value = ''">
+                        </div>
+                      </div>
+                    </template>
+                    <label class="schalter"><input type="checkbox" x-model="k.antwort"><i></i><span>Braucht eine Antwort</span></label>
+                  </div>
+                </details>
+              </template>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>Gelernte Absender</h2><small class="dim">Entsteht, wenn bei einer Mail „Künftig immer so“ gewählt wird</small></div></div>
+            <div class="liste">
+              <template x-for="(r, i) in db.postRegeln.absender" :key="r.muster + i">
+                <div class="liste-zeile kompakt"><div><b x-text="r.muster"></b><small x-text="'immer ' + pfKlasseName(r.klasse) + (r.lieferantId ? ' · ' + lieferantName(r.lieferantId) : '')"></small></div><button class="btn icon-btn ghost" @click="db.postRegeln.absender.splice(i, 1)" aria-label="Regel löschen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+              </template>
+              <div class="leer" x-show="!db.postRegeln.absender.length">Noch keine gelernten Absender.</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>Testlauf mit Beispielmails</h2><small class="dim" x-text="pfTestProfil() ? 'Test-Profil: Mails und Stammdaten der Beispiele landen in diesem Profil.' : 'Echte Daten bleiben unberührt: der Testlauf rechnet in einer Kopie, nur das Protokoll bleibt.'"></small></div><button class="btn" :class="{ laedt: pf.laeuft && pf.testlauf?.laeuft }" :disabled="pf.laeuft" @click="postTestlauf()">Testlauf starten</button></div>
+            <template x-if="pf.testlauf && !pf.testlauf.laeuft">
+              <div class="card-body stapel eng">
+                <p class="rot" x-show="pf.testlauf.fehler" x-text="pf.testlauf.fehler"></p>
+                <template x-if="!pf.testlauf.fehler">
+                  <div class="stapel eng">
+                    <div class="pf-zahlen">
+                      <div><small>Gelesen</small><b data-test="gelesen" x-text="pf.testlauf.gelesen"></b></div>
+                      <div><small>Automatisch</small><b data-test="auto" x-text="pf.testlauf.auto"></b></div>
+                      <div><small>Zur Prüfung</small><b data-test="pruefen" x-text="pf.testlauf.pruefen"></b></div>
+                      <div><small>Belege</small><b data-test="belege" x-text="pf.testlauf.belege"></b></div>
+                      <div :class="{ schlecht: pf.testlauf.hart }"><small>Falsch abgelegt</small><b data-test="hart" x-text="pf.testlauf.hart"></b></div>
+                    </div>
+                    <details x-show="pf.testlauf.abw.length"><summary class="klein-text" x-text="pf.testlauf.abw.length + ' Abweichungen gegenüber der Erwartung'"></summary>
+                      <div class="liste"><template x-for="(a, i) in pf.testlauf.abw" :key="i"><div class="liste-zeile kompakt"><div><b x-text="a.datei"></b><small :class="{ rot: a.hart }" x-text="a.text"></small></div></div></template></div>
+                    </details>
+                  </div>
+                </template>
+              </div>
+            </template>
+          </div>
+        </div>
+
+        <div x-show="einstTab === 'datev'" class="stapel schmal-spalte">
+          <div class="card hinweis"><div class="card-body"><b>Mit dem Steuerberater abstimmen.</b> Der Export folgt dem DATEV-Format, ist aber nicht von DATEV zertifiziert. Bitte alle Angaben mit der Kanzlei klären und vor dem ersten echten Einsatz einen Probestapel einlesen lassen.</div></div>
+          <div class="card">
+            <div class="card-head"><h2>Stammdaten</h2><button class="btn klein" @click="datevDialog('eingang')"><svg class="icon"><use href="#i-download"/></svg>Export</button></div>
+            <div class="card-body felder zwei">
+              <label class="feld"><span>Beraternummer</span><input x-model="db.datev.beraternummer" inputmode="numeric"></label>
+              <label class="feld"><span>Mandantennummer</span><input x-model="db.datev.mandantennummer" inputmode="numeric"></label>
+              <label class="feld"><span>Kontenrahmen</span><select x-model="db.datev.kontenrahmen"><option :selected="db.datev.kontenrahmen === 'SKR03'">SKR03</option><option :selected="db.datev.kontenrahmen === 'SKR04'">SKR04</option></select></label>
+              <label class="feld"><span>Wirtschaftsjahr beginnt <small class="dim">MM-TT</small></span><input x-model="db.datev.wjBeginn" placeholder="01-01"></label>
+              <label class="feld"><span>Sachkontenlänge</span><input type="number" min="4" max="8" x-model.number="db.datev.sachkontenlaenge"></label>
+              <label class="feld"><span>Standard-Aufwandskonto</span><input x-model="db.datev.aufwandskonto" inputmode="numeric"></label>
+              <label class="feld"><span>Erster Debitor</span><input type="number" x-model.number="db.datev.debitorStart"></label>
+              <label class="feld"><span>Erster Kreditor</span><input type="number" x-model.number="db.datev.kreditorStart"></label>
+              <label class="feld"><span>Diktatkürzel</span><input x-model="db.datev.diktatkuerzel" maxlength="2"></label>
+              <label class="feld"><span>Herkunft</span><input x-model="db.datev.herkunft" maxlength="2"></label>
+              <label class="feld ganz"><span>Exportiert von</span><input x-model="db.datev.exportiertVon"></label>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>Konten je Steuersatz</h2><small class="dim">Schlüssel = Steuersatz in %</small></div></div>
+            <div class="card-body felder zwei">
+              <template x-for="feld in [['aufwandskonten', 'Aufwandskonten'], ['erloeskonten', 'Erlöskonten'], ['anzahlungskonten', 'Anzahlungskonten (leer = Erlöskonto)'], ['automatikkonten', 'Automatikkonten (Konto = Steuersatz)'], ['buVorsteuer', 'BU-Schlüssel Vorsteuer'], ['buUmsatzsteuer', 'BU-Schlüssel Umsatzsteuer']]" :key="feld[0]">
+                <label class="feld"><span x-text="feld[1]"></span><input :value="Object.entries(db.datev[feld[0]] || {}).map(([k, v]) => k + '=' + v).join('; ')" @change="db.datev[feld[0]] = Object.fromEntries($event.target.value.split(/[;\n]+/).map(x => x.split('=').map(y => y.trim())).filter(x => x[0]).map(([k, v]) => [k, feld[0] === 'automatikkonten' ? Number(v) : (v || '')]))" placeholder="19=3400; 7=3300"></label>
+              </template>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Optionen</h2></div>
+            <div class="card-body stapel eng">
+              <label class="schalter"><input type="checkbox" x-model="db.datev.festschreibung"><i></i><span>Stapel beim Import festschreiben</span></label>
+              <label class="schalter"><input type="checkbox" x-model="db.datev.beleglink"><i></i><span>Beleglink schreiben (mit Belegpaket hochladen)</span></label>
+              <label class="schalter"><input type="checkbox" x-model="db.datev.leistungsdatum"><i></i><span>Leistungsdatum mitgeben, wenn der Leistungsmonat abweicht</span></label>
+              <label class="schalter"><input type="checkbox" x-model="db.datev.faelligkeit"><i></i><span>Fälligkeit mitgeben</span></label>
+              <label class="schalter"><input type="checkbox" x-model="db.datev.stornoGeneralumkehr"><i></i><span>Storno als Generalumkehr</span></label>
+              <label class="feld"><span>Rechnungsdatum außerhalb des Zeitraums (nach Leistungsmonat)</span><select x-model="db.datev.periodeAusserhalb"><option value="fehler" :selected="db.datev.periodeAusserhalb === 'fehler'">als Fehler melden</option><option value="periodenende" :selected="db.datev.periodeAusserhalb === 'periodenende'">auf das Periodenende buchen</option></select></label>
+            </div>
+          </div>
+        </div>
+
         <div x-show="einstTab === 'ki'" class="stapel schmal-spalte">
           <div class="card">
-            <div class="card-head"><h2>KI für Angebotstexte und gescannte Lieferscheine</h2></div>
+            <div class="card-head"><h2>KI für Angebotstexte, Scans und den Posteingang</h2><span class="badge" :class="kiBereit() ? 'ok' : ''" x-text="kiBereit() ? 'an' : 'aus'"></span></div>
             <div class="card-body felder">
-              <p>Mit einem eigenen Claude-API-Schlüssel formuliert die Plattform die Beschreibung einer Position im Angebot und liest Lieferscheine, die nur als Scan oder Foto vorliegen. Digitale PDF-Lieferscheine werden ohne KI gelesen. Der Schlüssel bleibt nur in diesem Browser und wird nicht in die Sicherungsdatei geschrieben.</p>
+              <p>Mit einem Claude-API-Schlüssel formuliert die Plattform Angebotstexte, liest Scans und Fotos und ordnet Mails ein, die die Regeln nicht sicher erkennen. Digitale PDFs und E-Rechnungen werden ohne KI gelesen. Der Schlüssel bleibt nur in diesem Browser und wird weder abgeglichen noch in die Sicherungsdatei geschrieben.</p>
+              <p class="klein-text" x-show="srv.aktiv">Im Server-Betrieb nutzt der Posteingang den Schlüssel des Servers; Budget und Verbrauch führt der Server.</p>
               <label class="feld ganz"><span>API-Schlüssel</span><input type="password" autocomplete="off" x-model="db.ki.schluessel" placeholder="sk-ant-…"></label>
-              <label class="feld ganz"><span>Modell</span><input x-model="db.ki.modell"></label>
+              <label class="feld"><span>Modell für Texte und Scans</span><input x-model="db.ki.modell"></label>
+              <label class="feld"><span>Modell für den Posteingang</span><input x-model="db.ki.modellPost"></label>
+              <label class="feld"><span>Budget je Monat</span><div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="db.ki.budgetMonat"><em>€</em></div><small class="dim">Ist es aufgebraucht, bleiben unklare Mails in der Prüfliste.</small></label>
               <label class="feld ganz"><span>Vorgabe für den Stil</span><textarea rows="3" x-model="db.ki.stil"></textarea></label>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>Verbrauch</h2><small class="dim">Kosten werden aus den gemeldeten Tokens und den Preisen unten berechnet</small></div><b class="betrag" x-text="euro(kiVerbrauchMonat()) + ' von ' + euro(kiBudget())"></b></div>
+            <div class="liste">
+              <template x-for="[monat, v] in Object.entries(db.kiVerbrauch).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12)" :key="monat">
+                <div class="liste-zeile kompakt"><div><b x-text="monat"></b><small x-text="v.aufrufe + ' Aufrufe'"></small></div><b class="betrag" x-text="euro(v.eur)"></b></div>
+              </template>
+              <div class="leer" x-show="!Object.keys(db.kiVerbrauch).length">Noch kein Verbrauch.</div>
+            </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><div><h2>Preise je Modell</h2><small class="dim">€ je 1 Mio. Tokens, Eingabe / Ausgabe – bitte an die aktuelle Preisliste anpassen</small></div></div>
+            <div class="card-body felder">
+              <template x-for="[modell, p] in Object.entries(db.ki.preise)" :key="modell">
+                <div class="reihe"><span class="wachsen" x-text="modell === 'standard' ? 'andere Modelle' : modell"></span><div class="mit-einheit klein-feld"><input type="number" min="0" step="0.01" x-model.number="p.ein" :aria-label="modell + ' Eingabe'"><em>ein</em></div><div class="mit-einheit klein-feld"><input type="number" min="0" step="0.01" x-model.number="p.aus" :aria-label="modell + ' Ausgabe'"><em>aus</em></div></div>
+              </template>
             </div>
           </div>
         </div>
@@ -2191,6 +2627,86 @@
       <div class="dialog-kopf"><div><h2 x-text="(dialog.benutzer?.name || 'Person') + ' anmelden'"></h2><small class="dim">Diese Person meldet sich mit ihrem Microsoft-Konto an.</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt"><p>Weiter geht es mit der Anmeldung bei Microsoft als <b x-text="dialog.benutzer?.konto"></b>. Danach arbeitet dieses Gerät mit Namen, Rolle und Kalender dieser Person.</p></div>
       <div class="dialog-fuss"><button class="btn" @click="dialog = null">Abbrechen</button><button class="btn primary" @click="msKontoWechseln(dialog.benutzer.konto)">Bei Microsoft anmelden</button></div>
+    </div>
+  </template>
+  <template x-if="dialog?.art === 'pfVerschieben'">
+    <div class="dialog schmal-mittel" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><div><h2>Verschieben nach …</h2><small class="dim" x-text="dialog.eintraege.length === 1 ? 'Ein Eintrag' : dialog.eintraege.length + ' Einträge'"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt pf-ziele">
+        <template x-for="k in pfZiele()" :key="k.id">
+          <button class="pf-knoten" :style="'padding-left:' + (12 + k.tiefe * 16) + 'px'" :class="{ an: dialog.ziel === k.id }" @click="dialog.ziel = k.id" @dblclick="pfVerschieben(dialog.eintraege, k.id); dialog = null"><span class="wachsen" x-text="k.name"></span><small class="dim" x-show="/^er-\d{4}-\d{2}$/.test(k.id)">Ablagemonat</small></button>
+        </template>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost" @click="pfOrdnerDialog('neu')"><svg class="icon"><use href="#i-folder-plus"/></svg>Neuer Ordner</button><span class="wachsen"></span><button class="btn" @click="dialog = null">Abbrechen</button><button class="btn primary" :disabled="!dialog.ziel" @click="pfVerschieben(dialog.eintraege, dialog.ziel); dialog = null">Verschieben</button></div>
+    </div>
+  </template>
+  <template x-if="dialog?.art === 'pfOrdner'">
+    <div class="dialog schmal" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><div><h2 x-text="dialog?.modus === 'umbenennen' ? 'Ordner umbenennen' : 'Neuer Ordner'"></h2><small class="dim" x-show="dialog?.modus === 'neu' && dialog?.elternId" x-text="'in ' + pfOrdnerName(dialog?.elternId)"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <label class="feld"><span>Name</span><input x-model="dialog.name" x-init="$nextTick(() => $el.focus())" @keydown.enter="pfOrdnerSpeichern()" placeholder="z. B. Versicherung"></label>
+        <label class="feld" x-show="dialog?.modus === 'neu'"><span>Liegt in</span><select x-model="dialog.elternId"><option value="">oberste Ebene</option><template x-for="o in db.ordner" :key="o.id"><option :value="o.id" :selected="o.id === dialog?.elternId" x-text="o.name"></option></template></select></label>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="dialog?.modus === 'umbenennen'" @click="pfOrdnerLoeschen(dialog?.id)">Löschen</button><span class="wachsen"></span><button class="btn" @click="dialog = null">Abbrechen</button><button class="btn primary" :disabled="!dialog?.name?.trim()" @click="pfOrdnerSpeichern()" x-text="dialog?.modus === 'umbenennen' ? 'Umbenennen' : 'Anlegen'"></button></div>
+    </div>
+  </template>
+  <template x-if="dialog?.art === 'lieferantPost'">
+    <div class="dialog" role="dialog" aria-modal="true" x-data="{ get l() { return dialog?.daten || {} } }">
+      <div class="dialog-kopf"><div><h2 x-text="l.name || 'Lieferant'"></h2><small class="dim">Posteingang und Buchhaltung</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder zwei">
+        <label class="feld ganz"><span>Name</span><input x-model="l.name"></label>
+        <label class="feld ganz"><span>Absender-Adressen oder Domains <small class="dim">z. B. rechnung@lieferant.de, lieferant.de</small></span><input x-model="dialog.emailsText" placeholder="lieferant.de"></label>
+        <label class="feld ganz"><span>IBAN <small class="dim">weicht sie auf einer Rechnung ab, kommt die Rechnung zur Prüfung</small></span><input x-model="l.iban" placeholder="DE…"></label>
+        <label class="feld"><span>Kreditor <small class="dim">leer = automatisch</small></span><input x-model="l.kreditor" inputmode="numeric"></label>
+        <label class="feld"><span>Aufwandskonto</span><input x-model="l.aufwandskonto" inputmode="numeric" :placeholder="db.datev.aufwandskonto"></label>
+        <label class="feld"><span>Zahlart</span><select x-model="l.zahlart"><option value="ueberweisung" :selected="l.zahlart !== 'lastschrift'">Überweisung</option><option value="lastschrift" :selected="l.zahlart === 'lastschrift'">Lastschrift (wird abgebucht)</option></select></label>
+        <label class="schalter ganz"><input type="checkbox" x-model="l.rechnungMonatlich"><i></i><span>Schickt monatliche Sammelrechnung (Ablage im Leistungsmonat)</span></label>
+      </div>
+      <div class="dialog-fuss"><span class="wachsen"></span><button class="btn primary" @click="lieferantPostSpeichern()">Fertig</button></div>
+    </div>
+  </template>
+  <template x-if="dialog?.art === 'datev'">
+    <div class="dialog breit" role="dialog" aria-modal="true" x-data="{ get o() { return dialog.opt }, get v() { return dialog.vorschau } }">
+      <div class="dialog-kopf"><div><h2>DATEV-Export</h2><small class="dim">Buchungsstapel, Personenkonten und Belegpaket für den Steuerberater</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <div class="felder drei" @change="datevVorschau()">
+          <label class="feld"><span>Rechnungen</span><select x-model="o.art"><option value="eingang">Eingangsrechnungen</option><option value="ausgang">Ausgangsrechnungen</option></select></label>
+          <label class="feld"><span>Zeitraum</span><select x-model="o.zeitraum"><option value="monat">Monat</option><option value="quartal">Quartal</option><option value="frei">Frei</option></select></label>
+          <label class="feld" x-show="o.zeitraum === 'monat'"><span>Monat</span><input type="month" x-model="o.monat"></label>
+          <label class="feld" x-show="o.zeitraum === 'quartal'"><span>Quartal</span><select x-model="o.quartal"><template x-for="q in datevQuartale()" :key="q"><option :value="q" :selected="q === o.quartal" x-text="q.replace('-Q', ' · Q')"></option></template></select></label>
+          <label class="feld" x-show="o.zeitraum === 'frei'"><span>Von</span><input type="date" x-model="o.von"></label>
+          <label class="feld" x-show="o.zeitraum === 'frei'"><span>Bis</span><input type="date" x-model="o.bis"></label>
+          <label class="feld" x-show="o.art === 'eingang'"><span>Zuordnung</span><select x-model="o.nach"><option value="periode">nach Leistungsmonat</option><option value="belegdatum">nach Belegdatum</option></select></label>
+        </div>
+        <template x-if="v">
+          <div class="stapel eng">
+            <div class="pf-zahlen">
+              <div><small>Zeitraum</small><b x-text="datum(v.von) + ' – ' + datum(v.bis)"></b></div>
+              <div><small>Belege</small><b x-text="v.belege"></b><small x-text="v.zeilen + ' Buchungszeilen'"></small></div>
+              <div><small>Summe brutto</small><b class="betrag" x-text="euro(v.summe)"></b></div>
+            </div>
+            <div class="hinweis-zeile warnung" x-show="v.fehler.length">
+              <b x-text="v.fehler.length + (v.fehler.length === 1 ? ' Fehler – bitte beheben' : ' Fehler – bitte beheben')"></b>
+              <template x-for="(f, i) in v.fehler.slice(0, 20)" :key="i"><button class="link links" @click="datevFehlerOeffnen(f)" x-text="(f.nummer ? f.nummer + ': ' : '') + f.grund"></button></template>
+            </div>
+            <div class="hinweis-zeile neutral" x-show="v.warnungen.length">
+              <b>Hinweise</b>
+              <template x-for="(w, i) in v.warnungen.slice(0, 20)" :key="i"><div class="klein-text" x-text="w"></div></template>
+            </div>
+            <div class="hinweis-zeile warnung" x-show="dialog.fehlend.length">
+              <b x-text="dialog.fehlend.length + ' Belegdatei(en) fehlen im Paket'"></b>
+              <template x-for="(f, i) in dialog.fehlend.slice(0, 20)" :key="i"><button class="link links" @click="datevFehlerOeffnen(f)" x-text="(f.nummer || f.belegId)"></button></template>
+            </div>
+          </div>
+        </template>
+        <p class="klein-text">Der Export folgt dem DATEV-Format (EXTF 7.0), ist aber nicht von DATEV zertifiziert. Kontenrahmen, Konten und Steuerschlüssel <a href="#/einstellungen" @click="einstTab = 'datev'; dialog = null">in den Einstellungen</a> mit dem Steuerberater abstimmen und vor dem ersten echten Einsatz einen Probestapel einlesen lassen.</p>
+      </div>
+      <div class="dialog-fuss">
+        <button class="btn" @click="datevLaden('personen')"><svg class="icon"><use href="#i-download"/></svg><span x-text="o.art === 'ausgang' ? 'Debitoren' : 'Kreditoren'"></span></button>
+        <button class="btn" :class="{ laedt: dialog.laeuft }" :disabled="!v || v.leer || dialog.laeuft" @click="datevBelegpaket()"><svg class="icon"><use href="#i-download"/></svg>Belegpaket</button>
+        <span class="wachsen"></span>
+        <button class="btn primary" :disabled="!v || v.leer" @click="datevLaden('stapel')"><svg class="icon"><use href="#i-download"/></svg>Buchungsstapel</button>
+      </div>
     </div>
   </template>
   <template x-if="dialog?.art === 'beleg'">

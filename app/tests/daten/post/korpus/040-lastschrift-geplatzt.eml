@@ -1,0 +1,20 @@
+Return-Path: <forderung@telenetz.example>
+Received: from mail.telenetz.example (mail.telenetz.example [192.0.2.230])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 6CDF21A4DF
+	for <info@schreinerei-muster.example>; Tue, 24 Nov 2026 03:30:00 +0100
+From: TeleNetz Forderungsmanagement <forderung@telenetz.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: =?utf-8?B?WmFobHVuZ3NlcmlubmVydW5nOiBMYXN0c2NocmlmdCB6dXIgUmVj?=
+ =?utf-8?B?aG51bmcgNzcwMC0yNjExLTg3MTIyNCBuaWNodCBlaW5nZWzDtnN0?=
+Date: Tue, 24 Nov 2026 03:30:00 +0100
+Message-ID: <0e5bc0a684c7.afe47fa6@mail.telenetz.example>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: base64
+
+R3V0ZW4gVGFnLA0KDQpsZWlkZXIga29ubnRlbiB3aXIgZGVuIEJldHJhZyB2b24gMTUxLDIyIOKC
+rCB6dXIgUmVjaG51bmcgNzcwMC0yNjExLTg3MTIyNCBuaWNodCB2b24gSWhyZW0gS29udG8gYWJi
+dWNoZW4gKFLDvGNrbGFzdHNjaHJpZnQpLiBEYWJlaSBzaW5kIHVucyBCYW5rZ2Viw7xocmVuIHZv
+biA0LDUwIOKCrCBlbnRzdGFuZGVuLg0KDQpCaXR0ZSDDvGJlcndlaXNlbiBTaWUgMTU1LDcyIOKC
+rCBiaXMgenVtIDA0LjEyLjIwMjYgYXVmIHVuc2VyIEtvbnRvIERFNjcgMzAwNyAwMDEwIDAyMTEg
+NTU0NCAwMC4NCg0KSWhyIFRlbGVOZXR6LVRlYW0=

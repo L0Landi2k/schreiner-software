@@ -1,0 +1,108 @@
+Return-Path: <>
+Received: from mail.mx.schreinerei-muster.example (mail.mx.schreinerei-muster.example [203.0.113.112])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 272A2D1EF8
+	for <info@schreinerei-muster.example>; Fri, 04 Dec 2026 16:58:00 +0100
+From: Mail Delivery System <MAILER-DAEMON@mx.schreinerei-muster.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: Undelivered Mail Returned to Sender
+Date: Fri, 04 Dec 2026 16:58:00 +0100
+Message-ID: <86fe13d5334d.2ec333dd@mail.mx.schreinerei-muster.example>
+Auto-Submitted: auto-replied
+MIME-Version: 1.0
+Content-Type: multipart/report; report-type=delivery-status;
+	boundary="----=_Part_86fe13_576909102.c333dd27"
+
+This is a multi-part message in MIME format.
+
+------=_Part_86fe13_576909102.c333dd27
+Content-Type: text/plain; charset="us-ascii"
+Content-Transfer-Encoding: 7bit
+
+This is the mail system at host mx.schreinerei-muster.example.
+
+I'm sorry to have to inform you that your message could not be delivered to one or more recipients.
+
+<andrea.kraus@post.exmaple>: Host or domain name not found. Name service error for name=post.exmaple type=A: Host not found
+
+------=_Part_86fe13_576909102.c333dd27
+Content-Type: message/delivery-status
+Content-Description: Delivery report
+
+Reporting-MTA: dns; mx.schreinerei-muster.example
+Arrival-Date: Fri, 04 Dec 2026 16:58:03 +0100
+
+Final-Recipient: rfc822; andrea.kraus@post.exmaple
+Action: failed
+Status: 5.1.2
+Diagnostic-Code: X-Postfix; Host or domain name not found. Name service error for name=post.exmaple type=A: Host not found
+
+------=_Part_86fe13_576909102.c333dd27
+Content-Type: message/rfc822
+Content-Description: Undelivered Message
+
+From: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+To: Andrea Kraus <andrea.kraus@post.exmaple>
+Subject: =?utf-8?B?QW5nZWJvdCBBTi0yMDI2LTAwNTMgQmFkbcO2YmVs?=
+Date: Fri, 04 Dec 2026 16:58:00 +0100
+Message-ID: <2e3f41a8f4f5.029a7104@mail.schreinerei-muster.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed;
+	boundary="----=_Part_290daa_407457623.7e914453"
+
+This is a multi-part message in MIME format.
+
+------=_Part_290daa_407457623.7e914453
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Sehr geehrte Frau Kraus,
+
+anbei erhalten Sie unser Angebot AN-2026-0053 f=C3=BCr =E2=80=9EBadm=C3=B6b=
+el=E2=80=9C.
+
+Mit freundlichen Gr=C3=BC=C3=9Fen
+Schreinerei Muster GmbH
+------=_Part_290daa_407457623.7e914453
+Content-Type: application/pdf;
+	name="Angebot_AN-2026-0053.pdf"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+	filename="Angebot_AN-2026-0053.pdf";
+	size=1805
+
+JVBERi0xLjMKJZOMi54gUmVwb3J0TGFiIEdlbmVyYXRlZCBQREYgZG9jdW1lbnQgKG9wZW5zb3Vy
+Y2UpCjEgMCBvYmoKPDwKL0YxIDIgMCBSIC9GMiAzIDAgUgo+PgplbmRvYmoKMiAwIG9iago8PAov
+QmFzZUZvbnQgL0hlbHZldGljYSAvRW5jb2RpbmcgL1dpbkFuc2lFbmNvZGluZyAvTmFtZSAvRjEg
+L1N1YnR5cGUgL1R5cGUxIC9UeXBlIC9Gb250Cj4+CmVuZG9iagozIDAgb2JqCjw8Ci9CYXNlRm9u
+dCAvSGVsdmV0aWNhLUJvbGQgL0VuY29kaW5nIC9XaW5BbnNpRW5jb2RpbmcgL05hbWUgL0YyIC9T
+dWJ0eXBlIC9UeXBlMSAvVHlwZSAvRm9udAo+PgplbmRvYmoKNCAwIG9iago8PAovQ29udGVudHMg
+OCAwIFIgL01lZGlhQm94IFsgMCAwIDU5NS4yNzU2IDg0MS44ODk4IF0gL1BhcmVudCA3IDAgUiAv
+UmVzb3VyY2VzIDw8Ci9Gb250IDEgMCBSIC9Qcm9jU2V0IFsgL1BERiAvVGV4dCAvSW1hZ2VCIC9J
+bWFnZUMgL0ltYWdlSSBdCj4+IC9Sb3RhdGUgMCAvVHJhbnMgPDwKCj4+IAogIC9UeXBlIC9QYWdl
+Cj4+CmVuZG9iago1IDAgb2JqCjw8Ci9QYWdlTW9kZSAvVXNlTm9uZSAvUGFnZXMgNyAwIFIgL1R5
+cGUgL0NhdGFsb2cKPj4KZW5kb2JqCjYgMCBvYmoKPDwKL0F1dGhvciAoU2NocmVpbmVyZWkgTXVz
+dGVyIEdtYkgpIC9DcmVhdGlvbkRhdGUgKEQ6MjAwMDAxMDEwMDAwMDArMDAnMDAnKSAvQ3JlYXRv
+ciAoYW5vbnltb3VzKSAvS2V5d29yZHMgKCkgL01vZERhdGUgKEQ6MjAwMDAxMDEwMDAwMDArMDAn
+MDAnKSAvUHJvZHVjZXIgKFJlcG9ydExhYiBQREYgTGlicmFyeSAtIFwob3BlbnNvdXJjZVwpKSAK
+ICAvU3ViamVjdCAodW5zcGVjaWZpZWQpIC9UaXRsZSAoQW5nZWJvdCBBTi0yMDI2LTAwNTMpIC9U
+cmFwcGVkIC9GYWxzZQo+PgplbmRvYmoKNyAwIG9iago8PAovQ291bnQgMSAvS2lkcyBbIDQgMCBS
+IF0gL1R5cGUgL1BhZ2VzCj4+CmVuZG9iago4IDAgb2JqCjw8Ci9GaWx0ZXIgWyAvQVNDSUk4NURl
+Y29kZSAvRmxhdGVEZWNvZGUgXSAvTGVuZ3RoIDM4Ngo+PgpzdHJlYW0KR2F0PWU5a3NlYidMaGNx
+TVJ0PUU3RlFXWGhGczRCPE06S1JWbXItaDdUNl1VO29oQidwRFslRlYxT3BFR1I5XlVjP2tCSk8l
+WjpbQlJpczpdPFFtSi1zbixRUUQmXUVJRyU5KE4oTTBLJ2dLNWcrdUQjMGRLbnBFQDlWZkhaR0gz
+TVoxYChhXGxlSS9tdDEudTIiZ0pGalZ1QHNEbVZkR0ZDSzs8MDxuKSgvUE1iZ0Y2QyM8WVRcRCgn
+bG05OkVZTVxpKilnWU9EYWojIS0lZmZPYVdQVU44OCQkdUNmZGNnJWlASkAsYVVARz5jW0pJYyo7
+RDJxSFJaQDE0a1doM2U+Py5tUC9PRWhIO3RaRjRcSWZtWnJWbzw8J2ZISiFOc0VRUlMyMSxKLmJB
+NzkkblQ2LjdGOkAyJGh1TlA/J0xEcWNpSFBGU0NecltsV2cpPjNZVSdBKG5hZTFRIVhKbjBTNElV
+bExiXzU/JlYoa2ZePz89ci5hTD5GOnVxalk0fj5lbmRzdHJlYW0KZW5kb2JqCnhyZWYKMCA5CjAw
+MDAwMDAwMDAgNjU1MzUgZiAKMDAwMDAwMDA2MSAwMDAwMCBuIAowMDAwMDAwMTAyIDAwMDAwIG4g
+CjAwMDAwMDAyMDkgMDAwMDAgbiAKMDAwMDAwMDMyMSAwMDAwMCBuIAowMDAwMDAwNTI0IDAwMDAw
+IG4gCjAwMDAwMDA1OTIgMDAwMDAgbiAKMDAwMDAwMDg3OSAwMDAwMCBuIAowMDAwMDAwOTM4IDAw
+MDAwIG4gCnRyYWlsZXIKPDwKL0lEIApbPDg4ZmFmNjM5MThkZGYyZWMzNDEyMDFkMTZmM2Q3Njgw
+Pjw4OGZhZjYzOTE4ZGRmMmVjMzQxMjAxZDE2ZjNkNzY4MD5dCiUgUmVwb3J0TGFiIGdlbmVyYXRl
+ZCBQREYgZG9jdW1lbnQgLS0gZGlnZXN0IChvcGVuc291cmNlKQoKL0luZm8gNiAwIFIKL1Jvb3Qg
+NSAwIFIKL1NpemUgOQo+PgpzdGFydHhyZWYKMTQxNAolJUVPRgo=
+
+------=_Part_290daa_407457623.7e914453--
+
+------=_Part_86fe13_576909102.c333dd27--

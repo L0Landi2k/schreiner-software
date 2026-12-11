@@ -196,6 +196,7 @@ export function team() {
       this.db.belege.unshift(b);
       const neu = this.db.belege[0], p = this.db.projekte.find((x) => x.id === neu.projektId);
       if (p && neu.sicher) this.verlauf(p, `${art} ${neu.nummer} von ${neu.absender || "unbekannt"} abgelegt`);
+      if (this.werkstatt()) { this.melde(`${art} gelesen und an das Büro übergeben.`); return neu; }
       this.melde(p && neu.sicher ? `${art} abgelegt bei ${p.titel}.` : `${art} gelesen. Bitte das Projekt wählen.`);
       if (!(p && neu.sicher)) this.belegOeffnen(neu);
       return neu;

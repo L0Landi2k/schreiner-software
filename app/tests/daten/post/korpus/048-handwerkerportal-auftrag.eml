@@ -1,0 +1,50 @@
+Return-Path: <auftraege@handwerker-portal.example>
+Received: from mail.handwerker-portal.example (mail.handwerker-portal.example [203.0.113.101])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 61967CA307
+	for <info@schreinerei-muster.example>; Thu, 03 Dec 2026 07:15:00 +0100
+From: Handwerkerportal <auftraege@handwerker-portal.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: Neue Auftragsanfrage in Ihrer Region: Treppe mit Eiche verkleiden
+ (85540 Haar)
+Date: Thu, 03 Dec 2026 07:15:00 +0100
+Message-ID: <b6485633f490.1443360d@mail.handwerker-portal.example>
+List-Unsubscribe: <https://handwerker-portal.example/abmelden?u=88231>
+List-Unsubscribe-Post: List-Unsubscribe=One-Click
+Precedence: bulk
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+	boundary="----=_Part_7ed08c_61930285.2859a5e1"
+
+This is a multi-part message in MIME format.
+
+------=_Part_7ed08c_61930285.2859a5e1
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hallo Schreinerei Muster,
+
+es gibt eine neue Auftragsanfrage in Ihrer Region:
+
+Auftrag: Treppe mit Eiche verkleiden
+Ort: 85540 Haar
+Auftraggeber: Monika R.
+Beschreibung: Betontreppe, 14 Stufen, gerade, soll mit Eiche massiv (Tritts=
+tufen und Setzstufen) verkleidet werden. Ausf=C3=BChrung Februar.
+
+Jetzt Kontakt aufnehmen: Antworten Sie =C3=BCber Ihr Portal-Konto.
+
+Ihr Handwerkerportal
+
+Sie erhalten diese Nachricht, weil Sie Auftragsbenachrichtigungen abonniert=
+ haben. Abmelden: https://handwerker-portal.example/abmelden
+------=_Part_7ed08c_61930285.2859a5e1
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><h2>Neue Auftragsanfrage</h2><p><b>Treppe mit Eiche verkleiden<=
+/b> =E2=80=93 85540 Haar</p><p>Betontreppe, 14 Stufen, gerade, soll mit Eic=
+he massiv verkleidet werden. Ausf=C3=BChrung Februar.</p><p><a href=3D"http=
+s://handwerker-portal.example/auftrag/88231">Jetzt Kontakt aufnehmen</a></p=
+><p style=3D"font-size:10px">Abmelden: https://handwerker-portal.example/ab=
+melden</p></body></html>
+------=_Part_7ed08c_61930285.2859a5e1--
