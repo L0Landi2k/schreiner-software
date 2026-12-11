@@ -12,6 +12,145 @@ const P = { formatL: 2800, formatB: 2070 };
 const B = (id, gruppe, name, beschreibung, masse, zeilen = []) =>
   ({ id, gruppe, name, titel: name, beschreibung, stueck: 1, zeilen, eingabe: masse ? { titel: "", grifflos: false, montage: false, planung: false, stueck: 1, auto: false, ...masse } : null });
 
+import { datevStandard } from "./datev.js";
+
+// Zusatzfelder je Lieferant für den Posteingang: weitere Absender (Adressen oder Domains), Bankverbindung,
+// Kreditor/Aufwandskonto für die Buchhaltung, Zahlart und ob monatliche Sammelrechnungen üblich sind.
+const LZ = () => ({ emails: [], iban: "", kreditor: "", aufwandskonto: "", zahlart: "ueberweisung", rechnungMonatlich: false });
+// Posteingang: Schlagworte, Schwellen und Fristen (Fachkonzept docs/POSTEINGANG.md). Wörter klein und ohne Umlaute
+// geschrieben oder mit – beides wird vor dem Vergleich vereinheitlicht. „*“ steht für bis zu 80 beliebige Zeichen im
+// selben Satz, ein Eintrag in /Schrägstrichen/ ist ein regulärer Ausdruck auf dem vereinheitlichten Text.
+const K = (name, prio, betreffWorte, worte, extra = {}) => ({ name, prio, betreffWorte, worte, ablegen: true, antwort: false, ...extra });
+export function postRegelnStandard() {
+  return {
+    schwelleAuto: 0.85, // ab dieser Sicherheit wird ohne Prüfung eingeordnet
+    schwellePruefen: 0.5, // darunter gilt die Einordnung nur als grober Vorschlag
+    antwortTage: 2, // Kundenmails ohne Antwort gelten danach als überfällig
+    abrufMinuten: 15,
+    ueberlappTage: 2,
+    erstabrufTage: 60,
+    anhangMaxMb: 25,
+    zipMaxMb: 100, // entpackt, je ZIP insgesamt
+    zipMaxEintraege: 200,
+    zipMaxTiefe: 3, // ZIP in ZIP in ZIP …
+    verdichtenWerbungTage: 30,
+    verdichtenMonate: 24,
+    skontoWarnTage: 3, // „Skonto läuft ab“ so viele Tage vorher
+    betragToleranz: 0.02, // netto + USt = brutto auf ± diesen Betrag
+    steuersaetze: [19, 7, 0], // bekannte Steuersätze (dazu werte.mwst)
+    zeitraumWeitMonate: 12, // Leistungszeitraum so weit vom Rechnungsdatum weg: prüfen
+    zeitraumMaxMonate: 2, // erstreckt sich ein Zeitraum über mehr Monate: prüfen
+    kiTextZeichen: 12000, // so viel Text geht höchstens an die KI
+    kiMaxTokens: 800,
+    // KI-Gegenlesen: jeder von den Regeln gelesene Beleg wird von der KI unabhängig noch einmal gelesen und Feld für
+    // Feld verglichen (Abweichung → Prüfliste, fehlendes Feld → nur Vorschlag). Abschaltbar.
+    kiGegenlesen: true,
+    // Rechnung, die nur die Regeln gelesen haben (keine E-Rechnung, kein KI-Gegenlesen): "pruefen" = ein Mensch bestätigt, "ablegen" = ohne Bestätigung
+    rechnungOhneGegenlesen: "pruefen",
+    ohne: [],
+    kiGegenlesenMaxTokens: 700,
+    // Sicherheit je Erkennungsweg (0..1)
+    gewichte: { absenderregel: 0.99, erechnung: 0.99, dokument: 0.95, dokumentUnbekannt: 0.9, betreff: 0.9, text: 0.75, kunde: 0.92, lieferant: 0.9, intern: 0.9, weitergeleitet: 0.9, automatisch: 0.95, liste: 0.9, junk: 0.9, formular: 0.9, unbekannt: 0.4 },
+    // Reihenfolge der Klassen = Vorrang bei gleich starken Treffern
+    klassen: {
+      kundenanfrage: K("Kundenanfrage", 1, ["anfrage", "angebotsanfrage", "kostenvoranschlag", "bitte um angebot", "angebot anfordern", "preisanfrage", "kontaktformular", "kontaktanfrage", "neue anfrage", "auftragsanfrage", "interesse an", "ausschreibung", "angebotsabgabe", "leistungsverzeichnis", "neues projekt", "inquiry", "request for quote"], ["bitte um ein angebot", "bitte um angebot", "bitten um ein angebot", "angebot erstellen", "angebot machen", "kostenvoranschlag", "was wuerde * kosten", "was kostet", "einbauschrank", "kleiderschrank", "moebel nach mass", "massanfertigung", "nach mass", "aufmass", "haetten sie zeit", "interesse an"], { ablegen: false, antwort: true }),
+      reklamation: K("Reklamation", 1, ["reklamation", "mangel", "maengel", "maengelanzeige", "maengelliste", "maengelruege", "beschwerde", "beanstandung", "schaden", "defekt", "gewaehrleistung", "garantiefall", "nachbesserung", "schief", "haengt schief"], ["reklamation", "reklamieren", "mangel", "maengel", "beschwerde", "beanstandung", "beschaedigt", "schaden", "defekt", "kaputt", "kratzer", "gewaehrleistung", "nachbesserung", "funktioniert nicht", "klemmt", "loest sich", "nicht zufrieden", "verzogen", "abgebrochen", "schief", "schleift", "hat sich gesenkt", "undicht", "maengelliste", "maengelruege", "maengelanzeige", "maengelbeseitigung", "maengelprotokoll", "restmaengel", "beanstandungen", "nacharbeit"], { ablegen: false, antwort: true }),
+      mahnung: K("Mahnung", 1, ["mahnung", "zahlungserinnerung", "letzte mahnung", "zahlungsaufforderung", "offene posten", "inkasso"], ["mahnung", "zahlungserinnerung", "zahlungsverzug", "noch nicht beglichen", "noch nicht ausgeglichen", "mahngebuehr", "ueberfaellig", "noch offen ist", "zahlungseingang feststellen", "ruecklastschrift"], { ablegen: false }),
+      kunde: K("Kunde", 2, [], ["termin", "freigabe", "rueckfrage", "montage", "liefertermin", "aufmass", "zeichnung", "angebot"], { ablegen: false, antwort: true }),
+      eingangsrechnung: K("Eingangsrechnung", 2, ["rechnung", "ihre rechnung", "rechnungskopie", "invoice", "gutschrift", "abschlagsrechnung", "sammelrechnung", "monatsrechnung", "e-rechnung", "xrechnung", "zugferd", "rechnungsversand"], ["anbei erhalten sie ihre rechnung", "anbei erhalten sie die rechnung", "rechnung im anhang", "rechnung als pdf", "ihre rechnung", "rechnungsnummer", "rechnungsbetrag"]),
+      zahlung: K("Zahlung", 2, ["zahlungsavis", "zahlungseingang", "zahlungsbestaetigung", "zahlungsausgang", "gutschriftsanzeige", "lastschriftankuendigung", "pre-notification", "ueberweisung", "zahlung erhalten", "zahlung * erhalten"], ["zahlungsavis", "wir haben * ueberwiesen", "zahlung ist eingegangen", "zahlungseingang", "ueberweisung ausgefuehrt", "betrag wurde ueberwiesen"]),
+      lieferschein: K("Lieferschein", 3, ["lieferschein", "lieferavis", "versandanzeige", "versandbestaetigung", "versandmitteilung", "warenausgang", "sendungsverfolgung", "ihre lieferung"], ["lieferschein", "lieferavis", "versandanzeige", "ihre ware wurde versandt", "sendungsnummer"]),
+      auftragsbestaetigung: K("Auftragsbestätigung", 3, ["auftragsbestaetigung", "bestellbestaetigung", "bestaetigung ihrer bestellung", "bestaetigung ihres auftrags", "order confirmation", "ab-nr", "ab nr", "/(?<![a-z0-9])ab[ _-]?(?:nr\\.?\\s*)?[0-9]{2,}[-/][0-9]{3,}(?![0-9])/"], ["auftragsbestaetigung", "bestellbestaetigung", "wir bestaetigen ihre bestellung", "vielen dank fuer ihre bestellung"]),
+      lieferantenangebot: K("Lieferantenangebot", 3, ["angebot", "ihr angebot", "unser angebot", "preisangebot", "preisauskunft", "quotation"], ["anbei unser angebot", "anbei das angebot", "preisauskunft"]),
+      lieferant: K("Lieferant", 3, [], []),
+      sonstiges: K("Sonstiges", 3, ["bewerbung", "finanzamt", "steuerbescheid", "berufsgenossenschaft", "krankenkasse", "versicherung", "handwerkskammer", "innung", "kontoauszug", "bescheid", "steuerportal", "umsatzsteuer-voranmeldung", "elster", "lohnnachweis", "sozialversicherung", "einladung", "innungsversammlung", "gesellenpruefung", "zwischenpruefung", "meisterpruefung", "ausbildung", "auszubildende", "auszubildenden", "berufsschule", "lehrlingsrolle"], ["bewerbung", "finanzamt", "berufsgenossenschaft", "krankenkasse", "versicherungsschein", "handwerkskammer"]),
+      werbung: K("Werbung", 4, ["newsletter", "angebote der woche", "aktion", "rabatt", "sale", "gutschein", "webinar", "messe", "sonderangebot", "nur heute", "jetzt sparen", "% auf", "bei google", "suchmaschinenoptimierung", "seo", "google-ranking"], ["newsletter abbestellen", "newsletter abmelden", "vom newsletter abmelden", "abmelden", "abbestellen", "unsubscribe", "im browser ansehen", "online ansehen", "webversion"]),
+      spam: K("Spam", 4, ["sie haben gewonnen", "sie haben * gewonnen", "gewinnbenachrichtigung", "postfach * voll", "aktion erforderlich", "speicherplatz * voll", "bitcoin", "krypto", "konto gesperrt", "konto wurde gesperrt", "verifizieren sie", "erbschaft", "lottery", "viagra"], ["bestaetigen sie ihre zugangsdaten", "passwort * ablaeuft", "ihr konto wird gesperrt", "konto * eingeschraenkt", "verifizieren sie ihr konto", "klicken sie auf den folgenden link", "zollgebuehr", "zollgebuehren", "bezahlen sie innerhalb von * stunden", "bearbeitungsgebuehr", "ihre e-mail-adresse wurde * ausgewaehlt"]),
+    },
+    // kurze Dankes-/Eingangsbestätigung eines Kunden ohne Frage: keine Antwort nötig
+    dankWorte: ["danke", "vielen dank", "besten dank", "herzlichen dank", "dankeschoen"],
+    dankMaxZeichen: 400,
+    // reine Zusage („OK“, „Passt“) ohne Frage, sehr kurz (Mobil-Signaturen zählen nicht): keine Antwort nötig
+    bestaetigungWorte: ["ok", "okay", "passt", "passt so", "einverstanden", "in ordnung", "geht klar", "alles klar", "abgemacht", "jawohl", "bestaetigt"],
+    bestaetigungMaxZeichen: 40,
+    absender: [], // gelernte Absenderregeln { muster, klasse, lieferantId, von: "hand" }
+    eigeneDomains: [], // weitere eigene Domains (dazu die Domain aus firma.email): Kollegen, Weiterleitungen
+    freemail: ["gmail.com", "googlemail.com", "gmx.de", "gmx.net", "gmx.at", "gmx.ch", "web.de", "t-online.de", "freenet.de", "outlook.com", "outlook.de", "hotmail.com", "hotmail.de", "live.de", "live.com", "yahoo.com", "yahoo.de", "icloud.com", "me.com", "aol.com", "aol.de", "posteo.de", "mailbox.org", "arcor.de", "online.de", "1und1.de", "vodafone.de", "protonmail.com", "proton.me"],
+    // automatische Mails
+    abwesenheitWorte: ["abwesenheit", "abwesenheitsnotiz", "automatische antwort", "out of office", "autoreply", "auto-reply", "automatic reply", "nicht im buero", "bin ich nicht erreichbar"],
+    unzustellbarWorte: ["unzustellbar", "undeliverable", "delivery status notification", "mail delivery failed", "returned mail", "zustellung fehlgeschlagen", "nicht zugestellt", "delivery failure", "failure notice", "mail delivery subsystem", "undelivered mail"],
+    bounceAbsender: ["mailer-daemon", "postmaster", "mail-daemon"],
+    weiterleitungBetreff: ["wg", "fw", "fwd", "weitergeleitet"],
+    antwortBetreff: ["re", "aw", "antw", "antwort"],
+    // Anhänge mit Risiko (Endung); dazu HTML und Programme, die am Inhalt erkannt werden
+    gefahrEndungen: ["exe", "scr", "com", "bat", "cmd", "pif", "js", "jse", "vbs", "vbe", "wsf", "hta", "ps1", "jar", "lnk", "iso", "img", "html", "htm", "shtml", "svg", "docm", "xlsm", "pptm", "msi", "reg", "cab", "chm", "one"],
+    // Art eines Dokuments: Titelworte im Kopfbereich (erste Zeilen und Dateiname); früheste Fundstelle gewinnt
+    dokumente: {
+      mahnung: ["mahnung", "zahlungserinnerung", "letzte mahnung", "zahlungsaufforderung", "kontoauszug offene posten"],
+      gutschrift: ["gutschrift", "rechnungskorrektur", "stornorechnung", "credit note"],
+      abschlag: ["abschlagsrechnung", "anzahlungsrechnung", "teilrechnung", "vorauszahlungsrechnung", "abschlagsanforderung"],
+      rechnung: ["rechnung", "invoice", "sammelrechnung", "monatsrechnung", "schlussrechnung", "rechnungskopie", "rechnungsduplikat", "e-rechnung"],
+      auftragsbestaetigung: ["auftragsbestaetigung", "bestellbestaetigung", "bestaetigung ihrer bestellung", "bestaetigung ihres auftrags", "order confirmation", "/(?<![a-z0-9])ab[ _-]?(?:nr\\.?\\s*)?[0-9]{2,}[-/][0-9]{3,}(?![0-9])/"],
+      lieferschein: ["lieferschein", "lieferavis", "packliste", "versandanzeige"],
+      angebot: ["angebot", "preisangebot", "kostenvoranschlag", "quotation"],
+      zahlung: ["zahlungsavis", "gutschriftsanzeige", "zahlungsbenachrichtigung"],
+    },
+    kopfZeilen: 25, // so viele Zeilen gelten als Kopfbereich eines Dokuments
+    // Feldbezeichnungen auf Rechnungen
+    felder: {
+      nummer: ["rechnungsnummer", "rechnungs-nr", "rechnungsnr", "rechnung nr", "rechnung-nr", "re-nr", "re.-nr", "renr", "belegnummer", "beleg-nr", "belegnr", "beleg nr", "rg.-nr", "rg-nr", "rg nr", "rg.nr", "rgnr", "rechnungs-nummer", "invoice #", "/(?<![a-z0-9])[a-z]{3,}rechnung[ -]?(?:nr|nummer|no)(?![a-z])/", "gutschriftsnummer", "gutschrift-nr", "gutschrift nr", "gutschriftnr", "invoice no", "invoice number", "rechnung"],
+      datum: ["rechnungsdatum", "rechnungs-datum", "rg.-datum", "rg-datum", "rg.datum", "belegdatum", "beleg-datum", "datum der rechnung", "gutschriftsdatum", "invoice date", "datum"],
+      kundennr: ["kundennummer", "kunden-nr", "kundennr", "kd.-nr", "kd-nr", "kdnr", "ihre kundennummer", "debitor", "debitorennummer", "customer no"],
+      bestellNr: ["ihre bestellung", "ihre bestellnummer", "bestellnummer", "bestell-nr", "bestellnr", "ihr zeichen", "ihre referenz", "auftragsnummer", "auftrags-nr", "kommission", "order no"],
+      brutto: ["rechnungsbetrag", "gesamtbetrag", "endbetrag", "bruttobetrag", "summe brutto", "gesamt brutto", "brutto gesamt", "bruttosumme", "gesamtsumme", "rechnungssumme", "betrag inkl", "gesamt inkl", "total", "brutto", "gutschriftsbetrag", "zu zahlen", "zahlbetrag", "zahlungsbetrag", "gesamt"],
+      zahlbetrag: ["zu zahlen", "zahlbetrag", "zahlungsbetrag", "noch zu zahlen", "restbetrag", "offener betrag"],
+      netto: ["nettobetrag", "summe netto", "netto gesamt", "gesamt netto", "nettosumme", "netto-summe", "warenwert", "zwischensumme", "netto"],
+      ust: ["mwst", "mehrwertsteuer", "ust", "umsatzsteuer", "u.st", "vat"],
+      ustId: ["ust-idnr", "ust-id", "ustid", "ust.-id", "umsatzsteuer-id", "umsatzsteuer-identifikationsnummer", "vat id", "uid"],
+      faellig: ["faellig am", "faellig bis", "faellig zum", "faelligkeit", "zahlbar bis", "zahlungsziel", "zahlbar am", "bitte zahlen sie bis", "zahlung bis", "bitte ueberweisen sie bis", "ueberweisen sie * bis", "zahlen sie * bis", "zahlen bis", "begleichen sie * bis", "spaetestens", "ohne abzug bis", "netto bis", "faelligkeitsdatum", "zahlungstermin", "zahlbar zum", "due date"],
+    },
+    // Zahlungsbedingungen
+    // Frist in Tagen („innerhalb von 14 Tagen“): nur mit Zahlungsbezug in derselben Zeile (nicht „Lieferung innerhalb …“)
+    tageNettoWorte: ["zahlbar innerhalb", "zahlungsziel", "zahlbar", "tage netto", "tagen netto", "ohne abzug", "netto kasse", "nach rechnungserhalt", "nach erhalt", "rein netto", "ueberweisen * innerhalb", "zahlen * innerhalb", "zahlung * innerhalb", "begleichen * innerhalb", "ueberweisen * binnen", "zahlen * binnen", "zahlung * binnen", "begleichen * binnen", "zahlbar * binnen", "netto * binnen", "binnen * netto", "innerhalb * netto", "ab rechnungsdatum", "nach rechnungsdatum", "ab rechnungseingang", "nach rechnungseingang"],
+    sofortWorte: ["zahlbar sofort", "sofort zahlbar", "sofort faellig", "faellig sofort", "sofort ohne abzug", "sofort rein netto", "sofort nach erhalt", "zahlbar ab sofort", "due immediately"],
+    skontoWorte: ["skonto"],
+    lastschriftWorte: ["wird * abgebucht", "buchen * ab", "per lastschrift", "per sepa-lastschrift", "sepa-lastschrift", "lastschrifteinzug", "wird * eingezogen", "ziehen * ein", "abbuchung", "sepa-basislastschrift", "sepa-firmenlastschrift", "bankeinzug", "sepa-einzug", "lastschriftverfahren", "per einzug"],
+    bezahltWorte: ["bereits bezahlt", "betrag dankend erhalten", "dankend erhalten", "bereits beglichen", "bezahlt per", "bar bezahlt", "bar erhalten", "in bar erhalten", "betrag erhalten", "per kreditkarte bezahlt", "paypal bezahlt", "zahlung erhalten",
+      "bereits * bezahlt", "bereits * beglichen", "bereits * ausgeglichen", "bereits * gezahlt", "zahlung erfolgte", "bezahlt mit", "mit kreditkarte bezahlt", "per paypal bezahlt", "ueber paypal bezahlt", "paid by", "already paid", "keine weitere zahlung erforderlich", "keine zahlung erforderlich", "durch vorauszahlung * ausgeglichen", "mit * vorauszahlung * ausgeglichen", "per vorkasse * bezahlt"],
+    // Zahlungs-Stichworte: steht eines davon im Beleg, ohne dass Lastschrift/„bezahlt“ sicher gelesen wurde → prüfen
+    zahlungHinweisWorte: ["bar", "quittiert", "bezahlt", "beglichen", "ausgeglichen", "eingezogen", "abgebucht", "abbuchung", "lastschrift", "bankeinzug", "einzug", "kreditkarte", "paypal", "vorkasse", "vorauszahlung", "verrechnet", "paid", "mandatsreferenz", "nachnahme", "keine weitere zahlung"],
+    // Steuerschuldnerschaft des Leistungsempfängers: Buchung (Steuerschlüssel) legt ein Mensch fest
+    reverseChargeWorte: ["steuerschuldnerschaft des leistungsempfaengers", "13b ustg", "reverse charge", "reverse-charge", "umkehr der steuerschuldnerschaft"],
+    // Proforma/Vorkasse-Aufforderung: keine Rechnung im Sinne des UStG → nie automatisch
+    proformaWorte: ["proforma", "pro-forma", "pro forma", "proformarechnung", "vorkasserechnung", "zahlungsaufforderung vor lieferung", "kein beleg im sinne des ustg", "keine rechnung im sinne"],
+    // vor einem Zahlungswort: macht es zur Bedingung/Möglichkeit („Bei Zahlung per Lastschrift …“, „Sie können auch …“)
+    verneinungWorte: ["falls", "sollte", "sollten", "wenn", "sofern", "nicht", "bei", "koennen", "kann", "auf wunsch", "alternativ", "auch"],
+    // nach einem Zahlungswort: nur eine Möglichkeit, keine Aussage
+    moeglichWorte: ["moeglich", "zulaessig", "angeboten", "bieten wir", "akzeptieren wir", "kein abzug"],
+    // echte Bedingung („falls bereits bezahlt“): gilt auch nicht als unsicherer Zahlungshinweis
+    bedingtWorte: ["falls", "sollte", "sollten", "sofern", "wenn"],
+    skipBetragWorte: ["skonto", "abzueglich", "abzgl", "rabatt", "anzahlung", "bereits gezahlt", "uebertrag"],
+    // Leistungszeitraum
+    zeitraumWorte: ["leistungszeitraum", "abrechnungszeitraum", "lieferzeitraum", "leistungszeit", "abrechnungsperiode", "zeitraum", "/(?<![a-z])[a-z]{3,}zeitraum(?![a-z])/", "abrechnung", "leistungsmonat", "abrechnungsmonat", "liefermonat", "monat", "periode"],
+    zeitraumMonatWorte: ["sammelrechnung", "monatsrechnung", "sammelabrechnung", "fuer den monat", "fuer", "abrechnung", "leistungen im", "leistung im", "lieferungen im", "im monat"],
+    leistungsdatumWorte: ["leistungsdatum", "lieferdatum", "liefertag", "leistungstag", "tag der leistung", "tag der lieferung", "datum der lieferung", "datum der leistung", "leistung erbracht am", "lieferung am", "lieferung vom", "geliefert am", "ausgefuehrt am"],
+    leistungGleichRechnungWorte: ["leistungsdatum entspricht rechnungsdatum", "leistungsdatum = rechnungsdatum", "leistungsdatum gleich rechnungsdatum", "lieferdatum entspricht rechnungsdatum", "lieferdatum = rechnungsdatum", "leistungsdatum ist das rechnungsdatum"],
+    lieferscheinWorte: ["lieferschein", "ls-nr", "ls nr", "lieferscheinnummer", "lieferscheinnr", "ls"],
+    sammelWorte: ["sammelrechnung", "monatsrechnung", "monatsabrechnung", "sammelabrechnung"],
+    // ---------- Sicherheitsnetze (docs/POSTEINGANG.md, „Sicherheitsnetze“) ----------
+    // System-/Formularabsender (Teil vor dem @): Mails von dort sind nie „interne Mail“ ohne Prüfung
+    systemAbsender: ["noreply", "no-reply", "no_reply", "donotreply", "do-not-reply", "formular", "form", "forms", "website", "webseite", "homepage", "web", "kontakt", "kontaktformular", "contact", "wordpress", "wp", "scanner", "scan", "drucker", "printer", "kopierer", "info", "mailer", "notification", "notifications", "benachrichtigung", "system", "admin", "webmaster", "shop", "automat"],
+    // Feldnamen eines Web-Formulars („name: …“); eine Mail mit Nachrichtenfeld und weiteren Feldern ist ein Formular
+    formularFelder: ["name", "vorname", "nachname", "e-mail", "email", "mail", "telefon", "telefonnummer", "tel", "phone", "mobil", "handy", "plz", "ort", "plz ort", "plz_ort", "adresse", "anschrift", "strasse", "firma", "unternehmen", "thema", "betreff", "rueckruf", "datenschutz", "budget", "termin", "wunschtermin"],
+    formularNachrichtFelder: ["nachricht", "ihre nachricht", "message", "anliegen", "ihr anliegen", "anfrage", "ihre anfrage", "kommentar", "bemerkung", "beschreibung", "projektbeschreibung", "text"],
+    // Merkmale eines Geschäftsvorfalls: Massenversand mit diesen Merkmalen wird nie ungeprüft als Werbung abgelegt
+    vorfallBetragWorte: ["summe", "betrag", "gesamtbetrag", "rechnungsbetrag", "endbetrag", "zahlbetrag", "saldo", "kontostand", "belastung", "gutschrift", "ueberweisungsbetrag", "lastschriftbetrag", "abbuchung"],
+    vorfallKontoWorte: ["iban", "kontonummer", "konto-nr", "kontonr", "/(?<![a-z])konto\\s*:/"],
+    vorfallNummerWorte: ["auftragsnummer", "auftrags-nr", "auftragsnr", "bestellnummer", "bestell-nr", "bestellnr", "rechnungsnummer", "rechnungs-nr", "rechnung nr", "belegnummer", "beleg-nr", "vorgangsnummer", "transaktionsnummer", "transaktions-id", "referenznummer", "sendungsnummer", "mandatsreferenz"],
+    vorfallDatumWorte: ["ausgefuehrt", "ausfuehrungstag", "ausfuehrungsdatum", "buchungstag", "buchungsdatum", "gebucht am", "wertstellung", "valuta", "lieferdatum", "geliefert am", "zugestellt am", "versandt am", "faellig am", "eingezogen am", "abgebucht am"],
+  };
+}
+
 export const STANDARD_VERSION = 1;
 
 export function standard() {
@@ -133,10 +272,10 @@ export function standard() {
     ],
     lieferanten: [
       // shopUrl = Startseite des Online-Shops, shopArtikel = Link-Vorlage zum Artikel ({artnr} oder {suche}); in den Einstellungen änderbar
-      { id: "kloepfer", name: "Klöpfer Holz", sortiment: "Platten, Massivholz, Kanten", email: "", telefon: "", kundennr: "", shopUrl: "https://www.kloepfer.de/", shopArtikel: "https://www.kloepfer.de/search/?text={suche}" },
-      { id: "roggemann", name: "Roggemann", sortiment: "Türen, Platten, Massivholz", email: "", telefon: "", kundennr: "", shopUrl: "https://www.roggemann.de/shop/", shopArtikel: "" },
-      { id: "seefelder", name: "Seefelder", sortiment: "Beschläge, Blum", email: "", telefon: "", kundennr: "", shopUrl: "https://www.seefelder.net/de_DE", shopArtikel: "" },
-      { id: "wuerth", name: "Würth", sortiment: "Kleinmaterial, Befestigung", email: "", telefon: "", kundennr: "", shopUrl: "https://eshop.wuerth.de/", shopArtikel: "" },
+      { id: "kloepfer", name: "Klöpfer Holz", sortiment: "Platten, Massivholz, Kanten", email: "", telefon: "", kundennr: "", shopUrl: "https://www.kloepfer.de/", shopArtikel: "https://www.kloepfer.de/search/?text={suche}", ...LZ() },
+      { id: "roggemann", name: "Roggemann", sortiment: "Türen, Platten, Massivholz", email: "", telefon: "", kundennr: "", shopUrl: "https://www.roggemann.de/shop/", shopArtikel: "", ...LZ() },
+      { id: "seefelder", name: "Seefelder", sortiment: "Beschläge, Blum", email: "", telefon: "", kundennr: "", shopUrl: "https://www.seefelder.net/de_DE", shopArtikel: "", ...LZ() },
+      { id: "wuerth", name: "Würth", sortiment: "Kleinmaterial, Befestigung", email: "", telefon: "", kundennr: "", shopUrl: "https://eshop.wuerth.de/", shopArtikel: "", ...LZ() },
     ],
     // Preisdaten je Lieferant: woher die Datei kommt (Hinweis), Format, Rhythmus in Tagen (0 = nur von Hand).
     // Zugangsdaten gehören NICHT hierher (Teamdatei), sondern in den Server bzw. den Browser des Lieferanten-Shops.
@@ -264,12 +403,22 @@ export function standard() {
     rechnungen: [],
     lieferscheine: [],
     post: [],
+    postRegeln: postRegelnStandard(),
+    ordner: [], // eigene Ordner im Posteingang { id, name, elternId }
+    kiVerbrauch: {}, // { "JJJJ-MM": { eur, aufrufe } }
+    postStand: {}, // je Postfach { marke, zuletzt, fehler, gezaehlt { anbieter, plattform, seit } }
+    datev: datevStandard(), // Einstellungen für den DATEV-Export (mit dem Steuerberater abstimmen)
     outlook: { clientId: "", tenantId: "", postfach: "", kategorien: false, teamLink: "", anmeldung: false, senden: false },
     termine: [],
     pinHash: "",
     lagerbuch: [],
     zeiten: [],
-    ki: { schluessel: "", modell: "claude-sonnet-5-5", stil: "Du schreibst kurze, sachliche Leistungsbeschreibungen für Angebote einer Schreinerei. Zwei bis vier Sätze, Kunden werden gesiezt, keine Werbesprache, keine Preise." },
+    ki: { schluessel: "", modell: "claude-sonnet-5-5", stil: "Du schreibst kurze, sachliche Leistungsbeschreibungen für Angebote einer Schreinerei. Zwei bis vier Sätze, Kunden werden gesiezt, keine Werbesprache, keine Preise.",
+      budgetMonat: 150, // € je Monat für KI im Posteingang
+      modellPost: "claude-haiku-5-5",
+      // € je 1 Mio. Tokens (Eingabe, Ausgabe) – Platzhalter, in den Einstellungen änderbar; „standard“ gilt für unbekannte Modelle
+      preise: { "claude-haiku-5-5": { ein: 0.1, aus: 0.5 }, "claude-sonnet-5-5": { ein: 2, aus: 10 }, "claude-opus-5-5": { ein: 4, aus: 20 }, "claude-fable-5-1": { ein: 10, aus: 50 }, standard: { ein: 4, aus: 20 } } },
     meta: { letzteSicherung: null, erstellt: null, anfahrtUmgestellt: true },
   };
 }
+export { LZ as lieferantZusatz };

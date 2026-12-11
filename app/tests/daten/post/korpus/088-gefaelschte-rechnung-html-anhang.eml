@@ -1,0 +1,40 @@
+Return-Path: <billing@secure-invoice-center.example>
+Received: from mail.secure-invoice-center.example (mail.secure-invoice-center.example [192.0.2.59])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 8F15272DEB
+	for <info@schreinerei-muster.example>; Tue, 08 Dec 2026 02:47:00 +0100
+From: Buchhaltung Zentrale <billing@secure-invoice-center.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: =?utf-8?B?UmVjaG51bmcgI0lOVi04ODIxMyDigJMgWmFobHVuZyBhdXNzdGVo?=
+ =?utf-8?B?ZW5k?=
+Date: Tue, 08 Dec 2026 02:47:00 +0100
+Message-ID: <93a28c3966d6.ea55b52b@mail.secure-invoice-center.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed;
+	boundary="----=_Part_580553_979207543.062e26e5"
+
+This is a multi-part message in MIME format.
+
+------=_Part_580553_979207543.062e26e5
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Sehr geehrter Kunde,
+
+Ihre Rechnung #INV-88213 =C3=BCber 1.284,00 EUR ist zur Zahlung f=C3=A4llig=
+. =C3=96ffnen Sie das angeh=C3=A4ngte Dokument, um die Rechnung anzuzeigen.
+
+Buchhaltung
+------=_Part_580553_979207543.062e26e5
+Content-Type: text/html;
+	name="Rechnung_INV-88213.html"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+	filename="Rechnung_INV-88213.html";
+	size=197
+
+PCFET0NUWVBFIGh0bWw+PGh0bWw+PGhlYWQ+PG1ldGEgY2hhcnNldD0idXRmLTgiPjx0aXRsZT5S
+ZWNobnVuZyBJTlYtODgyMTM8L3RpdGxlPjwvaGVhZD48Ym9keT48cD5Eb2t1bWVudCB3aXJkIGdl
+bGFkZW4g4oCmPC9wPjxwPihUZXN0ZGF0ZWkgZGVzIFBvc3RlaW5nYW5nLUtvcnB1cyBvaG5lIEZ1
+bmt0aW9uLik8L3A+PC9ib2R5PjwvaHRtbD4=
+
+------=_Part_580553_979207543.062e26e5--

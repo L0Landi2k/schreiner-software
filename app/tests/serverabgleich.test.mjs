@@ -92,3 +92,24 @@ test("gekürztes Lagerbuch am Gerät löscht nichts am Server", () => {
   db.lagerbuch = [];
   assert.equal(aenderungenFinden(b, db).filter((x) => x.l === "_lagerbuch").length, 0);
 });
+
+test("Posteingang: ki am Server ohne Schlüssel, Posteingang-Einstellungen feldweise, eigene Ordner als Liste", () => {
+  const db = db0();
+  db.ki.schluessel = "sk-ant-geheim";
+  db.postRegeln = { anhangMaxMb: 25, erstabrufTage: 30 };
+  db.kiVerbrauch = { "2026-12": { eur: 1.5, aufrufe: 3 } };
+  db.ordner = [{ id: "o1", name: "Steuer", elternId: "pruefen" }];
+  const t = zerlegen(db);
+  assert.deepEqual(t.get(k("_einstellung", "ki.modell")), { w: db.ki.modell });
+  assert.ok(!t.has(k("_einstellung", "ki.schluessel")) && ![...t.values()].some((x) => JSON.stringify(x).includes("sk-ant")));
+  assert.deepEqual(t.get(k("_einstellung", "postRegeln.anhangMaxMb")), { w: 25 });
+  assert.deepEqual(t.get(k("_einstellung", "kiVerbrauch.2026-12")), { w: { eur: 1.5, aufrufe: 3 } });
+  assert.ok(t.has(k("ordner", "o1")));
+  // Vom Server kommendes ki-Feld wird übernommen, der Schlüssel auf dem Gerät bleibt
+  const b = neueBasis();
+  b.d[k("_einstellung", "ki.budgetMonat")] = { w: db.ki.budgetMonat }; b.v[k("_einstellung", "ki.budgetMonat")] = 4;
+  uebernehmenVomServer(b, db, [{ l: "_einstellung", s: "ki.budgetMonat", v: 5, d: { w: 99 }, status: "ok" }, { l: "_einstellung", s: "ki.schluessel", v: 6, d: { w: "fremd" }, status: "ok" }]);
+  assert.equal(db.ki.budgetMonat, 99);
+  assert.equal(db.ki.schluessel, "sk-ant-geheim");
+  assert.equal(lesen(db, "_einstellung", "ki.schluessel"), undefined);
+});

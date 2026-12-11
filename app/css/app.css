@@ -1176,3 +1176,242 @@ tr.pq-pruefen td { background: var(--warn-soft); }
 .fahrt-kurz-preis { font-size: 15px; font-weight: 620; }
 .fahrt-karte .card-body { border-top: 1px solid var(--line); }
 @media (max-width: 640px) { .fahrt-kopf { flex-wrap: wrap; row-gap: 2px; padding: 14px 16px; } .fahrt-kurz { order: 3; flex-basis: 100%; } .fahrt-kurz-preis { margin-left: auto; } }
+
+/* ======================================================================
+   POSTEINGANG (Arbeitsplatz: Ordner | Liste | Detail)
+   ====================================================================== */
+.seite.pf-seite { max-width: 1640px; }
+.pf-stapel { gap: 14px; }
+.pf-kopf .sub { min-height: 22px; font-variant-numeric: tabular-nums; }
+.pf-lage { display: flex; flex-wrap: wrap; gap: 8px; position: relative; }
+.pf-lage-teil { display: inline-flex; align-items: center; gap: 7px; height: 32px; padding: 0 12px; border-radius: 999px; background: var(--surface); border: 1px solid var(--line); font: inherit; font-size: 13px; font-weight: 520; color: var(--ink-2); max-width: 100%; }
+.pf-lage-teil span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.pf-lage-teil { cursor: pointer; }
+button.pf-lage-teil:hover { border-color: var(--line-strong); }
+.pf-lage-teil .icon { width: 15px; height: 15px; color: var(--faint); }
+.pf-lage-teil.gut .icon { color: var(--ok); }
+.pf-lage-teil.warn { background: var(--warn-soft); color: var(--warn); border-color: transparent; }
+.pf-lage-teil.warn .icon { color: var(--warn); }
+.pf-lage-teil.schlecht { background: var(--bad-soft); color: var(--bad); border-color: transparent; }
+.pf-lage-teil.schlecht .icon { color: var(--bad); }
+.pf-kontrolle { position: absolute; top: 40px; left: 0; z-index: 25; width: min(560px, 100%); max-height: 380px; overflow: auto; box-shadow: var(--shadow-md); }
+.pf-ablage { position: fixed; inset: 18px; z-index: 80; border: 2px dashed var(--oak); border-radius: var(--r-lg); background: color-mix(in srgb, var(--oak-soft) 88%, transparent); display: grid; place-content: center; justify-items: center; gap: 6px; pointer-events: none; color: var(--oak); }
+.pf-ablage .icon { width: 40px; height: 40px; }
+.pf-tabs { margin-top: -2px; }
+.pf-tabs .tab { display: inline-flex; align-items: center; gap: 6px; }
+.pf-tabs .badge { height: 20px; font-size: 11px; padding: 0 7px; }
+
+.pf-platz { display: grid; grid-template-columns: 252px minmax(0, 1fr) minmax(0, 1.08fr); gap: 16px; height: max(560px, calc(100dvh - 268px)); }
+.pf-platz > .card { min-height: 0; }
+
+/* Ordnerbaum */
+.pf-baum { overflow-y: auto; padding: 10px 8px 14px; overscroll-behavior: contain; }
+.pf-sichten { display: flex; flex-direction: column; gap: 2px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+.pf-baum-titel { display: flex; justify-content: space-between; align-items: center; padding: 12px 6px 4px 10px; font-size: 11px; font-weight: 650; text-transform: uppercase; letter-spacing: .08em; color: var(--faint); }
+.pf-ordner { display: flex; flex-direction: column; gap: 1px; }
+.pf-knoten { display: flex; align-items: center; gap: 9px; width: 100%; min-height: 34px; padding: 0 10px; border: 0; background: none; border-radius: 9px; font: inherit; font-size: 14px; color: var(--ink-2); cursor: pointer; text-align: left; min-width: 0; }
+.pf-knoten span.wachsen { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-knoten .icon { width: 16px; height: 16px; color: var(--faint); }
+.pf-knoten:hover { background: var(--surface-3); }
+.pf-knoten.an { background: var(--oak-soft); color: var(--oak); font-weight: 620; }
+.pf-knoten.an .icon { color: var(--oak); }
+.pf-knoten.ziel { background: var(--oak-soft); box-shadow: inset 0 0 0 2px var(--oak); }
+.pf-knoten.pruef { color: var(--warn); font-weight: 620; }
+.pf-knoten-zeile { display: flex; align-items: center; padding-left: calc(var(--tiefe, 0) * 14px); }
+.pf-knoten-zeile .pf-knoten { padding-left: 4px; }
+.pf-auf { width: 22px; height: 22px; border: 0; background: none; display: grid; place-items: center; color: var(--faint); cursor: pointer; flex: none; border-radius: 6px; padding: 0; }
+.pf-auf:hover { background: var(--surface-3); color: var(--ink); }
+.pf-auf .icon { width: 14px; height: 14px; transition: transform .15s var(--ease); }
+.pf-auf.zu .icon { transform: rotate(-90deg); }
+.pf-auf.leer-auf { cursor: default; }
+.pf-auf.leer-auf:hover { background: none; }
+.pf-zahl { font-size: 12px; color: var(--faint); font-variant-numeric: tabular-nums; flex: none; }
+.pf-zahl.warn { background: var(--warn-soft); color: var(--warn); padding: 1px 7px; border-radius: 999px; font-weight: 650; }
+.pf-ordnerwahl { display: none; }
+
+/* Liste */
+.pf-liste { display: flex; flex-direction: column; overflow: hidden; }
+.pf-liste-kopf { display: flex; align-items: center; gap: 12px; padding: 14px 16px 10px; min-height: 58px; }
+.pf-liste-kopf h2 { font-size: 16px; }
+.pf-filter { display: grid; gap: 8px; padding: 0 16px 12px; border-bottom: 1px solid var(--line); }
+.pf-filter-zeile { display: flex; gap: 8px; align-items: center; }
+.pf-filter-zeile .btn { height: 36px; flex: none; }
+.pf-filter-mehr { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
+.pf-filter select, .pf-filter input { height: 36px; font-size: 13px; }
+.pf-filter-mehr select { width: auto; flex: 1 1 140px; max-width: 220px; }
+.pf-suche { flex: 1 1 auto; position: relative; min-width: 0; }
+.pf-suche .icon { position: absolute; left: 11px; top: 10px; width: 16px; height: 16px; color: var(--faint); }
+.pf-suche input { padding-left: 35px; width: 100%; }
+.pf-schalter { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-2); cursor: pointer; min-height: 34px; }
+.pf-masse { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 16px; background: var(--oak-soft); border-bottom: 1px solid var(--oak-line); }
+.pf-masse b { font-size: 13px; color: var(--oak); margin-right: 4px; }
+.pf-zeilen { overflow-y: auto; flex: 1; outline: none; overscroll-behavior: contain; }
+.pf-zeile { display: grid; grid-template-columns: 18px 8px minmax(0, 1fr) auto; gap: 10px; align-items: start; padding: 11px 16px 11px 12px; border-bottom: 1px solid var(--line); cursor: pointer; user-select: none; }
+.pf-zeile:hover { background: var(--surface-2); }
+.pf-zeile.markiert { background: color-mix(in srgb, var(--oak-soft) 55%, var(--surface)); }
+.pf-zeile.an { background: var(--oak-soft); box-shadow: inset 3px 0 0 var(--oak); }
+.pf-zeile.gezogen { opacity: .5; }
+.pf-zeile:focus-visible { outline: 2px solid var(--oak); outline-offset: -2px; }
+.pf-haken { margin-top: 2px; opacity: .35; transition: opacity .12s; }
+.pf-zeile:hover .pf-haken, .pf-zeile.markiert .pf-haken, .pf-haken:focus-visible { opacity: 1; }
+.pf-haupt { min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 1px; }
+.pf-reihe1 { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; min-width: 0; }
+.pf-reihe1 b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; font-weight: 560; color: var(--ink-2); }
+.pf-zeile.offen .pf-reihe1 b { font-weight: 680; color: var(--ink); }
+.pf-datum { font-size: 12px; color: var(--faint); white-space: nowrap; font-variant-numeric: tabular-nums; flex: none; }
+.pf-titel, .pf-grund { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-titel { font-size: 13.5px; color: var(--ink-2); }
+.pf-grund { font-size: 12.5px; color: var(--muted); }
+.pf-grund.warn { color: var(--warn); }
+.pf-neben { display: flex; flex-direction: column; align-items: flex-end; gap: 6px; min-height: 52px; justify-content: space-between; }
+.pf-neben .betrag { font-size: 13.5px; font-weight: 620; white-space: nowrap; }
+.pf-symbole { display: flex; align-items: center; gap: 7px; margin-top: auto; }
+.pf-anh { display: inline-flex; align-items: center; gap: 2px; font-size: 12px; color: var(--muted); }
+.pf-anh .icon { width: 14px; height: 14px; }
+.pf-warn { width: 15px; height: 15px; color: var(--warn); }
+.pf-zeile .badge, .pf-erkannt .badge { height: 21px; font-size: 11.5px; padding: 0 8px; }
+.pf-marke { width: 8px; height: 8px; border-radius: 50%; margin-top: 7px; background: var(--line-strong); flex: none; }
+.pf-marke.gross { width: 12px; height: 12px; margin-top: 5px; }
+.k-kundenanfrage { background: var(--oak) !important; }
+.k-reklamation, .k-mahnung { background: var(--bad) !important; }
+.k-kunde { background: var(--info) !important; }
+.k-eingangsrechnung, .k-zahlung { background: var(--ok) !important; }
+.k-lieferschein, .k-auftragsbestaetigung, .k-lieferantenangebot, .k-lieferant { background: color-mix(in srgb, var(--info) 55%, var(--line-strong)) !important; }
+.k-sonstiges { background: var(--faint) !important; }
+.k-werbung, .k-spam { background: var(--line-strong) !important; }
+.k-ausgang { background: var(--ink) !important; }
+.pf-zahlen { display: grid; grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); gap: 1px; background: var(--line); border-bottom: 1px solid var(--line); }
+.pf-liste .pf-zahlen { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.pf-liste .pf-zahlen > div { padding: 9px 12px; }
+.pf-liste .pf-zahlen b { font-size: 15px; }
+.pf-liste .pf-zahlen small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-zahlen > div { background: var(--surface-2); padding: 10px 16px; display: grid; gap: 1px; align-content: start; }
+.pf-zahlen b { font-size: 17px; font-weight: 680; letter-spacing: -.01em; font-variant-numeric: tabular-nums; }
+.pf-zahlen .schlecht b { color: var(--bad); }
+.dialog .pf-zahlen, .card-body .pf-zahlen { border: 1px solid var(--line); border-radius: var(--r-sm); overflow: hidden; }
+.pf-abgebucht { border-top: 1px solid var(--line); }
+
+/* Detail */
+.pf-detail { display: flex; flex-direction: column; overflow: hidden; }
+.pf-detail-leer { display: grid; place-items: center; align-content: center; gap: 10px; height: 100%; color: var(--faint); }
+.pf-detail-leer .icon { width: 34px; height: 34px; stroke-width: 1.5; }
+.pf-detail-rahmen { display: flex; flex-direction: column; height: 100%; min-height: 0; }
+.pf-detail-kopf { display: flex; align-items: flex-start; gap: 8px; padding: 16px 12px 14px 22px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.pf-detail-kopf h2 { display: block; font-size: 17px; line-height: 1.3; font-weight: 680; letter-spacing: -.01em; overflow-wrap: anywhere; }
+.pf-detail-kopf small { display: block; margin-top: 3px; overflow-wrap: anywhere; }
+.pf-detail-koerper { overflow-y: auto; flex: 1; padding: 0 22px 18px; overscroll-behavior: contain; }
+.pf-block { padding: 16px 0; border-bottom: 1px solid var(--line); display: grid; gap: 10px; }
+.pf-block:last-child { border-bottom: 0; }
+.pf-h { font-size: 11.5px; font-weight: 650; text-transform: uppercase; letter-spacing: .07em; color: var(--faint); }
+.pf-erkannt { display: flex; align-items: flex-start; gap: 12px; }
+.pf-erkannt b { display: block; font-size: 15px; }
+.pf-erkannt small { display: block; }
+.pf-gruende { margin: 0; padding: 10px 14px 10px 30px; background: var(--warn-soft); color: var(--warn); border-radius: var(--r-sm); font-size: 13.5px; display: grid; gap: 3px; }
+.pf-vorschau { font-size: 14px; color: var(--ink-2); background: var(--surface-2); border-radius: var(--r-sm); padding: 10px 14px; overflow-wrap: anywhere; }
+.pf-anhang { display: flex; align-items: center; gap: 10px; padding: 8px 8px 8px 12px; border: 1px solid var(--line); border-radius: var(--r-sm); min-width: 0; }
+.pf-anhang > div { min-width: 0; }
+.pf-anhang b { display: block; font-size: 13.5px; font-weight: 580; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-anhang small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pf-anhang .icon { color: var(--faint); }
+.pf-anhang.dim { opacity: .6; }
+.pf-felder { gap: 10px 12px; }
+.pf-felder input, .pf-felder select, .pf-zahlung input { height: 38px; }
+.pf-zahlung input { width: auto; }
+input.fehlerhaft { border-color: var(--bad); }
+.pf-links .reihe { gap: 8px; }
+.chip.klein { height: 30px; padding: 0 11px; font-size: 13px; display: inline-flex; align-items: center; gap: 6px; text-decoration: none; max-width: 100%; }
+.chip.klein span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chip.klein .icon { width: 14px; height: 14px; }
+.pf-nachweis summary { cursor: pointer; list-style: none; display: flex; align-items: center; gap: 6px; }
+.pf-nachweis summary::after { content: "›"; font-size: 15px; transition: transform .15s; }
+.pf-nachweis[open] summary::after { transform: rotate(90deg); }
+.pf-nachweis ol { list-style: none; margin: 10px 0 0; padding: 0 0 0 14px; display: grid; gap: 9px; border-left: 2px solid var(--line); }
+.pf-nachweis li { font-size: 13.5px; }
+.pf-nachweis li small { display: block; font-size: 12px; }
+.pf-detail-fuss { display: flex; align-items: center; gap: 10px; padding: 12px 22px; border-top: 1px solid var(--line); background: var(--surface-2); }
+.pf-schleier, .pf-griff { display: none; }
+
+/* Heute: Posteingang */
+.post-zeile { display: flex; align-items: center; gap: 12px; width: 100%; padding: 11px 18px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; }
+.post-zeile:last-child { border-bottom: 0; }
+.post-zeile:hover { background: var(--surface-2); }
+.post-zeile b { display: block; font-weight: 600; }
+.post-zeile small { display: block; }
+.post-zeile .betrag { font-weight: 620; white-space: nowrap; }
+.post-zeichen { width: 32px; height: 32px; border-radius: 9px; display: grid; place-items: center; background: var(--surface-3); color: var(--ink-2); flex: none; }
+.post-zeichen .icon { width: 16px; height: 16px; }
+.post-zeichen.warn { background: var(--warn-soft); color: var(--warn); }
+.post-zahl { min-width: 28px; height: 24px; border-radius: 999px; background: var(--surface-3); display: grid; place-items: center; font-weight: 650; font-size: 13px; padding: 0 8px; font-variant-numeric: tabular-nums; }
+.post-zahl.warn { background: var(--warn-soft); color: var(--warn); }
+
+/* Werkstatt: großer Scan-Knopf */
+.scan-gross { display: grid; justify-items: center; gap: 8px; padding: 52px 20px; border: 2px dashed var(--line-strong); border-radius: var(--r-lg); background: var(--surface); cursor: pointer; text-align: center; }
+.scan-gross .icon { width: 44px; height: 44px; stroke-width: 1.6; color: var(--oak); }
+.scan-gross b { font-size: 18px; }
+.scan-gross.aus { opacity: .6; pointer-events: none; }
+
+/* Dialoge und Einstellungen */
+.dialog.schmal-mittel { width: min(460px, 100%); }
+.pf-ziele { gap: 2px; max-height: 58vh; }
+.pf-klasse { border-bottom: 1px solid var(--line); }
+.pf-klasse:last-child { border-bottom: 0; }
+.pf-klasse summary { display: flex; align-items: center; gap: 10px; padding: 12px 18px; cursor: pointer; list-style: none; }
+.pf-klasse summary .pf-marke { margin-top: 0; }
+.pf-klasse summary small { margin-left: auto; }
+.pf-klasse > div { padding: 0 18px 16px; }
+.pf-worte { align-items: center; margin-top: 4px; }
+.pf-worte .chip { height: 30px; padding: 0 4px 0 12px; display: inline-flex; align-items: center; gap: 2px; font-size: 13px; cursor: default; }
+.pf-wort-weg { border: 0; background: none; cursor: pointer; color: var(--faint); font-size: 16px; width: 22px; height: 22px; border-radius: 50%; line-height: 1; }
+.pf-wort-weg:hover { background: var(--surface-3); color: var(--ink); }
+.pf-wort-neu { width: 150px; height: 30px; font-size: 13px; border-style: dashed; border-radius: 999px; }
+.hinweis-zeile.neutral { background: var(--surface-2); }
+.link.links { text-align: left; display: block; }
+.klein-feld { width: 118px; flex: none; }
+td.nowrap { white-space: nowrap; }
+td.nowrap .btn { vertical-align: middle; }
+
+@media (max-width: 1320px) {
+  .pf-platz { grid-template-columns: 224px minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+}
+/* Schmaler: Detail als Blatt über der Liste */
+@media (max-width: 1079px) {
+  .pf-platz { grid-template-columns: 220px minmax(0, 1fr); }
+  .pf-detail { position: fixed; left: 0; right: 0; bottom: 0; max-height: 90dvh; height: 90dvh; z-index: 72; border-radius: 22px 22px 0 0; transform: translateY(104%); visibility: hidden; transition: transform .26s var(--ease), visibility 0s .26s; box-shadow: var(--shadow-lg); border-bottom: 0; }
+  .pf-detail.auf { transform: none; visibility: visible; transition: transform .28s var(--ease); }
+  .pf-schleier { display: block; position: fixed; inset: 0; z-index: 71; background: var(--schleier); }
+  .pf-griff { display: block; position: absolute; top: 7px; left: 50%; width: 40px; height: 4px; margin-left: -20px; border-radius: 4px; background: var(--line-strong); }
+  .pf-detail-kopf { position: relative; padding-top: 20px; }
+  .pf-detail-fuss { padding-bottom: max(12px, env(safe-area-inset-bottom)); }
+  .pf-detail-leer { display: none; }
+}
+/* Handy */
+@media (max-width: 860px) {
+  .pf-platz { display: block; height: auto; }
+  .pf-baum { display: none; }
+  .pf-ordnerwahl { display: block; padding: 14px 14px 0; }
+  .pf-ordnerwahl select { height: 46px; font-weight: 600; font-size: 15px; }
+  .pf-liste { overflow: visible; }
+  .pf-liste-kopf { padding: 10px 14px 8px; min-height: 0; }
+  .pf-liste-kopf h2 { display: none; }
+  .pf-filter { padding: 0 14px 12px; }
+  .pf-filter-mehr select { flex: 1 1 calc(50% - 4px); max-width: none; }
+  .pf-liste .pf-zahlen { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-zeilen { overflow: visible; }
+  .pf-zeile { grid-template-columns: 8px minmax(0, 1fr) auto; padding: 12px 14px; gap: 10px; }
+  .pf-haken { display: none; }
+  .pf-zeile.markiert .pf-haken { display: block; }
+  .pf-neben { min-height: 48px; }
+  .pf-masse { position: sticky; top: 0; z-index: 5; }
+  .pf-lage-teil { height: 30px; font-size: 12.5px; }
+  .pf-detail-koerper { padding: 0 18px 18px; }
+  .pf-detail-kopf { padding-left: 18px; }
+  .pf-detail-fuss { padding-left: 18px; padding-right: 18px; }
+  .pf-detail-fuss .btn.primary { flex: 1; height: 48px; }
+  .pf-felder.felder.zwei { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .pf-zahlen > div { padding: 10px 14px; }
+}
+@media (max-width: 480px) {
+  .pf-felder.felder.zwei { grid-template-columns: minmax(0, 1fr); }
+  .pf-kopf .kopf-aktion { width: 100%; }
+  .pf-kopf .kopf-aktion .btn.primary { flex: 1; }
+}

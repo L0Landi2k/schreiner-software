@@ -1,73 +1,14 @@
-// Posteingang: Lieferscheine aus Dateien, Text oder Outlook lesen, Aufträgen zuordnen und buchen.
-// Dazu Kundenordner, übergreifende Suche und Tags. Nur Methoden (keine Getter).
+// Lieferscheine (aus Posteingang, Text oder Foto) Aufträgen zuordnen und buchen, Anmeldung bei Microsoft 365,
+// dazu Kundenordner, übergreifende Suche und Tags. Abruf, Einordnung und Arbeitsplatz des Posteingangs: postfach.js.
+// Nur Methoden (keine Getter).
 import * as R from "./rechnen.js";
 import * as E from "./erkennen.js";
+import { pdfLesen } from "./postfach.js";
 
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const b64 = (bytes) => { let s = ""; for (let i = 0; i < bytes.length; i += 0x8000) s += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(s); };
-const vonB64 = (s) => Uint8Array.from(atob(s.replace(/\s+/g, "")), (c) => c.charCodeAt(0));
 const b64url = (bytes) => b64(bytes).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
-
-/** Text aus einer PDF-Datei holen (Zeilen anhand der Position wieder zusammensetzen). */
-async function pdfText(bytes) {
-  const pdfjs = await import("../vendor/pdfjs/pdf.min.mjs");
-  pdfjs.GlobalWorkerOptions.workerSrc = new URL("../vendor/pdfjs/pdf.worker.min.mjs", import.meta.url).href;
-  const pdf = await pdfjs.getDocument({ data: bytes }).promise;
-  const seiten = [];
-  for (let s = 1; s <= pdf.numPages; s++) {
-    const inhalt = await (await pdf.getPage(s)).getTextContent();
-    const zeilen = [];
-    for (const t of inhalt.items) {
-      if (!t.str || !t.str.trim()) continue;
-      const y = t.transform[5], x = t.transform[4];
-      let z = zeilen.find((q) => Math.abs(q.y - y) < 3);
-      if (!z) zeilen.push((z = { y, teile: [] }));
-      z.teile.push({ x, s: t.str });
-    }
-    zeilen.sort((a, b) => b.y - a.y);
-    seiten.push(zeilen.map((z) => z.teile.sort((a, b) => a.x - b.x).map((t) => t.s).join("  ")).join("\n"));
-  }
-  return seiten.join("\n");
-}
-
-/** Einfache Auswertung einer gespeicherten E-Mail (.eml): Betreff, Absender, Text und PDF-Anhänge. */
-function emlLesen(roh) {
-  const kopfEnde = roh.search(/\r?\n\r?\n/);
-  const kopf = roh.slice(0, kopfEnde).replace(/\r?\n[ \t]+/g, " ");
-  const wort = (s) => s.replace(/=\?([^?]+)\?([BQ])\?([^?]*)\?=/gi, (_, cs, art, t) => {
-    try { const bytes = art.toUpperCase() === "B" ? vonB64(t) : Uint8Array.from(t.replace(/_/g, " ").replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), (c) => c.charCodeAt(0)); return new TextDecoder(cs).decode(bytes); } catch { return t; }
-  });
-  const feld = (name) => wort((kopf.match(new RegExp(`^${name}:\\s*(.*)$`, "im")) || [])[1] || "");
-  const von = feld("From");
-  const out = { betreff: feld("Subject"), absender: (von.match(/<([^>]+)>/) || [, von])[1].trim(), text: "", pdfs: [] };
-  const teil = (k, koerper) => {
-    k = k.replace(/\r?\n[ \t]+/g, " ");
-    const typ = ((k.match(/^Content-Type:\s*([^;\s]+)/im) || [])[1] || "text/plain").toLowerCase();
-    const grenze = (k.match(/boundary="?([^";\s]+)"?/i) || [])[1];
-    const kodierung = ((k.match(/^Content-Transfer-Encoding:\s*(\S+)/im) || [])[1] || "").toLowerCase();
-    if (grenze) {
-      for (const stueck of koerper.split("--" + grenze).slice(1)) {
-        if (stueck.startsWith("--")) break;
-        const i = stueck.search(/\r?\n\r?\n/);
-        if (i >= 0) teil(stueck.slice(0, i), stueck.slice(i).replace(/^\r?\n\r?\n/, ""));
-      }
-    } else if (typ === "application/pdf" || /name="?[^"\n]*\.pdf/i.test(k)) {
-      if (kodierung === "base64") try { out.pdfs.push(vonB64(koerper)); } catch { /* beschädigter Anhang */ }
-    } else if (typ === "text/plain" || (typ === "text/html" && !out.text)) {
-      let t = koerper;
-      const cs = (k.match(/charset="?([^";\s]+)/i) || [])[1] || "utf-8";
-      try {
-        if (kodierung === "base64") t = new TextDecoder(cs).decode(vonB64(t));
-        else if (kodierung === "quoted-printable") t = new TextDecoder(cs).decode(Uint8Array.from(t.replace(/=\r?\n/g, "").replace(/=([0-9A-F]{2})/gi, (_, h) => String.fromCharCode(parseInt(h, 16))), (c) => c.charCodeAt(0) & 255));
-      } catch { /* Text bleibt roh */ }
-      if (typ === "text/html") t = t.replace(/<(br|\/p|\/div|\/tr)[^>]*>/gi, "\n").replace(/<[^>]+>/g, " ").replace(/&nbsp;/g, " ");
-      out.text += t + "\n";
-    }
-  };
-  teil(kopf, roh.slice(kopfEnde));
-  return out;
-}
 
 const LOGIN = "https://login.microsoftonline.com/", GRAPH = "https://graph.microsoft.com/v1.0/";
 
@@ -99,8 +40,7 @@ export function post(SCHLUESSEL) {
       return ps.join(", ") || "noch nicht zugeordnet";
     },
     /** Erkannten Text als Lieferschein anlegen; eindeutige Lieferscheine werden sofort gebucht. */
-    pdfLesen(bytes) { return pdfText(bytes); },
-    mailEinordnenFuer(mail) { return E.mailEinordnen(this.db, mail); },
+    async pdfLesen(bytes) { return (await pdfLesen(bytes)).text; },
     lieferscheinAusText(text, hinweis = {}) {
       const gelesen = E.lieferscheinLesen(this.db, text, hinweis);
       if (!gelesen.zeilen.length) return null;
@@ -168,41 +108,7 @@ export function post(SCHLUESSEL) {
       return this.db.projekte.filter((p) => p.status !== letzter || p.id === z.projektId).sort((a, b) => Number(braucht(b)) - Number(braucht(a)));
     },
 
-    // ---------- Dateien, Text, Foto ----------
-    async postDateien(dateien) {
-      this.postStatus.laeuft = true;
-      let neu = 0, ohne = [];
-      for (const datei of [...dateien]) {
-        try {
-          const name = datei.name || "Datei", klein = name.toLowerCase();
-          let treffer = [];
-          if (klein.endsWith(".pdf") || datei.type === "application/pdf") {
-            const bytes = new Uint8Array(await datei.arrayBuffer());
-            let text = await pdfText(bytes.slice());
-            if (text.replace(/\s/g, "").length < 40) text = await this.kiLesen(bytes, "application/pdf");
-            treffer = [this.lieferscheinAusText(text || "", { datei: name }) || this.belegAusText(text || "", name)];
-          } else if (datei.type.startsWith("image/")) {
-            treffer = [this.lieferscheinAusText((await this.kiLesen(new Uint8Array(await datei.arrayBuffer()), datei.type)) || "", { datei: name })];
-          } else if (klein.endsWith(".msg")) {
-            this.melde("Outlook-Dateien (.msg) lassen sich im Browser nicht lesen. Bitte den PDF-Anhang hineinziehen.");
-            continue;
-          } else {
-            const roh = await datei.text();
-            if (klein.endsWith(".eml")) {
-              const mail = emlLesen(roh);
-              const h = { datei: name, betreff: mail.betreff, absender: mail.absender };
-              for (const pdf of mail.pdfs) treffer.push(this.lieferscheinAusText(await pdfText(pdf), h));
-              if (!treffer.some(Boolean)) treffer = [this.lieferscheinAusText(mail.text, h)];
-            } else treffer = [this.lieferscheinAusText(roh, { datei: name })];
-          }
-          const ok = treffer.filter(Boolean).length;
-          neu += ok;
-          if (!ok) ohne.push(name);
-        } catch (e) { ohne.push(datei.name || "Datei"); console.warn(e); }
-      }
-      this.postStatus.laeuft = false;
-      this.postMeldung(neu, ohne);
-    },
+    // ---------- Text, Beispiel ----------
     postMeldung(neu, ohne = []) {
       const offen = this.lieferscheineOffen();
       if (ohne.length) this.melde(`In ${ohne.join(", ")} wurde kein bekanntes Material erkannt.` + (this.db.ki.schluessel ? "" : " Für Scans und Fotos bitte einen KI-Schlüssel hinterlegen."));
@@ -223,21 +129,6 @@ export function post(SCHLUESSEL) {
       const zeilen = this.bedarf(p).filter((b) => b.bestellen > 0 && b.material.lieferant === lid).slice(0, 4).map((b, i) => `${i + 1}  ${b.material.artnr ? b.material.artnr + "  " : ""}${b.material.name}   ${b.platten ? b.platten + " Platten" : this.fmt(b.bestellen).replace(/\./g, "") + " " + (b.material.einheit === "m²" ? "m2" : b.material.einheit)}`);
       this.postStatus.text = [this.lieferantName(lid), `Lieferschein Nr. ${Math.floor(100000 + Math.random() * 899999)}   Datum ${this.datum(heute())}`, `Kommission: ${k ? (k.name || k.firma).split(" ").pop() : ""} ${p.titel}`, "Pos  Artikel   Menge", ...zeilen].join("\n");
       this.postStatus.textOffen = true;
-    },
-    /** Scan oder Foto mit dem eigenen KI-Schlüssel lesen (nur wenn hinterlegt). */
-    async kiLesen(bytes, typ) {
-      const ki = this.db.ki;
-      if (!ki.schluessel) return "";
-      const quelle = { type: "base64", media_type: typ, data: b64(bytes) };
-      const antwort = await fetch("https://api.anthropic.com/v1/messages", {
-        method: "POST",
-        headers: { "content-type": "application/json", "x-api-key": ki.schluessel, "anthropic-version": "2023-06-01", "anthropic-dangerous-direct-browser-access": "true" },
-        body: JSON.stringify({ model: ki.modell, max_tokens: 4000, messages: [{ role: "user", content: [typ === "application/pdf" ? { type: "document", source: quelle } : { type: "image", source: quelle }, { type: "text", text: "Dies ist ein Lieferschein. Schreibe den Text vollständig und wörtlich ab: Kopf mit Lieferant, Lieferscheinnummer, Datum, Kommission oder Bestellnummer, danach jede Artikelzeile in einer eigenen Zeile mit Artikelnummer, Bezeichnung, Menge und Einheit. Keine Erklärungen." }] }] }),
-      });
-      const daten = await antwort.json();
-      if (!antwort.ok) throw new Error(daten?.error?.message || antwort.status);
-      if (daten.stop_reason === "refusal") return "";
-      return (daten.content || []).filter((c) => c.type === "text").map((c) => c.text).join("\n");
     },
 
     // ---------- Microsoft 365 (Anmeldung im Browser, für Outlook und die Teamdatei) ----------
@@ -325,51 +216,6 @@ export function post(SCHLUESSEL) {
       if (!antwort.ok) throw Object.assign(new Error(d.error?.message || "Microsoft meldet Fehler " + antwort.status), { status: antwort.status, code: d.error?.code });
       return d;
     },
-    /** Neue Mails holen, vorsortieren und Lieferscheine darin automatisch lesen. */
-    async outlookAbrufen() {
-      if (!this.msToken("mail")) return this.outlookAnmelden("mail");
-      const o = this.db.outlook, s = this.postStatus;
-      const basis = o.postfach.trim() ? `users/${encodeURIComponent(o.postfach.trim())}/` : "me/";
-      s.laeuft = true; s.fehler = "";
-      let neu = 0, scheine = 0;
-      try {
-        const d = await this.graph(`${basis}mailFolders/inbox/messages?$top=50&$orderby=receivedDateTime desc&$select=id,subject,from,receivedDateTime,bodyPreview,hasAttachments,webLink`);
-        const bekannt = new Set(this.db.post.map((m) => m.id));
-        for (const m of (d.value || []).reverse()) {
-          if (bekannt.has(m.id)) continue;
-          const mail = { id: m.id, von: m.from?.emailAddress?.address || "", vonName: m.from?.emailAddress?.name || "", betreff: m.subject || "(ohne Betreff)", datum: m.receivedDateTime, vorschau: (m.bodyPreview || "").slice(0, 180), anhang: !!m.hasAttachments, link: m.webLink || "", lieferscheinId: "" };
-          Object.assign(mail, E.mailEinordnen(this.db, mail));
-          if (mail.art === "Lieferschein" || (mail.lieferantId && mail.anhang && mail.art !== "Rechnung")) {
-            const h = { quelle: "Outlook", betreff: mail.betreff, absender: mail.von, mailId: m.id };
-            let l = null;
-            try {
-              if (mail.anhang) {
-                const a = await this.graph(`${basis}messages/${m.id}/attachments`);
-                for (const x of a.value || []) {
-                  if (!x.contentBytes || !(/pdf/i.test(x.contentType || "") || /\.pdf$/i.test(x.name || ""))) continue;
-                  const bytes = vonB64(x.contentBytes);
-                  let text = await pdfText(bytes.slice());
-                  if (text.replace(/\s/g, "").length < 40) text = await this.kiLesen(bytes, "application/pdf");
-                  l = this.lieferscheinAusText(text, { ...h, datei: x.name }) || l;
-                }
-              }
-              if (!l) { const voll = await this.graph(`${basis}messages/${m.id}?$select=body`, { headers: { Prefer: 'outlook.body-content-type="text"' } }); l = this.lieferscheinAusText(voll.body?.content || "", h); }
-            } catch (e) { console.warn(e); }
-            if (l) { mail.lieferscheinId = l.id; mail.art = "Lieferschein"; mail.projektId ||= l.zeilen.find((z) => z.projektId)?.projektId || ""; scheine++; }
-          }
-          if (o.kategorien) this.graph(`${basis}messages/${m.id}`, { method: "PATCH", body: JSON.stringify({ categories: [mail.art] }) }).catch(() => {});
-          this.db.post.unshift(mail);
-          neu++;
-        }
-        if (this.db.post.length > 300) this.db.post = this.db.post.slice(0, 300);
-        s.zuletzt = new Date().toISOString();
-        this.melde(neu ? `${neu} neue E-Mails sortiert${scheine ? `, ${scheine} Lieferschein(e) gelesen` : ""}.` : "Keine neuen E-Mails.");
-      } catch (e) { s.fehler = String(e.message || e); }
-      s.laeuft = false;
-    },
-    postArten() { return ["Lieferschein", "Auftragsbestätigung", "Rechnung", "Kunde", "Lieferant", "Sonstiges", "Werbung"].filter((a) => this.db.post.some((m) => m.art === a)); },
-    postGefiltert() { const f = this.postStatus.filter; return this.db.post.filter((m) => (f ? m.art === f : m.art !== "Werbung")).slice(0, 100); },
-    postZahl(art) { return this.db.post.filter((m) => m.art === art).length; },
     postBezug(m) {
       const p = this.db.projekte.find((x) => x.id === m.projektId), k = this.kunde(m.kundeId);
       return p ? { text: `${p.nr} ${p.titel}`, link: `#/projekt/${p.id}/akte` } : k ? { text: k.name || k.firma, link: `#/kunde/${k.id}` } : null;

@@ -1,6 +1,9 @@
 // Oberfläche der Schreiner-Plattform (Alpine.js). Alle Daten liegen im Browser (localStorage)
 // und werden über „Einstellungen → Daten“ als Datei gesichert oder auf ein anderes Gerät übertragen.
-import { standard } from "./standard.js";
+import { standard, postRegelnStandard, lieferantZusatz } from "./standard.js";
+import { datevStandard } from "./datev.js";
+import { postfach } from "./postfach.js";
+import * as EG from "./eingang.js";
 import * as R from "./rechnen.js";
 import { erweiterung } from "./erweitert.js";
 import { post } from "./post.js";
@@ -43,6 +46,7 @@ function ergaenzen(d) {
     }
     d.meta.anfahrtUmgestellt = true;
   }
+  postErgaenzen(d, s);
   // frühere Namensliste in Benutzer mit Rolle überführen
   if (Array.isArray(d.personen) && d.personen.length) {
     const namen = d.personen.filter((n) => n && n.trim());
@@ -50,6 +54,36 @@ function ergaenzen(d) {
     d.personen = [];
   }
   return d;
+}
+/** Fehlende Felder tief nachfüllen, ohne Werte des Nutzers zu überschreiben (Listen gelten als Wert). */
+function tiefFuellen(ziel, vorlage) {
+  for (const [k, v] of Object.entries(vorlage)) {
+    if (ziel[k] === undefined || ziel[k] === null) ziel[k] = JSON.parse(JSON.stringify(v));
+    else if (v && typeof v === "object" && !Array.isArray(v) && ziel[k] && typeof ziel[k] === "object" && !Array.isArray(ziel[k])) tiefFuellen(ziel[k], v);
+  }
+  return ziel;
+}
+/** Posteingang bei bestehenden Nutzern nachrüsten; alte Mails (Feld „art“) einmalig übernehmen. */
+function postErgaenzen(d, s) {
+  d.postRegeln = tiefFuellen(d.postRegeln && typeof d.postRegeln === "object" ? d.postRegeln : {}, postRegelnStandard());
+  for (const k of ["ordner"]) if (!Array.isArray(d[k])) d[k] = [];
+  for (const k of ["kiVerbrauch", "postStand"]) if (!d[k] || typeof d[k] !== "object" || Array.isArray(d[k])) d[k] = {};
+  d.datev = tiefFuellen(d.datev && typeof d.datev === "object" ? d.datev : {}, datevStandard());
+  d.ki = tiefFuellen(d.ki, { budgetMonat: s.ki.budgetMonat, modellPost: s.ki.modellPost, preise: s.ki.preise });
+  for (const l of d.lieferanten || []) tiefFuellen(l, lieferantZusatz());
+  if (!Array.isArray(d.post)) d.post = [];
+  if (!Array.isArray(d.belege)) d.belege = [];
+  const zeit = new Date().toISOString();
+  const KLASSE = { Lieferschein: "lieferschein", "Auftragsbestätigung": "auftragsbestaetigung", Rechnung: "eingangsrechnung", Kunde: "kunde", Lieferant: "lieferant", Sonstiges: "sonstiges", Werbung: "werbung" };
+  for (const m of d.post) {
+    if (!m || m.klasse || !m.art) continue;
+    const klasse = KLASSE[m.art] || "sonstiges";
+    const pruefen = klasse === "eingangsrechnung" || m.art === "Sonstiges" || !KLASSE[m.art];
+    Object.assign(m, { klasse, quelle: m.quelle || "Outlook", sicherheit: 0, stufe: "regel", grund: `aus alter Version übernommen (${m.art})`, pruefGruende: pruefen ? ["aus alter Version übernommen"] : [], prio: d.postRegeln.klassen[klasse]?.prio || 3, anhaenge: Array.isArray(m.anhaenge) ? m.anhaenge.map((a, i) => ({ id: a.id || `a${i + 1}`, name: a.name || "Anhang", typ: a.typ || "", groesse: a.groesse || 0, sha: a.sha || "", inline: false, ...(a.dateiId ? { dateiId: a.dateiId } : {}), stand: a.stand && a.stand !== "offen" ? a.stand : "nicht-lesbar", grund: a.grund || "aus alter Version, nicht gelesen" })) : [], anhangZahl: Array.isArray(m.anhaenge) ? m.anhaenge.length : m.anhang ? 1 : 0, belegIds: [], erledigt: true, antwort: { noetig: false, am: "", wie: "" }, nachweis: [{ zeit, wer: "Umstellung", was: `aus alter Version übernommen (${m.art})` }] });
+    if (m.anhang && !m.anhaenge.length) m.pruefGruende = [...m.pruefGruende, "Anhang aus alter Version nicht gelesen"];
+    m.stand = m.pruefGruende.length ? "pruefen" : "abgelegt";
+    delete m.art;
+  }
 }
 function laden() {
   try {
@@ -91,6 +125,7 @@ document.addEventListener("alpine:init", () => {
   Alpine.data("app", () => ({
     ...erweiterung(SCHLUESSEL, PROFIL),
     ...post(SCHLUESSEL),
+    ...postfach(SCHLUESSEL, PROFIL),
     ...team(),
     ...cloud(),
     ...vorgang(),
@@ -127,6 +162,7 @@ document.addEventListener("alpine:init", () => {
     _meldungTimer: null,
     gespeichert: true,
     speicherZeichen: 0,
+    dbStand: 0,
     // Ansichts-Zustände
     sp: null,
     spZiel: "",
@@ -147,18 +183,18 @@ document.addEventListener("alpine:init", () => {
     init() {
       this.spNeu();
       if (DEMO && !this.db.meta.demo && !this.db.projekte.length) { this.geraet.benutzerId ||= "b2"; this.geraetSpeichern(); this.demoLaden(); }
+      // Demo: Posteingang mit den Beispielmails füllen (gleicher Weg wie echte Mails)
+      if (DEMO && !this.db.post.length) setTimeout(() => this.postTestlauf({ still: true }), 400);
       this.route();
       window.addEventListener("hashchange", () => this.route());
       let timer = null;
       Alpine.effect(() => {
         const text = JSON.stringify(this.db);
+        this.dbStand++; // Zähler für Ansichten, die mit dem rohen Datenstand rechnen (Posteingang)
         this.gespeichert = false;
         this.speicherZeichen = text.length;
         clearTimeout(timer);
-        timer = setTimeout(() => {
-          try { localStorage.setItem(SCHLUESSEL, text); this.gespeichert = true; this.teamAnstossen(); }
-          catch (e) { this.melde("Speicher dieses Geräts ist voll: Die letzte Änderung ist nicht gesichert. Bitte Sicherung herunterladen und Fotos entfernen."); }
-        }, 250);
+        timer = setTimeout(() => { if (this.jetztSpeichern(text)) this.teamAnstossen(); }, 250);
       });
       window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));
       this.neueRechnung.prozent = this.db.werte.abschlagProzent;
@@ -166,7 +202,7 @@ document.addEventListener("alpine:init", () => {
       // Vom Plattform-Server ausgeliefert: Anmeldung und Abgleich über den Server, sonst Teamdatei wie bisher
       this.serverStart().then((amServer) => {
         if (!amServer) { this.einladungStart(); this.teamStart(); this.assistentPruefen(); }
-        this.outlookStart().finally(() => { if (amServer) return; this.kontoUebernehmen(); this.cloudStart(); });
+        this.outlookStart().finally(() => { if (amServer) return; this.kontoUebernehmen(); this.cloudStart(); this.postAutoStart(); });
       });
       setInterval(() => { if (this.db.uhren.length) this.jetzt = Date.now(); }, 1000);
       Alpine.effect(() => {
@@ -179,10 +215,30 @@ document.addEventListener("alpine:init", () => {
       });
     },
 
+    /**
+     * Datenstand sofort speichern. Liefert false, wenn der Gerätespeicher voll ist: dann einmal verdichten (alte
+     * Werbung/Mails auf Kopfdaten) und erneut versuchen; bleibt es voll, steht ein dauerhafter Hinweis oben.
+     */
+    jetztSpeichern(text) {
+      const schreiben = (t) => { localStorage.setItem(SCHLUESSEL, t); this.gespeichert = true; this.pf.speicherFehler = ""; return true; };
+      try { return schreiben(text ?? JSON.stringify(this.db)); }
+      catch (e) {
+        try { if (EG.verdichten(this.db, heute()) > 0) return schreiben(JSON.stringify(this.db)); } catch { /* bleibt voll */ }
+        this.gespeichert = false;
+        const t = "Der Speicher dieses Geräts ist voll: Die letzten Änderungen sind NICHT gesichert. Bitte sofort eine Sicherung herunterladen und alte Fotos entfernen.";
+        if (this.pf.speicherFehler !== t) this.melde(t);
+        this.pf.speicherFehler = t;
+        return false;
+      }
+    },
+    /** Anteil am üblichen Browser-Speicher (rund 5 Mio. Zeichen) für den Hinweis. */
+    speicherAnteil() { return Math.round((this.speicherZeichen / 5e6) * 100); },
+
     // ---------- Navigation ----------
     route() {
       const [, seite = "start", a, b] = location.hash.split("/");
       const w = this.geraet.ansicht === "werkstatt";
+      if (seite !== "posteingang" && this.pf) this.pf.detail = false; // Blatt am Handy nicht offen stehen lassen
       if (seite === "projekt" && this.db.projekte.some((p) => p.id === a)) {
         this.seite = "projekt"; this.projektId = a;
         // ohne Angabe öffnet der Reiter, in dem der nächste Schritt liegt
@@ -662,7 +718,7 @@ document.addEventListener("alpine:init", () => {
       const kopie = JSON.parse(JSON.stringify(this.db));
       kopie.fotoDateien = await this.fotosFuerSicherung(kopie); // Fotos liegen im Gerätespeicher, nicht im Datenstand
       kopie.ki.schluessel = ""; // Geheimnisse gehören nicht in Dateien
-      kopie.post = []; // E-Mails bleiben im Postfach, nicht in der Sicherung
+      kopie.dokDateien = await this.doksFuerSicherung(kopie); // Belegdateien des Posteingangs (Gerätespeicher)
       herunterladen(`schreiner-plattform_sicherung_${heute()}.json`, JSON.stringify(kopie, null, 1), "application/json");
       this.melde("Sicherung heruntergeladen.");
     },
@@ -677,7 +733,8 @@ document.addEventListener("alpine:init", () => {
         if (!confirm("Alle Daten auf diesem Gerät durch die Sicherung ersetzen?")) return;
         const schluessel = this.db.ki.schluessel;
         await this.fotosAusSicherung(d.fotoDateien);
-        delete d.fotoDateien;
+        await this.doksAusSicherung(d.dokDateien);
+        delete d.fotoDateien; delete d.dokDateien;
         this.db = ergaenzen(d);
         if (!this.db.ki.schluessel) this.db.ki.schluessel = schluessel;
         this.spNeu();

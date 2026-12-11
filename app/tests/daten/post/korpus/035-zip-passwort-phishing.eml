@@ -1,0 +1,45 @@
+Return-Path: <buchhaltung@rechnungs-service24.example>
+Received: from mail.rechnungs-service24.example (mail.rechnungs-service24.example [192.0.2.81])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 79AE807405
+	for <info@schreinerei-muster.example>; Wed, 09 Dec 2026 04:12:00 +0100
+From: Buchhaltung <buchhaltung@rechnungs-service24.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: =?utf-8?B?UmVjaG51bmcgTnIuIDIwMjYtMTItMDA5OCDigJMgWmFobHVuZyA=?=
+ =?utf-8?B?w7xiZXJmw6RsbGln?=
+Date: Wed, 09 Dec 2026 04:12:00 +0100
+Message-ID: <950be4f71dbf.19d1ff55@mail.rechnungs-service24.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed;
+	boundary="----=_Part_e35272_896255427.769e94e1"
+
+This is a multi-part message in MIME format.
+
+------=_Part_e35272_896255427.769e94e1
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Guten Tag,
+
+anbei erhalten Sie die Rechnung Nr. 2026-12-0098. Die Zahlung ist =C3=BCber=
+f=C3=A4llig.
+Das Dokument ist aus Datenschutzgr=C3=BCnden gesch=C3=BCtzt. Passwort: 4471
+
+Mit freundlichen Gr=C3=BC=C3=9Fen
+Buchhaltung
+------=_Part_e35272_896255427.769e94e1
+Content-Type: application/zip;
+	name="Rechnung_2026-12-0098.zip"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+	filename="Rechnung_2026-12-0098.zip";
+	size=385
+
+UEsDBBQAAQAAAIAhiV3I++q/5wAAANsAAAAcAAAAUmVjaG51bmdfMjAyNi0xMi0wMDk4LnBkZi5q
+c3WNxTF4S/z5LNjuWUUSp886ht/lknwfPS6+bxI8jB9x/vx301hWq6VDhCSQCkPUk+EpyVVOCPWq
+x23fYxRvkInHE5TxmijISmtJGjf9jRXWK6ezqRyLWfEqduIQn9JVCIcggk4ydmO2Y6cVnN6jvY/k
+aj64w7WYHJUFIeIaiEmIjKIV6hPttwAEa1vM39aZ0O9mo52DXIyzbagR94gHT1k1IZG3eQZrc/E2
+eyzbWml81RSwysXokFhFMxTMOys5bo4C9LjxbMTeQTKx2nMbs5HG21S5xIfdTkFql29eTlGKyUdM
+saOM5FBLAQIUABQAAQAAAIAhiV3I++q/5wAAANsAAAAcAAAAAAAAAAAAAACkAQAAAABSZWNobnVu
+Z18yMDI2LTEyLTAwOTgucGRmLmpzUEsFBgAAAAABAAEASgAAACEBAAAAAA==
+
+------=_Part_e35272_896255427.769e94e1--

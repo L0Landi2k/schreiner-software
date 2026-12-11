@@ -5,8 +5,13 @@
 // Fehlt ein Datensatz in der Datei ohne Löschvermerk, wird er beim nächsten Abgleich wieder ergänzt.
 // Reine Funktionen, ohne Oberfläche.
 
-export const LISTEN = ["kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer", "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "aufgaben", "preisquellen", "preisabrufe"];
-export const OBJEKTE = ["firma", "werte", "texte", "regeln", "outlook"];
+export const LISTEN = ["kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer", "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "aufgaben", "preisquellen", "preisabrufe", "ordner"];
+// Einstellungsobjekte, feldweise abgeglichen. Posteingang: postRegeln, datev, kiVerbrauch (Monat → { eur, aufrufe },
+// sinkt nie), postStand (schreibt nur der Server). „ki“ gleicht nur der Server-Betrieb ab (ohne Schlüssel).
+export const OBJEKTE = ["firma", "werte", "texte", "regeln", "outlook", "postRegeln", "datev", "kiVerbrauch", "postStand"];
+// Verlaufslisten an Mail und Beleg: nur anhängen, beim Zusammenführen immer vereinigt (wie VEREINIGEN in mischen.py)
+export const VEREINIGEN = { nachweis: "zeit", datev: "am" };
+const NUR_ANHAENGEN = new Set(["post", "belege"]);
 export const EINFACH = ["personen", "status", "materialarten", "leistungsgruppen", "pinHash"];
 
 /** Stabile Textform (Schlüssel sortiert), damit die Reihenfolge der Felder keinen Unterschied macht. */
@@ -48,6 +53,29 @@ export function stempeln(basis, lokal, jetzt = Date.now()) {
 }
 
 const istObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+
+/** Zwei Verlaufslisten (ohne id) vereinigen: nichts geht verloren, Doppeltes einmal, nach Zeit sortiert
+ *  (gleiche Zeit: fest nach Inhalt, damit jedes Gerät dieselbe Reihenfolge erhält). Wie vereinigung() in mischen.py. */
+export function vereinigung(a, b, zeitfeld = "zeit") {
+  const gesehen = new Map();
+  for (const x of [...(Array.isArray(b) ? b : []), ...(Array.isArray(a) ? a : [])]) { const k = kanon(x); if (!gesehen.has(k)) gesehen.set(k, x); }
+  const z = ([k, x]) => [istObj(x) ? String(x[zeitfeld] || "") : "", k];
+  const vgl = (p, q) => { const [a1, a2] = z(p), [b1, b2] = z(q); return a1 < b1 ? -1 : a1 > b1 ? 1 : a2 < b2 ? -1 : a2 > b2 ? 1 : 0; };
+  return [...gesehen.entries()].sort(vgl).map(([, x]) => x);
+}
+
+/** Beide Fassungen eines Datensatzes: nachweis/datev beider Seiten bleiben im Sieger erhalten. */
+function verlaufBewahren(x, y, sieger) {
+  let neu = null;
+  for (const [feld, zeit] of Object.entries(VEREINIGEN)) {
+    if (x[feld] === undefined && y[feld] === undefined) continue;
+    if (![x[feld], y[feld]].every((v) => v === undefined || Array.isArray(v))) continue;
+    if (feld === "nachweis" && sieger.stub === true && sieger.nachweis === undefined) continue; // verdichtete Mail
+    const v = vereinigung(x[feld], y[feld], zeit);
+    if (kanon(v) !== kanon(sieger[feld])) (neu ||= { ...sieger })[feld] = v;
+  }
+  return neu ? { ...neu, _g: Math.max(x._g || 0, y._g || 0) + 1 } : sieger;
+}
 const mitIds = (a) => Array.isArray(a) && a.length > 0 && a.every((x) => istObj(x) && x.id != null);
 const nurTexte = (a) => Array.isArray(a) && a.every((x) => typeof x === "string") && new Set(a).size === a.length;
 
@@ -68,6 +96,7 @@ export function mischen(b, l, f, lGewinnt) {
       const lk = l[k], fk = f[k], bk = bo[k];
       // Feld nur auf einer Seite: neu hinzugekommen (behalten) oder auf der anderen Seite entfernt
       if (lk === undefined && fk === undefined) continue;
+      if (VEREINIGEN[k] && [lk, fk].every((x) => x === undefined || Array.isArray(x))) { out[k] = vereinigung(lk, fk, VEREINIGEN[k]); continue; }
       if (lk === undefined) { if (bk === undefined || !gleich(fk, bk)) out[k] = fk; continue; }
       if (fk === undefined) { if (bk === undefined || !gleich(lk, bk)) out[k] = lk; continue; }
       out[k] = mischen(bk, lk, fk, lGewinnt);
@@ -129,17 +158,20 @@ export function zusammenfuehren(lokal, fern, basis = null) {
         // Das Ergebnis ist ein neuer Stand und muss neuer sein als beide Seiten, sonst verwirft ihn das andere Gerät wieder
         sieger = kanon(m) === kern(y) ? y : { ...m, _g: Math.max(xg, yg) + 1 };
       }
+      if (y && NUR_ANHAENGEN.has(k)) sieger = verlaufBewahren(x, y, sieger);
       if (lebt(sieger)) liste.push(sieger);
     }
     out[k] = liste;
   }
   const st = (s, key) => s.stempel?.[key] || 0;
   for (const k of OBJEKTE) {
+    if (lokal[k] === undefined && fern[k] === undefined) continue; // neues Objekt, das keine Seite kennt
     out[k] = {};
     for (const f of new Set([...Object.keys(lokal[k] || {}), ...Object.keys(fern[k] || {})])) {
       const key = `${k}.${f}`;
       const nimmFern = fern[k]?.[f] !== undefined && (lokal[k]?.[f] === undefined || st(fern, key) > st(lokal, key));
       out[k][f] = nimmFern ? fern[k][f] : lokal[k][f];
+      if (k === "kiVerbrauch") out[k][f] = kiMax(lokal[k]?.[f], fern[k]?.[f]);
       out.stempel[key] = Math.max(st(lokal, key), st(fern, key));
     }
   }
@@ -156,6 +188,12 @@ export function zusammenfuehren(lokal, fern, basis = null) {
   return out;
 }
 
+/** KI-Verbrauch eines Monats sinkt nie: je Feld das Maximum beider Seiten. */
+function kiMax(a, b) {
+  const n = (x, k) => (istObj(x) && Number.isFinite(Number(x[k])) ? Number(x[k]) : 0);
+  return { eur: Math.max(n(a, "eur"), n(b, "eur")), aufrufe: Math.max(n(a, "aufrufe"), n(b, "aufrufe")) };
+}
+
 /** Zusammengeführten Stand in die laufende Datenbank übernehmen; inhaltlich unveränderte Datensätze bleiben dieselben Objekte. */
 export function uebernehmen(db, stand) {
   let geaendert = false;
@@ -164,7 +202,7 @@ export function uebernehmen(db, stand) {
     const neu = (stand[k] || []).map((x) => { const a = alt.get(x.id); return a && kern(a) === kern(x) ? a : JSON.parse(JSON.stringify(x)); });
     if ((db[k] || []).length !== neu.length || neu.some((x, i) => x !== db[k][i])) { db[k] = neu; geaendert = true; }
   }
-  for (const k of OBJEKTE) for (const [f, v] of Object.entries(stand[k] || {})) if (!gleich(db[k][f], v)) { db[k][f] = v; geaendert = true; }
+  for (const k of OBJEKTE) for (const [f, v] of Object.entries(stand[k] || {})) if (!gleich(db[k]?.[f], v)) { (db[k] ||= {})[f] = v; geaendert = true; }
   for (const k of [...EINFACH, "nummern", "lagerbuch"]) if (stand[k] !== undefined && !gleich(db[k], stand[k])) { db[k] = stand[k]; geaendert = true; }
   return geaendert;
 }

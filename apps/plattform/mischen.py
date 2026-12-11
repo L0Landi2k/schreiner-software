@@ -10,16 +10,22 @@ import json
 LISTEN = [
     "kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer",
     "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine",
-    "aufgaben", "preisquellen", "preisabrufe",
+    "aufgaben", "preisquellen", "preisabrufe", "ordner",
 ]
-OBJEKTE = ["firma", "werte", "texte", "regeln", "outlook"]
+# Einstellungsobjekte, feldweise als ``_einstellung`` „objekt.feld“ abgelegt (wie OBJEKTE in app/js/abgleich.js;
+# ``ki`` nur am Server, siehe SERVER_OBJEKTE in app/js/serverabgleich.js)
+OBJEKTE = ["firma", "werte", "texte", "regeln", "outlook", "postRegeln", "datev", "kiVerbrauch", "postStand", "ki"]
+# Felder, die nie an den Server gehen (Geheimnisse)
+GEHEIME_FELDER = {"ki": {"schluessel"}}
+# Verlaufslisten an Mail/Beleg: werden immer vereinigt (nur anhängen), nie überschrieben
+VEREINIGEN = {"nachweis": "zeit", "datev": "am"}
 EINFACH = ["personen", "status", "materialarten", "leistungsgruppen"]
 EINSTELLUNG = "_einstellung"
 NUMMER = "_nummer"
 LAGERBUCH = "_lagerbuch"
 SONDER = {EINSTELLUNG, NUMMER, LAGERBUCH}
 # Nie an den Server (Gerätesache oder Geheimnis)
-NIE = {"pinHash", "ki", "geraet", "version", "geloescht", "stempel"}
+NIE = {"pinHash", "geraet", "version", "geloescht", "stempel", "meta"}
 
 
 def kanon(x):
@@ -49,6 +55,18 @@ def _nur_texte(a):
 _FEHLT = object()
 
 
+def vereinigung(a, b, zeitfeld="zeit"):
+    """Zwei Verlaufslisten ohne id vereinigen: nichts geht verloren, doppelte Einträge einmal, sortiert nach Zeit.
+    Gleiche Regeln wie ``vereinigung`` in app/js/abgleich.js."""
+    gesehen, out = set(), []
+    for x in [*(b if isinstance(b, list) else []), *(a if isinstance(a, list) else [])]:
+        k = kanon(x)
+        if k not in gesehen:
+            gesehen.add(k)
+            out.append(x)
+    return sorted(out, key=lambda x: str(x.get(zeitfeld) or "") if _obj(x) else "")
+
+
 def mischen(b, l, f, l_gewinnt=True):
     """b = gemeinsamer Stand, l = eingehende Änderung, f = Stand am Server. Fehlender Wert: ``_FEHLT``/None für b."""
     if gleich(l, f):
@@ -65,6 +83,9 @@ def mischen(b, l, f, l_gewinnt=True):
                 continue
             lk, fk, bk = l.get(k, _FEHLT), f.get(k, _FEHLT), bo.get(k, _FEHLT)
             if lk is _FEHLT and fk is _FEHLT:
+                continue
+            if k in VEREINIGEN and all(x is _FEHLT or isinstance(x, list) for x in (lk, fk)):
+                out[k] = vereinigung(None if lk is _FEHLT else lk, None if fk is _FEHLT else fk, VEREINIGEN[k])
                 continue
             if lk is _FEHLT:
                 if bk is _FEHLT or not gleich(fk, bk):
@@ -139,7 +160,8 @@ def zerlegen(stand):
             continue
         if k in OBJEKTE and _obj(v):
             for feld, wert in v.items():
-                out[(EINSTELLUNG, f"{k}.{feld}")] = {"w": wert}
+                if feld not in GEHEIME_FELDER.get(k, ()):
+                    out[(EINSTELLUNG, f"{k}.{feld}")] = {"w": wert}
         elif k in EINFACH:
             out[(EINSTELLUNG, k)] = {"w": v}
         elif k == "nummern" and _obj(v):

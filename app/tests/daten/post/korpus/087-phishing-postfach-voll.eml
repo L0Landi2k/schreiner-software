@@ -1,0 +1,37 @@
+Return-Path: <support@schreinerei-muster-mail.example>
+Received: from mail.schreinerei-muster-mail.example (mail.schreinerei-muster-mail.example [192.0.2.96])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id B848829E4C
+	for <info@schreinerei-muster.example>; Sun, 06 Dec 2026 03:14:00 +0100
+From: IT-Support <support@schreinerei-muster-mail.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: =?utf-8?B?SWhyIFBvc3RmYWNoIGlzdCB6dSA5OCAlIHZvbGwg4oCTIEFrdGlv?=
+ =?utf-8?B?biBlcmZvcmRlcmxpY2g=?=
+Date: Sun, 06 Dec 2026 03:14:00 +0100
+Message-ID: <65fe0fa36859.0c720491@mail.schreinerei-muster-mail.example>
+MIME-Version: 1.0
+Content-Type: multipart/alternative;
+	boundary="----=_Part_a2c13a_450234619.74337cff"
+
+This is a multi-part message in MIME format.
+
+------=_Part_a2c13a_450234619.74337cff
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Sehr geehrter Benutzer,
+
+Ihr Postfach info@schreinerei-muster.example ist zu 98 % voll. Eingehende N=
+achrichten werden in 24 Stunden abgewiesen.
+
+Speicher jetzt kostenlos erweitern: http://mailbox-upgrade.example/login?u=
+=3Dinfo
+
+Ihr IT-Support
+------=_Part_a2c13a_450234619.74337cff
+Content-Type: text/html; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+<html><body><p>Ihr Postfach ist zu <b>98 %</b> voll.</p><p><a href=3D"http:=
+//mailbox-upgrade.example/login?u=3Dinfo">Speicher jetzt erweitern</a></p><=
+/body></html>
+------=_Part_a2c13a_450234619.74337cff--

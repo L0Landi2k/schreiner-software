@@ -1,0 +1,69 @@
+{
+  "heute": "2026-12-10",
+  "stammdaten": {
+    "lieferanten": [
+      {
+        "id": "kloepfer",
+        "email": "rechnung@kloepfer.de",
+        "emails": [
+          "kloepfer.de"
+        ],
+        "iban": "DE89370400440532013000"
+      }
+    ],
+    "kunden": [],
+    "projekte": []
+  },
+  "mails": [
+    {
+      "datei": "01-sammelrechnung-kloepfer.eml",
+      "klasse": "eingangsrechnung",
+      "automatisch": true,
+      "anhaenge": 1,
+      "belege": [
+        {
+          "art": "Rechnung",
+          "nummer": "RE-2026-12001",
+          "datum": "2026-12-01",
+          "netto": 1234.5,
+          "brutto": 1469.06,
+          "periode": "2026-11",
+          "lieferantId": "kloepfer",
+          "faelligAm": "2026-12-31",
+          "zahlung": "offen"
+        }
+      ],
+      "lieferantId": "kloepfer",
+      "ohneKi": true,
+      "notiz": "Sammelrechnung vom Dezember für November"
+    },
+    {
+      "datei": "02-anfrage-kleiderschrank.eml",
+      "klasse": "kundenanfrage",
+      "automatisch": true,
+      "anhaenge": 0,
+      "antwortNoetig": true,
+      "ohneKi": true,
+      "notiz": "nur HTML, ISO-8859-1"
+    },
+    {
+      "datei": "03-newsletter-kloepfer.eml",
+      "klasse": "werbung",
+      "automatisch": false,
+      "anhaenge": 0,
+      "pruefGrundEnthaelt": "Bekannter Lieferant",
+      "ohneKi": true,
+      "notiz": "Newsletter eines echten Lieferanten"
+    },
+    {
+      "datei": "04-phishing-zip.eml",
+      "klasse": "spam",
+      "automatisch": false,
+      "anhaenge": 1,
+      "belege": [],
+      "pruefGrundEnthaelt": "Betrugsversuch",
+      "ohneKi": true,
+      "notiz": "ZIP mit .pdf.exe"
+    }
+  ]
+}

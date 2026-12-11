@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { standard } from "../js/standard.js";
-import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon, mischen } from "../js/abgleich.js";
+import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon, mischen, vereinigung } from "../js/abgleich.js";
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const neu = () => { const d = standard(); d.kunden = [{ id: "k1", name: "Anna" }, { id: "k2", name: "Bernd" }]; d.projekte = [{ id: "p1", titel: "Schrank", positionen: [] }]; return d; };
@@ -219,4 +219,50 @@ test("Rechnungen werden nie feldweise gemischt (unveränderlich): ein Stand gilt
   b.db.rechnungen[0].bezahltAm = "2026-01-03";
   abgleich(a, datei, 300); abgleich(b, datei, 310); abgleich(a, datei, 320);
   for (const g of [a, b]) assert.deepEqual({ ...g.db.rechnungen[0], _g: 0 }, { id: "r1", nr: "RE-1", netto: 100, bezahltAm: "2026-01-03", versendet: "", _g: 0 });
+});
+
+test("Posteingang: nachweis und datev werden beim Zusammenführen vereinigt, nie überschrieben (wie mischen.py)", () => {
+  const basis = { stand: "neu", nachweis: [{ zeit: "1", wer: "Server", was: "abgerufen" }], datev: [] };
+  const a = { stand: "erkannt", nachweis: [...basis.nachweis, { zeit: "3", wer: "Anna", was: "erkannt" }], datev: [{ stapel: "S1", am: "5" }] };
+  const b = { stand: "geprueft", nachweis: [...basis.nachweis, { zeit: "2", wer: "Chef", was: "geprüft" }], datev: [{ stapel: "S0", am: "4" }] };
+  const m = mischen(basis, a, b, true);
+  assert.deepEqual(m.nachweis.map((x) => x.was), ["abgerufen", "geprüft", "erkannt"]);
+  assert.deepEqual(m.datev.map((x) => x.stapel), ["S0", "S1"]);
+  assert.equal(m.stand, "erkannt");
+  const m2 = mischen(undefined, b, a, false);
+  assert.equal(kanon(m2.nachweis), kanon(m.nachweis));
+  assert.deepEqual(vereinigung([{ zeit: "2", was: "x" }], [{ zeit: "2", was: "x" }, { zeit: "1", was: "y" }]), [{ zeit: "1", was: "y" }, { zeit: "2", was: "x" }]);
+});
+
+test("Posteingang über die Teamdatei: zwei Geräte, kein Nachweis- oder DATEV-Eintrag geht verloren", () => {
+  const datei = {};
+  const start = () => { const d = standard(); d.post = [{ id: "m1", stand: "neu", nachweis: [{ zeit: "1", wer: "Server", was: "abgerufen" }] }]; d.belege = [{ id: "b1", betrag: 5, datev: [] }]; return d; };
+  const a = geraet(start()), b = geraet(standard());
+  a.sync(datei, 100); b.sync(datei, 110);
+  a.db.post[0].nachweis.push({ zeit: "2", wer: "Anna", was: "geprüft" }); a.db.post[0].stand = "geprueft";
+  a.db.belege[0].datev.push({ stapel: "S1", am: "2026-12-01" });
+  b.db.post[0].nachweis.push({ zeit: "3", wer: "Chef", was: "abgelegt" });
+  b.db.belege[0].datev.push({ stapel: "S2", am: "2026-12-02" });
+  a.sync(datei, 200); b.sync(datei, 210); a.sync(datei, 220);
+  for (const g of [a, b]) {
+    assert.deepEqual(g.db.post[0].nachweis.map((x) => x.was), ["abgerufen", "geprüft", "abgelegt"]);
+    assert.deepEqual(g.db.belege[0].datev.map((x) => x.stapel), ["S1", "S2"]);
+  }
+  // Ohne gemeinsame Basis (neues Gerät, beide geändert): trotzdem vereinigt
+  const lokal = { post: [{ id: "m9", nachweis: [{ zeit: "1", was: "a" }], _g: 5 }] }, fern = { post: [{ id: "m9", nachweis: [{ zeit: "2", was: "b" }], _g: 9 }] };
+  const z = zusammenfuehren(lokal, fern, null);
+  assert.deepEqual(z.post[0].nachweis.map((x) => x.was), ["a", "b"]);
+  assert.ok(z.post[0]._g > 9);
+});
+
+test("KI-Verbrauch sinkt beim Zusammenführen nie, neue Liste „ordner“ wird abgeglichen", () => {
+  const datei = {}, a = geraet(standard()), b = geraet(standard());
+  a.db.kiVerbrauch = { "2026-12": { eur: 3, aufrufe: 10 } };
+  a.sync(datei, 100); b.sync(datei, 110);
+  a.db.kiVerbrauch["2026-12"] = { eur: 4, aufrufe: 12 };
+  b.db.kiVerbrauch["2026-12"] = { eur: 3.5, aufrufe: 15 };
+  b.db.ordner = [{ id: "o1", name: "Steuerberater", elternId: "eingangsrechnungen" }];
+  a.sync(datei, 200); b.sync(datei, 300); a.sync(datei, 310);
+  assert.deepEqual(a.db.kiVerbrauch["2026-12"], { eur: 4, aufrufe: 15 });
+  assert.deepEqual(a.db.ordner.map(({ _g, ...x }) => x), [{ id: "o1", name: "Steuerberater", elternId: "eingangsrechnungen" }]);
 });

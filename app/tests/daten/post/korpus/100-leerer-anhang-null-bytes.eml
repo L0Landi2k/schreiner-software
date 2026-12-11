@@ -1,0 +1,35 @@
+Return-Path: <julia.berger@mail.example>
+Received: from mail.mail.example (mail.mail.example [198.51.100.6])
+	by mx.schreinerei-muster.example (Postfix) with ESMTPS id 106B9E39BE
+	for <info@schreinerei-muster.example>; Tue, 08 Dec 2026 07:55:00 +0100
+From: Julia Berger <julia.berger@mail.example>
+To: Schreinerei Muster GmbH <info@schreinerei-muster.example>
+Subject: =?utf-8?B?Rm90byB2b20gRmx1ciBmw7xyIGRpZSBHYXJkZXJvYmU=?=
+Date: Tue, 08 Dec 2026 07:55:00 +0100
+Message-ID: <7ff8b5e8d30d.c1fc9e66@mail.example>
+MIME-Version: 1.0
+Content-Type: multipart/mixed;
+	boundary="----=_Part_6ffd81_383438605.d3d72db8"
+
+This is a multi-part message in MIME format.
+
+------=_Part_6ffd81_383438605.d3d72db8
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Hallo Herr Muster,
+
+hier wie besprochen das Foto vom Flur mit der Steckdose.
+
+Viele Gr=C3=BC=C3=9Fe
+Julia Berger
+------=_Part_6ffd81_383438605.d3d72db8
+Content-Type: image/jpeg;
+	name="IMG_2041.jpg"
+Content-Transfer-Encoding: base64
+Content-Disposition: attachment;
+	filename="IMG_2041.jpg";
+	size=0
+
+
+------=_Part_6ffd81_383438605.d3d72db8--

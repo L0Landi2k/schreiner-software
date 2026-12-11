@@ -1,9 +1,15 @@
 // Fotos (Aufmaß, Abnahme, Mängel) liegen nicht im Datenstand, sondern im Gerätespeicher (IndexedDB)
 // und – mit Teamdatei über Microsoft 365 – als Datei im Ordner „Fotos“ neben der Teamdatei.
 // Im Datenstand steht nur ein Verweis „foto:<id>“. Ältere Fotos als data:-Adresse werden beim Start umgezogen.
+// Belegdateien aus dem Posteingang (PDF, XML, Bild) liegen genauso im Gerätespeicher und im Ordner „Belege“;
+// Verweis „dok:d<sha256 gekürzt>“ – gleicher Inhalt ergibt auf jedem Gerät dieselbe Kennung.
 // Nur Methoden, keine Getter.
 
 export const FOTO = "foto:";
+export const DOK = "dok:";
+const endungVon = (name, typ) => (String(name || "").toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1]) || ({ "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "application/xml": "xml", "text/xml": "xml" }[String(typ || "").split(";")[0]] || "bin");
+/** Pfad einer Datei im Team-Ordner (neben der Teamdatei). */
+const teamPfad = (id, r) => (r?.dok ? `Belege/${id}.${r.endung || "bin"}` : `Fotos/${id}.jpg`);
 const LEER = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const FEHLT = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#eee"/><text x="80" y="58" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#888">Foto noch nicht</text><text x="80" y="74" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#888">auf diesem Gerät</text></svg>');
 const fid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -57,6 +63,8 @@ async function verkleinern(quelle, max = 1600, qualitaet = 0.72) {
 }
 const blobAus = async (dataUrl) => (await fetch(dataUrl)).blob();
 const alsDataUrl = (blob) => new Promise((ok, f) => { const r = new FileReader(); r.onload = () => ok(r.result); r.onerror = f; r.readAsDataURL(blob); });
+
+const uniqEndungen = (e) => [...new Set([e, "pdf", "xml", "jpg", "png"].filter(Boolean))];
 
 export function fotos(PROFIL) {
   const ablage = speicher(PROFIL);
@@ -125,15 +133,41 @@ export function fotos(PROFIL) {
       }
       return `drives/${c.drive}/items/${c.ordner}`;
     },
-    async fotoAusTeam(id) {
+    async fotoAusTeam(id, pfad = `Fotos/${id}.jpg`) {
       const ordner = await this.fotoOrdner().catch(() => null);
       if (!ordner) return null;
       try {
-        const m = await this.graph(`${ordner}:/Fotos/${id}.jpg?select=id,@microsoft.graph.downloadUrl`);
+        const m = await this.graph(`${ordner}:/${pfad}?select=id,@microsoft.graph.downloadUrl`);
         const url = m["@microsoft.graph.downloadUrl"];
-        const a = url ? await fetch(url) : await this.graphAntwort(`${ordner}:/Fotos/${id}.jpg:/content`);
+        const a = url ? await fetch(url) : await this.graphAntwort(`${ordner}:/${pfad}:/content`);
         return a.ok ? await a.blob() : null;
       } catch { return null; }
+    },
+
+    // ---------- Belegdateien (Posteingang) ----------
+    /** Datei ablegen (einmal je Inhalt) und im Hintergrund ins Team hochladen. Liefert den Verweis „dok:…“. */
+    async dokAblegen(bytes, { name = "", typ = "", sha = "" } = {}) {
+      if (!sha) { const h = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)); sha = [...h].map((x) => x.toString(16).padStart(2, "0")).join(""); }
+      const id = "d" + sha.slice(0, 40);
+      const da = await ablage.holen(id).catch(() => null);
+      if (!da?.blob) {
+        await ablage.setzen(id, { blob: new Blob([bytes], { type: typ || "application/octet-stream" }), hoch: false, dok: true, name, typ, endung: endungVon(name, typ) });
+        navigator.storage?.persist?.().catch(() => {});
+        this.fotosHochladen();
+      }
+      return DOK + id;
+    },
+    /** Belegdatei als Blob: Gerät, sonst aus dem Team-Ordner „Belege“ (Endung wird dort gesucht). */
+    async dokBlob(ref, endung = "") {
+      if (!ref?.startsWith(DOK)) return null;
+      const id = ref.slice(DOK.length);
+      const r = await ablage.holen(id).catch(() => null);
+      if (r?.blob) return r.blob;
+      for (const e of uniqEndungen(endung)) {
+        const blob = await this.fotoAusTeam(id, `Belege/${id}.${e}`);
+        if (blob) { await ablage.setzen(id, { blob, hoch: true, dok: true, endung: e }).catch(() => {}); return blob; }
+      }
+      return null;
     },
     async fotosHochladen() {
       if (hochLaeuft || !this.geraet.cloud || !this.msToken?.("datei")) return;
@@ -144,11 +178,11 @@ export function fotos(PROFIL) {
         for (const id of await ablage.schluessel()) {
           const r = await ablage.holen(id);
           if (!r || r.hoch) continue;
-          const hoch = () => this.graph(`${ordner}:/Fotos/${id}.jpg:/content`, { method: "PUT", body: r.blob, headers: { "content-type": "image/jpeg" } });
+          const hoch = () => this.graph(`${ordner}:/${teamPfad(id, r)}:/content`, { method: "PUT", body: r.blob, headers: { "content-type": r.dok ? r.typ || "application/octet-stream" : "image/jpeg" } });
           try { await hoch(); }
           catch (e) {
             if (e.status !== 404 && e.status !== 409) throw e;
-            await this.graph(`${ordner}/children`, { method: "POST", body: JSON.stringify({ name: "Fotos", folder: {}, "@microsoft.graph.conflictBehavior": "fail" }) }).catch(() => {});
+            await this.graph(`${ordner}/children`, { method: "POST", body: JSON.stringify({ name: r.dok ? "Belege" : "Fotos", folder: {}, "@microsoft.graph.conflictBehavior": "fail" }) }).catch(() => {});
             await hoch();
           }
           await ablage.setzen(id, { ...r, hoch: true });
@@ -194,6 +228,23 @@ export function fotos(PROFIL) {
         if (b) out[s.wert] = await alsDataUrl(b);
       }
       return out;
+    },
+    /** Für die Sicherungsdatei: Belegdateien des Posteingangs als data:-Adressen. */
+    async doksFuerSicherung(db) {
+      const out = {};
+      for (const b of db.belege || []) {
+        if (!b.dok?.startsWith(DOK) || out[b.dok]) continue;
+        const blob = await this.dokBlob(b.dok).catch(() => null);
+        if (blob) out[b.dok] = { url: await alsDataUrl(blob), name: b.datei?.name || "", typ: b.datei?.typ || blob.type || "" };
+      }
+      return out;
+    },
+    async doksAusSicherung(map) {
+      for (const [ref, x] of Object.entries(map || {})) {
+        if (!ref.startsWith(DOK)) continue;
+        try { const blob = await blobAus(x.url); await ablage.setzen(ref.slice(DOK.length), { blob, hoch: false, dok: true, name: x.name, typ: x.typ, endung: endungVon(x.name, x.typ) }); } catch { /* übergehen */ }
+      }
+      this.fotosHochladen();
     },
     async fotosAusSicherung(map) {
       for (const [ref, url] of Object.entries(map || {})) {

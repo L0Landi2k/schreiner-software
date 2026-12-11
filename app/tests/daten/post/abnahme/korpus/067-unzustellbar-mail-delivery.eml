@@ -1,0 +1,20 @@
+From: Mail Delivery System <MAILER-DAEMON@mx.schreinerei-muster.example>
+To: info@schreinerei-muster.example
+Subject: Unzustellbar: Angebot A-2026-0211 Garderobe
+Date: Wed, 09 Dec 2026 10:02:00 +0100
+Message-ID: <067.20261209100200.abn@mx.schreinerei-muster.example>
+MIME-Version: 1.0
+Auto-Submitted: auto-replied
+Content-Type: text/plain; charset="utf-8"
+Content-Transfer-Encoding: quoted-printable
+
+Dies ist eine automatisch erstellte Nachricht.
+
+Ihre Nachricht konnte an folgende Empf=C3=A4nger nicht zugestellt werden:
+
+  r.fink@web.example
+    host mx.web.example said: 550 5.1.1 <r.fink@web.example>: Recipient addre=
+ss rejected: User unknown
+
+Betreff: Angebot A-2026-0211 Garderobe
+Gesendet: 09.12.2026 10:01

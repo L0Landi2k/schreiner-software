@@ -272,6 +272,7 @@ def datei(request, pk):
                            content_type=d.typ if sicher else "application/octet-stream")
     antwort["Content-Security-Policy"] = "sandbox; default-src 'none'; img-src 'self'; style-src 'unsafe-inline'"
     antwort["X-Content-Type-Options"] = "nosniff"
+    antwort["Cross-Origin-Resource-Policy"] = "same-origin"
     return antwort
 
 
@@ -430,7 +431,10 @@ def einspielen(request):
 def _postfach_json(p):
     return {"id": p.pk, "name": p.name, "server": p.server, "port": p.port, "benutzername": p.benutzername, "ordner": p.ordner,
             "aktiv": p.aktiv, "zuletzt": p.zuletzt.isoformat() if p.zuletzt else None, "fehler": p.fehler,
-            "passwortGesetzt": bool(p.passwort_verschluesselt)}
+            "passwortGesetzt": bool(p.passwort_verschluesselt), "seit": p.seit.isoformat() if p.seit else None,
+            "gezaehlt": p.gezaehlt or {}, "ordner": p.ordner,
+            "ordnerStand": {o: {"art": (st or {}).get("art", ""), "uid": (st or {}).get("uid", 0), "erst": bool((st or {}).get("erst"))}
+                            for o, st in (p.ordner_stand or {}).items()}}
 
 
 @require_http_methods(["GET", "POST"])
@@ -526,3 +530,101 @@ def lieferant_preise(request, lieferant_id):
     z.zuletzt = timezone.now()
     z.save(update_fields=["zuletzt"])
     return JsonResponse(erg)
+
+
+# ---------------- KI über den Server (Anthropic Messages API) ----------------
+
+KI_URL = "https://api.anthropic.com/v1/messages"
+KI_VERSION = "2023-06-01"
+KI_MAX_TOKENS = 8000            # höchstens so viele Ausgabe-Tokens je Aufruf
+KI_MAX_BYTES = 20_000_000       # Anfrage (mit PDF/Bild als base64)
+KI_FELDER = {"model", "max_tokens", "messages", "system", "stop_sequences", "output_config", "thinking", "metadata",
+             "tools", "tool_choice", "temperature"}
+# Kosten der Cache-Tokens relativ zum Eingabepreis (Schreiben 1,25-fach, Lesen 0,1-fach)
+KI_CACHE_SCHREIBEN, KI_CACHE_LESEN = 1.25, 0.1
+
+
+def _ki_lage(betrieb):
+    from django.conf import settings
+
+    lesen = abgleich.einstellung_lesen
+    monat = timezone.localdate().strftime("%Y-%m")
+    v = lesen(betrieb, f"kiVerbrauch.{monat}", {}) or {}
+    try:
+        budget = float(lesen(betrieb, "ki.budgetMonat", 0) or 0)
+    except (TypeError, ValueError):
+        budget = 0.0
+    modelle = [m for m in (lesen(betrieb, "ki.modellPost", ""), lesen(betrieb, "ki.modell", "")) if isinstance(m, str) and m]
+    preise = lesen(betrieb, "ki.preise", {}) or {}
+    verbrauch = {"eur": round(float(v.get("eur") or 0), 4), "aufrufe": int(v.get("aufrufe") or 0)} if isinstance(v, dict) else {"eur": 0.0, "aufrufe": 0}
+    schluessel = bool(getattr(settings, "ANTHROPIC_API_KEY", ""))
+    return {"monat": monat, "budget": budget, "verbrauch": verbrauch, "modelle": list(dict.fromkeys(modelle)),
+            "preise": preise if isinstance(preise, dict) else {}, "schluessel": schluessel}
+
+
+def ki_kosten(usage, preis):
+    """EUR aus ``usage`` der Antwort und dem Preis {ein, aus} in EUR je Mio. Token."""
+    u = usage if isinstance(usage, dict) else {}
+    n = lambda k: max(int(u.get(k) or 0), 0)  # noqa: E731
+    ein = n("input_tokens") + n("cache_creation_input_tokens") * KI_CACHE_SCHREIBEN + n("cache_read_input_tokens") * KI_CACHE_LESEN
+    return (ein * float(preis.get("ein") or 0) + n("output_tokens") * float(preis.get("aus") or 0)) / 1_000_000
+
+
+@require_http_methods(["GET", "POST"])
+@api()
+def ki(request):
+    """GET: {bereit, budgetMonat, verbrauch}. POST: Messages-Anfrage an die Anthropic-API weiterleiten, Antwort 1:1.
+    Nur mit Preis-Recht; Schlüssel nur in der Umgebung des Servers; Modell aus der Erlaubt-Liste; Budget vorher geprüft."""
+    import requests
+    from django.conf import settings
+    from django.http import HttpResponse
+
+    if not request.sicht.voll:
+        return fehler("KI über den Server nur mit Preisrecht.", 403, code="preise")
+    b = request.mitglied.betrieb
+    lage = _ki_lage(b)
+    erschoepft = lage["budget"] <= 0 or lage["verbrauch"]["eur"] >= lage["budget"]
+    if request.method == "GET":
+        return JsonResponse({"bereit": lage["schluessel"] and bool(lage["modelle"]) and not erschoepft,
+                             "schluessel": lage["schluessel"], "budgetMonat": lage["budget"], "verbrauch": lage["verbrauch"],
+                             "monat": lage["monat"], "modelle": lage["modelle"]})
+    if not lage["schluessel"]:
+        return fehler("Am Server ist kein KI-Schlüssel eingerichtet (ANTHROPIC_API_KEY).", 503, code="kein_schluessel")
+    if len(request.body) > KI_MAX_BYTES:
+        return fehler(f"Anfrage zu groß (max. {KI_MAX_BYTES // 1_000_000} MB).", 413)
+    try:
+        anfrage = json.loads(request.body or b"{}")
+    except ValueError:
+        return fehler("Anfrage ist kein JSON.")
+    if not isinstance(anfrage, dict) or not isinstance(anfrage.get("messages"), list) or not anfrage["messages"]:
+        return fehler("Anfrage braucht „messages“.")
+    fremd = sorted(set(anfrage) - KI_FELDER)
+    if fremd:
+        return fehler("Nicht erlaubte Felder: " + ", ".join(fremd[:10]))
+    modell = anfrage.get("model")
+    if modell not in lage["modelle"]:
+        return fehler("Modell nicht erlaubt. Erlaubt: " + (", ".join(lage["modelle"]) or "keins eingestellt (ki.modell)"), 400, code="modell")
+    preis = lage["preise"].get(modell) or lage["preise"].get("standard")
+    if not isinstance(preis, dict) or not (preis.get("ein") or preis.get("aus")):
+        return fehler(f"Für {modell} ist kein Preis hinterlegt (ki.preise); ohne Preis lässt sich das Budget nicht prüfen.", 400, code="preis")
+    if erschoepft:
+        return fehler(f"Das KI-Monatsbudget von {lage['budget']:.2f} € ist ausgeschöpft (verbraucht {lage['verbrauch']['eur']:.2f} €). "
+                      "Der Verwalter kann es in den Einstellungen erhöhen.", 402, code="budget", verbrauch=lage["verbrauch"], budgetMonat=lage["budget"])
+    try:
+        max_tokens = int(anfrage.get("max_tokens") or KI_MAX_TOKENS)
+    except (TypeError, ValueError):
+        return fehler("max_tokens ist keine Zahl.")
+    anfrage["max_tokens"] = max(1, min(max_tokens, KI_MAX_TOKENS))
+    try:
+        r = requests.post(KI_URL, data=json.dumps(anfrage).encode(), timeout=180, headers={
+            "x-api-key": settings.ANTHROPIC_API_KEY, "anthropic-version": KI_VERSION, "content-type": "application/json"})
+    except requests.RequestException:
+        return fehler("Die KI ist gerade nicht erreichbar. Bitte später erneut versuchen.", 502, code="nicht_erreichbar")
+    try:
+        daten = r.json()
+    except ValueError:
+        daten = None
+    if isinstance(daten, dict) and isinstance(daten.get("usage"), dict):
+        abgleich.ki_buchen(b, lage["monat"], ki_kosten(daten["usage"], preis), benutzer=request.user, geraet=_geraet(request))
+    antwort = HttpResponse(r.content, status=r.status_code, content_type=r.headers.get("content-type", "application/json"))
+    return antwort
