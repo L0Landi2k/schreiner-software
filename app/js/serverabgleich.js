@@ -39,7 +39,9 @@ export function zerlegen(db) {
   return out;
 }
 
-const saat = (l, s, d) => (l === EINSTELLUNG ? s.startsWith("texte.") && istStandardSaat("texte", s.slice(6), d?.w) : istStandardSaat(l, s, d));
+const saat = (l, s, d, texte) => (l === EINSTELLUNG ? s.startsWith("texte.") && istStandardSaat("texte", s.slice(6), d?.w) : istStandardSaat(l, s, d, texte));
+/** Zeitpunkt für Startwerte: älter als jede echte Änderung (der Server ersetzt 0 durch „jetzt“, darum 1). */
+export const SAAT_ZEIT = 1;
 
 /** Leere Basis. */
 export const neueBasis = (konto = "") => ({ konto, stand: 0, v: {}, d: {}, abgelehnt: {} });
@@ -56,10 +58,10 @@ export function aenderungenFinden(basis, db, jetzt = Date.now(), darf = () => tr
     if (basis.abgelehnt[key] === text) continue;
     const [l, s] = teile(key);
     if (!darf(l, s, basis.d[key] === undefined || basis.d[key] === null)) continue;
-    // Startwerte, die ein Update auf diesem Gerät angelegt hat, nicht über den Stand am Server schreiben
-    // (der Server liefert seine Fassung beim nächsten Holen; angepasste Bausteine bleiben so erhalten)
-    if (basis.stand > 0 && basis.d[key] === undefined && saat(l, s, d)) continue;
-    aus.push({ l, s, d, b: basis.v[key] || 0, z: jetzt });
+    // Startwerte, die ein Update auf diesem Gerät angelegt hat, mit ältester Zeit schicken: Fehlen sie am Server,
+    // werden sie angelegt; hat ein anderes Gerät sie schon angepasst oder gelöscht, gilt dessen Fassung.
+    const alt = basis.d[key] === undefined && saat(l, s, d, db.texte);
+    aus.push({ l, s, d, b: basis.v[key] || 0, z: alt ? SAAT_ZEIT : jetzt });
   }
   for (const key of Object.keys(basis.d)) {
     if (jetztStand.has(key) || basis.d[key] === null) continue;
@@ -133,11 +135,11 @@ export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map(),
     else delete basis.abgelehnt[key];
     basis.v[key] = e.v || 0;
     basis.d[key] = e.d === undefined ? null : e.d;
-    const nurSaat = vorher === undefined && lokal !== undefined && saat(e.l, e.s, lokal); // Startwert nach Update: Server gilt
+    const nurSaat = vorher === undefined && lokal !== undefined && saat(e.l, e.s, lokal, db.texte); // Startwert nach Update: Server gilt
     if (lokalText !== erwartet && lokalText !== kanon(e.d ?? null) && !nurSaat) continue; // inzwischen lokal geändert: lokale Fassung bleibt
     if (e.status === "abgelehnt" && e.d === null && lokal !== undefined && (e.l === EINSTELLUNG || e.l === NUMMER)) continue; // verborgene Einstellung: lokal lassen
     if (lokalText === kanon(e.d ?? null)) continue;
-    if (neuaufbau && lokal !== undefined) continue; // Neuaufbau der Basis: Stand des Geräts bleibt und wird zusammengeführt
+    if (neuaufbau && lokal !== undefined && !nurSaat) continue; // Neuaufbau der Basis: Stand des Geräts bleibt und wird zusammengeführt
     if (neuaufbau && e.d === null) continue;
     einsetzen(db, e.l, e.s, e.d);
     geaendert = true;

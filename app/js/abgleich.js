@@ -47,7 +47,7 @@ export function stempeln(basis, lokal, jetzt = Date.now()) {
       // Eine Änderung ist immer neuer als ihr Vorgänger, auch wenn die Uhr dieses Geräts nachgeht.
       // Neu hinzugekommene Liste nach einem Update (Basis kennt sie nicht): unveränderte Startwerte zählen nicht als
       // Änderung, sonst überschreiben sie, was ein anderes Gerät schon angepasst hat.
-      x._g = alt ? (kern(alt) === kern(x) ? alt._g || 0 : Math.max(jetzt, (alt._g || 0) + 1)) : bekannt && basis[k] === undefined && istStandardSaat(k, x.id, x) ? 0 : jetzt;
+      x._g = alt ? (kern(alt) === kern(x) ? alt._g || 0 : Math.max(jetzt, (alt._g || 0) + 1)) : bekannt && basis[k] === undefined && istStandardSaat(k, x.id, x, lokal.texte) ? 0 : jetzt;
     }
     for (const [id, alt] of b) if (!da.has(id)) (lokal.geloescht[k] ||= {})[id] = Math.max(jetzt, (alt._g || 0) + 1);
   }

@@ -42,9 +42,11 @@ Weitere Regeln: Antwort-Text geht als HTML-`comment` an Outlook (maskiert, Zeile
 für das Senden erst bei Microsoft anmelden, wird der offene Dialog samt Anhang in `sessionStorage` gemerkt und nach
 der Rückkehr wieder geöffnet. Werkstatt-Rollen sehen keinen Betrag im Mail-Text. Cc ist möglich.
 
-Abgleich: Startwerte nach einem Update (Standard-Bausteine, Standard-Unterschrift) zählen nicht als Änderung
-(`istStandardSaat`; Teamdatei: Stempel 0, Server: werden nicht gesendet und von der Server-Fassung ersetzt). So
-überschreibt das zweite aktualisierte Gerät keine angepassten Texte.
+Abgleich: Startwerte nach einem Update (Standard-Bausteine, aus alten Mail-Texten übernommene Bausteine,
+Standard-Unterschrift) zählen nicht als Änderung (`istStandardSaat`). Teamdatei: Stempel 0. Server: sie gehen mit
+Zeit 1 (`SAAT_ZEIT`) an den Server, werden dort angelegt, wenn sie fehlen, verlieren aber gegen jede angepasste
+Fassung und beleben am Server Gelöschtes nicht wieder (`apps/plattform/abgleich.py`). So überschreibt das zweite
+aktualisierte Gerät keine angepassten Texte, und neue Geräte bekommen die Bausteine vom Server.
 
 Offen: Bei gesetztem gemeinsamem Postfach geht die Mail vom persönlichen Konto raus (Absender steht im Dialog).
 Antworten über Server-Postfach, Mail-Datei oder mailto enthalten kein Zitat der Kundenmail (der Mailtext wird nach
