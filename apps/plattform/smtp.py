@@ -50,16 +50,18 @@ def smtp_ziel(p):
 
 
 def absender(p):
-    adr = p.absender or p.benutzername
-    return formataddr((p.absender_name, adr)) if p.absender_name else adr
+    adr = (p.absender or p.benutzername).strip()
+    name = re.sub(r"[\r\n]+", " ", p.absender_name or "").strip()
+    return formataddr((name, adr)) if name else adr
 
 
-def nachricht_bauen(p, an, betreff, text, anhaenge=(), in_reply_to=""):
+def nachricht_bauen(p, an, betreff, text, anhaenge=(), in_reply_to="", cc=()):
     """EmailMessage aus geprüften Angaben. anhaenge: [(name, typ, bytes)]."""
     an = [a.strip() for a in an if a and a.strip()]
-    if not an or any(not ADRESSE.match(a) for a in an):
+    cc = [a.strip() for a in cc if a and a.strip()]
+    if not an or any(not ADRESSE.match(a) for a in an + cc):
         raise SendeFehler("Bitte gültige Empfänger-Adressen angeben.")
-    if len(an) > 20:
+    if len(an) + len(cc) > 20:
         raise SendeFehler("Höchstens 20 Empfänger auf einmal.")
     gesamt = sum(len(b) for _, _, b in anhaenge)
     if gesamt > GRENZE_BYTES:
@@ -67,6 +69,8 @@ def nachricht_bauen(p, an, betreff, text, anhaenge=(), in_reply_to=""):
     m = EmailMessage()
     m["From"] = absender(p)
     m["To"] = ", ".join(an)
+    if cc:
+        m["Cc"] = ", ".join(cc)
     m["Subject"] = re.sub(r"[\r\n]+", " ", betreff or "")[:300]
     m["Date"] = formatdate(localtime=True)
     domain = (p.absender or p.benutzername).rsplit("@", 1)[-1] or None
@@ -140,7 +144,7 @@ def senden(p, nachricht):
     try:
         s = _smtp(p)
         try:
-            s.send_message(nachricht)
+            abgelehnt = s.send_message(nachricht) or {}
         finally:
             try:
                 s.quit()
@@ -153,13 +157,15 @@ def senden(p, nachricht):
     except (smtplib.SMTPException, OSError) as e:
         server, port = smtp_ziel(p)
         raise SendeFehler(f"Senden über {server}:{port} fehlgeschlagen: {str(e)[:160]}") from e
+    zusatz = f" Nicht angenommen wurden: {', '.join(abgelehnt)}." if abgelehnt else ""
     if "gmail" in p.server:
-        return "Gesendet. Gmail legt die Mail selbst unter „Gesendet“ ab."
+        return "Gesendet. Gmail legt die Mail selbst unter „Gesendet“ ab." + zusatz
+    # Ab hier ist die Mail raus: jeder Fehler beim Ablegen darf nicht als „Senden fehlgeschlagen“ ankommen
     try:
         ordner = ablegen(p, nachricht, "gesendet")
-    except (imaplib.IMAP4.error, OSError):
+    except Exception:  # noqa: BLE001
         ordner = None
-    return f"Gesendet. Eine Kopie liegt im Postfach unter „{ordner}“." if ordner else "Gesendet. Eine Kopie im Ordner „Gesendet“ ließ sich nicht ablegen."
+    return (f"Gesendet. Eine Kopie liegt im Postfach unter „{ordner}“." if ordner else "Gesendet. Eine Kopie im Ordner „Gesendet“ ließ sich nicht ablegen.") + zusatz
 
 
 def entwurf(p, nachricht):

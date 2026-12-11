@@ -1,10 +1,10 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { textbausteineStandard, textbausteineErgaenzen, bausteinFuellen, bausteineFuer, anredeText, ersetzen, werteAus, emlBauen, kopfKodieren, antwortBetreff, adressenTeilen, naechsterTermin, ANLAESSE, SIGNATUR_STANDARD } from "../js/textbausteine.js";
+import { textbausteineStandard, textbausteineErgaenzen, bausteinFuellen, bausteineFuer, anredeText, ersetzen, werteAus, emlBauen, kopfKodieren, antwortBetreff, adressenTeilen, naechsterTermin, htmlAbsatz, ANLAESSE, SIGNATUR_STANDARD } from "../js/textbausteine.js";
 import { mimeLesen, woerterDekodieren } from "../js/mime.js";
 
 const db = () => ({
-  firma: { name: "Schreinerei Muster GmbH", telefon: "089 123", email: "info@muster.de", web: "www.muster.de" },
+  firma: { name: "Schreinerei Muster GmbH", telefon: "089 123", email: "info@example.org", web: "www.example.org" },
   texte: { gruss: "Mit freundlichen Grüßen", signatur: SIGNATUR_STANDARD },
   termine: [
     { id: "t1", projektId: "p1", datum: "2026-12-01", zeit: "", art: "Aufmaß" },
@@ -26,7 +26,7 @@ test("Standard: jeder Anlass hat einen Baustein, alle mit Unterschrift, IDs eind
 
 test("Anrede aus dem Kundenstamm, eigene Briefanrede hat Vorrang", () => {
   assert.equal(anredeText({ anrede: "Herr", name: "Thomas Müller" }), "Sehr geehrter Herr Müller,");
-  assert.equal(anredeText({ anrede: "Frau", name: "Dr. Anna Maria Schmidt" }), "Sehr geehrte Frau Schmidt,");
+  assert.equal(anredeText({ anrede: "Frau", name: "Dr. Anna Maria Schmidt" }), "Sehr geehrte Frau Dr. Schmidt,");
   assert.equal(anredeText({ anrede: "", name: "", firma: "Bau GmbH" }), "Sehr geehrte Damen und Herren,");
   assert.equal(anredeText({ anrede: "", name: "Kim Weber" }), "Guten Tag Kim Weber,");
   assert.equal(anredeText({ anrede: "Herr", name: "Thomas Müller", briefanrede: "Lieber Thomas," }), "Lieber Thomas,");
@@ -38,7 +38,7 @@ test("Angebot senden: wie Andreas es schreibt, mit Name des Benutzers und eigene
   const m = bausteinFuellen(b, { db: db(), kunde, projekt, benutzer: ich, beleg: "Angebot A-2026-014", heute: "2026-12-11" });
   assert.equal(m.betreff, "Ihr Angebot A-2026-014: Einbauschrank im Flur");
   assert.match(m.text, /^Sehr geehrter Herr Müller,\n\nvielen Dank für Ihre Anfrage\. Im Anhang finden Sie unser Angebot A-2026-014 für „Einbauschrank im Flur“/);
-  assert.match(m.text, /jederzeit kontaktieren\.\n\nLiebe Grüße\n\nAndreas Esser\nSchreinerei Muster GmbH\nTel\. 089 123\nwww\.muster\.de\n$/);
+  assert.match(m.text, /jederzeit kontaktieren\.\n\nLiebe Grüße\n\nAndreas Esser\nSchreinerei Muster GmbH\nTel\. 089 123\nwww\.example\.org\n$/);
   assert.deepEqual(m.fehlt, []);
 });
 
@@ -105,7 +105,7 @@ test("Adressen prüfen", () => {
 
 test(".eml: Umlaute, Anhang, Antwortbezug, Entwurf – lesbar mit dem eigenen MIME-Leser", () => {
   const pdf = new Uint8Array([37, 80, 68, 70, 45, 49, 46, 55, 10, 0, 255, 128]);
-  const eml = emlBauen({ von: "info@muster.de", vonName: "Schreinerei Müller", an: ["t.mueller@example.org"], betreff: "Ihr Angebot A-2026-014: Einbauschrank für Küche und Flur mit Glastüren – Überarbeitung", text: "Sehr geehrter Herr Müller,\n\nanbei.\n\nGrüße", anhaenge: [{ name: "Angebot_Größe.pdf", typ: "application/pdf", bytes: pdf }], inReplyTo: "abc@x.de", entwurf: true, datum: "2026-12-11T08:00:00Z" });
+  const eml = emlBauen({ von: "info@example.org", vonName: "Schreinerei Müller", an: ["t.mueller@example.org"], betreff: "Ihr Angebot A-2026-014: Einbauschrank für Küche und Flur mit Glastüren – Überarbeitung", text: "Sehr geehrter Herr Müller,\n\nanbei.\n\nGrüße", anhaenge: [{ name: "Angebot_Größe.pdf", typ: "application/pdf", bytes: pdf }], inReplyTo: "abc@x.de", entwurf: true, datum: "2026-12-11T08:00:00Z" });
   assert.match(eml, /^X-Unsent: 1\r\n/);
   assert.ok(eml.split("\r\n").every((z) => z.length <= 998));
   const m = mimeLesen(eml);
@@ -121,4 +121,48 @@ test(".eml: Umlaute, Anhang, Antwortbezug, Entwurf – lesbar mit dem eigenen MI
   assert.doesNotMatch(ohne, /X-Unsent/);
   assert.equal(mimeLesen(ohne).text, "x");
   assert.equal(woerterDekodieren(kopfKodieren("Grüße äöü ".repeat(10))), "Grüße äöü ".repeat(10));
+});
+
+test("Update auf zweitem Gerät: Standardwerte überschreiben angepasste Bausteine nicht (Teamdatei)", async () => {
+  const { stempeln, zusammenfuehren } = await import("../js/abgleich.js");
+  // Gerät A: schon abgeglichen, Baustein und Unterschrift angepasst, „Kurze Nachricht“ gelöscht
+  const basisAlt = { kunden: [], texte: { gruss: "MfG" } };
+  const a = { kunden: [], texte: { gruss: "MfG", signatur: "Liebe Grüße\n{benutzer}" }, textbausteine: textbausteineStandard().filter((b) => b.id !== "tb-kurz") };
+  a.textbausteine[0] = { ...a.textbausteine[0], text: "Eigener Text {unterschrift}" };
+  stempeln(basisAlt, a, 1000);
+  const datei = JSON.parse(JSON.stringify(a));
+  datei.geloescht = { textbausteine: { "tb-kurz": 1000 } }; // A hatte den Standard schon gesehen und dann gelöscht
+  // Gerät B: Update später, legt Standardwerte an
+  const b = textbausteineErgaenzen({ kunden: [], texte: { gruss: "MfG" } });
+  stempeln(basisAlt, b, 5000);
+  const m = zusammenfuehren(b, datei);
+  assert.equal(m.textbausteine.find((x) => x.id === "tb-angebot").text, "Eigener Text {unterschrift}");
+  assert.equal(m.texte.signatur, "Liebe Grüße\n{benutzer}");
+  assert.ok(!m.textbausteine.some((x) => x.id === "tb-kurz"), "gelöschter Baustein bleibt gelöscht");
+});
+
+test("Update auf zweitem Gerät: Server-Abgleich schickt Startwerte nicht und übernimmt die Fassung vom Server", async () => {
+  const S = await import("../js/serverabgleich.js");
+  const db = textbausteineErgaenzen({ kunden: [], texte: { gruss: "MfG" } });
+  const basis = { ...S.neueBasis("anna"), stand: 7 };
+  const aus = S.aenderungenFinden(basis, db, 1);
+  assert.ok(!aus.some((e) => e.l === "textbausteine" || e.s === "texte.signatur"), "keine Startwerte gesendet");
+  db.textbausteine[1].text = "geändert {unterschrift}";
+  assert.ok(S.aenderungenFinden(basis, db, 1).some((e) => e.s === "tb-nachfassen"), "eigene Änderung wird gesendet");
+  const server = { ...db.textbausteine[0], text: "Vom Server {unterschrift}" };
+  S.uebernehmenVomServer(basis, db, [{ l: "textbausteine", s: "tb-angebot", v: 3, d: server, status: "ok" }, { l: "_einstellung", s: "texte.signatur", v: 2, d: { w: "Server-Gruß" }, status: "ok" }]);
+  assert.equal(db.textbausteine[0].text, "Vom Server {unterschrift}");
+  assert.equal(db.texte.signatur, "Server-Gruß");
+  assert.ok(!S.aenderungenFinden(basis, db, 2).some((e) => e.s === "tb-angebot" || e.s === "texte.signatur"));
+});
+
+test("Anrede mit Titel, Namenszusatz und Paaren; Bereinigung nur bei Lücken; Absendername mit Komma", () => {
+  assert.equal(anredeText({ anrede: "Herr", name: "Dr. Hans von der Heide" }), "Sehr geehrter Herr Dr. von der Heide,");
+  assert.equal(anredeText({ anrede: "", name: "Anna und Tom Berg" }), "Sehr geehrte Damen und Herren,");
+  assert.equal(ersetzen("Maße:  60 x 80 , {kunde}", { kunde: "X" }).text, "Maße:  60 x 80 , X");
+  assert.deepEqual(ersetzen("{constructor}", {}).unbekannt, ["constructor"]);
+  assert.deepEqual(adressenTeilen("Thomas Müller <t@m.de>; b@c.de"), { gueltig: ["t@m.de", "b@c.de"], ungueltig: [] });
+  const eml = emlBauen({ von: "a@b.de", vonName: "Esser, Schreinerei GmbH", an: ["k@example.org"], betreff: "x", text: "y" });
+  assert.match(eml, /^From: "Esser, Schreinerei GmbH" <a@b\.de>\r$/m);
+  assert.equal(mimeLesen(eml).vonName, "Esser, Schreinerei GmbH");
 });

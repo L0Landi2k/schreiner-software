@@ -114,11 +114,18 @@ const datumDe = (d) => {
 };
 const euroDe = (n) => (n === undefined || n === null || n === "" || !isFinite(Number(n)) ? "" : new Intl.NumberFormat("de-DE", { style: "currency", currency: "EUR" }).format(Number(n)));
 
-/** Vor- und Nachname aus „Vorname Nachname“ (Kundenstamm hat ein Namensfeld). */
+// Titel und Namensteile, die zum Nachnamen gehören („Dr. Hans von der Heide“ → Herr Dr. von der Heide)
+const TITEL = /^(dr\.?|prof\.?|dipl\.?-?\w*\.?|mag\.?|ing\.?)$/i;
+const PARTIKEL = new Set(["von", "van", "de", "der", "den", "zu", "zur", "vom", "di", "da", "del", "la", "le", "ten", "ter"]);
+/** Vor- und Nachname aus „Vorname Nachname“ (Kundenstamm hat ein Namensfeld). titel: „Dr.“ usw. */
 export function nameTeilen(name) {
   const teile = String(name || "").trim().split(/\s+/).filter(Boolean);
-  if (teile.length < 2) return { vorname: "", nachname: teile[0] || "" };
-  return { vorname: teile.slice(0, -1).join(" "), nachname: teile.at(-1) };
+  const titel = [];
+  while (teile.length > 1 && TITEL.test(teile[0])) titel.push(teile.shift());
+  if (teile.length < 2) return { vorname: "", nachname: teile[0] || "", titel: titel.join(" ") };
+  let i = teile.length - 1;
+  while (i > 1 && PARTIKEL.has(teile[i - 1].toLowerCase())) i--;
+  return { vorname: teile.slice(0, i).join(" "), nachname: teile.slice(i).join(" "), titel: titel.join(" ") };
 }
 
 /** Briefanrede aus dem Kundenstamm. `kunde.briefanrede` (z. B. „Lieber Thomas,“) hat Vorrang. */
@@ -126,10 +133,12 @@ export function anredeText(k) {
   if (k?.briefanrede?.trim()) return k.briefanrede.trim();
   if (!k || !k.name?.trim()) return "Sehr geehrte Damen und Herren,";
   if (k.anrede !== "Herr" && k.anrede !== "Frau" && k.firma) return "Sehr geehrte Damen und Herren,";
-  const { nachname } = nameTeilen(k.name);
-  if (k.anrede === "Herr") return `Sehr geehrter Herr ${nachname},`;
-  if (k.anrede === "Frau") return `Sehr geehrte Frau ${nachname},`;
-  return `Guten Tag ${k.name.trim()},`;
+  const { nachname, titel } = nameTeilen(k.name);
+  const voll = [titel, nachname].filter(Boolean).join(" ");
+  if (k.anrede === "Herr") return `Sehr geehrter Herr ${voll},`;
+  if (k.anrede === "Frau") return `Sehr geehrte Frau ${voll},`;
+  // Ohne Anrede (z. B. Paare „Anna und Tom Berg“): neutral statt eines falschen Geschlechts
+  return /\bund\b|&/.test(k.name) ? "Sehr geehrte Damen und Herren," : `Guten Tag ${k.name.trim()},`;
 }
 
 /** Nächster Termin eines Projekts ab heute (sonst der letzte). */
@@ -189,7 +198,7 @@ export function ersetzen(vorlage, werte, { zeilenWeg = true } = {}) {
   for (const zeile of String(vorlage || "").split("\n")) {
     let ph = 0, gefuellt = 0;
     const neu = zeile.replace(MUSTER, (ganz, name) => {
-      if (!BEKANNT.has(name) && !(name in werte)) { unbekannt.add(name); return ganz; }
+      if (!BEKANNT.has(name) && !Object.hasOwn(werte, name)) { unbekannt.add(name); return ganz; }
       ph++;
       const v = werte[name];
       if (v === undefined || v === null || v === "") { leer.add(name); return ""; }
@@ -198,7 +207,8 @@ export function ersetzen(vorlage, werte, { zeilenWeg = true } = {}) {
     });
     const rest = zeile.replace(MUSTER, "").replace(/[\s.:,;()„“"'–-]/g, "");
     if (zeilenWeg && ph && !gefuellt && rest.length <= 6) continue;
-    zeilen.push(neu.replace(/[ \t]+$/, "").replace(/ {2,}/g, " ").replace(/ ([,.])/g, "$1").replace(/„“/g, ""));
+    // Nur wo ein Platzhalter leer blieb, Lücken glätten; eigener Text bleibt, wie er ist
+    zeilen.push(ph > gefuellt ? neu.replace(/[ \t]+$/, "").replace(/ {2,}/g, " ").replace(/ ([,.])/g, "$1").replace(/„“/g, "") : neu);
   }
   return { text: zeilen.join("\n").replace(/\n{4,}/g, "\n\n\n"), leer: [...leer], unbekannt: [...unbekannt] };
 }
@@ -208,9 +218,10 @@ export function bausteinFuellen(baustein, kontext) {
   const werte = werteAus(kontext);
   const b = ersetzen(baustein?.betreff || "", werte, { zeilenWeg: false }), t = ersetzen(baustein?.text || "", werte);
   const name = (id) => PLATZHALTER.find((p) => p.id === id)?.name || id;
-  const fehlt = [...new Set([...b.leer, ...t.leer])].filter((x) => x !== "unterschrift").map(name);
+  const antwort = !!kontext.mail?.betreff; // bei Antworten gilt „AW: …“, Lücken im Baustein-Betreff zählen nicht
+  const fehlt = [...new Set([...(antwort ? [] : b.leer), ...t.leer])].filter((x) => x !== "unterschrift").map(name);
   let betreff = b.text.replace(/\s+/g, " ").replace(/^[\s:–-]+|[\s:–-]+$/g, "").trim();
-  if (kontext.mail?.betreff) betreff = antwortBetreff(kontext.mail.betreff);
+  if (antwort) betreff = antwortBetreff(kontext.mail.betreff);
   return { betreff, text: t.text.trim() + "\n", fehlt, unbekannt: [...new Set([...b.unbekannt, ...t.unbekannt])] };
 }
 
@@ -222,7 +233,9 @@ export function antwortBetreff(s) {
 
 /** Adressen aus Eingabe „a@b.de; c@d.de“. Liefert { gueltig, ungueltig }. */
 export function adressenTeilen(s) {
-  const teile = String(s || "").split(/[;,\s]+/).map((x) => x.trim().replace(/^<|>$/g, "")).filter(Boolean);
+  // „Thomas Müller <t@m.de>“: nur die Adresse in spitzen Klammern zählt, der Anzeigename fällt weg
+  const roh = String(s || "").replace(/[^;,<>]*<([^<>]+)>/g, " $1 ");
+  const teile = roh.split(/[;,\s]+/).map((x) => x.trim().replace(/^<|>$/g, "")).filter(Boolean);
   const ok = /^[^\s@<>()",;]+@[^\s@<>()",;]+\.[a-z]{2,}$/i;
   return { gueltig: teile.filter((x) => ok.test(x)), ungueltig: teile.filter((x) => !ok.test(x)) };
 }
@@ -249,12 +262,14 @@ export function kopfKodieren(s) {
   if (stueck) teile.push(stueck);
   return teile.map((t) => `=?UTF-8?B?${b64(enc.encode(t))}?=`).join("\r\n ");
 }
+/** Anzeigename im Kopf: ASCII in Anführungszeichen (Komma, Punkt), sonst RFC 2047. */
+const anzeigeName = (n) => { n = String(n).replace(/[\r\n]+/g, " ").trim(); return nurAscii(n) ? `"${n.replace(/["\\]/g, "\\$&")}"` : kopfKodieren(n); };
 const adresse = (a) => String(a || "").replace(/[\r\n<>]/g, "").trim();
-function dateinameKopf(name) {
+function dateinameKopf(name, p = "filename") {
   const n = String(name || "Anhang").replace(/[\r\n"\\]/g, "_");
-  if (nurAscii(n)) return `filename="${n}"`;
-  const ascii = n.normalize("NFKD").replace(/[^\x20-\x7e]/g, "_");
-  return `filename="${ascii}"; filename*=UTF-8''${encodeURIComponent(n)}`;
+  if (nurAscii(n)) return `${p}="${n}"`;
+  const ascii = n.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^\x20-\x7e]/g, "_");
+  return `${p}="${ascii}"; ${p}*=UTF-8''${encodeURIComponent(n)}`;
 }
 const zufall = () => Math.random().toString(36).slice(2, 12) + Date.now().toString(36);
 const datumRfc = (d) => {
@@ -272,7 +287,7 @@ export function emlBauen(mail) {
   const grenze = "----=_Teil_" + zufall();
   const k = [];
   if (mail.entwurf) k.push("X-Unsent: 1");
-  if (mail.von) k.push(`From: ${mail.vonName ? kopfKodieren(mail.vonName) + " " : ""}<${adresse(mail.von)}>`);
+  if (mail.von) k.push(`From: ${mail.vonName ? anzeigeName(mail.vonName) + " " : ""}<${adresse(mail.von)}>`);
   k.push(`To: ${(mail.an || []).map(adresse).filter(Boolean).join(", ")}`);
   if ((mail.cc || []).length) k.push(`Cc: ${mail.cc.map(adresse).join(", ")}`);
   k.push(`Subject: ${kopfKodieren(mail.betreff || "")}`);
@@ -286,8 +301,29 @@ export function emlBauen(mail) {
   k.push(`Content-Type: multipart/mixed; boundary="${grenze}"`);
   const teile = [...k, "", "Dies ist eine Nachricht im MIME-Format.", "", "--" + grenze, ...textTeil];
   for (const a of anh) {
-    teile.push("--" + grenze, `Content-Type: ${a.typ || "application/octet-stream"}; ${dateinameKopf(a.name).replaceAll("filename", "name")}`, "Content-Transfer-Encoding: base64", `Content-Disposition: attachment; ${dateinameKopf(a.name)}`, "", zeilen76(b64(a.bytes)));
+    teile.push("--" + grenze, `Content-Type: ${a.typ || "application/octet-stream"}; ${dateinameKopf(a.name, "name")}`, "Content-Transfer-Encoding: base64", `Content-Disposition: attachment; ${dateinameKopf(a.name)}`, "", zeilen76(b64(a.bytes)));
   }
   teile.push("--" + grenze + "--", "");
   return teile.join("\r\n");
+}
+
+/** Text für das Feld `comment` einer Outlook-Antwort: Graph setzt es als HTML in die Antwort, also maskieren und
+ *  Zeilenumbrüche als <br> (sonst kommen Anrede, Absätze und Unterschrift als ein Block an). */
+export function htmlAbsatz(text) {
+  return String(text || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/\r?\n/g, "<br>");
+}
+
+/**
+ * Ist dieser Datensatz nur die automatische Erstbefüllung (Standard-Baustein bzw. Standard-Unterschrift)?
+ * Solche Einträge zählen beim Abgleich nicht als Änderung, sonst überschreibt das zweite aktualisierte Gerät die
+ * Texte, die auf dem ersten schon angepasst wurden.
+ */
+export function istStandardSaat(liste, schluessel, wert) {
+  if (liste === "textbausteine") {
+    const st = textbausteineStandard().find((b) => b.id === (schluessel ?? wert?.id));
+    if (!st || !wert) return false;
+    return ["anlass", "name", "betreff", "text"].every((f) => wert[f] === st[f]);
+  }
+  if (liste === "texte" && schluessel === "signatur") return wert === SIGNATUR_STANDARD;
+  return false;
 }

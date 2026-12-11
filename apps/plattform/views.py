@@ -503,12 +503,17 @@ def mail_senden(request):
     if request.method == "GET":
         return JsonResponse({"postfaecher": [{"id": p.pk, "name": p.name, "absender": p.absender or p.benutzername} for p in liste]})
     d = _json(request)
-    p = liste.filter(pk=d.get("postfach")).first() if d.get("postfach") else liste.first()
+    try:
+        p = liste.filter(pk=int(d["postfach"])).first() if d.get("postfach") else liste.first()
+    except (TypeError, ValueError):
+        p = None
     if not p:
         return fehler("Kein Postfach zum Senden eingerichtet (Einstellungen › E-Mail › Postfach › „Auch senden“).", 400, code="kein_postfach")
-    an = d.get("an") or []
-    if isinstance(an, str):
-        an = [x for x in re.split(r"[;,\s]+", an) if x]
+    def adressen(x):
+        x = x or []
+        return [str(a) for a in (re.split(r"[;,\s]+", x) if isinstance(x, str) else x) if a]
+
+    an, cc = adressen(d.get("an")), adressen(d.get("cc"))
     try:
         anhaenge = []
         for a in d.get("anhaenge") or []:
@@ -516,7 +521,7 @@ def mail_senden(request):
                 anhaenge.append((str(a.get("name") or "Anhang"), str(a.get("typ") or ""), base64.b64decode(str(a.get("inhalt") or ""), validate=True)))
             except (binascii.Error, ValueError):
                 return fehler("Ein Anhang ist beschädigt.")
-        n = smtp.nachricht_bauen(p, [str(x) for x in an], str(d.get("betreff") or ""), str(d.get("text") or ""), anhaenge, str(d.get("inReplyTo") or ""))
+        n = smtp.nachricht_bauen(p, an, str(d.get("betreff") or ""), str(d.get("text") or ""), anhaenge, str(d.get("inReplyTo") or ""), cc)
         text = smtp.entwurf(p, n) if d.get("entwurf") else smtp.senden(p, n)
     except smtp.SendeFehler as e:
         return fehler(str(e), 400, code="senden")

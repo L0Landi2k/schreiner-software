@@ -188,12 +188,14 @@ export function post(SCHLUESSEL) {
       history.replaceState(null, "", location.pathname + (merk.suche || "") + (merk.ziel || "#/posteingang"));
       this.route();
       const zeige = (text) => { this.postStatus.fehler = text; if (merk.zweck !== "mail" && !merk.still) this.melde("Anmeldung bei Microsoft fehlgeschlagen: " + text); };
+      if (q.get("error") && merk.zweck === "senden") this.mailWiederherstellen?.(); // Mail nicht verlieren
       if (q.get("error")) { if (!merk.still) zeige(q.get("error_description")?.split("\n")[0] || q.get("error")); return; }
       try {
         await this.outlookToken({ grant_type: "authorization_code", code: q.get("code"), redirect_uri: adresse(), code_verifier: merk.pruef });
         this.postStatus.fehler = "";
         if (merk.zweck === "mail") await this.outlookAbrufen();
-      } catch (e) { zeige(String(e.message || e)); }
+        if (merk.zweck === "senden") this.mailWiederherstellen?.();
+      } catch (e) { zeige(String(e.message || e)); if (merk.zweck === "senden") this.mailWiederherstellen?.(); }
     },
     outlookAbmelden() { sessionStorage.removeItem(TOKEN); this.postStatus.angemeldet = false; },
     /** Aufruf bei Microsoft Graph mit gültiger Anmeldung; liefert die rohe Antwort. */

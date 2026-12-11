@@ -33,9 +33,22 @@ Bei Antworten ist der Betreff immer „AW: <Betreff der Mail>“.
    Outlook öffnet sie als neue Mail. Das neue Outlook für Windows behandelt `X-Unsent` je nach Version nicht
    zuverlässig; dort Outlook-Weg oder Entwurf nutzen. Ohne Anhang: `mailto:`.
 
-Nach dem Senden: Angebot → gesendet + Wiedervorlage, Nachfassen → vermerkt, Rechnung → `versendet`, Antwort →
-`mail.antwort = { am, wie: "mail" }` (nur bei Outlook/Server; bei Mail-Programm nur Nachweis, Haken von Hand),
-Verlauf im Projekt.
+Nach dem Senden über Outlook/Server: Angebot → gesendet + Wiedervorlage, Nachfassen → vermerkt (auch wenn der
+Nachfass-Baustein aus „E-Mail an Kunden“ gewählt wurde), Rechnung → `versendet`, Antwort → `mail.antwort = { am,
+wie: "mail" }`, Verlauf im Projekt. Bei Mail-Datei, Teilen und mailto fragt der Dialog „Ist die Mail raus?“ und
+vermerkt erst nach „Ja“. Entwürfe vermerken nichts. Bezüge werden nach dem Senden per ID neu gelesen.
+
+Weitere Regeln: Antwort-Text geht als HTML-`comment` an Outlook (maskiert, Zeilen als `<br>`). Muss sich das Gerät
+für das Senden erst bei Microsoft anmelden, wird der offene Dialog samt Anhang in `sessionStorage` gemerkt und nach
+der Rückkehr wieder geöffnet. Werkstatt-Rollen sehen keinen Betrag im Mail-Text. Cc ist möglich.
+
+Abgleich: Startwerte nach einem Update (Standard-Bausteine, Standard-Unterschrift) zählen nicht als Änderung
+(`istStandardSaat`; Teamdatei: Stempel 0, Server: werden nicht gesendet und von der Server-Fassung ersetzt). So
+überschreibt das zweite aktualisierte Gerät keine angepassten Texte.
+
+Offen: Bei gesetztem gemeinsamem Postfach geht die Mail vom persönlichen Konto raus (Absender steht im Dialog).
+Antworten über Server-Postfach, Mail-Datei oder mailto enthalten kein Zitat der Kundenmail (der Mailtext wird nach
+dem Lesen nicht gespeichert), wohl aber den Antwortbezug (In-Reply-To).
 
 ## Tests
 - `node --test app/tests/textbausteine.test.mjs` (Platzhalter, Anrede, Leerzeilen, Umstellung, .eml gegen `mimeLesen`)

@@ -1,4 +1,5 @@
 // Abgleich des gemeinsamen Datenstands (Teamdatei).
+import { istStandardSaat } from "./textbausteine.js";
 // Jeder Datensatz trägt einen Zeitstempel seiner letzten Änderung (_g), jedes Einstellungsfeld einen
 // Stempel, jedes Löschen einen Vermerk. Zusammengeführt wird je Datensatz nach „neuester Stand gilt“.
 // Das Verfahren ist unempfindlich gegen überschriebene oder veraltete Dateien (z. B. durch OneDrive):
@@ -36,18 +37,25 @@ export function stempeln(basis, lokal, jetzt = Date.now()) {
   basis = basis || {};
   lokal.geloescht = JSON.parse(JSON.stringify(basis.geloescht || {}));
   lokal.stempel = { ...(basis.stempel || {}) };
+  const bekannt = Object.keys(basis).some((k) => LISTEN.includes(k)); // schon einmal abgeglichen
   for (const k of LISTEN) {
     const b = new Map((basis[k] || []).map((x) => [x.id, x]));
     const da = new Set();
     for (const x of lokal[k] || (lokal[k] = [])) {
       da.add(x.id);
       const alt = b.get(x.id);
-      // Eine Änderung ist immer neuer als ihr Vorgänger, auch wenn die Uhr dieses Geräts nachgeht
-      x._g = alt ? (kern(alt) === kern(x) ? alt._g || 0 : Math.max(jetzt, (alt._g || 0) + 1)) : jetzt;
+      // Eine Änderung ist immer neuer als ihr Vorgänger, auch wenn die Uhr dieses Geräts nachgeht.
+      // Neu hinzugekommene Liste nach einem Update (Basis kennt sie nicht): unveränderte Startwerte zählen nicht als
+      // Änderung, sonst überschreiben sie, was ein anderes Gerät schon angepasst hat.
+      x._g = alt ? (kern(alt) === kern(x) ? alt._g || 0 : Math.max(jetzt, (alt._g || 0) + 1)) : bekannt && basis[k] === undefined && istStandardSaat(k, x.id, x) ? 0 : jetzt;
     }
     for (const [id, alt] of b) if (!da.has(id)) (lokal.geloescht[k] ||= {})[id] = Math.max(jetzt, (alt._g || 0) + 1);
   }
-  for (const k of OBJEKTE) for (const f of Object.keys(lokal[k] || {})) if (!gleich(lokal[k][f], basis[k]?.[f])) lokal.stempel[`${k}.${f}`] = jetzt;
+  for (const k of OBJEKTE) for (const f of Object.keys(lokal[k] || {})) {
+    if (gleich(lokal[k][f], basis[k]?.[f])) continue;
+    if (bekannt && basis[k] && !(f in basis[k]) && istStandardSaat(k, f, lokal[k][f])) continue; // Startwert nach Update
+    lokal.stempel[`${k}.${f}`] = jetzt;
+  }
   for (const k of EINFACH) if (!gleich(lokal[k], basis[k])) lokal.stempel[k] = jetzt;
   return lokal;
 }

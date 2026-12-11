@@ -126,8 +126,12 @@ try {
   pruefe(eml.an[0] === "kunde@example.org" && eml.betreff.startsWith(`Ihr Angebot ${nr}`), "Empfänger und Betreff in der Datei");
   pruefe(eml.text.includes("Die Glastüren haben wir wie besprochen eingeplant.") && eml.text.includes("Andreas Esser"), "geänderter Text in der Datei");
   pruefe(eml.anhaenge.length === 1 && eml.anhaenge[0].typ === "application/pdf" && new TextDecoder().decode(eml.anhaenge[0].bytes.slice(0, 5)) === "%PDF-", "PDF steckt als Anhang in der Datei");
-  const st = await app(page, "const p = a.db.projekte.find(x => x.id === arg); return { gesendet: p.angebotInfo.gesendet, wv: p.angebotInfo.wiedervorlage, dialog: a.dialog };", pid);
-  pruefe(st.gesendet && st.wv && !st.dialog, "Angebot als gesendet vermerkt, Wiedervorlage gesetzt");
+  let st = await app(page, "const p = a.db.projekte.find(x => x.id === arg); return { gesendet: p.angebotInfo.gesendet, offen: !!a.dialog?.offen };", pid);
+  pruefe(!st.gesendet && st.offen, "nach der Mail-Datei noch nicht als gesendet vermerkt, Rückfrage „Ist die Mail raus?“");
+  await bild(page, "pc-ist-die-mail-raus");
+  await page.getByRole("button", { name: "Ja, als gesendet vermerken" }).click();
+  st = await app(page, "const p = a.db.projekte.find(x => x.id === arg); return { gesendet: p.angebotInfo.gesendet, wv: p.angebotInfo.wiedervorlage, dialog: a.dialog };", pid);
+  pruefe(st.gesendet && st.wv && !st.dialog, "nach Bestätigung als gesendet vermerkt, Wiedervorlage gesetzt");
 
   console.log("3. Outlook nachgestellt: senden, antworten, Entwurf");
   await app(page, `Object.assign(a.db.outlook, { clientId: '11111111-2222-3333-4444-555555555555', tenantId: 'test-tenant', senden: true, entwuerfe: true });
@@ -137,9 +141,13 @@ try {
   await app(page, "const p = a.db.projekte.find(x => x.id === arg); a.nachfassMail(p);", pid);
   d = await mailDialog(page);
   pruefe(d.baustein === "tb-nachfassen" && d.wege[0] === "outlook" && d.wege.includes("entwurf"), "Nachfass-Mail mit Baustein, Hauptweg Outlook, Entwurf möglich");
-  await page.locator(".mail-dialog .btn.primary").click();
+  pruefe(/Absender: dein Outlook-Postfach/.test(await page.locator(".mail-dialog").innerText()), "Absender wird angezeigt");
+  await page.getByRole("button", { name: "Cc hinzufügen" }).click();
+  await page.locator(".mail-dialog input[placeholder^='z. B. kollege']").fill("chef@example.org");
+  await page.locator(".mail-dialog .mail-fuss .btn.primary").click();
   await page.waitForFunction(() => !Alpine.$data(document.body).dialog);
   let g = graph.at(-1);
+  pruefe(g.body.message.ccRecipients?.[0]?.emailAddress.address === "chef@example.org", "Cc kommt mit");
   pruefe(g.p === "me/sendMail" && g.body.message.toRecipients[0].emailAddress.address === "kunde@example.org" && g.body.message.attachments.length === 0, "Nachfass-Mail über sendMail");
   const nf = await app(page, "return (a.db.projekte.find(x => x.id === arg).angebotInfo.nachgefasst || []).length;", pid);
   pruefe(nf === 1, "Nachfassen vermerkt");
@@ -150,7 +158,7 @@ try {
   await page.waitForFunction(() => Alpine.$data(document.body).dialog?.art === "versand", null, { timeout: 60000 });
   d = await mailDialog(page);
   pruefe(d.baustein === "tb-rechnung" && /Abschlagsrechnung R/.test(d.betreff) && /über 1\.190,00\s€/.test(d.text) && /bis zum \d\d\.\d\d\.\d{4}/.test(d.text), "Rechnungs-Mail mit Betrag und Fälligkeit: " + d.betreff);
-  await page.locator(".mail-dialog .btn.primary").click();
+  await page.locator(".mail-dialog .mail-fuss .btn.primary").click();
   await page.waitForFunction(() => !Alpine.$data(document.body).dialog);
   g = graph.at(-1);
   pruefe(g.p === "me/sendMail" && g.body.message.attachments[0].contentType === "application/pdf" && g.body.message.attachments[0].contentBytes.length > 1000, "Rechnung mit PDF über Outlook gesendet");
@@ -169,24 +177,22 @@ try {
   pruefe(d.an === m0.von && d.betreff === "AW: " + m0.betreff.replace(/^(AW|RE):\s*/i, ""), "Antwort an den Absender mit AW-Betreff");
   pruefe(d.baustein === (m0.klasse === "kundenanfrage" ? "tb-anfrage" : m0.klasse === "reklamation" ? "tb-reklamation" : "tb-kurz"), "passender Baustein zur Art der Mail: " + d.baustein);
   await bild(page, "pc-antwort-posteingang");
-  await page.locator(".mail-dialog .btn.primary").click();
+  await page.locator(".mail-dialog .mail-fuss .btn.primary").click();
   await page.waitForFunction(() => !Alpine.$data(document.body).dialog);
   g = graph.at(-1);
-  pruefe(g.p === `me/messages/${mid}/reply` && /ImmutableId/.test(g.prefer) && g.body.comment.startsWith(d.text.split("\n")[0]), "echte Antwort im Outlook-Verlauf (/reply)");
+  pruefe(g.p === `me/messages/${mid}/reply` && /ImmutableId/.test(g.prefer) && g.body.comment.startsWith(d.text.split("\n")[0]) && g.body.comment.includes("<br><br>"), "echte Antwort im Outlook-Verlauf (/reply), Absätze als HTML");
   const ant = await app(page, "return a.db.post.find(x => x.id === arg).antwort;", mid);
   pruefe(ant.am && ant.wie === "mail", "Mail als beantwortet vermerkt");
   // Entwurf in Outlook
-  const pop = [];
-  page.context().on("page", (x) => pop.push(x));
   await app(page, "a.kundeMailen({ projekt: a.db.projekte.find(x => x.id === arg), anlass: 'auftrag' });", pid);
   d = await mailDialog(page);
   pruefe(d.baustein === "tb-auftrag" && /Kommissionsnummer lautet/.test(d.text), "Auftragsbestätigung mit Kommission");
   await page.locator(".mail-dialog").getByRole("button", { name: "Als Entwurf in Outlook" }).click();
-  await page.waitForFunction(() => !Alpine.$data(document.body).dialog);
+  await page.waitForFunction(() => Alpine.$data(document.body).dialog?.fertig);
   g = graph.at(-1);
   pruefe(g.p === "me/messages" && g.body.subject.startsWith("Auftragsbestätigung"), "Entwurf in Outlook angelegt");
-  await page.waitForTimeout(300);
-  pruefe(pop.some((x) => x.url().includes("ENTWURF-1")), "Entwurf öffnet sich in Outlook");
+  pruefe(await page.locator(".mail-erledigt a[href*='ENTWURF-1']").waitFor({ timeout: 5000 }).then(() => true, () => false), "Link „In Outlook öffnen“ zum Entwurf");
+  await page.getByRole("button", { name: "Fertig" }).click();
   // Terminbestätigung aus dem Termin-Dialog
   await app(page, "a.terminNeu(a.db.projekte.find(x => x.id === arg)); Object.assign(a.dialog.daten, { titel: 'Montage Einbauschrank', art: 'Montage', datum: '2026-12-18', zeit: '07:30' });", pid);
   await page.getByRole("button", { name: "Speichern und bestätigen" }).click();
@@ -195,8 +201,9 @@ try {
   await app(page, "a.dialog = null;");
   // Kunde ohne E-Mail: Hinweis statt Fehler beim Senden
   await app(page, "const k = a.db.kunden.find(x => !x.email) || a.db.kunden[0]; k.email = ''; a.kundeMailen({ kunde: k });");
-  await page.locator(".mail-dialog .btn.primary").click();
-  pruefe(await page.getByText("Bitte eine E-Mail-Adresse eintragen.").isVisible(), "ohne Empfänger klare Meldung");
+  await page.locator(".mail-dialog .mail-fuss .btn.primary").click();
+  const meldung = await app(page, "return a.meldung;");
+  pruefe(meldung === "Bitte eine E-Mail-Adresse eintragen.", "ohne Empfänger klare Meldung: " + meldung);
   await app(page, "a.dialog = null;");
 
   console.log("4. Handy");
