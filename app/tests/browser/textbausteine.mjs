@@ -157,6 +157,10 @@ try {
   await page.getByRole("button", { name: "Per E-Mail senden" }).click();
   await page.waitForFunction(() => Alpine.$data(document.body).dialog?.art === "versand", null, { timeout: 60000 });
   d = await mailDialog(page);
+  await app(page, "a.dialog.text += 'Zusatz vor der Anmeldung'; return a.mailMerken(a.dialog, true);");
+  await app(page, "a.dialog = null; a.mailWiederherstellen();");
+  const wieder = await mailDialog(page);
+  pruefe(wieder && wieder.anhaenge.length === 1 && wieder.text.endsWith("Zusatz vor der Anmeldung") && await app(page, "return a.dialog.nochmal === true;"), "Dialog samt PDF und Änderungen übersteht die Microsoft-Anmeldung");
   pruefe(d.baustein === "tb-rechnung" && /Abschlagsrechnung R/.test(d.betreff) && /über 1\.190,00\s€/.test(d.text) && /bis zum \d\d\.\d\d\.\d{4}/.test(d.text), "Rechnungs-Mail mit Betrag und Fälligkeit: " + d.betreff);
   await page.locator(".mail-dialog .mail-fuss .btn.primary").click();
   await page.waitForFunction(() => !Alpine.$data(document.body).dialog);

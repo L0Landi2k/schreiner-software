@@ -141,14 +141,16 @@ test("Update auf zweitem Gerät: Standardwerte überschreiben angepasste Baustei
   assert.ok(!m.textbausteine.some((x) => x.id === "tb-kurz"), "gelöschter Baustein bleibt gelöscht");
 });
 
-test("Update auf zweitem Gerät: Server-Abgleich schickt Startwerte nicht und übernimmt die Fassung vom Server", async () => {
+test("Update auf zweitem Gerät: Server-Abgleich schickt Startwerte als älteste Fassung und übernimmt die Fassung vom Server", async () => {
   const S = await import("../js/serverabgleich.js");
   const db = textbausteineErgaenzen({ kunden: [], texte: { gruss: "MfG" } });
   const basis = { ...S.neueBasis("anna"), stand: 7 };
-  const aus = S.aenderungenFinden(basis, db, 1);
-  assert.ok(!aus.some((e) => e.l === "textbausteine" || e.s === "texte.signatur"), "keine Startwerte gesendet");
+  const aus = S.aenderungenFinden(basis, db, 5000);
+  const saat = aus.filter((e) => e.l === "textbausteine" || e.s === "texte.signatur");
+  assert.equal(saat.length, 10, "Startwerte gehen mit, damit der Server sie kennt");
+  assert.ok(saat.every((e) => e.z === S.SAAT_ZEIT), "aber mit ältester Zeit: eine Fassung am Server gewinnt");
   db.textbausteine[1].text = "geändert {unterschrift}";
-  assert.ok(S.aenderungenFinden(basis, db, 1).some((e) => e.s === "tb-nachfassen"), "eigene Änderung wird gesendet");
+  assert.equal(S.aenderungenFinden(basis, db, 5000).find((e) => e.s === "tb-nachfassen").z, 5000, "eigene Änderung mit echter Zeit");
   const server = { ...db.textbausteine[0], text: "Vom Server {unterschrift}" };
   S.uebernehmenVomServer(basis, db, [{ l: "textbausteine", s: "tb-angebot", v: 3, d: server, status: "ok" }, { l: "_einstellung", s: "texte.signatur", v: 2, d: { w: "Server-Gruß" }, status: "ok" }]);
   assert.equal(db.textbausteine[0].text, "Vom Server {unterschrift}");
@@ -165,4 +167,18 @@ test("Anrede mit Titel, Namenszusatz und Paaren; Bereinigung nur bei Lücken; Ab
   const eml = emlBauen({ von: "a@b.de", vonName: "Esser, Schreinerei GmbH", an: ["k@example.org"], betreff: "x", text: "y" });
   assert.match(eml, /^From: "Esser, Schreinerei GmbH" <a@b\.de>\r$/m);
   assert.equal(mimeLesen(eml).vonName, "Esser, Schreinerei GmbH");
+});
+
+test("Übernommene alte Mail-Texte gelten auf jedem Gerät als Startwert", async () => {
+  const { stempeln, zusammenfuehren } = await import("../js/abgleich.js");
+  const texte = { gruss: "MfG", angebotMail: "{anrede}\n\nhier unser Angebot." };
+  const basisAlt = { kunden: [], texte: { ...texte } };
+  const a = textbausteineErgaenzen({ kunden: [], texte: { ...texte } });
+  a.textbausteine[0].text = "Von A angepasst {unterschrift}";
+  stempeln(basisAlt, a, 1000);
+  const b = textbausteineErgaenzen({ kunden: [], texte: { ...texte } });
+  assert.equal(b.textbausteine[0].text, "{anrede}\n\nhier unser Angebot.\n\n{unterschrift}");
+  stempeln(basisAlt, b, 5000);
+  assert.equal(zusammenfuehren(b, JSON.parse(JSON.stringify(a))).textbausteine[0].text, "Von A angepasst {unterschrift}");
+  assert.equal(htmlAbsatz("A & <b>\nB"), "A &amp; &lt;b&gt;<br>B");
 });

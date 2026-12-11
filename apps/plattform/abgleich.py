@@ -144,6 +144,11 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
             if alt is None and neu is None:
                 ergebnisse.append(antwort())
                 continue
+            # Startwert eines Geräts nach einem Update (Zeit 1, siehe SAAT_ZEIT in app/js/serverabgleich.js) belebt
+            # nichts wieder, was ein anderes Gerät inzwischen gelöscht hat
+            if obj and obj.geloescht and neu is not None and obj.version != basis_v and zeit < obj.geaendert_zeit:
+                ergebnisse.append(antwort("verworfen", "Inzwischen gelöscht"))
+                continue
             if neu is None and zu_viele:
                 ergebnisse.append(antwort("verworfen", f"Zu viele Löschungen in kurzer Zeit ({loeschungen}). Bitte im Büro prüfen."))
                 continue

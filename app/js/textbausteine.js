@@ -83,7 +83,7 @@ const ALT = {
 /** Bausteine bei bestehenden Nutzern anlegen; eigene alte Mail-Texte bleiben erhalten (mit Unterschrift dahinter). */
 export function textbausteineErgaenzen(d) {
   d.texte ||= {};
-  if (!d.texte.signatur) d.texte.signatur = SIGNATUR_STANDARD;
+  if (d.texte.signatur === undefined) d.texte.signatur = SIGNATUR_STANDARD; // bewusst geleert bleibt leer
   if (Array.isArray(d.textbausteine)) return d;
   const liste = textbausteineStandard();
   for (const [schluessel, [tbId, alt]] of Object.entries(ALT)) {
@@ -314,15 +314,17 @@ export function htmlAbsatz(text) {
 }
 
 /**
- * Ist dieser Datensatz nur die automatische Erstbefüllung (Standard-Baustein bzw. Standard-Unterschrift)?
- * Solche Einträge zählen beim Abgleich nicht als Änderung, sonst überschreibt das zweite aktualisierte Gerät die
- * Texte, die auf dem ersten schon angepasst wurden.
+ * Ist dieser Datensatz nur die automatische Erstbefüllung (Standard-Baustein, aus alten Mail-Texten übernommener
+ * Baustein oder Standard-Unterschrift)? Jedes Gerät erzeugt nach dem Update dasselbe aus denselben Daten; das darf
+ * beim Abgleich nicht als neue Änderung gelten, sonst überschreibt das zweite Gerät, was auf dem ersten angepasst wurde.
+ * texte: db.texte des Geräts (für übernommene alte Mail-Texte).
  */
-export function istStandardSaat(liste, schluessel, wert) {
+export function istStandardSaat(liste, schluessel, wert, texte = {}) {
   if (liste === "textbausteine") {
-    const st = textbausteineStandard().find((b) => b.id === (schluessel ?? wert?.id));
-    if (!st || !wert) return false;
-    return ["anlass", "name", "betreff", "text"].every((f) => wert[f] === st[f]);
+    if (!wert) return false;
+    const saat = textbausteineErgaenzen({ texte: { ...(texte || {}) } }).textbausteine;
+    const st = saat.find((b) => b.id === (schluessel ?? wert.id));
+    return !!st && ["anlass", "name", "betreff", "text"].every((f) => wert[f] === st[f]);
   }
   if (liste === "texte" && schluessel === "signatur") return wert === SIGNATUR_STANDARD;
   return false;

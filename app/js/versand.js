@@ -214,17 +214,24 @@ export function versand() {
       return "";
     },
     /** Offenen Mail-Dialog vor der Microsoft-Anmeldung merken (die Seite wird dabei neu geladen). */
-    mailMerken(d) {
+    async mailMerken(d, nochmal = false) {
       try {
         const i = d.info;
         const ref = { art: i.art, anlass: i.anlass, titel: i.titel, betrag: i.betrag, gueltigBis: i.gueltigBis, termin: i.termin || null, projektId: i.projekt?.id || "", rechnungId: i.rechnung?.id || "", mailId: i.mail?.id || "", kundeId: i.kunde?.id || "", kunde: i.kunde?.id ? null : i.kunde || null, nachtrag: !!this.druck?.nachtrag };
-        Promise.all(d.anhaenge.map(async (a) => ({ name: a.name, typ: a.blob.type, beleg: !!a.beleg, b64: bytesB64(new Uint8Array(await a.blob.arrayBuffer())) }))).then((anh) => {
-          try { sessionStorage.setItem(MAIL_MERK, JSON.stringify({ ref, an: d.an, cc: d.cc, betreff: d.betreff, text: d.text, bausteinId: d.bausteinId, anh })); } catch { /* zu groß: dann eben neu öffnen */ }
-        });
-      } catch { /* egal */ }
+        const anh = await Promise.all(d.anhaenge.map(async (a) => ({ name: a.name, typ: a.blob.type, beleg: !!a.beleg, b64: bytesB64(new Uint8Array(await a.blob.arrayBuffer())) })));
+        const daten = { ref, an: d.an, cc: d.cc, betreff: d.betreff, text: d.text, bausteinId: d.bausteinId, nochmal };
+        try { sessionStorage.setItem(MAIL_MERK, JSON.stringify({ ...daten, anh })); return true; }
+        catch { sessionStorage.setItem(MAIL_MERK, JSON.stringify({ ...daten, anh: [], ohneAnhang: true })); return true; } // zu groß: Text bleibt
+      } catch { return false; }
+    },
+    /** Vor der Microsoft-Anmeldung den Dialog merken (abwarten, sonst ist die Seite schon weg). */
+    async mailAnmelden(d, text) {
+      await this.mailMerken(d, true);
+      this.melde(text);
+      return this.outlookAnmelden("senden");
     },
     /** Nach der Rückkehr von Microsoft: gemerkten Mail-Dialog wieder öffnen. */
-    mailWiederherstellen() {
+    mailWiederherstellen(ok = true) {
       let m = null;
       try { m = JSON.parse(sessionStorage.getItem(MAIL_MERK) || "null"); } catch { m = null; }
       sessionStorage.removeItem(MAIL_MERK);
@@ -233,9 +240,9 @@ export function versand() {
       const info = { art: r.art, anlass: r.anlass, titel: r.titel, betrag: r.betrag, gueltigBis: r.gueltigBis, termin: r.termin, projekt: p, rechnung: this.db.rechnungen.find((x) => x.id === r.rechnungId) || null, mail: this.db.post.find((x) => x.id === r.mailId) || null, kunde: this.kunde(r.kundeId) || r.kunde || null };
       const anh = (m.anh || []).map((a) => ({ name: a.name, beleg: a.beleg, blob: new Blob([Uint8Array.from(atob(a.b64), (c) => c.charCodeAt(0))], { type: a.typ }) }));
       this.mailOeffnen(info, anh);
-      Object.assign(this.dialog, { an: m.an, cc: m.cc || "", betreff: m.betreff, text: m.text, bausteinId: m.bausteinId, bausteinIdVorher: m.bausteinId, geaendert: true });
+      Object.assign(this.dialog, { an: m.an, cc: m.cc || "", betreff: m.betreff, text: m.text, bausteinId: m.bausteinId, bausteinIdVorher: m.bausteinId, geaendert: true, fehlt: [], nochmal: !!m.nochmal });
       if (r.nachtrag && p) this.druck = { art: "angebot", id: p.id, nachtrag: true };
-      this.melde("Bei Microsoft angemeldet. Die Mail ist wieder da, jetzt senden.");
+      this.melde(!ok ? "Die Anmeldung bei Microsoft hat nicht geklappt. Die Mail ist wieder da." : m.ohneAnhang ? "Bei Microsoft angemeldet. Der Anhang war zu groß zum Merken: bitte den Beleg erneut öffnen und senden." : "Bei Microsoft angemeldet. Die Mail ist wieder da, jetzt senden.");
     },
     async mailAbschicken(weg) {
       const d = this.dialog;
@@ -252,12 +259,24 @@ export function versand() {
       // Bezug nur als IDs festhalten: der Teamabgleich kann Datensätze während des Sendens ersetzen
       const mailId = d.info.mail?.id || "", mid = d.info.mail?.mid || "", quelle = d.info.mail?.quelle || "";
       try {
+        if (weg === "teilen") {
+          // Ohne vorheriges Warten aufrufen: Handys erlauben Teilen nur direkt nach dem Tippen.
+          // Teilen kennt keinen Empfänger: Adresse in die Zwischenablage, damit sie in der Mail-App nur eingefügt wird.
+          if (an.length) navigator.clipboard?.writeText(an.join(", ")).catch(() => {});
+          await navigator.share({ files: d.anhaenge.map((a) => new File([a.blob], a.name, { type: a.blob.type || "application/pdf" })), title: d.betreff, text: d.text });
+          Object.assign(d, { offen: { wie: "über Teilen", text: an.length ? `Die Adresse ${an.join(", ")} ist kopiert: in der Mail-App bei „An“ einfügen.` : "" } });
+          return;
+        }
         const anhaenge = await Promise.all(d.anhaenge.map(async (a) => ({ name: a.name, typ: a.blob.type || "application/pdf", bytes: new Uint8Array(await a.blob.arrayBuffer()) })));
         if (weg === "outlook" || weg === "entwurf") {
           const rechte = this.msRechte();
           const noetig = weg === "outlook" ? "Mail.Send" : "Mail.ReadWrite";
           // Fehlt das Recht in der aktuellen Anmeldung (z. B. Schalter erst danach eingeschaltet), neu anmelden
-          if (!this.msToken("senden") || (rechte && !rechte.includes(noetig))) { this.mailMerken(d); this.melde("Einmal bei Microsoft anmelden, danach ist die Mail wieder da."); return this.outlookAnmelden("senden"); }
+          if (!this.msToken("senden") || (rechte && !rechte.includes(noetig))) {
+            // Schon einmal neu angemeldet und das Recht fehlt weiter: nicht im Kreis schicken, sondern erklären
+            if (d.nochmal && this.msToken("senden")) return this.melde(`Microsoft gibt das Recht „${noetig}“ nicht frei. Die IT muss es in der App-Registrierung ergänzen und zustimmen.`);
+            return this.mailAnmelden(d, "Einmal bei Microsoft anmelden, danach ist die Mail wieder da.");
+          }
           const empf = (l) => l.map((a) => ({ emailAddress: { address: a } }));
           const nachricht = {
             subject: d.betreff, body: { contentType: "Text", content: d.text },
@@ -287,11 +306,6 @@ export function versand() {
           const r = await this.serverMailSenden({ postfach: pf.id, an, cc: cc.gueltig, betreff: d.betreff, text: d.text, entwurf: weg === "serverEntwurf", inReplyTo: mid, anhaenge: anhaenge.map((a) => ({ name: a.name, typ: a.typ, inhalt: bytesB64(a.bytes) })) });
           if (weg === "serverEntwurf") Object.assign(d, { fertig: { text: r.text || "Der Entwurf liegt im Postfach unter „Entwürfe“.", link: "", wie: "als Entwurf im Postfach" } });
           else { this.versandVermerken(d.info, `über ${pf.name} an ${an.join(", ")}`, true); this.melde(r.text || `Gesendet an ${an.join(", ")}.`); }
-        } else if (weg === "teilen") {
-          // Teilen kennt keinen Empfänger: Adresse in die Zwischenablage, damit sie in der Mail-App nur eingefügt wird
-          if (an.length) await navigator.clipboard?.writeText(an.join(", ")).catch(() => {});
-          await navigator.share({ files: d.anhaenge.map((a) => new File([a.blob], a.name, { type: a.blob.type || "application/pdf" })), title: d.betreff, text: d.text });
-          Object.assign(d, { offen: { wie: "über Teilen", text: an.length ? `Die Adresse ${an.join(", ")} ist kopiert: in der Mail-App bei „An“ einfügen.` : "" } });
         } else if (weg === "eml") {
           const ich = this.ich();
           const eml = TB.emlBauen({ von: this.db.outlook.postfach?.trim() || ich?.email || this.db.firma.email || "", vonName: this.db.firma.name, an, cc: cc.gueltig, betreff: d.betreff, text: d.text, anhaenge, inReplyTo: mid, entwurf: true });
@@ -303,9 +317,9 @@ export function versand() {
         }
       } catch (e) {
         if (e.name === "AbortError") return; // Teilen abgebrochen
-        if (e.status === 403 && (weg === "outlook" || weg === "entwurf") && !d.nochmal) { d.nochmal = true; this.mailMerken(d); this.melde("Microsoft verlangt eine neue Anmeldung mit dem Recht dafür."); return this.outlookAnmelden("senden"); }
+        if (e.status === 403 && (weg === "outlook" || weg === "entwurf") && !d.nochmal) return this.mailAnmelden(d, "Microsoft verlangt eine neue Anmeldung mit dem Recht dafür.");
         this.melde(e.status === 403 ? (weg === "entwurf" ? "Microsoft erlaubt keine Entwürfe. Die IT muss das Recht „Mail.ReadWrite“ freigeben." : "Microsoft erlaubt das Senden nicht. Die IT muss das Recht „Mail.Send“ freigeben.") : "Senden fehlgeschlagen: " + (e.message || e));
-        if (e.anmelden) { this.mailMerken(d); this.outlookAnmelden("senden"); }
+        if (e.anmelden) return this.mailAnmelden(d, "Bitte neu bei Microsoft anmelden.");
       } finally { if (this.dialog === d) { d.laeuft = false; d.weg = ""; } }
     },
     /** Nach Mail-Programm, Mail-Datei oder Teilen: erst vermerken, wenn die Person bestätigt, dass die Mail raus ist. */
@@ -363,7 +377,8 @@ export function versand() {
       if (!sicher) return;
       if (info.art === "angebot" && p && !this.druck?.nachtrag) { this.druck = null; this.angebotAlsGesendet(p); return; }
       // Nachfassen auch, wenn aus „E-Mail an Kunden“ der Nachfass-Baustein gewählt wurde
-      if ((info.art === "nachfassen" || anlass === "nachfassen") && p?.angebotInfo?.gesendet) { this.nachgefasstVermerken(p, "per E-Mail"); return; }
+      const allgemein = !["mail", "rechnung", "angebot", "abnahme", "bestellung"].includes(info.art);
+      if ((info.art === "nachfassen" || (allgemein && anlass === "nachfassen")) && p?.angebotInfo?.gesendet) { this.nachgefasstVermerken(p, "per E-Mail"); return; }
       const r = info.rechnung && this.db.rechnungen.find((x) => x.id === info.rechnung.id);
       if (info.art === "rechnung" && r && !r.versendet) r.versendet = heute();
       const m = info.mail && this.db.post.find((x) => x.id === info.mail.id);

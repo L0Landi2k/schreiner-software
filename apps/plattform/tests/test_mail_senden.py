@@ -170,3 +170,29 @@ def test_cc_falsche_postfach_id_und_fehler_beim_ablegen_nach_versand(betrieb, dj
     (_, n), = FalscherSmtp.gesendet
     assert n["Cc"] == "chef@example.org"
     assert "\n" not in str(n["From"])
+
+
+def test_startwerte_nach_update_ueberschreiben_und_beleben_nichts(betrieb, django_user_model):
+    from apps.plattform.tests.test_server import _schicken
+
+    a, _ = _zugang(betrieb, django_user_model, "anna", person="b1")
+    _login(a, "anna")
+    std = {"id": "tb-angebot", "anlass": "angebot", "name": "Angebot senden", "betreff": "x", "text": "Standard"}
+    _schicken(a, [{"l": "textbausteine", "s": "tb-angebot", "d": {**std, "text": "Von A angepasst"}, "b": 0, "z": 5000},
+                  {"l": "textbausteine", "s": "tb-kurz", "d": {**std, "id": "tb-kurz"}, "b": 0, "z": 5000}])
+    _schicken(a, [{"l": "textbausteine", "s": "tb-kurz", "d": None, "b": abgleich_version(betrieb, "tb-kurz"), "z": 6000}])
+    b, _ = _zugang(betrieb, django_user_model, "bert", person="b1")
+    _login(b, "bert")
+    r = _schicken(b, [{"l": "textbausteine", "s": "tb-angebot", "d": std, "b": 0, "z": 1},
+                      {"l": "textbausteine", "s": "tb-kurz", "d": {**std, "id": "tb-kurz"}, "b": 0, "z": 1},
+                      {"l": "textbausteine", "s": "tb-neu", "d": {**std, "id": "tb-neu"}, "b": 0, "z": 1}])
+    e = {x["s"]: x for x in r["ergebnisse"]}
+    assert e["tb-angebot"]["d"]["text"] == "Von A angepasst"
+    assert e["tb-kurz"]["status"] == "verworfen" and e["tb-kurz"]["d"] is None
+    assert e["tb-neu"]["d"]["text"] == "Standard"
+
+
+def abgleich_version(b, s):
+    from apps.plattform.models import Datensatz
+
+    return Datensatz.objects.get(betrieb=b, liste="textbausteine", schluessel=s).version
