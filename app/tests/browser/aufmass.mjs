@@ -46,7 +46,7 @@ const BLUETOOTH = () => {
   const dienst = { uuid: "02a6c0d0-0451-4000-b000-fb3210111989", async getCharacteristics() { return [ch]; } };
   const geraet = { name: "GLM 100-25 C", gatt: { connected: false, async connect() { this.connected = true; return { async getPrimaryServices() { return [dienst]; } }; }, disconnect() { this.connected = false; } }, addEventListener() {} };
   window.__geschrieben = [];
-  window.__messen = (hex) => { const b = new Uint8Array(hex.split(" ").map((x) => parseInt(x, 16))); for (const f of ch.hoerer) f({ target: { value: new DataView(b.buffer) } }); };
+  window.__messen = (hex) => { const b = new Uint8Array(hex.split(" ").map((x) => parseInt(x, 16))); const ev = { target: { value: new DataView(b.buffer) } }; for (const f of ch.hoerer) f(ev); ch.oncharacteristicvaluechanged?.(ev); };
   Object.defineProperty(navigator, "bluetooth", { value: { async requestDevice(o) { window.__anfrage = o; return geraet; } } });
 };
 
@@ -132,12 +132,23 @@ try {
   pruefe(el.find((e) => e.art === "wand").mm === 2850, "Maß von Hand eingetragen");
   pruefe(await app(page, "return a.messZiel === a.dialog.daten.blatt.elemente.filter(e => e.art === 'wand')[1].id;"), "Enter springt zur nächsten Wand");
 
+  // getipptes Maß bleibt, auch wenn man ohne Enter die nächste Wand antippt
+  await page.locator(".aw-mass input").fill("4100");
+  const w3 = await app(page, "const e = a.dialog.daten.blatt.elemente.filter(e => e.art === 'wand')[2], v = a.aw.ansicht; return [((e.p[0] + e.p[2]) / 2 - v.x) * v.z, ((e.p[1] + e.p[3]) / 2 - v.y) * v.z];");
+  await tippen(page, w3[0], w3[1]);
+  el = await blatt(page);
+  pruefe(el.filter((e) => e.art === "wand")[1].mm === 4100, "getipptes Maß bleibt beim Antippen der nächsten Wand");
+  await app(page, "const e = a.dialog.daten.blatt.elemente.filter(e => e.art === 'wand')[1]; e.mm = null; a.awWaehlen(e);");
+
   console.log("2. Laser per Bluetooth (nachgestellt)");
   await page.locator(".laser-knopf").click();
   await page.waitForFunction(() => Alpine.$data(document.body).laser.stand === "verbunden");
   pruefe(await page.evaluate(() => window.__geschrieben.includes("c0 55 02 01 00 1a")), "Autosync-Befehl C0 55 02 01 00 1A gesendet");
   pruefe(await page.evaluate(() => window.__anfrage.optionalServices.includes("02a6c0d0-0451-4000-b000-fb3210111989")), "Bosch- und Leica-Dienste beim Koppeln freigegeben");
   pruefe((await page.locator(".laser-knopf").innerText()).includes("GLM 100-25 C"), "Gerätename im Kopf");
+  // erneut koppeln darf keine doppelten Hörer hinterlassen
+  await app(page, "return a.laserVerbinden(true);");
+  await page.waitForFunction(() => Alpine.$data(document.body).laser.stand === "verbunden");
   await page.evaluate((h) => window.__messen(h), AD50C);
   el = await blatt(page);
   let w = el.filter((e) => e.art === "wand");
@@ -150,6 +161,13 @@ try {
   w = el.filter((e) => e.art === "wand");
   pruefe(w[2].mm === 2850 && w[3].mm === 4120, `geteilter Rahmen und nächster Wert füllen Wand 3 und 4 (${w[2].mm}, ${w[3].mm})`);
   pruefe(await app(page, "return a.messZiel === '';"), "alle Wände gemessen: kein offenes Ziel mehr");
+  // Rahmen unbekannten Typs: erst nachfragen
+  await app(page, "a.awWaehlen(a.dialog.daten.blatt.elemente.filter(e => e.art === 'wand')[0]);");
+  await page.evaluate(() => window.__messen("C0 55 10 0A 08 6A 00 DC D7 C1 3F 4E D1 C1 3F C6 DC C1 3F 3C"));
+  await page.waitForTimeout(150);
+  pruefe(await page.locator(".aw .laser-frage").isVisible() && (await blatt(page)).filter((e) => e.art === "wand")[0].mm === 2850, "unbekannter Rahmentyp wird nicht still eingetragen, sondern erfragt");
+  await page.locator(".aw .laser-frage").getByRole("button", { name: "Verwerfen" }).click();
+  await app(page, "a.awWaehlen(null); a.messZiel = '';");
   await page.waitForTimeout(200);
   await bild(page, "pc-raum-mit-laser");
 
@@ -210,6 +228,30 @@ try {
   await page.mouse.wheel(0, -100);
   pruefe((await app(page, "return a.aw.ansicht.z;")) > z0, "Mausrad zoomt");
 
+  // Stift zeichnet, aufliegender Handballen (Touch) stört nicht
+  await app(page, "a.awWerkzeug('stift');");
+  const cdp = await page.context().newCDPSession(page);
+  const fr = await page.locator(".aw-flaeche").boundingBox();
+  const vorStift = (await blatt(page)).length;
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchStart", touchPoints: [{ x: fr.x + 900, y: fr.y + 600 }] }).catch(() => {});
+  await page.evaluate(([x, y]) => {
+    const f = document.querySelector(".aw-flaeche"), e = (t, dx) => f.dispatchEvent(new PointerEvent(t, { pointerId: 7, pointerType: "pen", clientX: x + dx, clientY: y + dx / 3, bubbles: true, buttons: 1, isPrimary: true }));
+    e("pointerdown", 0); for (let i = 1; i < 12; i++) e("pointermove", i * 8);
+    f.dispatchEvent(new PointerEvent("pointerdown", { pointerId: 8, pointerType: "touch", clientX: x + 300, clientY: y + 200, bubbles: true }));
+    e("pointermove", 100); e("pointerup", 100);
+    f.dispatchEvent(new PointerEvent("pointerup", { pointerId: 8, pointerType: "touch", clientX: x + 300, clientY: y + 200, bubbles: true }));
+  }, [fr.x + 200, fr.y + 200]);
+  await cdp.send("Input.dispatchTouchEvent", { type: "touchEnd", touchPoints: [] }).catch(() => {});
+  pruefe((await blatt(page)).length === vorStift + 1, "Stiftstrich bleibt trotz Handballen erhalten");
+  pruefe(await app(page, "return a.aw.stiftDa;"), "Stift erkannt: Finger verschiebt jetzt das Blatt");
+
+  // Teamabgleich ersetzt das Projekt, während gezeichnet wird: Striche landen trotzdem im Projekt
+  await app(page, "a.dialog.neu = false; const p = a.db.projekte.find(x => x.id === arg); p.aufmass.push(a.dialog.daten);", pid);
+  await app(page, "const i = a.db.projekte.findIndex(x => x.id === arg); a.db.projekte[i] = JSON.parse(JSON.stringify(a.db.projekte[i]));", pid);
+  await ziehen(page, [[100, 600], [180, 640]], { schritte: 4, zittern: 0 });
+  const nachAbgleich = await app(page, "const p = a.db.projekte.find(x => x.id === arg); return p.aufmass.at(-1).blatt.elemente.length;", pid);
+  pruefe(nachAbgleich === vorStift + 2, `nach dem Ersetzen des Projekts landet der Strich im aktuellen Projekt (${nachAbgleich})`);
+
   console.log("4. Handschrift-Notiz, KI wandelt in Text");
   await app(page, "a.db.ki.schluessel = 'sk-test';");
   await page.getByRole("button", { name: "Notiz", exact: true }).click();
@@ -240,12 +282,12 @@ try {
   await bild(page, "pc-dialog");
   await page.getByRole("button", { name: "Speichern" }).click();
   const gespeichert = await app(page, "const p = a.db.projekte.find(x => x.id === arg); return p.aufmass.at(-1);", pid);
-  pruefe(gespeichert.raum === "Bad OG, Waschtisch" && gespeichert.blatt.elemente.length >= 9, "Aufmaß mit Blatt im Projekt gespeichert");
+  pruefe(gespeichert.raum === "Bad OG, Waschtisch" && gespeichert.blatt.elemente.length >= 10 && (await app(page, "return a.db.projekte.find(x => x.id === arg).aufmass.filter(x => x.raum === 'Bad OG, Waschtisch').length;", pid)) === 1, "Aufmaß mit Blatt einmal im Projekt gespeichert");
   await app(page, "const p = a.db.projekte.find(x => x.id === arg); a.aufmassDrucken(p, p.aufmass.at(-1));", pid);
   await page.waitForFunction(() => Alpine.$data(document.body).aufmassBild, null, { timeout: 15000 });
   await page.waitForTimeout(400);
   const druck = await page.locator(".papier").innerText();
-  pruefe(/Aufmaß: Bad OG, Waschtisch/.test(druck) && /Wand 2\s+4\.120/.test(druck) && /Abfluss mittig/.test(druck), "Druck mit Titel, Maßtabelle und Notiztext");
+  pruefe(/Aufmaß: Bad OG, Waschtisch/.test(druck) && /W2\s+Wand 2\s+4\.120/.test(druck) && /Abfluss mittig/.test(druck), "Druck mit Titel, Maßtabelle und Notiztext");
   const bildGr = await page.locator(".druck-blatt img").evaluate((i) => [i.naturalWidth, i.naturalHeight]);
   pruefe(bildGr[0] > 800, "Zeichnung als Bild im Druck (" + bildGr.join("×") + ")");
   await bild(page, "pc-druck");
@@ -264,6 +306,13 @@ try {
   await ziehen(page, [[200, 200], [260, 240]], { schritte: 4, zittern: 0 });
   const migr = await app(page, "return a.dialog.daten.blatt.elemente.map(e => e.art);");
   pruefe(migr.length === 2 && migr[0] === "strich", "beim ersten Strich wird die alte Skizze ins Blatt übernommen");
+  await app(page, `const p = a.db.projekte.find(x => x.id === arg);
+    p.aufmass.push({ id: 'alt2', raum: 'Alt 2', fotos: [], skizze: { striche: [[100, 100, 400, 100]], linien: [{ id: 'l1', p: [100, 200, 400, 200], mm: null }] }, datum: '2026-12-01' });
+    a.awSchliessen(); a.aufmassBearbeiten(p, p.aufmass.at(-1)); a.awOeffnen('hand');`, pid);
+  await page.waitForTimeout(200);
+  await app(page, "a.awWaehlen(a.awBlatt().elemente[0]); a.awFarbe('#c62828'); a.awWaehlen(a.awBlatt().elemente[1]); a.awMassSetzen(a.awBlatt().elemente[1], '4000');");
+  const alt2 = await app(page, "return a.dialog.daten.blatt.elemente.map(e => e.f + '/' + (e.mm ?? ''));");
+  pruefe(alt2[0] === "#c62828/" && alt2[1].endsWith("/4000"), "erste Änderungen an alten Daten bleiben erhalten (" + alt2 + ")");
   await app(page, "a.awSchliessen(); a.dialog = null;");
 
   console.log("7. Handy: Werkzeug mit Daumenleiste");

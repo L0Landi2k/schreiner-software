@@ -1547,6 +1547,22 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
   .aw-farbe { width: 28px; height: 28px; }
   .aw-dicke { width: 36px; }
 }
+.laser-frage { position: absolute; left: 50%; top: 12px; transform: translateX(-50%); z-index: 5; display: flex; align-items: center; gap: 8px; padding: 10px 12px; width: max-content; max-width: calc(100% - 20px); box-shadow: var(--shadow-md); border-color: var(--oak-line); background: var(--oak-soft); }
+.laser-frage span { font-weight: 600; flex: 1; }
+.laser-frage.inline { position: static; transform: none; width: auto; max-width: none; }
+@media (max-width: 360px) {
+  .aw-werkzeuge button small { display: none; }
+  .aw-werkzeuge button { padding: 10px 0; }
+  .aw-titel { display: none; }
+}
+@media (max-height: 480px) {
+  .aw-hilfe { max-height: calc(100% - 20px); overflow: auto; }
+  .aw-panel { left: auto; right: 8px; top: 8px; bottom: auto; transform: none; width: min(340px, 55%); padding: 8px 10px; gap: 6px; }
+  .aw-mass small { display: none; }
+  .aw-mass .mit-einheit input, .aw-mass .btn { height: 42px; font-size: 18px; }
+  .aw-fuss { grid-template-columns: 1fr auto; align-items: center; }
+  .aw-werkzeuge button small { display: none; }
+}
 .druck-blatt { margin: 10px 0 14px; }
 .druck-blatt img { display: block; max-width: 100%; max-height: 165mm; margin: 0 auto; border: 1px solid #e8e4db; }
 @media print { .aw { display: none !important; } }

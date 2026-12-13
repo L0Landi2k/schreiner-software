@@ -22,11 +22,25 @@ export function aufmassWerkzeug() {
   return {
     aw: null,
     messZiel: "", // "feld:breite" | Element-ID einer Wand/Maßlinie | ""
-    laser: { stand: "aus", name: "", art: "", letzter: null, log: [], diagnose: false, hinweis: "", fehler: "" },
+    laser: { stand: "aus", name: "", art: "", letzter: null, log: [], diagnose: false, hinweis: "", fehler: "", frage: null },
     aufmassBild: "",
 
     // ---------- Blatt am Aufmaß ----------
-    awAufmass() { return this.dialog?.art === "aufmass" ? this.dialog.daten : null; },
+    /**
+     * Das Aufmaß im Dialog. Der Teamabgleich ersetzt Projekte durch neue Objekte; dann wird der Dialog auf das
+     * aktuelle Objekt umgehängt, damit Striche und Maße nicht in einer verwaisten Kopie landen.
+     */
+    awAufmass() {
+      const d = this.dialog;
+      if (d?.art !== "aufmass") return null;
+      const p = this.db.projekte.find((x) => x.id === d.projekt?.id);
+      if (p && p !== d.projekt) d.projekt = p;
+      if (!d.neu && p) {
+        const a = (p.aufmass || []).find((x) => x.id === d.daten.id);
+        if (a && a !== d.daten) d.daten = a;
+      }
+      return d.daten;
+    },
     /** Blatt lesen; mit schreiben=true wird es am Aufmaß angelegt (alte Skizzen werden dabei übernommen). */
     awBlatt(schreiben = false) {
       const a = this.awAufmass();
@@ -54,7 +68,8 @@ export function aufmassWerkzeug() {
     awOeffnen(werkzeug = "") {
       const a = this.awAufmass();
       if (!a) return;
-      this.aw = { werkzeug: werkzeug || this.geraet.awWerkzeug || "gerade", farbe: this.geraet.awFarbe || B.FARBEN[0].id, dicke: this.geraet.awDicke || 4, auswahl: "", ansicht: { x: 0, y: 0, z: 1 }, w: 0, h: 0, live: "", stiftDa: false, undo: [], redo: [], notiz: null, hilfe: !this.geraet.awHilfeGesehen, ziehen: false };
+      const gemerkt = ["gerade", "stift", "mass", "text", "notiz"].includes(this.geraet.awWerkzeug) ? this.geraet.awWerkzeug : "gerade";
+      this.aw = { werkzeug: werkzeug || gemerkt, farbe: this.geraet.awFarbe || B.FARBEN[0].id, dicke: this.geraet.awDicke || 4, auswahl: "", ansicht: { x: 0, y: 0, z: 1 }, w: 0, h: 0, live: "", stiftDa: false, undo: [], redo: [], notiz: null, hilfe: !this.geraet.awHilfeGesehen, schildZ: 1 };
       if (this.messZiel.startsWith("feld:")) this.messZiel = "";
       this.aw.einpassenOffen = true;
       // Größe der Fläche erst nach dem Einblenden bekannt: beobachten, beim ersten Maß einpassen
@@ -65,9 +80,15 @@ export function aufmassWerkzeug() {
         this.awGroesse();
       });
     },
+    /** Notiz schließen; mit Inhalt nur nach Rückfrage verwerfen. */
+    awNotizZu() {
+      const n = this.aw?.notiz;
+      if (n && (n.s.length || n.text.trim()) && !confirm("Notiz nicht übernommen. Verwerfen?")) return;
+      this.aw.notiz = null;
+    },
     awSchliessen() {
       if (!this.aw) return;
-      if (this.aw.notiz) { this.aw.notiz = null; return; }
+      if (this.aw.notiz) return this.awNotizZu();
       this.awLeereTexteEntfernen();
       beobachter?.disconnect(); beobachter = null;
       this.aw = null;
@@ -81,13 +102,13 @@ export function aufmassWerkzeug() {
       if (!r.width || !r.height) return;
       const a = this.aw;
       if (a.w && !a.einpassenOffen) { // Mitte bleibt stehen (Drehen des Tablets, Tastatur)
-        a.ansicht = { ...a.ansicht, x: a.ansicht.x + (a.w - r.width) / 2 / a.ansicht.z, y: a.ansicht.y + (a.h - r.height) / 2 / a.ansicht.z };
+        this.awSetzeAnsicht({ ...a.ansicht, x: a.ansicht.x + (a.w - r.width) / 2 / a.ansicht.z, y: a.ansicht.y + (a.h - r.height) / 2 / a.ansicht.z });
       }
       a.w = r.width; a.h = r.height;
       if (a.einpassenOffen) {
         a.einpassenOffen = false;
         const b = this.awBlatt();
-        a.ansicht = B.blattLeer(b) ? { x: 500 - a.w / 2, y: 300 - a.h / 2, z: 1 } : B.einpassen(b, a.w, a.h);
+        this.awSetzeAnsicht(B.blattLeer(b) ? { x: 500 - a.w / 2, y: 300 - a.h / 2, z: 1 } : B.einpassen(b, a.w, a.h));
       }
     },
     awViewBox() {
@@ -99,17 +120,23 @@ export function aufmassWerkzeug() {
       if (!this.aw) return "";
       void this.dbStand;
       const ziel = this.messZiel.startsWith("feld:") ? "" : this.messZiel;
-      return B.blattSvg(this.awBlatt(), { fotoSrc: (r) => this.fotoSrc(r), auswahl: this.aw.auswahl, ziel, massstab: Math.max(0.4, Math.min(5, 1 / this.aw.ansicht.z)) });
+      return B.blattSvg(this.awBlatt(), { fotoSrc: (r) => this.fotoSrc(r), auswahl: this.aw.auswahl, ziel, massstab: Math.max(0.4, Math.min(5, 1 / (this.aw.schildZ || 1))) });
     },
-    awEinpassen() { const a = this.aw; a.ansicht = B.einpassen(this.awBlatt(), a.w, a.h); },
-    awZoom(faktor) { const a = this.aw; a.ansicht = B.zoomUm(a.ansicht, a.w / 2, a.h / 2, faktor); },
+    /** Ansicht setzen; die Maßschilder (Größe hängt am Zoom) werden nur bei spürbarer Zoomänderung neu gezeichnet. */
+    awSetzeAnsicht(v) {
+      const a = this.aw;
+      a.ansicht = v;
+      if (!a.schildZ || Math.abs(v.z / a.schildZ - 1) > 0.08) a.schildZ = v.z;
+    },
+    awEinpassen() { const a = this.aw; this.awSetzeAnsicht(B.einpassen(this.awBlatt(), a.w, a.h)); },
+    awZoom(faktor) { const a = this.aw; this.awSetzeAnsicht(B.zoomUm(a.ansicht, a.w / 2, a.h / 2, faktor)); },
     awZoomProzent() { return Math.round((this.aw?.ansicht.z || 1) * 100); },
     awWerkzeug(w) {
       this.aw.werkzeug = w; this.geraet.awWerkzeug = w; this.geraetSpeichern();
       if (w === "foto") { this.aw.werkzeug = this.geraet.awWerkzeug = "hand"; this.$refs.awFotoWahl?.click(); }
     },
-    awFarbe(f) { this.aw.farbe = f; this.geraet.awFarbe = f; this.geraetSpeichern(); const e = this.awAuswahl(); if (e && "f" in e) this.awAendern(() => { e.f = f; }); },
-    awDicke(d) { this.aw.dicke = d; this.geraet.awDicke = d; this.geraetSpeichern(); const e = this.awAuswahl(); if (e && (e.art === "strich" || e.art === "wand")) this.awAendern(() => { e.d = d; }); },
+    awFarbe(f) { this.aw.farbe = f; this.geraet.awFarbe = f; this.geraetSpeichern(); const e = this.awAuswahl(); if (e && "f" in e) this.awAendernEl(e.id, (x) => { x.f = f; }); },
+    awDicke(d) { this.aw.dicke = d; this.geraet.awDicke = d; this.geraetSpeichern(); const e = this.awAuswahl(); if (e && (e.art === "strich" || e.art === "wand")) this.awAendernEl(e.id, (x) => { x.d = d; }); },
     awWerkzeuge() {
       return [
         { id: "gerade", icon: "ecke", name: "Wände", hilfe: "Linien werden gerade, Räume schließen sich" },
@@ -135,15 +162,18 @@ export function aufmassWerkzeug() {
     awHilfeZu() { this.aw.hilfe = false; this.geraet.awHilfeGesehen = true; this.geraetSpeichern(); },
 
     // ---------- Ändern mit Rückgängig ----------
+    /** Ein Element ändern: erst nach dem Anlegen des Blatts per ID suchen (alte Skizzen werden dabei neu angelegt). */
+    awAendernEl(elId, fn) { this.awAendern((el) => { const x = el.find((y) => y.id === elId); if (x) fn(x); }); },
     awAendern(fn) {
       const b = this.awBlatt(true);
+      if (this.aw) { this.aw._textUndo = ""; this.aw._massUndo = ""; }
       this.aw?.undo.push(JSON.stringify(b.elemente));
       if (this.aw && this.aw.undo.length > UNDO_MAX) this.aw.undo.shift();
       if (this.aw) this.aw.redo = [];
       fn(b.elemente, b);
     },
-    awZurueck() { const a = this.aw, b = this.awBlatt(true); if (!a.undo.length) return; a.redo.push(JSON.stringify(b.elemente)); b.elemente = JSON.parse(a.undo.pop()); this.awAuswahlPruefen(); },
-    awVor() { const a = this.aw, b = this.awBlatt(true); if (!a.redo.length) return; a.undo.push(JSON.stringify(b.elemente)); b.elemente = JSON.parse(a.redo.pop()); this.awAuswahlPruefen(); },
+    awZurueck() { const a = this.aw; if (!a.undo.length) return; const b = this.awBlatt(true); a.redo.push(JSON.stringify(b.elemente)); b.elemente = JSON.parse(a.undo.pop()); this.awAuswahlPruefen(); },
+    awVor() { const a = this.aw; if (!a.redo.length) return; const b = this.awBlatt(true); a.undo.push(JSON.stringify(b.elemente)); b.elemente = JSON.parse(a.redo.pop()); this.awAuswahlPruefen(); },
     awAuswahlPruefen() {
       const ids = new Set(this.awBlatt().elemente.map((e) => e.id));
       if (this.aw.auswahl && !ids.has(this.aw.auswahl)) this.aw.auswahl = "";
@@ -151,6 +181,7 @@ export function aufmassWerkzeug() {
     },
     awAuswahl() { const i = this.aw?.auswahl; return i ? this.awBlatt().elemente.find((e) => e.id === i) || null : null; },
     awWaehlen(e) {
+      if (this.aw.auswahl !== e?.id) this.aw._massUndo = "";
       this.awLeereTexteEntfernen(e?.id);
       this.aw.auswahl = e?.id || "";
       if (e && (e.art === "wand" || e.art === "mass")) this.messZiel = e.id;
@@ -173,12 +204,21 @@ export function aufmassWerkzeug() {
     /** Maß von Hand eintragen (Feld im Auswahl-Blatt); Enter springt zur nächsten offenen Wand. */
     awMassSetzen(e, wert, weiter = false) {
       const mm = Math.round(Number(String(wert).replace(",", ".")) || 0);
-      if (Number(e.mm || 0) !== mm) this.awAendern(() => { e.mm = mm > 0 ? mm : null; });
+      if (Number(e.mm || 0) !== mm) {
+        if (this.aw._massUndo !== e.id) { this.awAendernEl(e.id, () => {}); this.aw._massUndo = e.id; }
+        const x = this.awBlatt(true).elemente.find((y) => y.id === e.id);
+        if (x) x.mm = mm > 0 ? mm : null;
+      }
       if (weiter) { const n = B.naechstesOffen(this.awBlatt(), e.id); if (n) this.awWaehlen(n); else { this.aw.auswahl = ""; this.messZiel = ""; } }
     },
-    awTextSetzen(e, t) { if (e.t !== t) { if (!this.aw._textUndo || this.aw._textUndo !== e.id) { this.awAendern(() => {}); this.aw._textUndo = e.id; } e.t = t; } },
-    awGroesser(e, f) {
-      this.awAendern(() => {
+    awTextSetzen(e, t) {
+      if (e.t === t) return;
+      if (this.aw._textUndo !== e.id) { this.awAendern(() => {}); this.aw._textUndo = e.id; }
+      const x = this.awBlatt(true).elemente.find((y) => y.id === e.id);
+      if (x) x.t = t;
+    },
+    awGroesser(alt, f) {
+      this.awAendernEl(alt.id, (e) => {
         if (e.art === "text") e.g = Math.max(10, Math.min(200, Math.round((e.g || 24) * f)));
         else if (e.art === "foto" || e.art === "notiz") { const cx = e.x + e.b / 2, cy = e.y + e.h / 2; e.b = Math.round(e.b * f); e.h = Math.round(e.h * f); e.x = Math.round(cx - e.b / 2); e.y = Math.round(cy - e.h / 2); }
       });
@@ -192,9 +232,15 @@ export function aufmassWerkzeug() {
     awRunter(ev) {
       if (!this.aw) return;
       ev.preventDefault();
-      this.$refs.awFlaeche.setPointerCapture?.(ev.pointerId);
+      // offenes Maß- oder Textfeld übernimmt seinen Wert, bevor etwas anderes gewählt wird
+      if (document.activeElement?.closest?.(".aw-panel")) document.activeElement.blur();
+      const zeigerArten = [...zeiger.values()].map((z) => z.typ);
+      if (ev.pointerType === "touch" && zeigerArten.includes("pen")) return; // Handballen beim Schreiben
+      if (ev.pointerType === "pen" && zeigerArten.length && zeigerArten.every((t) => t === "touch")) { zeiger.clear(); geste = null; this.aw.live = ""; } // Hand lag zuerst auf
+      else if (zeiger.size && (ev.pointerType !== "touch" || zeigerArten.some((t) => t !== "touch"))) return;
+      try { this.$refs.awFlaeche.setPointerCapture?.(ev.pointerId); } catch { /* Zeiger schon weg */ }
       if (ev.pointerType === "pen") this.aw.stiftDa = true;
-      const p = this.awPunkt(ev);
+      const p = { ...this.awPunkt(ev), typ: ev.pointerType };
       zeiger.set(ev.pointerId, p);
       if (zeiger.size === 2) { // zwei Finger: zoomen und verschieben, angefangener Strich verfällt
         const [a, b] = [...zeiger.values()];
@@ -209,17 +255,17 @@ export function aufmassWerkzeug() {
       if (ev.button === 1 || ev.button === 2 || fingerVerschiebt) { geste = { art: "pan", start: p, ansicht: { ...this.aw.ansicht }, bewegt: false }; return; }
       if (w === "hand") {
         const e = B.elementBei(this.awBlatt(), [p.x, p.y], tol);
-        geste = e ? { art: "ziehen", start: p, id: e.id, bewegt: false, letzter: p } : { art: "pan", start: p, ansicht: { ...this.aw.ansicht }, bewegt: false };
+        geste = e ? { art: "ziehen", start: p, id: e.id, bewegt: false, dx: 0, dy: 0 } : { art: "pan", start: p, ansicht: { ...this.aw.ansicht }, bewegt: false };
         return;
       }
-      if (w === "radierer") { this.awAendern(() => {}); geste = { art: "radieren", start: p, bewegt: false, geloescht: 0 }; this.awRadieren(p, tol); return; }
+      if (w === "radierer") { geste = { art: "radieren", start: p, bewegt: false, geloescht: 0 }; this.awRadieren(p, tol); return; }
       geste = { art: "zeichnen", start: p, punkte: [Math.round(p.x), Math.round(p.y)], bewegt: false };
       this.aw.live = "";
     },
     awZug(ev) {
       if (!this.aw || !zeiger.has(ev.pointerId) || !geste) return;
       ev.preventDefault();
-      const p = this.awPunkt(ev);
+      const p = { ...this.awPunkt(ev), typ: ev.pointerType };
       zeiger.set(ev.pointerId, p);
       const a = this.aw;
       if (geste.art === "pinch") {
@@ -227,19 +273,17 @@ export function aufmassWerkzeug() {
         const [x, y] = [...zeiger.values()];
         const mitte = [(x.sx + y.sx) / 2, (x.sy + y.sy) / 2], abst = Math.hypot(x.sx - y.sx, x.sy - y.sy) || 1;
         const z = B.zoomUm(geste.ansicht, geste.mitte[0], geste.mitte[1], abst / geste.abstand);
-        a.ansicht = { x: z.x - (mitte[0] - geste.mitte[0]) / z.z, y: z.y - (mitte[1] - geste.mitte[1]) / z.z, z: z.z };
+        this.awSetzeAnsicht({ x: z.x - (mitte[0] - geste.mitte[0]) / z.z, y: z.y - (mitte[1] - geste.mitte[1]) / z.z, z: z.z });
         return;
       }
       const weg = Math.hypot(p.sx - geste.start.sx, p.sy - geste.start.sy);
       if (weg > 6) geste.bewegt = true;
-      if (geste.art === "pan") { a.ansicht = { ...geste.ansicht, x: geste.ansicht.x - (p.sx - geste.start.sx) / geste.ansicht.z, y: geste.ansicht.y - (p.sy - geste.start.sy) / geste.ansicht.z }; return; }
+      if (geste.art === "pan") { this.awSetzeAnsicht({ ...geste.ansicht, x: geste.ansicht.x - (p.sx - geste.start.sx) / geste.ansicht.z, y: geste.ansicht.y - (p.sy - geste.start.sy) / geste.ansicht.z }); return; }
       if (geste.art === "ziehen") {
         if (!geste.bewegt) return;
-        const b = this.awBlatt(true), i = b.elemente.findIndex((e) => e.id === geste.id);
-        if (i < 0) return;
-        if (!geste.undo) { this.awAendern(() => {}); geste.undo = true; a.auswahl = geste.id; }
-        b.elemente[i] = B.verschoben(b.elemente[i], p.x - geste.letzter.x, p.y - geste.letzter.y);
-        geste.letzter = { ...p, x: geste.letzter.x + Math.round(p.x - geste.letzter.x), y: geste.letzter.y + Math.round(p.y - geste.letzter.y) };
+        // nur am Bildschirm verschieben (ohne db zu schreiben); übernommen wird beim Loslassen
+        geste.dx = p.x - geste.start.x; geste.dy = p.y - geste.start.y;
+        for (const n of this.$refs.awFlaeche.querySelectorAll(`[data-id="${CSS.escape(geste.id)}"]`)) n.setAttribute("transform", `translate(${geste.dx} ${geste.dy})`);
         return;
       }
       if (geste.art === "radieren") { this.awRadieren(p, 14 / a.ansicht.z); return; }
@@ -262,12 +306,21 @@ export function aufmassWerkzeug() {
       const g = geste; geste = null;
       const a = this.aw;
       a.live = "";
-      if (ev.type === "pointercancel") return;
+      if (ev.type === "pointercancel") {
+        if (g.art === "ziehen") for (const n of this.$refs.awFlaeche.querySelectorAll(`[data-id="${CSS.escape(g.id)}"]`)) n.removeAttribute("transform");
+        return;
+      }
       const tol = 14 / a.ansicht.z;
       const tipp = !g.bewegt;
       if (g.art === "pan") { if (tipp) this.awWaehlen(null); return; }
-      if (g.art === "ziehen") { if (tipp) this.awWaehlen(this.awBlatt().elemente.find((e) => e.id === g.id)); return; }
-      if (g.art === "radieren") { if (!g.geloescht) a.undo.pop(); return; }
+      if (g.art === "ziehen") {
+        if (tipp) return this.awWaehlen(this.awBlatt().elemente.find((e) => e.id === g.id));
+        for (const n of this.$refs.awFlaeche.querySelectorAll(`[data-id="${CSS.escape(g.id)}"]`)) n.removeAttribute("transform");
+        if (g.dx || g.dy) this.awAendern((el) => { const i = el.findIndex((e) => e.id === g.id); if (i >= 0) el[i] = B.verschoben(el[i], g.dx, g.dy); });
+        a.auswahl = g.id;
+        return;
+      }
+      if (g.art === "radieren") return;
       if (g.art !== "zeichnen") return;
       const w = a.werkzeug, start = [g.punkte[0], g.punkte[1]];
       if (tipp) {
@@ -315,14 +368,15 @@ export function aufmassWerkzeug() {
       const p = this.awPunkt(ev);
       // Mausrad und Trackpad-Zoom (Strg/Kneifen) zoomen, Trackpad mit zwei Fingern verschiebt
       const maus = ev.deltaMode === 1 || (ev.deltaX === 0 && Math.abs(ev.deltaY) >= 50 && Number.isInteger(ev.deltaY));
-      if (ev.ctrlKey || ev.metaKey || maus) { this.aw.ansicht = B.zoomUm(this.aw.ansicht, p.sx, p.sy, Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : ev.ctrlKey ? 0.01 : 0.0018))); return; }
+      if (ev.ctrlKey || ev.metaKey || maus) { this.awSetzeAnsicht(B.zoomUm(this.aw.ansicht, p.sx, p.sy, Math.exp(-ev.deltaY * (ev.deltaMode === 1 ? 0.05 : ev.ctrlKey ? 0.01 : 0.0018)))); return; }
       const a = this.aw.ansicht;
-      this.aw.ansicht = { ...a, x: a.x + (ev.shiftKey ? ev.deltaY : ev.deltaX) / a.z, y: a.y + (ev.shiftKey ? 0 : ev.deltaY) / a.z };
+      this.awSetzeAnsicht({ ...a, x: a.x + (ev.shiftKey ? ev.deltaY : ev.deltaX) / a.z, y: a.y + (ev.shiftKey ? 0 : ev.deltaY) / a.z });
     },
     awRadieren(p, tol) {
-      const b = this.awBlatt(true);
-      const e = B.elementBei(b, [p.x, p.y], tol, { mitFotos: false });
+      const e = B.elementBei(this.awBlatt(), [p.x, p.y], tol, { mitFotos: false });
       if (!e) return;
+      if (!geste?.geloescht) this.awAendern(() => {}); // ein Rückgängig-Schritt je Wischer, erst beim ersten Treffer
+      const b = this.awBlatt(true);
       b.elemente = b.elemente.filter((x) => x.id !== e.id);
       if (geste) geste.geloescht++;
       if (this.aw.auswahl === e.id) this.aw.auswahl = "";
@@ -348,7 +402,7 @@ export function aufmassWerkzeug() {
     awNotizPfad() { const n = this.aw?.notiz; return n ? n.s.map(B.pfadVon).join("") + n.live : ""; },
     awNotizRunter(ev) {
       ev.preventDefault();
-      ev.currentTarget.setPointerCapture?.(ev.pointerId);
+      try { ev.currentTarget.setPointerCapture?.(ev.pointerId); } catch { /* Zeiger schon weg */ }
       notizZeiger = { id: ev.pointerId, punkte: this.awNotizPunkt(ev) };
     },
     awNotizZug(ev) {
@@ -359,6 +413,7 @@ export function aufmassWerkzeug() {
     },
     awNotizHoch() {
       if (!notizZeiger) return;
+      if (!this.aw?.notiz) { notizZeiger = null; return; }
       this.aw.notiz.s.push(notizZeiger.punkte);
       this.aw.notiz.live = ""; notizZeiger = null;
     },
@@ -428,9 +483,9 @@ export function aufmassWerkzeug() {
     /** Foto aus der Fotoliste des Aufmaßes aufs Blatt legen und im Werkzeug öffnen. */
     async aufmassFotoAufsBlatt(f) {
       this.awOeffnen("mass");
-      await this.$nextTick();
-      await new Promise((ok) => setTimeout(ok, 30));
-      this.awGroesse();
+      for (let i = 0; i < 40 && !(this.aw?.w > 0); i++) { await new Promise((ok) => setTimeout(ok, 25)); this.awGroesse(); }
+      if (!this.aw) return;
+      if (!this.aw.w) { this.aw.w = innerWidth; this.aw.h = innerHeight - 160; }
       await this.awFotoAufsBlatt(f);
     },
 
@@ -449,6 +504,7 @@ export function aufmassWerkzeug() {
       const st = L.bluetoothStand();
       if (!st.geht) { this.laser.hinweis = st.hinweis; this.laser.diagnose = true; return; }
       this.tonVorbereiten();
+      if (bt) this.laserTrennen(); // sonst kämen Messwerte doppelt an
       this.laser.stand = "suche"; this.laser.fehler = ""; this.laser.hinweis = "";
       let g;
       try {
@@ -468,14 +524,14 @@ export function aufmassWerkzeug() {
         const dienste = await server.getPrimaryServices().catch(() => []);
         const bekannt = new Set(Object.values(L.DIENSTE));
         const art = L.geraetArt(dienste.map((d) => d.uuid));
-        bt = { geraet: g, art, schreiben: [], puffer: new Map() };
+        bt = { geraet: g, art, schreiben: [], puffer: new Map(), zuletzt: null, typenOk: new Set([0x0006]) };
         let mitlesen = 0;
         for (const d of dienste) {
           if (!bekannt.has(d.uuid.toLowerCase())) continue;
           const chars = await d.getCharacteristics().catch(() => []);
           for (const c of chars) {
             if (c.properties.notify || c.properties.indicate) {
-              c.addEventListener("characteristicvaluechanged", (ev) => this.laserDaten(c, ev.target.value));
+              c.oncharacteristicvaluechanged = (ev) => this.laserDaten(c, ev.target.value); // ersetzt alte Hörer beim Neuverbinden
               await c.startNotifications().then(() => mitlesen++).catch(() => {});
             }
             if (d.uuid.toLowerCase() !== L.DIENSTE.leica && (c.properties.write || c.properties.writeWithoutResponse)) bt.schreiben.push(c);
@@ -526,8 +582,29 @@ export function aufmassWerkzeug() {
         bt?.puffer.set(c.uuid, z.rest);
         for (const r of z.rahmen) { const w = L.boschLesen(r); if (w?.art === "entfernung") werte.push(w); }
       }
+      // derselbe Messwert zweimal kurz hintereinander (gleicher Zähler oder gleicher Wert binnen 400 ms) zählt einmal
+      const jetzt = Date.now();
+      const neu = werte.filter((w) => {
+        const z = bt?.zuletzt, mm = L.millimeter(w.meter);
+        const doppelt = z && ((w.zaehler !== undefined && w.zaehler === z.zaehler && mm === z.mm) || (mm === z.mm && jetzt - z.zeit < 400));
+        if (bt) bt.zuletzt = { mm, zaehler: w.zaehler, zeit: jetzt };
+        return !doppelt;
+      });
       this.laserLog("ein", `${kurz} ${L.hex(bytes)}${werte.length ? " → " + werte.map((w) => S.massText(L.millimeter(w.meter)) + " mm").join(", ") : ""}`);
-      for (const w of werte) this.laserWert(L.millimeter(w.meter));
+      for (const w of neu) {
+        const mm = L.millimeter(w.meter);
+        // Rahmen unbekannten Typs (ältere Geräte): erst nachfragen; nach einer Bestätigung gilt der Typ für diese Verbindung
+        if (w.sicher || bt?.typenOk.has(w.typ)) this.laserWert(mm);
+        else { this.laser.frage = { mm, typ: w.typ }; this.piep(); }
+      }
+    },
+    laserFrage(ja) {
+      const f = this.laser.frage;
+      this.laser.frage = null;
+      if (!f || !ja) return;
+      bt?.typenOk.add(f.typ);
+      this.laserLog("info", `Typ 0x${f.typ.toString(16).padStart(4, "0")} als Entfernung bestätigt`);
+      this.laserWert(f.mm);
     },
     tonVorbereiten() { try { ton ||= new (window.AudioContext || window.webkitAudioContext)(); ton.resume?.(); } catch { ton = null; } },
     piep() {
@@ -559,7 +636,7 @@ export function aufmassWerkzeug() {
         if (f) return feld(f);
         return this.melde(`Laser: ${S.massText(mm)} mm. Tippe zuerst eine Wand, eine Maßlinie oder ein Maßfeld an.`);
       }
-      this.awAendern(() => { e.mm = mm; });
+      this.awAendernEl(e.id, (x) => { x.mm = mm; });
       this.piep();
       const n = B.naechstesOffen(this.awBlatt(), e.id);
       this.messZiel = n?.id || "";
@@ -577,6 +654,8 @@ export function aufmassWerkzeug() {
       this.druck = { art: "aufmass", id: p.id, aufmassId: a.id };
       if (!B.blattLeer(B.blattVon(a))) this.aufmassBild = await this.blattBild(B.blattVon(a)).catch(() => "");
     },
+    /** Druck eines Aufmaßes mit Zeichnung, deren Bild noch entsteht: PDF und Mail warten. */
+    aufmassBildFehlt() { const x = this.druckAufmass(); return !!x && !this.aufmassBild && !B.blattLeer(B.blattVon(x.a)); },
     druckAufmass() {
       if (this.druck?.art !== "aufmass") return null;
       const p = this.db.projekte.find((x) => x.id === this.druck.id), a = p?.aufmass?.find((x) => x.id === this.druck.aufmassId);
