@@ -24,6 +24,14 @@ export const NOTIZ = { b: 1000, h: 500 }; // Schreibfläche der Handschrift-Noti
 const TINTE = FARBEN[0].id;
 
 /** Blatt eines Aufmaßes zum Ansehen (ohne das Aufmaß zu ändern). Alte Skizzen werden umgerechnet. */
+/** Element mit gültiger Form (kaputte Einträge aus der Teamdatei werden übersprungen). */
+export function gueltig(e) {
+  if (!e || typeof e !== "object") return false;
+  if (e.art === "strich" || e.art === "wand" || e.art === "mass") return Array.isArray(e.p) && e.p.length >= (e.art === "strich" ? 2 : 4) && e.p.every(Number.isFinite);
+  if (["text", "notiz", "foto"].includes(e.art)) return Number.isFinite(e.x) && Number.isFinite(e.y) && (e.art === "text" || (Number.isFinite(e.b) && Number.isFinite(e.h)));
+  return false;
+}
+
 export function blattVon(a) {
   if (a?.blatt?.elemente) return a.blatt;
   return blattAusSkizze(a?.skizze);
@@ -55,7 +63,7 @@ export function elementBox(e, mitSchild = true) {
 
 /** Begrenzung aller Elemente (oder null bei leerem Blatt). */
 export function grenzen(blatt) {
-  const el = blatt?.elemente || [];
+  const el = (blatt?.elemente || []).filter(gueltig);
   if (!el.length) return null;
   const g = { x1: Infinity, y1: Infinity, x2: -Infinity, y2: -Infinity };
   for (const e of el) { const b = elementBox(e); g.x1 = Math.min(g.x1, b.x1); g.y1 = Math.min(g.y1, b.y1); g.x2 = Math.max(g.x2, b.x2); g.y2 = Math.max(g.y2, b.y2); }
@@ -88,7 +96,7 @@ export function zoomUm(ansicht, px, py, faktor, min = 0.1, max = 8) {
 
 /** Element unter einem Punkt (oberstes zuerst). Fotos nur, wenn mitFotos. */
 export function elementBei(blatt, p, tol, { mitFotos = true, arten = null } = {}) {
-  const el = blatt?.elemente || [];
+  const el = (blatt?.elemente || []).filter(gueltig);
   for (let i = el.length - 1; i >= 0; i--) {
     const e = el[i];
     if (arten && !arten.includes(e.art)) continue;
@@ -116,7 +124,7 @@ export function verschoben(e, dx, dy) {
 }
 
 /** Wände und Maßlinien in Zeichenreihenfolge (Ziel für Maße vom Laser). */
-export const messbare = (blatt) => (blatt?.elemente || []).filter((e) => e.art === "wand" || e.art === "mass");
+export const messbare = (blatt) => (blatt?.elemente || []).filter((e) => (e.art === "wand" || e.art === "mass") && gueltig(e));
 /** Nächste Wand/Maßlinie ohne Maß nach der angegebenen (im Kreis). */
 export function naechstesOffen(blatt, nachId) {
   const l = messbare(blatt);
@@ -174,7 +182,9 @@ function schild(x, y, text, { aktiv = false, offen = false, g = 17 } = {}) {
 export function blattSvg(blatt, opt = {}) {
   const { fotoSrc = (r) => r, auswahl = "", ziel = "", mitSchildern = true, massstab = 1 } = opt;
   const teile = [], schilder = [];
-  for (const e of blatt?.elemente || []) {
+  const nummer = {};
+  if (opt.nummern) masseListe(blatt).forEach((m) => { nummer[m.id] = m.kurz; });
+  for (const e of (blatt?.elemente || []).filter(gueltig)) {
     const sel = e.id === auswahl ? ' data-auswahl="1"' : "";
     const id = ` data-id="${esc(e.id)}"`;
     if (e.art === "strich") {
@@ -190,7 +200,7 @@ export function blattSvg(blatt, opt = {}) {
       teile.push(`<path${id}${sel} class="${kl}" d="M${n(x1)} ${n(y1)}L${n(x2)} ${n(y2)}${extra}" stroke="${farbe(e.f)}" stroke-width="${n(d)}" fill="none" stroke-linecap="round"/>`);
       if (mitSchildern && (hatMass(e) || e.id === ziel)) {
         const [mx, my] = massPunkt(e, 22 * massstab);
-        schilder.push(schild(mx, my, hatMass(e) ? massText(e.mm) : "?", { aktiv: e.id === ziel, offen: !hatMass(e), g: 17 * massstab }));
+        schilder.push(schild(mx, my, (nummer[e.id] ? nummer[e.id] + " · " : "") + (hatMass(e) ? massText(e.mm) : "?"), { aktiv: e.id === ziel, offen: !hatMass(e), g: 17 * massstab }));
       }
     } else if (e.art === "text") {
       const g = e.g || 24, zeilen = String(e.t || "").split("\n");
@@ -213,13 +223,17 @@ export function blattSvg(blatt, opt = {}) {
 /** Liste der Maße aus der Zeichnung für Druck und Kalkulation. */
 export function masseListe(blatt) {
   let w = 0, m = 0;
-  return messbare(blatt).map((e) => ({ id: e.id, name: e.art === "wand" ? `Wand ${++w}` : `Maß ${++m}`, mm: hatMass(e) ? Math.round(Number(e.mm)) : null }));
+  return messbare(blatt).map((e) => {
+    const nr = e.art === "wand" ? ++w : ++m;
+    return { id: e.id, name: e.art === "wand" ? `Wand ${nr}` : `Maß ${nr}`, kurz: (e.art === "wand" ? "W" : "M") + nr, mm: hatMass(e) ? Math.round(Number(e.mm)) : null };
+  });
 }
 
 /** Eigenständiges SVG (für Bild/Druck). fotoSrc muss Daten-Adressen liefern, sonst fehlen Fotos im Bild. */
-export function blattSvgDatei(blatt, fotoSrc, rand = 30) {
+export function blattSvgDatei(blatt, fotoSrc) {
   const g = grenzen(blatt) || { x1: 0, y1: 0, x2: 1000, y2: 600 };
+  const massstab = Math.max(1, Math.max(g.x2 - g.x1, g.y2 - g.y1) / 900), rand = 30 + 50 * massstab; // Platz für die größeren Schilder
   const x = g.x1 - rand, y = g.y1 - rand, b = g.x2 - g.x1 + 2 * rand, h = g.y2 - g.y1 + 2 * rand;
   const stil = `<style>text{font-family:Inter,Arial,sans-serif}.schild rect{fill:#fff;stroke:#1b1c1a;stroke-width:1.2}.schild text{fill:#1b1c1a;font-weight:600}.schild.offen rect{stroke-dasharray:4 3}.auswahl-rahmen{display:none}</style>`;
-  return { b, h, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(b)} ${n(h)}" width="${Math.round(b)}" height="${Math.round(h)}">${stil}<rect x="${n(x)}" y="${n(y)}" width="${n(b)}" height="${n(h)}" fill="#fff"/>${blattSvg(blatt, { fotoSrc })}</svg>` };
+  return { b, h, svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${n(x)} ${n(y)} ${n(b)} ${n(h)}" width="${Math.round(b)}" height="${Math.round(h)}">${stil}<rect x="${n(x)}" y="${n(y)}" width="${n(b)}" height="${n(h)}" fill="#fff"/>${blattSvg(blatt, { fotoSrc, nummern: true, massstab })}</svg>` };
 }
