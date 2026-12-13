@@ -250,7 +250,7 @@ export function team() {
       // 5-Minuten-Einführung: ein Auftrag von der Anfrage bis zur Rechnung, je Rolle
       const buero = [
         { icon: "home", titel: "Heute", text: "Die Startseite sagt dir, was heute dran ist: Angebote nachfassen, Material bestellen, Montage planen, Mängel beheben. Jede Zeile hat einen Knopf für den nächsten Schritt.", link: "#/start" },
-        { icon: "camera", titel: "Aufmaß beim Kunden", text: "Im Projekt unter „Aufmaß“: Maße eintippen, Fotos machen, mit dem Finger skizzieren. Im Büro wird daraus mit „Kalkulieren“ die Position.", link: "#/projekte" },
+        { icon: "camera", titel: "Aufmaß beim Kunden", text: "Im Projekt unter „Aufmaß“ auf „Zeichnen“: Raum skizzieren (Wände werden von selbst gerade), Maße eintippen oder per Bluetooth-Laser übernehmen, Fotos aufs Blatt legen und bemaßen, Notizen mit der Hand. Im Büro wird daraus mit „Kalkulieren“ die Position.", link: "#/projekte" },
         { icon: "zap", titel: "Schnellpreis und Bibliothek", text: "Maße eingeben, Preis ablesen. Oder fertige Bausteine wie Unterschrank, Innentür und Fensterbank mit Text aus der Bibliothek einfügen. Alle Werte änderst du unter Kalkulationswerte.", link: "#/schnellpreis" },
         { icon: "mail", titel: "Angebot senden und nachfassen", text: "„Angebot senden“ erstellt das PDF und die E-Mail und setzt eine Wiedervorlage. Meldet sich der Kunde nicht, steht er nach einer Woche auf „Heute“, mit fertiger Nachfass-Mail.", link: "#/projekte" },
         { icon: "truck", titel: "Bestellvorschlag", text: "Sobald beauftragt ist, rechnet die Plattform aus, was über alle Aufträge fehlt, abzüglich Lager, je Lieferant als fertige Bestell-Mail mit Kommission.", link: "#/bestellungen" },
@@ -260,7 +260,7 @@ export function team() {
       const werkstatt = [
         { icon: "home", titel: "Dein Tagesplan", text: "Die Startseite zeigt, was heute in Werkstatt und Montage dran ist: Möbel mit Maßen, Skizzen vom Aufmaß und ob die Ware da ist. Ohne Preise.", link: "#/start" },
         { icon: "clock", titel: "Zeit starten", text: "Beim Auftrag auf „Zeit starten“ tippen. Pause und Beenden mit einem Tipp, die Stunden landen von selbst im Projekt.", link: "#/start" },
-        { icon: "camera", titel: "Aufmaß und Lieferschein", text: "Beim Kunden: im Projekt „Aufmaß“ mit Fotos und Skizze. Lieferschein: unten auf „Scannen“, fotografieren, fertig.", link: "#/posteingang" },
+        { icon: "camera", titel: "Aufmaß und Lieferschein", text: "Beim Kunden: im Projekt „Aufmaß“ auf „Zeichnen“. Wände werden gerade, Maße per Hand oder Laser, Fotos direkt bemaßen. Lieferschein: unten auf „Scannen“, fotografieren, fertig.", link: "#/posteingang" },
         { icon: "check", titel: "Abnahme", text: "Nach der Montage im Projekt „Abnahme“: Kunde unterschreibt am Handy, Mängel mit Foto erfassen. Sie erscheinen als Aufgaben mit Frist.", link: "#/projekte" },
         { icon: "calendar", titel: "Kalender", text: "Hier stehen deine Termine und alles, was das ganze Team betrifft.", link: "#/kalender" },
       ];

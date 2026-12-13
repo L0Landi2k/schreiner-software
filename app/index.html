@@ -63,6 +63,18 @@
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.600 2.600A2 2 0 0 0 11.200 2H4a2 2 0 0 0-2 2v7.200a2 2 0 0 0 .6 1.400l8.700 8.700a2.400 2.400 0 0 0 3.400 0l6.600-6.600a2.400 2.400 0 0 0 0-3.400z"/><circle cx="7.500" cy="7.500" r=".5" fill="currentColor"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.500 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
+  <symbol id="i-stift" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
+  <symbol id="i-ecke" viewBox="0 0 24 24"><path d="M4 20V4h16"/><path d="M4 12h4M12 4v4"/></symbol>
+  <symbol id="i-lineal" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></symbol>
+  <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></symbol>
+  <symbol id="i-notiz" viewBox="0 0 24 24"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="M7 13c1.5-2 3-2 4 0s2.5 2 4 0"/></symbol>
+  <symbol id="i-radierer" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
+  <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
+  <symbol id="i-redo" viewBox="0 0 24 24"><path d="m15 14 5-5-5-5"/><path d="M20 9H9.5a5.5 5.5 0 0 0 0 11H13"/></symbol>
+  <symbol id="i-vollbild" viewBox="0 0 24 24"><path d="M15 3h6v6"/><path d="M9 21H3v-6"/><path d="m21 3-7 7"/><path d="m3 21 7-7"/></symbol>
+  <symbol id="i-einpassen" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/></symbol>
+  <symbol id="i-bluetooth" viewBox="0 0 24 24"><path d="m7 7 10 10-5 5V2l5 5L7 17"/></symbol>
   <symbol id="i-play" viewBox="0 0 24 24"><path d="M6 3v18l14-9z"/></symbol>
   <symbol id="i-pause" viewBox="0 0 24 24"><rect x="14" y="4" width="4" height="16" rx="1"/><rect x="6" y="4" width="4" height="16" rx="1"/></symbol>
   <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
@@ -270,7 +282,7 @@
                     </div>
                     <div class="card-body skizzen" x-show="(x.p.aufmass || []).length">
                       <template x-for="a in (x.p.aufmass || [])" :key="a.id">
-                        <button class="skizze-mini" @click="gehe('projekt', x.p.id, 'aufmass')"><svg viewBox="0 0 1000 600" x-show="a.skizze?.striche?.length"><path :d="skizzePfad(a.skizze)"/></svg><img x-show="!a.skizze?.striche?.length && a.fotos?.length" :src="fotoSrc(a.fotos?.[0])" alt=""><small x-text="a.raum || 'Aufmaß'"></small></button>
+                        <button class="skizze-mini" @click="gehe('projekt', x.p.id, 'aufmass')"><svg class="blatt-vorschau" :view-box.camel="blattBox(a)" x-show="!blattLeer(a)" x-html="blattInhalt(a, 260)"></svg><img x-show="blattLeer(a) && a.fotos?.length" :src="fotoSrc(a.fotos?.[0])" alt=""><small x-text="a.raum || 'Aufmaß'"></small></button>
                       </template>
                     </div>
                     <div class="card-body reihe" >
@@ -601,10 +613,10 @@
           <div class="aufmass-raster">
             <template x-for="a in (projekt.aufmass || [])" :key="a.id">
               <div class="card aufmass-karte">
-                <button class="aufmass-bild" @click="aufmassBearbeiten(projekt, a)">
-                  <svg viewBox="0 0 1000 600" x-show="a.skizze?.striche?.length"><path :d="skizzePfad(a.skizze)"/></svg>
-                  <img x-show="!a.skizze?.striche?.length && a.fotos?.length" :src="fotoSrc(a.fotos?.[0])" alt="">
-                  <span class="dim" x-show="!a.skizze?.striche?.length && !a.fotos?.length">Keine Skizze</span>
+                <button class="aufmass-bild" @click="aufmassBearbeiten(projekt, a, true)" title="Zeichnung öffnen">
+                  <svg class="blatt-vorschau" :view-box.camel="blattBox(a)" x-show="!blattLeer(a)" x-html="blattInhalt(a, 380)"></svg>
+                  <img x-show="blattLeer(a) && a.fotos?.length" :src="fotoSrc(a.fotos?.[0])" alt="">
+                  <span class="dim" x-show="blattLeer(a) && !a.fotos?.length">Noch keine Zeichnung</span>
                 </button>
                 <div class="card-body">
                   <b x-text="a.raum || 'Aufmaß'"></b>
@@ -615,12 +627,13 @@
                   <div class="reihe">
                     <button class="btn klein tonal nur-buero" @click="aufmassKalkulieren(projekt, a)"><svg class="icon"><use href="#i-zap"/></svg>Kalkulieren</button>
                     <button class="btn klein" @click="aufmassBearbeiten(projekt, a)">Bearbeiten</button>
+                    <button class="btn klein ghost" @click="aufmassDrucken(projekt, a)" aria-label="Aufmaß drucken" title="Drucken oder als PDF"><svg class="icon"><use href="#i-printer"/></svg></button>
                   </div>
                 </div>
               </div>
             </template>
           </div>
-          <div class="card leer-karte" x-show="!(projekt.aufmass || []).length"><b>Noch kein Aufmaß</b><span>Am Handy: „Neues Aufmaß“, Maße eintippen, Fotos machen und mit dem Finger skizzieren.</span></div>
+          <div class="card leer-karte" x-show="!(projekt.aufmass || []).length"><b>Noch kein Aufmaß</b><span>Am Handy oder Tablet: „Neues Aufmaß“, dann „Zeichnen“. Räume skizzieren (Wände werden von selbst gerade), Fotos aufs Blatt legen und bemaßen, Maße eintippen oder per Bluetooth-Laser übernehmen.</span></div>
         </div>
 
         <!-- Abnahme -->
@@ -2119,6 +2132,21 @@
             </div>
           </div>
           <div class="card">
+            <div class="card-head"><h2>Aufmaß: Zeichnen und Laser</h2></div>
+            <div class="card-body stapel">
+              <p class="klein-text dim">Im Aufmaß auf „Zeichnen“: Wände werden beim Zeichnen gerade, Maße kommen per Hand oder vom Bluetooth-Laser. Unterstützt: Bosch GLM/PLR mit „C“ (z. B. GLM 50-27 CG, GLM 100-25 C) und Leica DISTO mit Bluetooth (z. B. D2, X3). Am Handy in Chrome (Android) oder im Browser „Bluefy“ (iPhone), am PC in Chrome oder Edge.</p>
+              <div class="felder zwei">
+                <label class="feld"><span>Linien einrasten bis</span><div class="mit-einheit"><input type="number" min="0" max="22" step="1" x-model.number="db.regeln.skizze.winkelToleranz"><em>Grad</em></div><small class="dim">Weicht eine gezogene Linie weniger ab, wird sie waagrecht, senkrecht oder 45°. Mehr bleibt schräg.</small></label>
+                <label class="feld"><span>Ecken fangen im Umkreis</span><div class="mit-einheit"><input type="number" min="4" max="80" step="2" x-model.number="db.regeln.skizze.fangAbstand"><em>Punkte</em></div><small class="dim">So nah am Bildschirm schnappen Wandenden an vorhandene Ecken.</small></label>
+              </div>
+              <div class="reihe"><button class="btn tonal" :class="{ laedt: ['suche', 'verbinde'].includes(laser.stand) }" @click="laserKnopf()"><svg class="icon"><use href="#i-bluetooth"/></svg><span x-text="laserBereit() ? laser.name + ' verbunden' : 'Laser jetzt koppeln'"></span></button><small class="dim" x-show="laser.letzter" x-text="'Letzter Messwert: ' + massText(laser.letzter?.mm) + ' mm'"></small></div>
+              <p class="hinweis warn" x-show="laser.hinweis" x-text="laser.hinweis"></p>
+              <p class="hinweis warn" x-show="laser.fehler" x-text="laser.fehler"></p>
+              <div class="reihe" x-show="laser.log.length"><button class="btn klein ghost" @click="laserLogKopieren()"><svg class="icon"><use href="#i-copy"/></svg>Diagnose kopieren</button><button class="btn klein ghost" @click="laserVerbinden(true)">Anderes Gerät</button></div>
+              <pre class="laser-log" x-show="laser.log.length" x-text="laserLogText()"></pre>
+            </div>
+          </div>
+          <div class="card">
             <div class="card-head"><h2>Rollen: wer sieht was</h2><button class="btn klein" @click="rolleNeu()"><svg class="icon"><use href="#i-plus"/></svg>Rolle</button></div>
             <div class="tabelle-rahmen">
               <table class="tabelle eingabe">
@@ -3052,30 +3080,44 @@
 
   <template x-if="dialog?.art === 'aufmass'">
     <div class="dialog breit" role="dialog" aria-modal="true">
-      <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neues Aufmaß' : 'Aufmaß'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neues Aufmaß' : 'Aufmaß'"></h2><button class="btn icon-btn ghost" @click="aufmassAbbrechen()" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt stapel">
         <div class="felder zwei">
           <label class="feld"><span>Was und wo</span><input x-model="dialog.daten.raum" placeholder="z. B. Einbauschrank Schlafzimmer"></label>
           <label class="feld"><span>Möbel</span><select x-model="dialog.daten.typId"><option value="">–</option><template x-for="t in db.moebeltypen" :key="t.id"><option :value="t.id" :selected="t.id === dialog.daten.typId" x-text="t.name"></option></template></select></label>
         </div>
+        <div class="feld">
+          <span class="reihe zwischen"><span>Zeichnung <small class="dim">Räume, Maße, Fotos und Notizen</small></span><span x-show="laser.stand !== 'aus'" class="laser-chip" :class="laser.stand" x-text="laserText()"></span></span>
+          <button class="blatt-oeffnen" @click="awOeffnen()" aria-label="Zeichnung im Vollbild öffnen">
+            <svg class="blatt-vorschau" :view-box.camel="blattBox(dialog.daten)" x-show="!blattLeer(dialog.daten)" x-html="(void dbStand, blattInhalt(dialog.daten))"></svg>
+            <span class="blatt-leer" x-show="blattLeer(dialog.daten)"><svg class="icon"><use href="#i-stift"/></svg><b>Zeichnen</b><small>Vollbild mit endlosem Blatt: Wände werden von selbst gerade, Maße per Hand oder Laser</small></span>
+            <span class="blatt-knopf" x-show="!blattLeer(dialog.daten)"><svg class="icon"><use href="#i-vollbild"/></svg>Zeichnen</span>
+          </button>
+          <div class="masse-aus-blatt" x-show="blattMasse(dialog.daten).length"><template x-for="m in blattMasse(dialog.daten)" :key="m.id"><span :class="{ offen: !m.mm }"><small x-text="m.name"></small><b x-text="m.mm ? massText(m.mm) : '–'"></b></span></template></div>
+        </div>
         <div class="masse-eingabe">
-          <label class="feld"><span>Breite</span><div class="mit-einheit"><input type="number" inputmode="numeric" x-model.number="dialog.daten.breite"><em>mm</em></div></label>
-          <label class="feld"><span>Höhe</span><div class="mit-einheit"><input type="number" inputmode="numeric" x-model.number="dialog.daten.hoehe"><em>mm</em></div></label>
-          <label class="feld"><span>Tiefe</span><div class="mit-einheit"><input type="number" inputmode="numeric" x-model.number="dialog.daten.tiefe"><em>mm</em></div></label>
+          <template x-for="f in [['breite', 'Breite'], ['hoehe', 'Höhe'], ['tiefe', 'Tiefe']]" :key="f[0]">
+            <label class="feld" :class="{ 'laser-ziel': istMassZiel(f[0]) }"><span x-text="f[1]"></span><div class="mit-einheit"><input type="number" inputmode="numeric" x-model.number="dialog.daten[f[0]]" @focus="massFeldZiel(f[0])"><em>mm</em></div></label>
+          </template>
         </div>
-        <div class="feld"><span>Skizze <small class="dim">mit dem Finger oder der Maus zeichnen</small></span>
-          <div x-data="zeichnen(() => dialog.daten.skizze, 1000, 600)">
-            <svg x-ref="flaeche" viewBox="0 0 1000 600" class="zeichenflaeche skizze" @pointerdown="runter($event)" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><path :d="d()"/></svg>
-            <div class="reihe"><button class="btn klein ghost" @click="zurueck()" :disabled="leer()">Rückgängig</button><button class="btn klein ghost" @click="leeren()" :disabled="leer()">Leeren</button></div>
-          </div>
+        <div class="laser-leiste">
+          <button class="btn tonal" :class="{ laedt: ['suche', 'verbinde'].includes(laser.stand) }" @click="laserKnopf()"><svg class="icon"><use href="#i-bluetooth"/></svg><span x-text="laserText()"></span></button>
+          <small class="dim" x-text="laserBereit() ? 'Feld oder Wand antippen, am Laser messen: der Wert springt hinein.' : 'Bosch GLM C oder Leica DISTO per Bluetooth. Ohne Laser einfach eintippen.'"></small>
         </div>
-        <div class="feld"><span>Fotos</span>
-          <div class="fotos-mini gross"><template x-for="(f, i) in dialog.daten.fotos" :key="i"><span class="foto-rahmen"><img :src="fotoSrc(f)" alt="" @click="fotoZeigen(f)"><button @click="dialog.daten.fotos.splice(i, 1)" aria-label="Foto entfernen">×</button></span></template>
+        <div class="laser-diagnose" x-show="laser.diagnose" x-cloak>
+          <p class="hinweis warn" x-show="laser.hinweis" x-text="laser.hinweis"></p>
+          <p class="hinweis warn" x-show="laser.fehler" x-text="laser.fehler"></p>
+          <div class="reihe" x-show="laser.stand === 'verbunden'"><button class="btn klein" x-show="laser.art === 'bosch'" @click="laserMessen()">Messung auslösen</button><button class="btn klein ghost" @click="laserTrennen()">Trennen</button></div>
+          <div class="reihe" x-show="!laser.hinweis"><button class="btn klein ghost" @click="laserVerbinden(true)">Anderes Bluetooth-Gerät wählen</button><button class="btn klein ghost" x-show="laser.log.length" @click="laserLogKopieren()"><svg class="icon"><use href="#i-copy"/></svg>Diagnose kopieren</button></div>
+          <pre class="laser-log" x-show="laser.log.length" x-text="laserLogText()"></pre>
+        </div>
+        <div class="feld"><span>Fotos <small class="dim">„Aufs Blatt“ legt ein Foto in die Zeichnung, dort kannst du direkt hineinbemaßen</small></span>
+          <div class="fotos-mini gross"><template x-for="(f, i) in dialog.daten.fotos" :key="i"><span class="foto-rahmen"><img :src="fotoSrc(f)" alt="" @click="fotoZeigen(f)"><button @click="dialog.daten.fotos.splice(i, 1)" aria-label="Foto entfernen">×</button><button class="aufs-blatt" @click="aufmassFotoAufsBlatt(f)">Aufs Blatt</button></span></template>
             <label class="foto-neu"><svg class="icon"><use href="#i-camera"/></svg><span>Foto</span><input type="file" accept="image/*" capture="environment" multiple hidden @change="fotoHinzu($event, dialog.daten.fotos)"></label></div>
         </div>
         <label class="feld"><span>Notiz</span><textarea rows="3" x-model="dialog.daten.notiz" placeholder="Steckdosen, Sockelleisten, Schrägen, Besonderheiten"></textarea></label>
       </div>
-      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="aufmassLoeschen(dialog.projekt, dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn nur-buero" x-show="!dialog.neu" @click="const p = dialog.projekt, a = dialog.daten; dialog = null; aufmassKalkulieren(p, a)">Kalkulieren</button><button class="btn primary" @click="aufmassSpeichern()">Speichern</button></div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="aufmassLoeschen(dialog.projekt, dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn ghost" x-show="!dialog.neu" @click="aufmassDrucken(dialog.projekt, dialog.daten)"><svg class="icon"><use href="#i-printer"/></svg>Drucken</button><button class="btn nur-buero" x-show="!dialog.neu" @click="const p = dialog.projekt, a = dialog.daten; dialog = null; aufmassKalkulieren(p, a)">Kalkulieren</button><button class="btn primary" @click="aufmassSpeichern()">Speichern</button></div>
     </div>
   </template>
 
@@ -3112,6 +3154,99 @@
 
 </div>
 
+<!-- ============ AUFMASS-WERKZEUG (Vollbild, endloses Blatt) ============ -->
+<div class="aw" x-show="aw && dialog?.art === 'aufmass'" x-cloak @resize.window="awGroesse()" role="dialog" aria-modal="true" aria-label="Zeichnung">
+  <header class="aw-kopf">
+    <button class="btn ghost" @click="awSchliessen()"><svg class="icon"><use href="#i-back"/></svg>Fertig</button>
+    <b class="aw-titel" x-text="dialog?.daten?.raum || 'Aufmaß'"></b>
+    <span class="wachsen"></span>
+    <button class="btn icon-btn ghost" @click="awZurueck()" :disabled="!aw?.undo.length" aria-label="Rückgängig" title="Rückgängig"><svg class="icon"><use href="#i-undo"/></svg></button>
+    <button class="btn icon-btn ghost" @click="awVor()" :disabled="!aw?.redo.length" aria-label="Wiederholen" title="Wiederholen"><svg class="icon"><use href="#i-redo"/></svg></button>
+    <button class="btn icon-btn ghost nur-breit" @click="awZoom(1 / 1.25)" aria-label="Verkleinern"><svg class="icon"><use href="#i-minus"/></svg></button>
+    <button class="btn ghost aw-zoom" @click="awEinpassen()" title="Alles zeigen"><svg class="icon"><use href="#i-einpassen"/></svg><span x-text="awZoomProzent() + ' %'"></span></button>
+    <button class="btn icon-btn ghost nur-breit" @click="awZoom(1.25)" aria-label="Vergrößern"><svg class="icon"><use href="#i-plus"/></svg></button>
+    <button class="btn tonal laser-knopf" :class="['laser-' + laser.stand, { laedt: ['suche', 'verbinde'].includes(laser.stand) }]" @click="laserKnopf()" :title="laserText()"><svg class="icon"><use href="#i-bluetooth"/></svg><span x-text="laserBereit() ? laser.name : 'Laser'"></span></button>
+  </header>
+  <div class="aw-mitte">
+    <svg x-ref="awFlaeche" class="aw-flaeche" :class="'wz-' + (aw?.werkzeug || '')" :view-box.camel="awViewBox()" @pointerdown="awRunter($event)" @pointermove="awZug($event)" @pointerup="awHoch($event)" @pointercancel="awHoch($event)" @wheel="awRad($event)" @contextmenu.prevent>
+      <defs><pattern id="aw-raster" width="40" height="40" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r="1.4"/></pattern></defs>
+      <rect class="aw-raster" x="-100000" y="-100000" width="200000" height="200000" fill="url(#aw-raster)"/>
+      <g x-html="awInhalt()"></g>
+      <path class="aw-live" :d="aw?.live || ''" :stroke="aw?.farbe || '#1b1c1a'" :stroke-width="aw?.werkzeug === 'mass' ? 2 / (aw?.ansicht.z || 1) : aw?.dicke" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </svg>
+
+    <div class="aw-hilfe card" x-show="aw?.hilfe" x-cloak>
+      <b>So geht das Aufmaß</b>
+      <ul>
+        <li><b>Wände:</b> Raum mit dem Finger oder Stift skizzieren. Linien werden gerade (0, 45, 90°), Räume schließen sich rechtwinklig. Deutlich schräg gezogene Linien bleiben schräg.</li>
+        <li><b>Maße:</b> Wand antippen und Maß eintippen. Mit Laser: einmal „Laser“ verbinden, Wand antippen, am Gerät messen. Der Wert springt hinein, danach ist die nächste Wand dran.</li>
+        <li><b>Foto:</b> Foto aufs Blatt legen und mit „Maß“ direkt hineinbemaßen, mit „Text“ beschriften.</li>
+        <li><b>Notiz:</b> mit der Hand schreiben, die KI macht Text daraus (oder tippen/diktieren).</li>
+        <li><b>Blatt bewegen:</b> mit zwei Fingern verschieben und zoomen, am PC Mausrad und „Bewegen“. Mit Stift zeichnet nur der Stift, der Finger verschiebt.</li>
+      </ul>
+      <button class="btn primary" @click="awHilfeZu()">Verstanden</button>
+    </div>
+
+    <div class="aw-laser card" x-show="aw && laser.diagnose" x-cloak>
+      <div class="reihe zwischen"><b x-text="laserBereit() ? laser.name + ' verbunden' : 'Laser per Bluetooth'"></b><button class="btn icon-btn ghost" @click="laser.diagnose = false" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <p class="hinweis warn" x-show="laser.hinweis" x-text="laser.hinweis"></p>
+      <p class="hinweis warn" x-show="laser.fehler" x-text="laser.fehler"></p>
+      <p class="klein-text dim" x-show="laserBereit()" x-text="laser.letzter ? 'Letzter Messwert: ' + massText(laser.letzter.mm) + ' mm' : 'Wand oder Maßlinie antippen und am Gerät messen.'"></p>
+      <div class="reihe"><button class="btn klein" x-show="laserBereit() && laser.art === 'bosch'" @click="laserMessen()">Messung auslösen</button><button class="btn klein ghost" x-show="laserBereit()" @click="laserTrennen()">Trennen</button><button class="btn klein ghost" x-show="!laser.hinweis" @click="laserVerbinden(true)">Anderes Gerät</button><button class="btn klein ghost" x-show="laser.log.length" @click="laserLogKopieren()"><svg class="icon"><use href="#i-copy"/></svg>Diagnose</button></div>
+      <pre class="laser-log" x-show="laser.log.length" x-text="laserLogText()"></pre>
+    </div>
+
+    <template x-for="e in [awPanel()].filter(Boolean)" :key="e.id">
+      <div class="aw-panel card" @pointerdown.stop>
+        <div class="reihe zwischen"><b x-text="awName(e)"></b><span class="reihe"><button class="btn klein ghost gefahr" @click="awLoeschen(e)"><svg class="icon"><use href="#i-trash"/></svg>Löschen</button><button class="btn icon-btn ghost" @click="awPanelZu()" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></span></div>
+        <template x-if="e.art === 'wand' || e.art === 'mass'">
+          <div class="aw-mass">
+            <div class="mit-einheit"><input type="number" inputmode="numeric" :value="e.mm || ''" :placeholder="laserBereit() ? 'jetzt messen' : 'Maß'" @change="awMassSetzen(e, $event.target.value)" @keydown.enter.prevent="awMassSetzen(e, $event.target.value, true)"><em>mm</em></div>
+            <button class="btn primary" @click="awMassSetzen(e, $el.closest('.aw-mass').querySelector('input').value, true)">Weiter</button>
+            <small class="dim" x-text="laserBereit() ? 'Laser verbunden: am Gerät messen, der Wert springt hier hinein.' : 'Maß eintippen, „Weiter“ springt zur nächsten Wand ohne Maß.'"></small>
+          </div>
+        </template>
+        <template x-if="e.art === 'text'">
+          <div class="aw-text"><textarea x-ref="awTextFeld" rows="2" :value="e.t" @input="awTextSetzen(e, $event.target.value)" placeholder="Text eingeben"></textarea>
+            <span class="reihe"><button class="btn klein ghost" @click="awGroesser(e, 1 / 1.25)">A−</button><button class="btn klein ghost" @click="awGroesser(e, 1.25)">A+</button></span></div>
+        </template>
+        <template x-if="e.art === 'notiz'">
+          <div class="aw-text"><p class="klein-text" x-text="e.t || 'Handschrift (noch nicht in Text umgewandelt)'"></p>
+            <span class="reihe"><button class="btn klein tonal" @click="awNotizNeu(null, e)">Bearbeiten</button><button class="btn klein ghost" @click="awGroesser(e, 1 / 1.25)">Kleiner</button><button class="btn klein ghost" @click="awGroesser(e, 1.25)">Größer</button></span></div>
+        </template>
+        <template x-if="e.art === 'foto'">
+          <div class="aw-text"><small class="dim">Mit „Maß“ Linien ins Foto ziehen, mit „Text“ beschriften. Verschieben mit „Bewegen“.</small>
+            <span class="reihe"><button class="btn klein ghost" @click="awGroesser(e, 1 / 1.25)">Kleiner</button><button class="btn klein ghost" @click="awGroesser(e, 1.25)">Größer</button></span></div>
+        </template>
+      </div>
+    </template>
+  </div>
+  <footer class="aw-fuss">
+    <nav class="aw-werkzeuge" aria-label="Werkzeuge">
+      <template x-for="w in awWerkzeuge()" :key="w.id"><button :class="{ an: aw?.werkzeug === w.id }" @click="awWerkzeug(w.id)" :title="w.hilfe"><svg class="icon"><use :href="'#i-' + w.icon"/></svg><small x-text="w.name"></small></button></template>
+    </nav>
+    <div class="aw-stil">
+      <template x-for="f in awFarben()" :key="f.id"><button class="aw-farbe" :style="'--f:' + f.id" :class="{ an: aw?.farbe === f.id }" @click="awFarbe(f.id)" :aria-label="f.name" :title="f.name"></button></template>
+      <span class="aw-trenner"></span>
+      <template x-for="d in awDicken()" :key="d.id"><button class="aw-dicke" :class="{ an: aw?.dicke === d.id }" @click="awDicke(d.id)" :aria-label="d.name" :title="d.name"><i :style="'height:' + (d.id / 2 + 1) + 'px'"></i></button></template>
+    </div>
+  </footer>
+  <input type="file" x-ref="awFotoWahl" accept="image/*" multiple hidden @change="awFotoDateien($event)">
+
+  <template x-if="aw?.notiz">
+    <div class="aw-notiz" @pointerdown.self="aw.notiz = null">
+      <div class="aw-notiz-karte card">
+        <div class="reihe zwischen"><b>Notiz mit der Hand</b><button class="btn icon-btn ghost" @click="aw.notiz = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+        <svg class="aw-notiz-flaeche" viewBox="0 0 1000 500" @pointerdown="awNotizRunter($event)" @pointermove="awNotizZug($event)" @pointerup="awNotizHoch()" @pointercancel="awNotizHoch()"><path :d="awNotizPfad()"/></svg>
+        <div class="reihe"><button class="btn klein ghost" @click="aw.notiz.s.pop()" :disabled="!aw.notiz.s.length">Rückgängig</button><button class="btn klein ghost" @click="aw.notiz.s = []" :disabled="!aw.notiz.s.length">Leeren</button><span class="wachsen"></span><button class="btn tonal" :class="{ laedt: aw.notiz.laeuft }" :disabled="!aw.notiz.s.length || aw.notiz.laeuft" @click="awNotizErkennen()"><svg class="icon"><use href="#i-spark"/></svg><span x-text="aw.notiz.laeuft ? 'Wird gelesen …' : 'In Text umwandeln'"></span></button></div>
+        <p class="hinweis warn" x-show="aw.notiz.fehler" x-text="aw.notiz.fehler"></p>
+        <label class="feld"><span>Text <small class="dim">erkannt, getippt oder diktiert (Mikrofon auf der Tastatur)</small></span><textarea rows="3" x-model="aw.notiz.text"></textarea></label>
+        <div class="reihe"><span class="wachsen"></span><button class="btn primary" @click="awNotizUebernehmen()">Aufs Blatt</button></div>
+      </div>
+    </div>
+  </template>
+</div>
+
 <!-- ============ DRUCKANSICHT ============ -->
 <div class="druckansicht" x-show="druck" x-cloak>
   <div class="druck-leiste">
@@ -3119,7 +3254,7 @@
     <span class="wachsen"></span>
     <button class="btn" @click="drucken()"><svg class="icon"><use href="#i-printer"/></svg>Drucken</button>
     <button class="btn" :class="{ laedt: pdfLaeuft }" @click="pdfHerunterladen()" :disabled="pdfLaeuft"><svg class="icon"><use href="#i-download"/></svg>PDF</button>
-    <button class="btn primary" :class="{ laedt: pdfLaeuft }" @click="versandStart()" :disabled="pdfLaeuft" x-show="!werkstatt() || druckAbnahme()"><svg class="icon"><use href="#i-mail"/></svg><span x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Per E-Mail senden'"></span></button>
+    <button class="btn primary" :class="{ laedt: pdfLaeuft }" @click="versandStart()" :disabled="pdfLaeuft" x-show="!werkstatt() || druckAbnahme() || druckAufmass()"><svg class="icon"><use href="#i-mail"/></svg><span x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Per E-Mail senden'"></span></button>
   </div>
   <template x-if="druck">
     <article class="papier">
@@ -3193,6 +3328,28 @@
             <div><svg viewBox="0 0 1000 300"><path :d="skizzePfad(ab.kunde)"/></svg><span x-text="'Auftraggeber' + (ab.anwesend ? ': ' + ab.anwesend : '')"></span></div>
             <div><svg viewBox="0 0 1000 300"><path :d="skizzePfad(ab.firma)"/></svg><span x-text="db.firma.name + (ab.fuerUns ? ': ' + ab.fuerUns : '')"></span></div>
           </div>
+        </div>
+      </template>
+
+      <!-- Aufmaß -->
+      <template x-if="druckAufmass()">
+        <div x-data="{ get p() { return druckAufmass().p }, get a() { return druckAufmass().a } }">
+          <h1 x-text="'Aufmaß: ' + (a.raum || p.titel)"></h1>
+          <dl class="brief-daten protokoll">
+            <div><dt>Kommission</dt><dd x-text="p.nr + ' ' + p.titel"></dd></div>
+            <div><dt>Kunde</dt><dd x-text="kundeName(p.kundeId) + (kunde(p.kundeId) ? ', ' + [kunde(p.kundeId).strasse, (kunde(p.kundeId).plz + ' ' + kunde(p.kundeId).ort).trim()].filter(Boolean).join(', ') : '')"></dd></div>
+            <div><dt>Aufgenommen</dt><dd x-text="[datum(a.datum), a.person].filter(Boolean).join(', von ')"></dd></div>
+            <div x-show="a.breite || a.hoehe || a.tiefe"><dt>Maße (B × H × T)</dt><dd x-text="[a.breite, a.hoehe, a.tiefe].map(v => v ? massText(v) : '–').join(' × ') + ' mm'"></dd></div>
+          </dl>
+          <div class="druck-blatt" x-show="aufmassBild"><img :src="aufmassBild" alt="Zeichnung"></div>
+          <p class="dim" x-show="!aufmassBild && !blattLeer(a)">Zeichnung wird vorbereitet …</p>
+          <table class="brief-tabelle" x-show="blattMasse(a).length"><thead><tr><th>Nr.</th><th>Maß aus der Zeichnung</th><th class="r">mm</th></tr></thead><tbody>
+            <template x-for="(m, i) in blattMasse(a)" :key="m.id"><tr><td x-text="i + 1"></td><td x-text="m.name"></td><td class="r" x-text="m.mm ? massText(m.mm) : 'offen'"></td></tr></template>
+          </tbody></table>
+          <p x-show="blattNotizen(a).length"><b>Notizen auf dem Blatt</b></p>
+          <ul x-show="blattNotizen(a).length"><template x-for="(t, i) in blattNotizen(a)" :key="i"><li x-text="t"></li></template></ul>
+          <p x-show="a.notiz"><b>Notiz: </b><span x-text="a.notiz"></span></p>
+          <div class="druck-fotos" x-show="(a.fotos || []).length"><template x-for="(f, i) in (a.fotos || [])" :key="i"><img :src="fotoSrc(f)" alt=""></template></div>
         </div>
       </template>
 

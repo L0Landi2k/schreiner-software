@@ -5,6 +5,7 @@
 import * as R from "./rechnen.js";
 import * as A from "./ablauf.js";
 import { tabelleLesen } from "./tabelle.js";
+import { blattVon, blattLeer } from "./blatt.js";
 
 const heute = () => A.isoTag(new Date());
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -256,16 +257,27 @@ export function vorgang() {
 
     // ---------- Aufmaß ----------
     aufmassNeu(p) {
-      this.dialog = { art: "aufmass", projekt: p, neu: true, daten: { id: id(), raum: "", typId: "", breite: "", hoehe: "", tiefe: "", notiz: "", fotos: [], skizze: { striche: [] }, datum: heute(), person: this.ich()?.name || "" } };
+      this.messZiel = "";
+      this.dialog = { art: "aufmass", projekt: p, neu: true, daten: { id: id(), raum: "", typId: "", breite: "", hoehe: "", tiefe: "", notiz: "", fotos: [], blatt: { v: 1, elemente: [] }, datum: heute(), person: this.ich()?.name || "" } };
     },
-    aufmassBearbeiten(p, a) { a.skizze ||= { striche: [] }; a.fotos ||= []; this.dialog = { art: "aufmass", projekt: p, neu: false, daten: a }; },
+    aufmassBearbeiten(p, a, zeichnen = false) { a.fotos ||= []; this.messZiel = ""; this.dialog = { art: "aufmass", projekt: p, neu: false, daten: a }; if (zeichnen) this.$nextTick(() => this.awOeffnen()); },
     aufmassSpeichern() {
       const d = this.dialog, p = d.projekt;
-      if (!d.daten.raum.trim() && !R.zahl(d.daten.breite) && !d.daten.fotos.length && !d.daten.skizze.striche.length) return this.melde("Bitte mindestens eine Bezeichnung, ein Maß, ein Foto oder eine Skizze erfassen.");
+      if (!d.daten.raum.trim() && !R.zahl(d.daten.breite) && !d.daten.fotos.length && blattLeer(blattVon(d.daten))) return this.melde("Bitte mindestens eine Bezeichnung, ein Maß, ein Foto oder eine Zeichnung erfassen.");
       if (d.neu) {
         (p.aufmass ||= []).push(d.daten);
         this.verlauf(p, `Aufmaß „${d.daten.raum || "ohne Bezeichnung"}“ erfasst${p.auftragStand ? " (nach Auftrag: Änderungen werden Nachtrag)" : ""}`);
       }
+      this.awSchliessen();
+      this.messZiel = "";
+      this.dialog = null;
+    },
+    /** Dialog schließen; ein neues Aufmaß mit Inhalt wird nicht stillschweigend verworfen. */
+    aufmassAbbrechen() {
+      const d = this.dialog;
+      if (d?.neu && (d.daten.raum.trim() || Number(d.daten.breite) > 0 || d.daten.fotos.length || !blattLeer(blattVon(d.daten))) && !confirm("Neues Aufmaß nicht gespeichert. Verwerfen?")) return;
+      this.awSchliessen();
+      this.messZiel = "";
       this.dialog = null;
     },
     aufmassLoeschen(p, a) { if (confirm("Dieses Aufmaß löschen?")) { p.aufmass = p.aufmass.filter((x) => x.id !== a.id); this.dialog = null; } },
@@ -277,7 +289,7 @@ export function vorgang() {
         try { liste.push(await this.fotoAblegen(f)); } catch { this.melde("Foto konnte nicht gelesen werden."); }
       }
     },
-    skizzePfad(s) { return A.pfad(s?.striche); },
+    skizzePfad(s) { return A.pfad(s?.striche); }, // Unterschriften der Abnahme
     fotoZeigen(src) { this.dialog = { ...(this.dialog || {}), foto: src }; },
     aufmassKalkulieren(p, a) {
       if (this.werkstatt()) return this.gehe("projekt", p.id, "aufmass");
@@ -403,7 +415,7 @@ export function vorgang() {
       const k3 = this.db.kunden[0];
       const p4 = this.projektAnlegen("Garderobe Diele");
       p4.kundeId = k3.id;
-      p4.aufmass = [{ id: id(), raum: "Garderobe Diele", typId: "garderobe", breite: 1600, hoehe: 2400, tiefe: 400, notiz: "Nische zwischen Tür und Wand, Steckdose links bei 300 mm. Sockelleiste 60 mm.", fotos: [], skizze: { striche: [[120, 480, 120, 120, 880, 120, 880, 480], [120, 480, 880, 480], [500, 120, 500, 480], [300, 520, 700, 520], [140, 420, 180, 420, 180, 460, 140, 460, 140, 420]] }, datum: h, person: this.ich()?.name || "" }];
+      p4.aufmass = [{ id: id(), raum: "Garderobe Diele", typId: "garderobe", breite: 1600, hoehe: 2400, tiefe: 400, notiz: "Nische zwischen Tür und Wand, Steckdose links bei 300 mm. Sockelleiste 60 mm.", fotos: [], blatt: { v: 1, elemente: [{ id: "dw1", art: "wand", p: [120, 480, 120, 120], f: "#1b1c1a", d: 4, mm: 2400 }, { id: "dw2", art: "wand", p: [120, 120, 880, 120], f: "#1b1c1a", d: 4, mm: 1600 }, { id: "dw3", art: "wand", p: [880, 120, 880, 480], f: "#1b1c1a", d: 4, mm: 2400 }, { id: "dm1", art: "mass", p: [120, 540, 880, 540], f: "#c62828", d: 2, mm: 1600 }, { id: "ds1", art: "strich", p: [150, 420, 190, 420, 190, 460, 150, 460, 150, 420], f: "#1565c0", d: 3 }, { id: "dt1", art: "text", x: 200, y: 450, t: "Steckdose bei 300", f: "#1565c0", g: 22 }, { id: "dt2", art: "text", x: 420, y: 330, t: "Nische", f: "#1b1c1a", g: 30 }] }, datum: h, person: this.ich()?.name || "" }];
       // Küche in Fertigung, Montage nächste Woche
       const k2 = this.db.kunden[1];
       const p5 = this.projektAnlegen("Teeküche Praxis");

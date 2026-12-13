@@ -77,6 +77,10 @@ export function versand() {
         const r = this.druckRechnung(), p = this.db.projekte.find((x) => x.id === r.projektId), k = r.kunde || this.kunde(p?.kundeId);
         return { art: "rechnung", anlass: "rechnung", rechnung: r, projekt: p, kunde: k, titel: `${r.art} ${r.nr}`, an: k?.email || "" };
       }
+      if (d.art === "aufmass") {
+        const x = this.druckAufmass(), k = this.kunde(x?.p?.kundeId);
+        return { art: "aufmass", anlass: "allgemein", projekt: x?.p, kunde: k, titel: `Aufmaß ${x?.p?.nr || ""} ${x?.a?.raum || ""}`.trim(), an: "" };
+      }
       if (d.art === "abnahme") {
         const p = this.druckAbnahme(), k = this.kunde(p?.kundeId);
         return { art: "abnahme", anlass: "abnahme", projekt: p, kunde: k, titel: `Abnahmeprotokoll ${p.nr}`, an: k?.email || "" };

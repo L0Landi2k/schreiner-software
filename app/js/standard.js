@@ -377,6 +377,9 @@ export function standard() {
       // Entfernung automatisch: Adresse → Koordinaten (Photon, OpenStreetMap) und Route (OSRM-Server der FOSSGIS).
       // Kostenlose Dienste ohne Schlüssel mit Fair-Use-Regeln; hier abschaltbar oder auf einen eigenen Dienst umstellbar.
       entfernung: { aktiv: true, adressdienst: "https://photon.komoot.io/api/", routendienst: "https://routing.openstreetmap.de/routed-car/route/v1/driving/" },
+      // Aufmaß-Zeichnung: gezogene Linien rasten bis zu dieser Abweichung auf 0/45/90° ein, Wandenden fangen
+      // im Umkreis (Bildschirmpunkte) an vorhandene Ecken; glaetten = wie stark Zittern im Strich ignoriert wird
+      skizze: { winkelToleranz: 10, fangAbstand: 24, glaetten: 14 },
       standardKorpus: "sp-weiss",
       rueckwand: "rueckwand",
       kante: "kante-weiss",
