@@ -134,6 +134,17 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
         const vor = y; absatz(text(d.querySelector("dd")), { pt: 9.5, art: "bold", x: MM.links + 42, breite: innen - 42, abstand: 1 }); y = Math.max(y, vor + 5);
       }
       y += 4;
+    } else if (el.matches(".druck-blatt")) {
+      // Aufmaß-Zeichnung: ein Bild über die volle Breite, höchstens etwas mehr als eine halbe Seite hoch
+      const d = bildDaten(el.querySelector("img"));
+      if (d) {
+        let bb = innen, hh = bb * d.h / d.b;
+        const maxH = (HOEHE - MM.oben - MM.fuss) * 0.6;
+        if (hh > maxH) { hh = maxH; bb = hh * d.b / d.h; }
+        platz(hh + 4);
+        doc.addImage(d.url, "JPEG", MM.links + (innen - bb) / 2, y, bb, hh);
+        y += hh + 6;
+      }
     } else if (el.matches(".druck-fotos")) {
       const bilder = [...el.querySelectorAll("img")].map((i) => bildDaten(i)).filter(Boolean);
       const b = (innen - 8) / 3;

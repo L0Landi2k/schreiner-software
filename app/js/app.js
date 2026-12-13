@@ -17,6 +17,7 @@ import { versand } from "./versand.js";
 import { lieferpreise } from "./lieferpreise.js";
 import { server } from "./server.js";
 import { anfahrt } from "./anfahrt.js";
+import { aufmassWerkzeug } from "./aufmass.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -31,6 +32,7 @@ function ergaenzen(d) {
   textbausteineErgaenzen(d); // vor dem Auffüllen, damit eigene alte Mail-Texte übernommen werden
   for (const k of Object.keys(s)) if (d[k] === undefined || d[k] === null) d[k] = s[k];
   for (const k of TEIL_OBJEKTE) d[k] = { ...s[k], ...d[k] };
+  d.regeln.skizze = { ...s.regeln.skizze, ...(d.regeln.skizze || {}) };
   // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
   for (const l of d.lieferanten || []) {
     const st = s.lieferanten.find((x) => x.id === l.id);
@@ -136,6 +138,7 @@ document.addEventListener("alpine:init", () => {
     ...lieferpreise(),
     ...server(SCHLUESSEL),
     ...anfahrt(SCHLUESSEL),
+    ...aufmassWerkzeug(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },

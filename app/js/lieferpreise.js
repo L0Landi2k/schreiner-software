@@ -147,7 +147,7 @@ export function lieferpreise() {
       this.melde(fertig.length ? `${fertig.length} ${fertig.length === 1 ? "Preis" : "Preise"} übernommen.` : "Preisstand bestätigt, keine Preise geändert.");
     },
     preisAbbrechen() { if (this.dialog?.art === "preisimport") this.dialog = null; this.preisImport = null; KATALOG = null; },
-    dialogSchliessen() { if (this.dialog?.art === "preisimport") this.preisAbbrechen(); else this.dialog = null; },
+    dialogSchliessen() { if (this.aw) return this.awSchliessen(); if (this.dialog?.art === "aufmass") return this.aufmassAbbrechen(); if (this.dialog?.art === "preisimport") this.preisAbbrechen(); else this.dialog = null; },
     preisProtokoll(lieferantId) { return this.db.preisabrufe.filter((a) => !lieferantId || a.lieferantId === lieferantId).slice().reverse(); },
 
     // Katalog durchsuchen und Artikel als Material anlegen (Preis, Artikelnummer und Lieferant gleich richtig)
