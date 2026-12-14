@@ -68,6 +68,8 @@
   <symbol id="i-lineal" viewBox="0 0 24 24"><path d="M21.3 15.3a2.4 2.4 0 0 1 0 3.4l-2.6 2.6a2.4 2.4 0 0 1-3.4 0L2.7 8.7a2.41 2.41 0 0 1 0-3.4l2.6-2.6a2.41 2.41 0 0 1 3.4 0Z"/><path d="m14.5 12.5 2-2"/><path d="m11.5 9.5 2-2"/><path d="m8.5 6.5 2-2"/><path d="m17.5 15.5 2-2"/></symbol>
   <symbol id="i-text" viewBox="0 0 24 24"><path d="M4 7V4h16v3"/><path d="M9 20h6"/><path d="M12 4v16"/></symbol>
   <symbol id="i-notiz" viewBox="0 0 24 24"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/><path d="M7 13c1.5-2 3-2 4 0s2.5 2 4 0"/></symbol>
+  <symbol id="i-pfeil" viewBox="0 0 24 24"><path d="M5 19 19 5"/><path d="M9 5h10v10"/></symbol>
+  <symbol id="i-magnet" viewBox="0 0 24 24"><path d="m6 15-4-4 6.75-6.77a7.79 7.79 0 0 1 11 11L13 22l-4-4 6.39-6.36a2.14 2.14 0 0 0-3-3L6 15"/><path d="m5 8 4 4"/><path d="m12 15 4 4"/></symbol>
   <symbol id="i-radierer" viewBox="0 0 24 24"><path d="m7 21-4.3-4.3c-1-1-1-2.5 0-3.4l9.6-9.6c1-1 2.5-1 3.4 0l5.6 5.6c1 1 1 2.5 0 3.4L13 21"/><path d="M22 21H7"/><path d="m5 11 9 9"/></symbol>
   <symbol id="i-hand" viewBox="0 0 24 24"><path d="M18 11V6a2 2 0 0 0-4 0"/><path d="M14 10V4a2 2 0 0 0-4 0v2"/><path d="M10 10.5V6a2 2 0 0 0-4 0v8"/><path d="M18 8a2 2 0 1 1 4 0v6a8 8 0 0 1-8 8h-2c-2.8 0-4.5-.86-5.99-2.34l-3.6-3.6a2 2 0 0 1 2.83-2.82L7 15"/></symbol>
   <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/></symbol>
@@ -3094,6 +3096,16 @@
             <span class="blatt-knopf" x-show="!blattLeer(dialog.daten)"><svg class="icon"><use href="#i-vollbild"/></svg>Zeichnen</span>
           </button>
           <div class="masse-aus-blatt" x-show="blattMasse(dialog.daten).length"><template x-for="m in blattMasse(dialog.daten)" :key="m.id"><span :class="{ offen: !m.mm }"><small x-text="m.name"></small><b x-text="m.mm ? massText(m.mm) : '–'"></b></span></template></div>
+          <div class="notizen-aus-blatt" x-show="(void dbStand, blattNotizListe(dialog.daten).length)">
+            <small class="dim">Notizen aus der Zeichnung</small>
+            <template x-for="n in blattNotizListe(dialog.daten)" :key="n.id">
+              <div class="notiz-zeile" :class="{ offen: !n.t }">
+                <span x-show="n.t" class="notiz-text"><template x-for="(teil, i) in notizTeile(n.t)" :key="i"><span><a x-show="teil.tel" :href="'tel:' + teil.tel" x-text="teil.text"></a><span x-show="!teil.tel" x-text="teil.text"></span></span></template></span>
+                <span x-show="!n.t" class="dim">Handschrift, noch nicht in Text umgewandelt</span>
+                <button class="btn klein ghost" x-show="n.t" @click="awTextKopieren(n.t)"><svg class="icon"><use href="#i-copy"/></svg>Kopieren</button>
+              </div>
+            </template>
+          </div>
         </div>
         <div class="masse-eingabe">
           <template x-for="f in [['breite', 'Breite'], ['hoehe', 'Höhe'], ['tiefe', 'Tiefe']]" :key="f[0]">
@@ -3182,7 +3194,9 @@
         <li><b>Wände:</b> Raum mit dem Finger oder Stift skizzieren. Linien werden gerade (0, 45, 90°), Räume schließen sich rechtwinklig. Deutlich schräg gezogene Linien bleiben schräg.</li>
         <li><b>Maße:</b> Wand antippen und Maß eintippen. Mit Laser: einmal „Laser“ verbinden, Wand antippen, am Gerät messen. Der Wert springt hinein, danach ist die nächste Wand dran.</li>
         <li><b>Foto:</b> Foto aufs Blatt legen und mit „Maß“ direkt hineinbemaßen, mit „Text“ beschriften.</li>
-        <li><b>Notiz:</b> mit der Hand schreiben, die KI macht Text daraus (oder tippen/diktieren).</li>
+        <li><b>Nachträglich ändern:</b> Linie antippen, dann an den Kreisen ziehen. „Rechtwinklig machen“ richtet den ganzen Raum aus, „Winkel frei“ oder „Freihand“ nimmt das Einrasten zurück. Eine Wand nachziehen ersetzt sie. Unten „Einrasten“ schaltet das Fangen ganz ab.</li>
+        <li><b>Formen:</b> Kreise werden rund, Bögen glatt. Mit dem Stift: am Ende kurz halten, dann wird es eine Linie oder Form.</li>
+        <li><b>Notiz:</b> direkt aufs Blatt schreiben, mit „Pfeil“ zur Stelle zeigen. Notiz antippen, „In Text umwandeln“: die Handschrift bleibt stehen, der Text steht im Aufmaß zum Kopieren.</li>
         <li><b>Blatt bewegen:</b> mit zwei Fingern verschieben und zoomen, am PC Mausrad und „Bewegen“. Mit Stift zeichnet nur der Stift, der Finger verschiebt.</li>
       </ul>
       <button class="btn primary" @click="awHilfeZu()">Verstanden</button>
@@ -3201,7 +3215,24 @@
     <template x-for="e in [awPanel()].filter(Boolean)" :key="e.id">
       <div class="aw-panel card" @pointerdown.stop>
         <div class="reihe zwischen"><b x-text="awName(e)"></b><span class="reihe"><button class="btn klein ghost gefahr" @click="awLoeschen(e)"><svg class="icon"><use href="#i-trash"/></svg>Löschen</button><button class="btn icon-btn ghost" @click="awPanelZu()" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></span></div>
-        <template x-if="e.art === 'wand' || e.art === 'mass'">
+        <template x-if="['wand', 'mass', 'kreis', 'bogen', 'pfeil', 'strich'].includes(e.art)">
+          <div class="aw-form">
+            <template x-if="awZugInfo(e) && e.art !== 'strich'">
+              <div class="aw-segment" role="group" aria-label="Wie gezeichnet umsetzen">
+                <button :class="{ an: awZugInfo(e).modus === 'fang' && e.art === 'wand' }" @click="awZugModus(e, 'fang')" x-show="e.art === 'wand'">Eingerastet</button>
+                <button :class="{ an: awZugInfo(e).modus === 'frei' }" @click="awZugModus(e, 'frei')" x-show="e.art === 'wand'">Winkel frei</button>
+                <button @click="awZugModus(e, e.art === 'wand' ? 'fang' : 'frei')" x-show="e.art !== 'wand'">Gerade Linien</button>
+                <button @click="awZugModus(e, 'hand')">Freihand</button>
+              </div>
+            </template>
+            <span class="reihe">
+              <button class="btn klein tonal" x-show="['wand', 'mass', 'pfeil', 'kreis'].includes(e.art)" @click="awRechtwinklig(e)"><svg class="icon"><use href="#i-ecke"/></svg><span x-text="e.art === 'wand' ? 'Rechtwinklig machen' : 'Gerade ausrichten'"></span></button>
+              <button class="btn klein tonal" x-show="e.art === 'strich'" @click="awAlsForm(e)"><svg class="icon"><use href="#i-ecke"/></svg>Begradigen / Form erkennen</button>
+              <small class="dim" x-show="['wand', 'mass', 'pfeil', 'bogen', 'kreis'].includes(e.art)">Kreise an den Enden ziehen zum Anpassen</small>
+            </span>
+          </div>
+        </template>
+        <template x-if="e.art === 'wand' || e.art === 'mass' || e.art === 'kreis'">
           <div class="aw-mass">
             <div class="mit-einheit"><input type="number" inputmode="numeric" :value="e.mm || ''" :placeholder="laserBereit() ? 'jetzt messen' : 'Maß'" @input="awMassSetzen(e, $event.target.value)" @keydown.enter.prevent="awMassSetzen(e, $event.target.value, true)"><em>mm</em></div>
             <button class="btn primary" @click="awMassSetzen(e, $el.closest('.aw-mass').querySelector('input').value, true)">Weiter</button>
@@ -3212,9 +3243,21 @@
           <div class="aw-text"><textarea x-ref="awTextFeld" rows="2" :value="e.t" @input="awTextSetzen(e, $event.target.value)" placeholder="Text eingeben"></textarea>
             <span class="reihe"><button class="btn klein ghost" @click="awGroesser(e, 1 / 1.25)">A−</button><button class="btn klein ghost" @click="awGroesser(e, 1.25)">A+</button></span></div>
         </template>
-        <template x-if="e.art === 'notiz'">
+        <template x-if="e.art === 'notiz' && e.sk">
+          <div class="aw-text">
+            <textarea rows="2" :value="e.t || ''" @input="awTextSetzen(e, $event.target.value)" placeholder="Noch kein Text. „In Text umwandeln“ oder tippen."></textarea>
+            <span class="reihe">
+              <button class="btn klein tonal" :class="{ laedt: aw.leseId === e.id }" :disabled="!!aw.leseId" @click="awHandErkennen(e)"><svg class="icon"><use href="#i-spark"/></svg><span x-text="e.t ? 'Neu lesen' : 'In Text umwandeln'"></span></button>
+              <button class="btn klein ghost" x-show="e.t" @click="awNotizZeige(e, e.zeige === 'text' ? '' : 'text')" x-text="e.zeige === 'text' ? 'Handschrift zeigen' : 'Als Text zeigen'"></button>
+              <button class="btn klein ghost" x-show="e.t" @click="awTextKopieren(e.t)"><svg class="icon"><use href="#i-copy"/></svg>Kopieren</button>
+              <button class="btn klein ghost" @click="awGroesser(e, 1 / 1.25)">Kleiner</button><button class="btn klein ghost" @click="awGroesser(e, 1.25)">Größer</button>
+            </span>
+            <small class="dim">Weiterschreiben: mit „Notiz“ einfach daneben schreiben. Pfeil zur Stelle mit „Pfeil“.</small>
+          </div>
+        </template>
+        <template x-if="e.art === 'notiz' && !e.sk">
           <div class="aw-text"><p class="klein-text" x-text="e.t || 'Handschrift (noch nicht in Text umgewandelt)'"></p>
-            <span class="reihe"><button class="btn klein tonal" @click="awNotizNeu(null, e)">Bearbeiten</button><button class="btn klein ghost" @click="awGroesser(e, 1 / 1.25)">Kleiner</button><button class="btn klein ghost" @click="awGroesser(e, 1.25)">Größer</button></span></div>
+            <span class="reihe"><button class="btn klein tonal" @click="awNotizNeu(null, e)">Bearbeiten</button><button class="btn klein ghost" x-show="e.t" @click="awTextKopieren(e.t)"><svg class="icon"><use href="#i-copy"/></svg>Kopieren</button><button class="btn klein ghost" @click="awGroesser(e, 1 / 1.25)">Kleiner</button><button class="btn klein ghost" @click="awGroesser(e, 1.25)">Größer</button></span></div>
         </template>
         <template x-if="e.art === 'foto'">
           <div class="aw-text"><small class="dim">Mit „Maß“ Linien ins Foto ziehen, mit „Text“ beschriften. Verschieben mit „Bewegen“.</small>
@@ -3231,6 +3274,8 @@
       <template x-for="f in awFarben()" :key="f.id"><button class="aw-farbe" :style="'--f:' + f.id" :class="{ an: aw?.farbe === f.id }" @click="awFarbe(f.id)" :aria-label="f.name" :title="f.name"></button></template>
       <span class="aw-trenner"></span>
       <template x-for="d in awDicken()" :key="d.id"><button class="aw-dicke" :class="{ an: aw?.dicke === d.id }" @click="awDicke(d.id)" :aria-label="d.name" :title="d.name"><i :style="'height:' + (d.id / 2 + 1) + 'px'"></i></button></template>
+      <span class="aw-trenner"></span>
+      <button class="aw-fang" :class="{ an: aw?.fang }" @click="awFangUm()" :aria-pressed="!!aw?.fang" :title="aw?.fang ? 'Einrasten an: 0/45/90° und Ecken' : 'Einrasten aus: Winkel wie gezeichnet'"><svg class="icon"><use href="#i-magnet"/></svg><small x-text="aw?.fang ? 'Einrasten' : 'Frei'"></small></button>
     </div>
   </footer>
   <input type="file" x-ref="awFotoWahl" accept="image/*" multiple hidden @change="awFotoDateien($event)">

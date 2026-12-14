@@ -6,6 +6,8 @@
 // 4. Handschrift-Notiz mit nachgestellter KI → Text. Alte Skizze wird ohne Änderung angezeigt.
 // 5. Druck/PDF des Aufmaßes mit Zeichnung. Jede Konsolen-Fehlermeldung lässt den Test scheitern.
 //    Screenshots PC und Handy nach $SCREENSHOTS (Standard /tmp/aufmass).
+// 8. Nachträglich bearbeiten (Vorbild Skizzen-Apps): Nachziehen ersetzt, Endpunkte ziehen, Rechtwinklig,
+//    Einrasten aus, eingerastet/frei/Freihand, Kreis/Bogen erkennen, Stift halten, Handschrift direkt + Pfeil.
 import { createRequire } from "node:module";
 import http from "node:http";
 import { readFile, mkdir } from "node:fs/promises";
@@ -314,6 +316,110 @@ try {
   const alt2 = await app(page, "return a.dialog.daten.blatt.elemente.map(e => e.f + '/' + (e.mm ?? ''));");
   pruefe(alt2[0] === "#c62828/" && alt2[1].endsWith("/4000"), "erste Änderungen an alten Daten bleiben erhalten (" + alt2 + ")");
   await app(page, "a.awSchliessen(); a.dialog = null;");
+
+
+  console.log("8. Nachträglich bearbeiten, Formen, Handschrift direkt auf dem Blatt");
+  await app(page, "const p = a.db.projekte.find(x => x.id === arg); a.aufmassNeu(p); a.dialog.daten.raum = 'Küche'; a.geraet.awFang = true; a.awOeffnen('gerade');", pid);
+  await page.waitForTimeout(300);
+  const zuBild = (x, y) => app(page, "const v = a.aw.ansicht; return [(arg[0] - v.x) * v.z, (arg[1] - v.y) * v.z];", [x, y]);
+  const wd = async () => (await blatt(page)).filter((e) => e.art === "wand");
+  // a) Nachziehen: Wand ziehen, Maß eintragen, dann leicht schräg nachziehen → ersetzt (gleiche ID, Maß bleibt), nicht doppelt
+  await ziehen(page, [[300, 200], [800, 204]], { schritte: 10, zittern: 2 });
+  let ww = await wd();
+  const w1 = ww[0];
+  await app(page, "a.awMassSetzen(a.awBlatt().elemente[0], '3000');");
+  await ziehen(page, [[290, 214], [860, 208]], { schritte: 10, zittern: 2 });
+  ww = await wd();
+  pruefe(ww.length === 1 && ww[0].id === w1.id && ww[0].mm === 3000, `Nachziehen ersetzt die Wand, Maß bleibt (${ww.length} Wände, ${ww[0]?.mm})`);
+  pruefe(ww[0].p[1] === ww[0].p[3] && Math.abs(ww[0].p[2] - ww[0].p[0]) > 520, "nachgezogene Wand ist waagrecht und so lang wie neu gezogen");
+  // b) Ecke daran anschließen, dann Endpunkt ziehen: die angeschlossene Wand geht mit
+  const ende = await zuBild(ww[0].p[2], ww[0].p[3]);
+  await ziehen(page, [[ende[0] + 4, ende[1] + 3], [ende[0] + 8, ende[1] + 260]], { schritte: 10, zittern: 2 });
+  ww = await wd();
+  pruefe(ww.length === 2 && ww[1].p[0] === ww[0].p[2] && ww[1].p[1] === ww[0].p[3], "neue Wand hängt an der Ecke");
+  await app(page, "a.awWaehlen(a.awBlatt().elemente[0]);");
+  await page.waitForTimeout(150);
+  pruefe(await page.locator(".aw-flaeche .griff").count() === 2, "gewählte Wand zeigt zwei Griffe");
+  await bild(page, "pc-griffe");
+  const g2 = await zuBild(ww[0].p[2], ww[0].p[3]);
+  await ziehen(page, [[g2[0], g2[1]], [g2[0] + 120, g2[1] + 9]], { schritte: 8, zittern: 0 });
+  ww = await wd();
+  pruefe(ww[0].p[1] === ww[0].p[3], "Endpunkt gezogen, Wand bleibt waagrecht (eingerastet)");
+  pruefe(ww[1].p[0] === ww[0].p[2] && ww[1].p[1] === ww[0].p[3], "angeschlossene Wand geht mit");
+  // c) Einrasten aus: schräg gezeichneter Raum bleibt schräg, „Rechtwinklig machen“ richtet ihn aus
+  await app(page, "a.awFangUm(); a.aw.auswahl = '';");
+  pruefe(await page.locator(".aw-fang").getAttribute("aria-pressed") === "false", "Einrasten-Schalter aus");
+  await ziehen(page, [[250, 420], [560, 440], [545, 640], [238, 622], [251, 424]], { schritte: 10, zittern: 2 });
+  let alle = await blatt(page);
+  const raum = alle.filter((e) => e.art === "wand").slice(2);
+  pruefe(raum.length === 4 && !raum.every((r) => r.p[0] === r.p[2] || r.p[1] === r.p[3]), "ohne Einrasten behalten die Wände ihren Winkel");
+  await app(page, "a.awFangUm(); a.awWaehlen(a.awBlatt().elemente.find(e => e.id === arg));", raum[1].id);
+  await page.getByRole("button", { name: "Rechtwinklig machen" }).click();
+  alle = await blatt(page);
+  const raum2 = alle.filter((e) => raum.some((r) => r.id === e.id));
+  pruefe(raum2.length === 4 && raum2.every((r) => r.p[0] === r.p[2] || r.p[1] === r.p[3]), "„Rechtwinklig machen“ richtet alle vier Wände aus");
+  pruefe(raum2[0].p[0] === raum2[3].p[2] && raum2[0].p[1] === raum2[3].p[3], "Raum bleibt geschlossen");
+  // d) Zug als Freihand zurück, dann wieder begradigen
+  await app(page, "a.awWaehlen(a.awBlatt().elemente.find(e => e.id === arg));", raum[0].id);
+  await page.getByRole("button", { name: "Freihand", exact: true }).click();
+  alle = await blatt(page);
+  pruefe(alle.filter((e) => raum.some((r) => r.id === e.id)).length === 0 && alle.some((e) => e.art === "strich" && e.roh), "„Freihand“ macht aus den Wänden wieder den gezeichneten Strich");
+  await page.getByRole("button", { name: "Begradigen / Form erkennen" }).click();
+  alle = await blatt(page);
+  pruefe(alle.filter((e) => e.art === "wand").length === 6, "„Begradigen“ macht wieder vier Wände daraus");
+  await app(page, "a.awWaehlen(null);");
+  // e) Kreis und Bogen mit dem Wände-Werkzeug
+  const kreis = []; for (let i = 0; i <= 36; i++) { const t = (i / 36) * 2 * Math.PI * 0.98; kreis.push([1000 + 90 * Math.cos(t) + (i % 3), 300 + 90 * Math.sin(t) - (i % 2)]); }
+  await ziehen(page, kreis, { schritte: 2, zittern: 1 });
+  alle = await blatt(page);
+  const k = alle.find((e) => e.art === "kreis");
+  pruefe(k && k.rx === k.ry && Math.abs(k.rx * (await app(page, "return a.aw.ansicht.z;")) - 90) < 12, `freihand gezogener Kreis wird ein echter Kreis (${k?.rx})`);
+  pruefe(await app(page, "return a.messZiel;") === k?.id, "Kreis wartet auf seinen Durchmesser");
+  await page.locator(".aw-mass input").fill("600");
+  await page.locator(".aw-mass input").press("Enter");
+  pruefe((await blatt(page)).find((e) => e.art === "kreis").mm === 600, "Durchmesser eingetragen");
+  await app(page, "a.awPanelZu();");
+  const bogen = []; for (let i = 0; i <= 24; i++) { const t = Math.PI * (i / 24); bogen.push([1180 - 110 * Math.cos(t), 560 - 80 * Math.sin(t)]); }
+  await ziehen(page, bogen, { schritte: 2, zittern: 1 });
+  pruefe((await blatt(page)).some((e) => e.art === "bogen"), "gekrümmter Strich wird ein glatter Bogen");
+  pruefe(await page.locator(".aw-flaeche path.bogen").getAttribute("d").then((d) => /A/.test(d)), "Bogen als echter Kreisbogen gezeichnet");
+  // f) Stift: kurz halten macht eine gerade Linie
+  await app(page, "a.awWerkzeug('stift');");
+  const fl = await page.locator(".aw-flaeche").boundingBox();
+  await page.mouse.move(fl.x + 300, fl.y + 720); await page.mouse.down();
+  for (let i = 1; i <= 10; i++) await page.mouse.move(fl.x + 300 + i * 30, fl.y + 720 + (i % 2) * 4);
+  await page.waitForTimeout(800);
+  await page.mouse.up();
+  const st = (await blatt(page)).filter((e) => e.art === "strich").at(-1);
+  pruefe(st && st.p.length === 4 && st.p[1] === st.p[3], `Stift halten: Strich wird gerade Linie (${st?.p})`);
+  // g) Handschrift direkt aufs Blatt, Pfeil, in Text umwandeln, Liste im Aufmaß
+  await app(page, "a.awWerkzeug('notiz');");
+  const schreib = async (x, y, b) => { await page.mouse.move(fl.x + x, fl.y + y); await page.mouse.down(); for (let i = 1; i <= 6; i++) await page.mouse.move(fl.x + x + b * i / 6, fl.y + y + (i % 2 ? -10 : 10)); await page.mouse.up(); };
+  await schreib(620, 470, 60); await schreib(690, 470, 50); await schreib(620, 500, 90);
+  alle = await blatt(page);
+  const notizen = alle.filter((e) => e.art === "notiz" && e.sk);
+  pruefe(notizen.length === 1 && notizen[0].sk.length === 3, `drei Schriftzüge ergeben eine Notiz auf dem Blatt (${notizen.length}/${notizen[0]?.sk.length})`);
+  pruefe(await page.locator(".aw-notiz").count() === 0, "dabei öffnet sich kein Extra-Fenster");
+  await app(page, "a.awWerkzeug('pfeil');");
+  await ziehen(page, [[610, 485], [520, 420]], { schritte: 5, zittern: 0 });
+  pruefe((await blatt(page)).some((e) => e.art === "pfeil"), "Pfeil von der Notiz zur Zeichnung");
+  await app(page, `a.db.ki.schluessel = 'sk-test'; a.awWaehlen(a.awBlatt().elemente.find(e => e.id === arg));`, notizen[0].id);
+  await page.route("https://api.anthropic.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ model: "claude-sonnet-5-5", stop_reason: "end_turn", usage: { input_tokens: 900, output_tokens: 20 }, content: [{ type: "text", text: "Fr. Maier 089 1234567\nMuster Eiche 4711" }] }) }));
+  await page.getByRole("button", { name: "In Text umwandeln" }).click();
+  await page.waitForFunction((i) => Alpine.$data(document.body).dialog.daten.blatt.elemente.find((e) => e.id === i)?.t, notizen[0].id);
+  alle = await blatt(page);
+  const n1 = alle.find((e) => e.id === notizen[0].id);
+  pruefe(n1.t.includes("4711") && n1.sk.length === 3 && n1.zeige !== "text", "Text erkannt, Handschrift bleibt stehen");
+  await bild(page, "pc-notiz-direkt");
+  await app(page, "a.awEinpassen(); a.awWaehlen(null);");
+  await bild(page, "pc-formen-und-notiz");
+  await page.getByRole("button", { name: "Fertig", exact: true }).click();
+  await page.waitForTimeout(200);
+  const liste = await page.locator(".notizen-aus-blatt").innerText();
+  pruefe(/Muster Eiche 4711/.test(liste), "Notiz-Text steht im Aufmaß unter „Notizen aus der Zeichnung“");
+  pruefe(await page.locator('.notizen-aus-blatt a[href="tel:0891234567"]').count() === 1, "Telefonnummer ist antippbar");
+  await bild(page, "pc-dialog-notizen");
+  await app(page, "a.aufmassAbbrechen ? (a.dialog = null) : null;");
 
   console.log("7. Handy: Werkzeug mit Daumenleiste");
   const { page: h } = await neueSeite("handy", { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, deviceScaleFactor: SKALA > 1 ? 3 : 1 });
