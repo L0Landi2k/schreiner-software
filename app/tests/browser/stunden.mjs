@@ -101,7 +101,10 @@ try {
   await ruhe(h);
   const e = await app(h, "return JSON.parse(JSON.stringify(a.db.feierabende.find(e => e.id === 'b3-2026-12-14')));");
   pruefe(e && e.ende === "17:00" && e.pause === 15 && e.mittagAusgelassen && e.soll === 8.5 && e.projektId === pid, "Eintrag gespeichert: 17:00, Pause 15 Min., Soll 8,5, Kommission");
-  pruefe(await app(h, "return !a.db.uhren.length && a.db.zeiten.some(z => z.benutzerId === 'b3' && z.projektId === arg && z.stunden === 3.08);", pid), "Laufende Stempeluhr beendet und 3,08 Std. (13:00–16:05) auf den Auftrag gebucht");
+  pruefe(await app(h, "return a.db.uhren.length === 1 && a.db.uhren[0].endetUm === new Date('2026-12-14T17:00:00+01:00').toISOString();"), "Feierabend liegt noch vor uns: Uhr läuft bis 17:00 weiter");
+  await h.clock.fastForward("56:00");
+  await ruhe(h);
+  pruefe(await app(h, "return !a.db.uhren.length && a.db.zeiten.some(z => z.benutzerId === 'b3' && z.projektId === arg && z.stunden === 4);", pid), "Um 17:00 endet die Uhr von selbst: 4 Std. (13:00–17:00) auf den Auftrag gebucht");
   pruefe(!(await h.locator(".fa-frage").count()), "Frage verschwindet nach dem Eintrag");
   pruefe((await h.locator(".konto-karte").innerText()).includes("+1,25"), "Startseite zeigt heute +1,25");
   await h.locator(".konto-karte").scrollIntoViewIfNeeded();
@@ -184,6 +187,8 @@ try {
   await bereit(d);
   await app(d, "a.benutzerAnwenden(a.db.benutzer.find(x => x.id === 'b5')); a.tour = null; a.gehe('start');");
   await ruhe(d);
+  await d.clock.fastForward("02:00");
+  pruefe(await app(d, "return !a.db.uhren.length;") && await d.locator(".fa-frage").first().isVisible(), "Frage erscheint auch ohne laufende Stempeluhr");
   await app(d, "a.feierabendOeffnen();");
   await ruhe(d);
   await app(d, "a.dialog.daten.ende = '16:00';");

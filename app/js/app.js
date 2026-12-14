@@ -215,6 +215,11 @@ document.addEventListener("alpine:init", () => {
         this.outlookStart().finally(() => { if (amServer) return; this.kontoUebernehmen(); this.cloudStart(); this.postAutoStart(); });
       });
       setInterval(() => { if (this.db.uhren.length) this.jetzt = Date.now(); }, 1000);
+      // Takt für Feierabend-Frage, Tageswechsel und Uhren mit eingetragenem Feierabend, auch ohne laufende Uhr
+      const takt = () => { this.jetzt = Date.now(); this.uhrenFeierabend(); };
+      setInterval(takt, 30000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) takt(); });
+      setTimeout(takt, 1500);
       Alpine.effect(() => {
         const quelle = this.logoQuelle();
         this.logoOk = false;

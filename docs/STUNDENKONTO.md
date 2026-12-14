@@ -15,14 +15,20 @@ Nachkalkulation) bleiben davon getrennt.
 - **Vergessen?** Beim nächsten Öffnen: „Fr., 11.12. fehlt noch dein Feierabend“ mit „Pünktlich“ je Tag. Erinnert
   wird ab Kontobeginn höchstens `nachtragTage` (14) zurück; so weit darf jede Person auch selbst korrigieren.
 - **Stempeluhr vergessen?** Speichern des Feierabends beendet eine Uhr, die an dem Tag gestartet wurde, zur
-  eingetragenen Uhrzeit (höchstens jetzt) und bucht die Zeit auf den Auftrag.
+  eingetragenen Uhrzeit. Liegt die noch in der Zukunft, läuft die Uhr bis dahin weiter und endet dann von selbst
+  (`uhr.endetUm`), damit keine Projektzeit verloren geht.
 - **Büro:** Seite „Stundenkonto“: alle Personen mit Übertrag, Monat, Konto, fehlenden Tagen; Person öffnen,
   Tage ändern, „Korrektur oder Auszahlung“ buchen, Monat bestätigen (einzeln oder alle). Bestätigte Monate sind
   festgeschrieben (Aufheben möglich). „Tabelle für den Lohn“ = CSV je Monat.
 
 ## Rechnen
-- Soll je Wochentag = Feierabend − Beginn − Pausen aus `db.regeln.arbeitszeit.tage` (Vorbelegung Mo–Do
-  07:00–16:15 mit 45 Min. = 8,5 Std., Fr 07:00–13:15 mit 15 Min. = 6 Std., zusammen 40 Std.).
+- Soll je Wochentag = Feierabend − Beginn − Pausen aus `db.regeln.arbeitszeit` (`tage` und `pausen`; Vorbelegung
+  Mo–Do 07:00–16:15 mit Frühstück 9:00/15 Min. und Mittag 12:00/30 Min. = 8,5 Std., Fr 07:00–13:15 nur mit
+  Frühstück = 6 Std., zusammen 40 Std.).
+- Pausen sind Zeitfenster und werden nur abgezogen, soweit die Person da war (wer um 11 Uhr geht, hat keine
+  Mittagspause). „Mittag ausgelassen“ lässt die Pausen mit `mittag: true` weg.
+- Arbeit an freien Tagen (Wochenende, Feiertag, Betriebsurlaub): Soll 0, Feierabend nicht vorbelegt, jede Stunde
+  zählt.
 - Jeder Eintrag speichert Beginn, Ende, Pause und Soll des Tages. Spätere Änderungen der Regel ändern alte Tage
   nicht.
 - Arbeitsfrei (keine Frage, keine Lücke): kein Arbeitstag, gesetzliche Feiertage (Bayern, einzeln abwählbar),
@@ -40,7 +46,8 @@ Nachkalkulation) bleiben davon getrennt.
 ## Rechte
 - Web-App ohne Server: Sichtschutz wie überall (Werkstatt-Ansicht sieht nur das eigene Konto).
 - Server (`apps/plattform/rechte.py`): ohne Preisrecht nur eigenes Konto lesen und eigene Tage schreiben, keine
-  Korrekturen, keine Bestätigung, nichts in bestätigten Monaten. Mit Preisrecht (Büro) alles.
+  Korrekturen, keine Bestätigung, nichts in bestätigten Monaten, Schlüssel muss Person + Datum sein, keine Tage in
+  der Zukunft. Mit Preisrecht (Büro) alles.
 
 ## Grenzen
 - Kein Arbeitszeitgesetz-Check (10-Std.-Grenze, Ruhezeit) und kein eigener Plan für Teilzeit: alle haben die
