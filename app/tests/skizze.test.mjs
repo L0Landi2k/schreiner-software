@@ -77,3 +77,77 @@ test("Rechteck, mitten in einer Wand begonnen, ergibt trotzdem vier Wände", () 
   for (const l of r) assert.ok(waagrecht(l) || senkrecht(l));
   assert.deepEqual(r[0].slice(0, 2), r[3].slice(2));
 });
+
+// ---------- nachträglich bearbeiten, Formen ----------
+import { formErkennen, ausrichten, punktZiehen, zeichnetNach, kette, kreisDurch, begradigen } from "../js/skizze.js";
+
+const zitter = (i, a) => ((i * 7919) % 13) / 13 * a - a / 2;
+function kreisStrich(cx, cy, rx, ry, anteil = 0.97, n = 48) {
+  const p = [];
+  for (let i = 0; i <= n; i++) { const t = (i / n) * 2 * Math.PI * anteil; p.push(cx + rx * Math.cos(t) + zitter(i, 6), cy + ry * Math.sin(t) + zitter(i + 3, 6)); }
+  return p;
+}
+function eckenStrich(ecken, n = 12) {
+  const p = [];
+  for (let i = 0; i + 1 < ecken.length; i++) for (let k = 0; k < n; k++) p.push(ecken[i][0] + (ecken[i + 1][0] - ecken[i][0]) * k / n + zitter(k, 6), ecken[i][1] + (ecken[i + 1][1] - ecken[i][1]) * k / n + zitter(k + 1, 6));
+  p.push(...ecken.at(-1));
+  return p;
+}
+
+test("Formen: Kreis, Ellipse und Bogen werden erkannt, Rechteck/Dreieck/Linie nicht", () => {
+  const k = formErkennen(kreisStrich(300, 200, 100, 100));
+  assert.equal(k.art, "kreis"); assert.equal(k.rx, k.ry); assert.ok(Math.abs(k.rx - 100) < 8);
+  const e = formErkennen(kreisStrich(0, 0, 200, 80));
+  assert.equal(e.art, "kreis"); assert.ok(e.rx > 180 && e.ry < 95 && e.w === 0, JSON.stringify(e));
+  const b = []; for (let i = 0; i <= 30; i++) { const t = Math.PI * i / 30; b.push(100 * Math.cos(t) + zitter(i, 6), -100 * Math.sin(t) + zitter(i + 2, 6)); }
+  const bo = formErkennen(b);
+  assert.equal(bo.art, "bogen"); assert.equal(bo.p.length, 6);
+  const m = kreisDurch([bo.p[0], bo.p[1]], [bo.p[2], bo.p[3]], [bo.p[4], bo.p[5]]);
+  assert.ok(Math.abs(m.r - 100) < 10);
+  assert.equal(formErkennen(eckenStrich([[0, 0], [200, 0], [200, 200], [0, 200], [0, 4]])), null);
+  assert.equal(formErkennen(eckenStrich([[0, 0], [300, 0], [300, 80], [0, 80], [0, 4]])), null);
+  assert.equal(formErkennen(eckenStrich([[0, 0], [200, 0], [100, 170], [3, 3]])), null);
+  assert.equal(formErkennen(eckenStrich([[0, 0], [300, 10]])), null);
+  assert.equal(formErkennen(eckenStrich([[0, 0], [200, 0], [200, 150]])), null);
+});
+
+test("Begradigen: Ende rastet an einer Ecke ein, ohne den rechten Winkel zu verlieren", () => {
+  // Wand von (0,0) nach rechts, Ende zielt knapp neben die Ecke (400, 10): Wand bleibt waagrecht, wird parallel verschoben
+  const r = begradigen([0, 0, 200, 3, 398, 2], { endpunkte: [[400, 12]] });
+  assert.equal(r.length, 1);
+  assert.equal(r[0][1], r[0][3]);
+  assert.deepEqual([r[0][2], r[0][3]], [400, 12]);
+  // Anfang hängt schon an einer Ecke: Winkel geht vor, Ende bleibt knapp neben der anderen Ecke
+  const r2 = begradigen([0, 0, 200, 3, 398, 2], { endpunkte: [[0, 0], [400, 12]] });
+  assert.equal(r2[0][1], r2[0][3]);
+  // Zwei Wände: die letzte Ecke rutscht, damit das Ende die vorhandene Ecke trifft und beide Winkel bleiben
+  const r3 = begradigen([0, 0, 100, 0, 200, 1, 202, 100, 201, 200], { endpunkte: [[208, 200]] });
+  assert.equal(r3.length, 2);
+  assert.equal(r3[0][1], r3[0][3]); assert.equal(r3[1][0], r3[1][2]);
+  assert.deepEqual([r3[1][2], r3[1][3]], [208, 200]);
+});
+
+test("Nachträglich: ausrichten, Endpunkt ziehen, Nachziehen erkennen, Ketten", () => {
+  const q = ausrichten([[0, 0], [300, 12], [290, 210], [-8, 200], [0, 0]], true);
+  for (let i = 0; i + 1 < q.length; i++) assert.ok(q[i][0] === q[i + 1][0] || q[i][1] === q[i + 1][1], JSON.stringify(q));
+  assert.deepEqual(q[0], q.at(-1));
+  // Diagonale bleibt mit eigener Fangfunktion
+  const d = ausrichten([[0, 0], [100, 104]], false, (g) => Math.round(g / 45) * 45);
+  assert.equal(d[1][0], d[1][1]);
+  assert.deepEqual(punktZiehen([0, 0], [200, 9]), [200, 0]);
+  assert.deepEqual(punktZiehen([0, 0], [200, 9], { winkelToleranz: 0 }), [200, 9]);
+  assert.deepEqual(punktZiehen([0, 0], [205, 30], { endpunkte: [[200, 40]] }), [200, 40]);
+  assert.ok(zeichnetNach([5, 8, 410, 6], [0, 0, 400, 0], 24));
+  assert.ok(!zeichnetNach([0, 0, 0, 300], [0, 0, 400, 0], 24));
+  assert.ok(!zeichnetNach([0, 120, 400, 120], [0, 0, 400, 0], 24));
+  assert.ok(!zeichnetNach([380, 0, 700, 0], [0, 0, 400, 0], 24));
+  const w = [
+    { id: "a", p: [0, 0, 100, 0] }, { id: "b", p: [100, 0, 100, 100] }, { id: "c", p: [0, 100, 100, 100] }, { id: "d", p: [0, 100, 0, 0] },
+    { id: "x", p: [500, 0, 600, 0] },
+  ];
+  const k = kette(w, "b");
+  assert.equal(k.ids.length, 4); assert.ok(k.geschlossen);
+  assert.deepEqual(kette(w, "x").ids, ["x"]);
+  const offen = kette(w.filter((x) => x.id !== "d"), "b");
+  assert.deepEqual(offen.ids, ["a", "b", "c"]); assert.ok(!offen.geschlossen);
+});

@@ -85,3 +85,35 @@ test("Text umbrechen", () => {
   assert.deepEqual(B.umbrechen("Wasser links bei 300 mm Abfluss mittig", 14), ["Wasser links", "bei 300 mm", "Abfluss mittig"]);
   assert.deepEqual(B.umbrechen("a\n\nb", 10), ["a", "", "b"]);
 });
+
+test("Neue Elemente: Kreis, Bogen, Pfeil, Handschrift auf dem Blatt; Telefonnummern", async () => {
+  const B2 = await import("../js/blatt.js");
+  const blatt = { v: 1, elemente: [
+    { id: "k", art: "kreis", x: 100, y: 100, rx: 50, ry: 50, w: 0, f: "#1b1c1a", d: 4, mm: 600 },
+    { id: "b", art: "bogen", p: [0, 300, 100, 200, 200, 300], f: "#1b1c1a", d: 4 },
+    { id: "p", art: "pfeil", p: [300, 300, 400, 250], f: "#c62828", d: 3 },
+    { id: "n", art: "notiz", x: 500, y: 500, b: 120, h: 40, sc: 1, sf: "#1565c0", sd: 3, sk: [[5, 5, 60, 30], [70, 5, 110, 30]], t: "Tel 089 1234567" },
+    { id: "kaputt", art: "kreis", x: 1, y: 2, rx: 0, ry: 3 },
+  ] };
+  assert.ok(!B2.gueltig(blatt.elemente[4]));
+  assert.ok(B2.trifft(blatt.elemente[0], [150, 100], 4) && !B2.trifft(blatt.elemente[0], [100, 100], 4), "Kreis nur am Rand");
+  assert.ok(B2.trifft(blatt.elemente[1], [100, 200], 4) && B2.trifft(blatt.elemente[1], [29, 229], 6), "Bogen auf der Kurve");
+  assert.equal(B2.elementBei(blatt, [560, 520], 4)?.id, "n");
+  const svg = B2.blattSvg(blatt, { marken: true });
+  assert.match(svg, /<ellipse[^>]+rx="50"/);
+  assert.match(svg, /Ø 600/);
+  assert.match(svg, /class="el bogen" d="M0 300A100 100 0 0 1 200 300"/);
+  assert.match(svg, /class="el pfeil"/);
+  assert.match(svg, /notiz hand/);
+  assert.match(svg, /notiz-marke/);
+  assert.ok(!/notiz-marke/.test(B2.blattSvg(blatt)), "Marke nur im Werkzeug");
+  const textSvg = B2.blattSvg({ elemente: [{ ...blatt.elemente[3], zeige: "text" }] });
+  assert.match(textSvg, /Tel 089 1234567/);
+  const ml = B2.masseListe(blatt);
+  assert.deepEqual(ml.map((m) => m.kurz), ["K1"]);
+  assert.equal(ml[0].mm, 600);
+  const v = B2.verschoben(blatt.elemente[0], 10, 5);
+  assert.deepEqual([v.x, v.y], [110, 105]);
+  assert.deepEqual(B2.telefonTeile("Muster 4711, Fr. Maier 0171 / 23 45 678").filter((t) => t.tel).map((t) => t.tel), ["0171 2345678".replace(" ", "")]);
+  assert.equal(B2.telefonTeile("Breite 2350 mm").filter((t) => t.tel).length, 0);
+});

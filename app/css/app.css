@@ -1526,6 +1526,23 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 .aw-dicke { width: 40px; height: 32px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); display: grid; place-items: center; cursor: pointer; padding: 0 8px; }
 .aw-dicke i { display: block; width: 100%; border-radius: 4px; background: var(--ink); }
 .aw-dicke.an { border-color: var(--oak); background: var(--oak-soft); }
+.aw-fang { display: inline-flex; align-items: center; gap: 4px; height: 32px; padding: 0 10px; border-radius: 10px; border: 1px solid var(--line); background: var(--surface); color: var(--ink-2); font: inherit; cursor: pointer; }
+.aw-fang small { font-size: 12px; font-weight: 600; }
+.aw-fang.an { border-color: var(--oak); background: var(--oak-soft); color: var(--ink); }
+.aw-fang.an .icon { color: var(--oak); }
+.aw-flaeche .griff { fill: #fff; stroke: var(--oak); }
+.aw-flaeche .griff.mitte { fill: var(--oak-soft); }
+.notiz-marke circle { fill: var(--oak); }
+.notiz-marke text { fill: #fff; font-weight: 700; }
+.aw-form { display: grid; gap: 8px; }
+.aw-segment { display: flex; border: 1px solid var(--line-strong); border-radius: 10px; overflow: hidden; }
+.aw-segment button { flex: 1; border: 0; background: var(--surface); color: var(--ink-2); font: inherit; font-size: 13.5px; padding: 8px 6px; cursor: pointer; min-height: 40px; }
+.aw-segment button + button { border-left: 1px solid var(--line); }
+.aw-segment button.an { background: var(--oak-soft); color: var(--ink); font-weight: 620; }
+.notizen-aus-blatt { display: grid; gap: 6px; margin-top: 8px; }
+.notiz-zeile { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fffdf4; }
+.notiz-zeile .notiz-text { flex: 1; white-space: pre-wrap; }
+.notiz-zeile.offen { background: var(--surface); }
 .aw-notiz { position: absolute; inset: 0; z-index: 6; background: var(--schleier); display: grid; place-items: center; padding: 12px; }
 .aw-notiz-karte { width: min(720px, 100%); padding: 14px 16px; display: grid; gap: 10px; max-height: 100%; overflow: auto; }
 .aw-notiz-flaeche { width: 100%; aspect-ratio: 2 / 1; display: block; background: #fff6d8 repeating-linear-gradient(transparent 0 39px, #eadba6 39px 40px); border-radius: 12px; border: 1px solid #e5d39a; touch-action: none; cursor: crosshair; }
