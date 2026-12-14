@@ -412,8 +412,8 @@ export function aufmassWerkzeug() {
         if (w === "notiz") {
           // i-Punkt, Komma: Tipp in eine Handschrift-Notiz gehört zur Schrift
           const zuletzt = a.notizZug && Date.now() - a.notizZug.zeit < NOTIZ_PAUSE_MS ? this.awBlatt().elemente.find((x) => x.id === a.notizZug.id) : null;
-          const n = zuletzt && B.trifft(zuletzt, start, 30 / a.ansicht.z) ? zuletzt : B.elementBei(this.awBlatt(), start, 4 / a.ansicht.z, { arten: ["notiz"] });
-          if (n?.sk) return this.awSchriftzug(start);
+          // nur während man gerade schreibt; danach wählt ein Tipp die Notiz (zum Umwandeln)
+          if (zuletzt?.sk && B.trifft(zuletzt, start, 30 / a.ansicht.z)) return this.awSchriftzug(start);
         }
         const e = B.elementBei(this.awBlatt(), start, tol, { mitFotos: false });
         if (e) return this.awWaehlen(e);
@@ -467,7 +467,7 @@ export function aufmassWerkzeug() {
       if (!r) return;
       if (r.length === 1 && a.fang && this.awRaumSchliessen(r[0], regeln.fangAbstand, { f: a.farbe, d: a.dicke, zug })) return;
       if (r.length === 1) {
-        const tol = regeln.fangAbstand * 1.5;
+        const tol = regeln.fangAbstand * 0.6; // parallele Linien (Wandstärke, Arbeitsplatte) ersetzen nichts
         const alt = this.awBlatt().elemente.find((e) => e.art === "wand" && S.zeichnetNach(r[0], e.p, tol));
         if (alt) {
           // neu begradigen, ohne an den Ecken der alten Wand festzuhalten
@@ -486,7 +486,7 @@ export function aufmassWerkzeug() {
      */
     awRaumSchliessen(seg, fang, stil) {
       const el = this.awBlatt().elemente, waende = el.filter((e) => e.art === "wand");
-      const ecken = this.awEcken(), gleich = (q, x, y) => Math.abs(q[0] - x) <= 0.5 && Math.abs(q[1] - y) <= 0.5;
+      const ecken = S.endpunkte(waende), gleich = (q, x, y) => Math.abs(q[0] - x) <= 0.5 && Math.abs(q[1] - y) <= 0.5;
       const s = [seg[0], seg[1]], e = [seg[2], seg[3]];
       if (!ecken.some((q) => gleich(q, s[0], s[1])) || ecken.some((q) => gleich(q, e[0], e[1]))) return false;
       const ziel = S.endpunktFangen(e, ecken.filter((q) => !gleich(q, s[0], s[1])), fang * 1.5);
