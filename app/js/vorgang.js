@@ -4,6 +4,7 @@
 // Nur Methoden (keine Getter). Rechenlogik in ablauf.js.
 import * as R from "./rechnen.js";
 import * as A from "./ablauf.js";
+import * as S from "./stunden.js";
 import { tabelleLesen } from "./tabelle.js";
 import { blattVon, blattLeer } from "./blatt.js";
 
@@ -405,6 +406,37 @@ export function vorgang() {
       localStorage.removeItem(this.speicherSchluessel);
       location.reload();
     },
+    /** Demo: Stundenkonten der letzten Wochen, Vormonat vom Büro bestätigt, gestern fehlt beim Demo-Benutzer. */
+    demoStunden() {
+      const h = heute(), R = S.regeln(this.db), ab = S.plusTage(S.monatVon(S.plusTage(h, -28)) + "-01", 0);
+      const projekte = this.db.projekte.map((p) => p.id);
+      const muster = [0, 0, 45, 0, 30, 0, 75, 0, -30, 60, 0, 15, 0, 90, 0, 30]; // Minuten über Feierabend
+      this.db.feierabende = []; this.db.stundenabschluesse = [];
+      let letzter = S.plusTage(h, -1);
+      while (S.freiGrund(this.db, R, this.ich(), letzter)) letzter = S.plusTage(letzter, -1);
+      this.db.benutzer.forEach((b, bi) => {
+        if (!b.name) return;
+        b.kontoAb = ab; b.kontoStart = [6, 12.5, 3.25, 8, 0][bi] ?? 0;
+        let n = bi * 3;
+        for (let d = ab; d < h; d = S.plusTage(d, 1)) {
+          if (S.freiGrund(this.db, R, b, d)) continue;
+          if (d === letzter && b.id === this.geraet.benutzerId) continue; // Erinnerung zeigen
+          if (bi === 3 && d >= S.plusTage(h, -4)) continue; // eine Person hat ein paar Tage vergessen
+          const e = S.vorschlag(this.db, b, d), x = muster[n++ % muster.length], soll = S.sollTag(R, d);
+          if (n % 23 === 0) { this.db.feierabende.push({ ...e, art: "krank", von: b.name, erfasst: d + "T16:30:00.000Z" }); continue; }
+          const mittag = S.mittagMoeglich(R, e) && x === 30 && n % 2 === 0;
+          e.ende = S.uhrzeit(S.minuten(soll.ende) + (mittag ? 0 : x));
+          e.mittagAusgelassen = mittag; e.pause = S.pauseVon(R, e);
+          e.projektId = bi > 1 && projekte.length ? projekte[n % projekte.length] : "";
+          if (x >= 60) e.notiz = ["Montage beim Kunden länger", "Lieferung abgewartet", "Endmontage fertig gemacht"][n % 3];
+          this.db.feierabende.push({ ...e, von: b.name, erfasst: d + "T16:30:00.000Z" });
+        }
+      });
+      const vormonat = S.monatVon(S.plusTage(S.monatVon(h) + "-01", -1));
+      const werker = this.db.benutzer[2];
+      if (werker) this.db.feierabende.push({ id: "k-demo", benutzerId: werker.id, person: werker.name, datum: vormonat + "-28", art: "korrektur", stunden: -10, notiz: "10 Std. mit dem Lohn ausgezahlt", von: this.db.benutzer[0]?.name || "Büro", erfasst: vormonat + "-28T10:00:00.000Z" });
+      for (const b of this.db.benutzer.filter((x) => x.name)) this.db.stundenabschluesse.push(S.abschlussBauen(this.db, b, vormonat, h, this.db.benutzer[0]?.name || "Büro", h + "T07:30:00.000Z"));
+    },
     demoLaden() {
       this.beispielLaden();
       const h = heute(), [p1, p2, p3] = this.db.projekte.slice().reverse(); // Einbauschrank (Auftrag), Theke (Angebot), Tisch (Anfrage)
@@ -446,6 +478,7 @@ export function vorgang() {
       this.db.materialien.find((m) => m.id === "band").bestand = 8;
       // gelieferte Ware der laufenden Aufträge liegt im Lager (reserviert, bis sie entnommen wird)
       for (const [mid, menge] of A.reservierterBestand(this.db)) { const m = this.material(mid); if (m) m.bestand = Math.round((R.zahl(m.bestand) + menge) * 100) / 100; }
+      this.demoStunden();
       this.db.meta.demo = true;
       this.db.meta.eingerichtet = true;
       this.db.firma.name = "Schreinerei Muster (Demo)";

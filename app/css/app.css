@@ -1593,3 +1593,111 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 .druck-blatt { margin: 10px 0 14px; }
 .druck-blatt img { display: block; max-width: 100%; max-height: 165mm; margin: 0 auto; border: 1px solid #e8e4db; }
 @media print { .aw { display: none !important; } }
+
+/* ---------- Überstundenkonto: Feierabend-Knopf, Konto, Büro-Übersicht ---------- */
+.plus { color: var(--ok); }
+.minus { color: var(--bad); }
+.fa-frage { border-color: var(--oak-line); background: linear-gradient(180deg, var(--oak-soft), var(--surface) 140%); }
+.fa-frage.warn { border-color: transparent; background: var(--warn-soft); }
+.fa-frage .card-body { display: grid; gap: 14px; }
+.fa-frage-text { display: flex; gap: 12px; align-items: flex-start; }
+.fa-frage-text b { display: block; font-size: 16.5px; letter-spacing: -.01em; }
+.fa-frage-text small { color: var(--muted); }
+.fa-zeichen { width: 38px; height: 38px; border-radius: 12px; display: grid; place-items: center; background: var(--surface); color: var(--oak); flex: none; box-shadow: var(--shadow-xs); }
+.fa-frage.warn .fa-zeichen { color: var(--warn); }
+.fa-knoepfe { display: flex; gap: 10px; flex-wrap: wrap; }
+.fa-knoepfe .btn { flex: 1 1 200px; }
+.fa-tage { display: grid; gap: 8px; }
+.fa-tag { display: grid; grid-template-columns: 110px minmax(180px, auto) auto; justify-content: start; gap: 8px; align-items: center; }
+.fa-tag-name { font-weight: 640; }
+.fa-tag .btn { height: 46px; }
+.konto-karte .card-body { display: grid; gap: 12px; }
+.konto-kopf { display: flex; justify-content: space-between; align-items: center; text-decoration: none; color: inherit; }
+.konto-kopf small { display: block; color: var(--muted); font-size: 13px; font-weight: 560; }
+.konto-kopf .icon { color: var(--muted); }
+.konto-saldo { display: block; font-size: 30px; font-weight: 720; letter-spacing: -.025em; font-variant-numeric: tabular-nums; line-height: 1.15; }
+.konto-heute { display: grid; gap: 8px; }
+.konto-zeile { display: flex; justify-content: space-between; align-items: center; gap: 10px; width: 100%; padding: 10px 12px; border-radius: 12px; border: 1px solid var(--line); background: var(--surface-2); font: inherit; color: inherit; cursor: pointer; text-align: left; }
+.konto-zeile small { display: block; color: var(--muted); }
+.konto-diff, .st-diff { font-variant-numeric: tabular-nums; font-weight: 700; }
+.breit-btn { width: 100%; height: 46px; }
+.monat-wahl { display: flex; align-items: center; gap: 6px; }
+.monat-wahl b { min-width: 150px; text-align: center; font-size: 16px; }
+.dreh-180 { transform: rotate(180deg); }
+.block { display: block; }
+.st-team td { vertical-align: middle; }
+.konto-wert { font-size: 15px; }
+.konto-kacheln { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.konto-kacheln .kachel > span { color: var(--muted); font-size: 13px; font-weight: 560; }
+.konto-kacheln .kachel > b { font-size: 21px; letter-spacing: -.015em; font-variant-numeric: tabular-nums; }
+.konto-kacheln .kachel small { color: var(--muted); }
+.konto-gross .konto-saldo { font-size: 34px; }
+.st-tage { display: grid; }
+.st-tag { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 16px; gap: 12px; align-items: center; padding: 11px 16px; border: 0; border-bottom: 1px solid var(--line); background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; width: 100%; }
+.st-tag:last-child { border-bottom: 0; }
+.st-tag:hover:not(:disabled) { background: var(--surface-2); }
+.st-tag:disabled { cursor: default; }
+.st-tag b, .st-tag small { display: block; }
+.st-tag small { color: var(--muted); font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.st-datum { text-align: center; line-height: 1.1; }
+.st-datum b { font-size: 17px; font-variant-numeric: tabular-nums; }
+.st-datum small { text-transform: uppercase; letter-spacing: .04em; font-size: 11px; }
+.st-tag.fehlt { background: var(--warn-soft); }
+.st-tag.fehlt .st-was b { color: var(--warn); }
+.st-tag.frei { opacity: .62; }
+.st-tag.korrektur .st-was b { color: var(--info); }
+.st-schloss { width: 14px; height: 14px; color: var(--muted); }
+.segment { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 4px; padding: 4px; border-radius: 12px; background: var(--surface-3); }
+.segment button { height: 40px; border: 0; border-radius: 9px; background: none; font: inherit; font-size: 14px; font-weight: 580; color: var(--ink-2); cursor: pointer; }
+.segment button.an { background: var(--surface); color: var(--ink); box-shadow: var(--shadow-xs); }
+.fa-felder { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 14px; }
+.fa-frage-gross { font-size: 15px; font-weight: 640; text-align: center; margin-top: 4px; }
+.fa-uhr { display: grid; grid-template-columns: 64px 1fr 64px; gap: 10px; align-items: center; }
+.fa-pm { height: 64px; border-radius: 16px; border: 1px solid var(--line-strong); background: var(--surface); color: var(--ink); cursor: pointer; display: grid; place-items: center; -webkit-tap-highlight-color: transparent; }
+.fa-pm:active { transform: scale(.96); background: var(--surface-3); }
+.fa-pm .icon { width: 24px; height: 24px; }
+.fa-zeit { display: grid; justify-items: center; position: relative; cursor: pointer; }
+.fa-zeit b { display: grid; place-items: center; height: 64px; width: 100%; font-size: 40px; font-weight: 740; letter-spacing: -.02em; font-variant-numeric: tabular-nums; border-radius: 16px; background: var(--surface-2); border: 1px solid var(--line); }
+.fa-zeit:focus-within b { border-color: var(--oak); box-shadow: var(--focus); }
+/* Die eigene Anzeige ist immer 24 Std.; das unsichtbare Feld darüber öffnet beim Antippen die Uhrzeit-Auswahl des Geräts */
+.fa-zeit input { position: absolute; left: 0; top: 0; width: 100%; height: 64px; opacity: 0; cursor: pointer; }
+.fa-zeit small { color: var(--muted); font-size: 12px; margin-top: 2px; }
+.fa-chips { justify-content: center; }
+.fa-chips .chip b { font-weight: 680; }
+.fa-chips .chip span { color: inherit; opacity: .72; font-size: 12px; }
+.fa-mittag { padding: 12px 14px; border-radius: 12px; border: 1px solid var(--line); }
+.fa-mittag small { display: block; }
+.fa-chips { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.fa-fuss { flex-wrap: nowrap; gap: 12px; }
+.fa-ergebnis { flex: 1; min-width: 0; display: grid; gap: 0; padding: 8px 12px; border-radius: 12px; background: var(--surface-2); }
+.fa-ergebnis b { white-space: nowrap; font-size: 22px; font-weight: 740; letter-spacing: -.02em; font-variant-numeric: tabular-nums; color: var(--ink); line-height: 1.15; }
+.fa-ergebnis small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fa-ergebnis.plus { background: var(--ok-soft); }
+.fa-ergebnis.plus b { color: var(--ok); }
+.fa-ergebnis.minus { background: var(--bad-soft); }
+.fa-ergebnis.minus b { color: var(--bad); }
+.fa-ergebnis small { color: var(--muted); }
+.fa-speichern { min-width: 150px; }
+@media (max-width: 860px) {
+  .konto-kacheln { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .konto-gross { grid-column: 1 / -1; }
+  .fa-dialog .dialog-fuss { position: sticky; bottom: 0; background: var(--surface); padding-bottom: calc(14px + env(safe-area-inset-bottom)); }
+  .fa-speichern { min-width: 0; padding: 0 20px; flex: none; }
+  .fa-tag { grid-template-columns: 1fr 1fr; justify-content: stretch; }
+  .fa-tag-name { grid-column: 1 / -1; }
+  .st-tag { padding: 11px 14px; gap: 10px; }
+}
+.auto-breit { width: auto; }
+.fa-loeschen { justify-self: start; color: var(--bad); }
+.tabelle.eingabe .pause-ein { width: 112px; min-width: 112px; margin-left: auto; }
+.az-pause { width: 140px; min-width: 140px; }
+.tabelle.eingabe .pause-ein input { padding-right: 46px; }
+.az-pause-zeile { display: grid; grid-template-columns: minmax(110px, 1fr) 120px 110px auto auto 36px; gap: 8px; align-items: center; }
+.az-pause-zeile .chips { gap: 4px; flex-wrap: nowrap; }
+.az-pause-zeile .chip { padding: 0 9px; }
+.st-anderer { position: relative; overflow: hidden; }
+.st-anderer input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+@media (max-width: 860px) { .az-pause-zeile { grid-template-columns: 1fr 1fr 1fr; } .az-pause-zeile .chips { grid-column: 1 / -1; flex-wrap: wrap; } }
+.dialog-fuss.fa-fuss { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.fa-fuss .fa-speichern, .fa-fuss > .btn { flex: none; width: auto; }
+@media (max-width: 860px) { .fa-fuss .fa-speichern { min-width: 0; padding: 0 18px; } .fa-ergebnis b { font-size: 20px; } }

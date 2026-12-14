@@ -6,6 +6,28 @@
 
 import { textbausteineStandard, SIGNATUR_STANDARD } from "./textbausteine.js";
 
+/** Arbeitszeit und Überstundenkonto (Platzhalter, in der App unter Einstellungen › Team änderbar). Index 0 = Montag … 6 = Sonntag. */
+export function arbeitszeitStandard() {
+  const tag = (an, beginn = "07:00", ende = "16:15") => ({ an, beginn, ende });
+  return {
+    // Mo–Do 07:00–16:15 mit 15 Min. Frühstück und 30 Min. Mittag = 8,5 Std.; Fr 07:00–13:15 mit 15 Min. = 6 Std.; 40 Std./Woche
+    tage: [tag(true), tag(true), tag(true), tag(true), tag(true, "07:00", "13:15"), tag(false, "", ""), tag(false, "", "")],
+    // Pausen als feste Zeitfenster (werden nicht gestempelt). Abgezogen wird nur, was in der Anwesenheit liegt:
+    // Wer um 11 Uhr geht, bekommt keine Mittagspause abgezogen. tage = Wochentage, an denen die Pause gilt (0 = Montag).
+    pausen: [
+      { id: "fruehstueck", name: "Frühstück", um: "09:00", min: 15, mittag: false, tage: [0, 1, 2, 3, 4, 5, 6] },
+      { id: "mittag", name: "Mittag", um: "12:00", min: 30, mittag: true, tage: [0, 1, 2, 3, 5, 6] },
+    ],
+    schritt: 15, // Minuten je Tipp auf − / + bei der Uhrzeit
+    nachtragTage: 14, // so weit zurück erinnert die App und darf jede Person selbst nachtragen und korrigieren
+    fragenAb: 60, // Minuten vor dem regulären Feierabend erscheint die Frage auf der Startseite
+    feiertage: "BY", // gesetzliche Feiertage: BY = Bayern, DE = nur bundesweite, "" = keine
+    feiertageAus: [], // einzelne Feiertage abwählen (Name), z. B. „Mariä Himmelfahrt“
+    freieTage: [], // Betriebsurlaub, Brückentage: { id, datum, bis, name }
+    freiArten: ["Urlaub", "Krank"], // Kalender-Terminarten, die für die eingetragene Person als freier Tag zählen
+  };
+}
+
 const M = (id, name, art, einheit, preis, verschnitt, lieferant, extra = {}) =>
   ({ id, name, art, einheit, preis, verschnitt, lieferant, artnr: "", formatL: 0, formatB: 0, bestand: 0, mindest: 0, lager: false, ...extra });
 const L = (id, gruppe, name, einheit, minuten, material = 0, verschleiss = 0, fremd = 0) =>
@@ -253,6 +275,8 @@ export function standard() {
       { id: "t7", name: "Wartung", stunden: 4 }, { id: "t8", name: "Urlaub", stunden: 8 }, { id: "t9", name: "Krank", stunden: 8 },
     ],
     uhren: [],
+    feierabende: [], // Überstundenkonto: ein Eintrag je Person und Tag (siehe stunden.js)
+    stundenabschluesse: [], // vom Büro bestätigte Monate je Person
     belege: [],
     aufgaben: [], // Mängel aus der Abnahme und andere Aufgaben je Auftrag
     // Bauteil-Bibliothek: fertige Positionen mit Text. Mit „eingabe“ (Schnellpreis-Maße) wird mit den
@@ -380,6 +404,7 @@ export function standard() {
       // Aufmaß-Zeichnung: gezogene Linien rasten bis zu dieser Abweichung auf 0/45/90° ein, Wandenden fangen
       // im Umkreis (Bildschirmpunkte) an vorhandene Ecken; glaetten = wie stark Zittern im Strich ignoriert wird
       skizze: { winkelToleranz: 10, fangAbstand: 24, glaetten: 14 },
+      arbeitszeit: arbeitszeitStandard(),
       standardKorpus: "sp-weiss",
       rueckwand: "rueckwand",
       kante: "kante-weiss",
