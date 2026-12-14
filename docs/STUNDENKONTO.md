@@ -1,0 +1,48 @@
+# Überstundenkonto mit Feierabend-Knopf
+
+Ziel: Über- und Minusstunden je Person ohne Pausen-Stempeln und ohne Bürokratie. Projektzeiten (Stempeluhr,
+Nachkalkulation) bleiben davon getrennt.
+
+## Ablauf
+- **Abends, eine Frage:** Kurz vor dem regulären Feierabend (Einstellung „Frage auf der Startseite“, Standard
+  60 Min. vorher) steht auf „Heute“: „Feierabend? Bis wann warst du heute da?“ mit „Pünktlich Schluss · 16:15“
+  (ein Tipp) und „Andere Zeit“.
+- **Andere Zeit:** Uhrzeit mit − / + (15 Min.) oder Schnellwahl (pünktlich, +30, +45, +1 Std.), Schalter
+  „Mittag ausgelassen“ (+30 Min., nur an Tagen mit Mittagspause), Beginn nur bei Bedarf ändern, Kommission
+  vorbelegt (laufende Stempeluhr bzw. letzte Stempelung des Tages, sonst Werkstatt), Notiz freiwillig. Unten steht
+  immer das Ergebnis („+0,75 Std.“) und der Kontostand danach. Art des Tages: Gearbeitet, Urlaub, Krank,
+  Überstunden abgebaut (ganzer Tag frei = −Soll).
+- **Vergessen?** Beim nächsten Öffnen: „Fr., 11.12. fehlt noch dein Feierabend“ mit „Pünktlich“ je Tag. Erinnert
+  wird ab Kontobeginn höchstens `nachtragTage` (14) zurück; so weit darf jede Person auch selbst korrigieren.
+- **Stempeluhr vergessen?** Speichern des Feierabends beendet eine Uhr, die an dem Tag gestartet wurde, zur
+  eingetragenen Uhrzeit (höchstens jetzt) und bucht die Zeit auf den Auftrag.
+- **Büro:** Seite „Stundenkonto“: alle Personen mit Übertrag, Monat, Konto, fehlenden Tagen; Person öffnen,
+  Tage ändern, „Korrektur oder Auszahlung“ buchen, Monat bestätigen (einzeln oder alle). Bestätigte Monate sind
+  festgeschrieben (Aufheben möglich). „Tabelle für den Lohn“ = CSV je Monat.
+
+## Rechnen
+- Soll je Wochentag = Feierabend − Beginn − Pausen aus `db.regeln.arbeitszeit.tage` (Vorbelegung Mo–Do
+  07:00–16:15 mit 45 Min. = 8,5 Std., Fr 07:00–13:15 mit 15 Min. = 6 Std., zusammen 40 Std.).
+- Jeder Eintrag speichert Beginn, Ende, Pause und Soll des Tages. Spätere Änderungen der Regel ändern alte Tage
+  nicht.
+- Arbeitsfrei (keine Frage, keine Lücke): kein Arbeitstag, gesetzliche Feiertage (Bayern, einzeln abwählbar),
+  Betriebsurlaub/Brückentage, Kalender-Termine „Urlaub“/„Krank“ der Person.
+- Konto = Übertrag (`benutzer.kontoStart`) + Summe aller Abweichungen. Konto läuft ab `benutzer.kontoAb` oder dem
+  ersten Eintrag.
+
+## Daten
+- `db.feierabende`: ein Eintrag je Person und Tag, id `benutzerId-JJJJ-MM-TT` (zwei Geräte erzeugen nie zwei Tage);
+  Korrekturen `art: "korrektur"` mit `stunden`.
+- `db.stundenabschluesse`: id `benutzerId-JJJJ-MM`, mit Summe und Saldo zum Zeitpunkt der Bestätigung.
+- Code: `app/js/stunden.js` (reine Funktionen, Tests `app/tests/stunden.test.mjs`), `app/js/stundenkonto.js`
+  (Oberfläche), Browser-Test `node app/tests/browser/stunden.mjs`.
+
+## Rechte
+- Web-App ohne Server: Sichtschutz wie überall (Werkstatt-Ansicht sieht nur das eigene Konto).
+- Server (`apps/plattform/rechte.py`): ohne Preisrecht nur eigenes Konto lesen und eigene Tage schreiben, keine
+  Korrekturen, keine Bestätigung, nichts in bestätigten Monaten. Mit Preisrecht (Büro) alles.
+
+## Grenzen
+- Kein Arbeitszeitgesetz-Check (10-Std.-Grenze, Ruhezeit) und kein eigener Plan für Teilzeit: alle haben die
+  Regelarbeitszeit des Betriebs. Personen ohne Konto: Einstellungen › Team › Stundenkonto „aus“.
+- Feiertage nur Bayern bzw. bundesweit.

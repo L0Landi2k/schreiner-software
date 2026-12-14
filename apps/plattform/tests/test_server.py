@@ -501,3 +501,37 @@ def test_startpasswort_ist_stark_und_laeuft_ab(client, betrieb):
     Mitglied.objects.create(benutzer=u, betrieb=betrieb, passwort_aendern=True, startpasswort_bis=timezone.now() - timedelta(minutes=1))
     r = client.post("/api/v1/anmelden", data=json.dumps({"benutzername": "neu.person", "passwort": pw}), content_type="application/json")
     assert r.status_code == 401 and "abgelaufen" in r.json()["fehler"]
+
+
+def test_stundenkonto_eigenes_konto_buero_bestaetigt_und_sperrt(betrieb, django_user_model):
+    """Überstundenkonto: Werkstatt trägt nur den eigenen Tag ein, sieht nur das eigene Konto, bucht keine Korrektur
+    und bestätigt nichts; das Büro bestätigt den Monat, danach ist er für die Werkstatt gesperrt."""
+    tom, _ = _zugang(betrieb, django_user_model, "tom", "b3")
+    anna, _ = _zugang(betrieb, django_user_model, "anna", "b1")
+    _login(tom, "tom")
+    _login(anna, "anna")
+    tag = {"id": "b3-2026-12-14", "benutzerId": "b3", "person": "Tom Werk", "datum": "2026-12-14", "art": "arbeit",
+           "beginn": "07:00", "ende": "17:00", "pause": 45, "pauseRegel": 45, "soll": 8.5, "projektId": "p1"}
+    e = _schicken(tom, [{"l": "feierabende", "s": tag["id"], "d": tag, "b": 0}])["ergebnisse"][0]
+    assert e["status"] == "ok" and e["d"]["ende"] == "17:00"
+    fremd = {**tag, "id": "b4-2026-12-14", "benutzerId": "b4", "person": "Udo Werk"}
+    assert _schicken(tom, [{"l": "feierabende", "s": fremd["id"], "d": fremd, "b": 0}])["ergebnisse"][0]["status"] == "abgelehnt"
+    korrektur = {"id": "k1", "benutzerId": "b3", "person": "Tom Werk", "datum": "2026-12-14", "art": "korrektur", "stunden": 20}
+    assert _schicken(tom, [{"l": "feierabende", "s": "k1", "d": korrektur, "b": 0}])["ergebnisse"][0]["status"] == "abgelehnt"
+    abschluss = {"id": "b3-2026-12", "benutzerId": "b3", "person": "Tom Werk", "monat": "2026-12", "summe": 0.75, "saldo": 0.75}
+    assert _schicken(tom, [{"l": "stundenabschluesse", "s": "b3-2026-12", "d": abschluss, "b": 0}])["ergebnisse"][0]["status"] == "abgelehnt"
+    # Büro: Udos Tag eintragen, Korrektur buchen, Monat bestätigen
+    assert _schicken(anna, [{"l": "feierabende", "s": fremd["id"], "d": fremd, "b": 0}])["ergebnisse"][0]["status"] == "ok"
+    assert _schicken(anna, [{"l": "feierabende", "s": "k1", "d": korrektur, "b": 0}])["ergebnisse"][0]["status"] == "ok"
+    assert _schicken(anna, [{"l": "stundenabschluesse", "s": "b3-2026-12", "d": abschluss, "b": 0}])["ergebnisse"][0]["status"] == "ok"
+    # Werkstatt sieht nur das eigene Konto
+    d, _ = _alles(tom)
+    assert ("feierabende", "b3-2026-12-14") in d and ("feierabende", "k1") in d and ("stundenabschluesse", "b3-2026-12") in d
+    assert d.get(("feierabende", "b4-2026-12-14"), {}).get("d") is None
+    da, _ = _alles(anna)
+    assert da[("feierabende", "b4-2026-12-14")]["d"]["person"] == "Udo Werk"
+    # Bestätigter Monat: Werkstatt kann den Tag nicht mehr ändern
+    v = d[("feierabende", "b3-2026-12-14")]["v"]
+    e = _schicken(tom, [{"l": "feierabende", "s": tag["id"], "d": {**tag, "ende": "19:00"}, "b": v}])["ergebnisse"][0]
+    assert e["status"] == "abgelehnt" and "bestätigt" in e["grund"]
+    assert Datensatz.objects.get(betrieb=betrieb, liste="feierabende", schluessel=tag["id"]).daten["ende"] == "17:00"

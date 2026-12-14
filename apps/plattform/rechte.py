@@ -17,6 +17,7 @@ from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER
 SICHTBAR_OHNE_PREISE = {
     "kunden", "projekte", "bestellungen", "lieferscheine", "termine", "zeiten", "benutzer", "rollen", "terminarten",
     "uhren", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben",
+    "feierabende", "stundenabschluesse",
     EINSTELLUNG, NUMMER, LAGERBUCH,
 }
 # Mail-Klassen, die Rollen ohne Preise nie bekommen (zweite Sperre, falls „post“ für sie einmal sichtbar wird)
@@ -53,6 +54,9 @@ FELDER_OHNE_PREISE = {
     "materialien": {"bestand"},
     "bestellungen": {"status"},  # dazu zeilen[].geliefert, siehe unten
 }
+# Überstundenkonto (app/js/stunden.js): ohne Preisrecht nur das eigene Konto sehen und den eigenen Tag eintragen,
+# nie Korrekturen buchen, nie bestätigen und nichts in einem bestätigten Monat ändern. Mit Preisrecht (Büro) alles.
+STUNDEN_LISTEN = {"feierabende", "stundenabschluesse"}
 # Nur Verwalter
 NUR_VERWALTER_LISTEN = {"benutzer", "rollen", "preisquellen"}
 NUR_VERWALTER_EINSTELLUNG = ("firma.", "werte.", "regeln.", "outlook.", "datev.", "ki.")
@@ -127,6 +131,8 @@ def lesbar(sicht, liste, schluessel, daten):
     """Gefilterte Kopie für diese Sicht oder None (nicht sichtbar)."""
     if sicht.verwalter:
         return daten
+    if liste in STUNDEN_LISTEN and not sicht.voll and daten is not None and not ist_eigen(sicht, liste, daten):
+        return None
     if liste in EIGENE_LISTEN and not sicht.alle_termine and daten is not None and not ist_eigen(sicht, liste, daten):
         return None
     if sicht.preise:
@@ -160,12 +166,15 @@ class Abgelehnt(Exception):
     pass
 
 
-def schreiben(sicht, liste, schluessel, alt, neu):
+def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None):
     """Prüft eine Änderung. alt/neu = gespeicherter/eingehender Inhalt (None = gibt es nicht / löschen).
 
+    ``gesperrt(benutzer_id, monat)`` sagt, ob ein Monat im Stundenkonto vom Büro bestätigt ist.
     Liefert den Inhalt, der gespeichert werden soll (bei Rollen ohne Preise auf erlaubte Felder beschränkt),
     oder wirft ``Abgelehnt``.
     """
+    if liste in STUNDEN_LISTEN:
+        return _stunden_schreiben(sicht, liste, alt, neu, gesperrt or (lambda b, m: False))
     if liste == EINSTELLUNG and schluessel in GEHEIM_EINSTELLUNG:
         raise Abgelehnt("Schlüssel und Passwörter werden nicht am Server gespeichert")
     if liste == EINSTELLUNG and schluessel.startswith(NUR_SERVER_EINSTELLUNG) and not sicht.system:
@@ -249,6 +258,25 @@ def schreiben(sicht, liste, schluessel, alt, neu):
                     z["geliefert"] = geliefert[z["id"]]
         return aus
     raise Abgelehnt("Keine Berechtigung für " + liste)
+
+
+def _stunden_schreiben(sicht, liste, alt, neu, gesperrt):
+    if sicht.voll:
+        return neu
+    if liste == "stundenabschluesse":
+        raise Abgelehnt("Monate bestätigt das Büro")
+    for d in (alt, neu):
+        if d is None:
+            continue
+        if not ist_eigen(sicht, liste, d):
+            raise Abgelehnt("Nur das eigene Stundenkonto")
+        if d.get("art") == "korrektur":
+            raise Abgelehnt("Korrekturen und Auszahlungen bucht das Büro")
+        if gesperrt(d.get("benutzerId") or sicht.person_id, str(d.get("datum") or "")[:7]):
+            raise Abgelehnt("Dieser Monat ist vom Büro bestätigt")
+    if neu is not None:
+        neu = {**neu, "benutzerId": sicht.person_id, "person": sicht.person_name or neu.get("person", "")}
+    return neu
 
 
 def _zahl(x):
