@@ -3,7 +3,7 @@
 // Grundidee: Niemand stempelt Pausen. Je Arbeitstag gibt es genau einen Eintrag „Bis wann warst du da?“
 // (db.feierabende, id = benutzerId + Datum, damit zwei Geräte nie zwei Einträge für denselben Tag anlegen).
 // Soll je Wochentag kommt aus db.regeln.arbeitszeit (Beginn, Ende, bezahlte Pausen sind dort schon abgezogen),
-// „Mittag ausgelassen“ schreibt die Mittagspause gut. Jeder Eintrag merkt sich sein Soll und seine Pause, damit eine
+// Pausen sind feste Zeitfenster und zählen nur, soweit die Person da war; „Mittag ausgelassen“ schreibt die Mittagspause gut. Jeder Eintrag merkt sich sein Soll und seine Pause, damit eine
 // spätere Änderung der Regelarbeitszeit die Vergangenheit nicht umschreibt.
 // Das Büro bestätigt monatlich (db.stundenabschluesse, id = benutzerId + Monat); danach ist der Monat festgeschrieben.
 // Projektzeiten (Stempeluhr, db.zeiten) bleiben davon getrennt und dienen nur der Nachkalkulation.
@@ -29,7 +29,7 @@ export const artName = (id) => (id === "korrektur" ? "Korrektur" : id === "frei"
 export function regeln(db) {
   const s = arbeitszeitStandard(), a = db?.regeln?.arbeitszeit || {};
   const tage = s.tage.map((t, i) => ({ ...t, ...(Array.isArray(a.tage) ? a.tage[i] || {} : {}) }));
-  return { ...s, ...a, tage };
+  return { ...s, ...a, tage, pausen: Array.isArray(a.pausen) ? a.pausen : s.pausen };
 }
 
 export function minuten(hhmm) {
@@ -42,13 +42,37 @@ export function uhrzeit(min) {
 }
 export const wochentag = (datum) => (tagDatum(datum).getDay() + 6) % 7; // 0 = Montag
 export const monatVon = (datum) => String(datum || "").slice(0, 7);
+/** Lokales Datum eines Zeitpunkts (ISO-Zeit wie uhr.start ist UTC). */
+export const lokalDatum = (zeit) => { const d = new Date(zeit); return isNaN(d) ? "" : iso(d); };
 
-/** Soll eines Wochentags laut Regel: Stunden = Ende − Beginn − Pause. */
+/** Pausen eines Wochentags, die zwischen Beginn und Ende liegen (nur der überlappende Teil), in Minuten. */
+export function pausenMinuten(R, datum, beginn, ende, ohneMittag = false) {
+  const b = minuten(beginn); let e = minuten(ende);
+  if (b === null || e === null) return 0;
+  if (e < b) e += 1440;
+  const wt = wochentag(datum);
+  let summe = 0;
+  for (const p of R.pausen || []) {
+    if (Array.isArray(p.tage) && !p.tage.includes(wt)) continue;
+    if (ohneMittag && p.mittag) continue;
+    const von = minuten(p.um);
+    if (von === null) continue;
+    summe += Math.max(0, Math.min(e, von + zahl(p.min)) - Math.max(b, von));
+  }
+  return summe;
+}
+/** Minuten der Mittagspause, die an diesem Tag zwischen Beginn und Ende liegen (0 = Schalter nicht anbieten). */
+export const mittagMinuten = (R, e) => pausenMinuten(R, e.datum, e.beginn, e.ende) - pausenMinuten(R, e.datum, e.beginn, e.ende, true);
+export const mittagMoeglich = (R, e) => mittagMinuten(R, e) > 0;
+/** Pause eines Eintrags aus den Pausenfenstern und „Mittag ausgelassen“. */
+export const pauseVon = (R, e) => pausenMinuten(R, e.datum, e.beginn, e.ende, !!e.mittagAusgelassen);
+
+/** Soll eines Wochentags laut Regel: Stunden = Ende − Beginn − Pausen. */
 export function sollTag(R, datum) {
   const t = R.tage[wochentag(datum)] || {};
   const b = minuten(t.beginn), e = minuten(t.ende);
   if (!t.an || b === null || e === null || e <= b) return { an: false, beginn: t.beginn || "", ende: t.ende || "", pause: 0, stunden: 0 };
-  const pause = Math.max(0, zahl(t.pause));
+  const pause = pausenMinuten(R, datum, t.beginn, t.ende);
   return { an: true, beginn: t.beginn, ende: t.ende, pause, stunden: r2((e - b - pause) / 60) };
 }
 export const wochenSoll = (R) => r2(R.tage.reduce((s, _t, i) => s + sollTag(R, plusTage("2026-12-07", i)).stunden, 0)); // 07.12.2026 = Montag
@@ -122,25 +146,22 @@ export function tagRechnen(e) {
 
 /**
  * Vorschlag für einen neuen Tag: Regelzeiten, Kommission = Auftrag, auf den die Person an dem Tag zuletzt gestempelt
- * hat (laufende Uhr zuerst), sonst Werkstatt (leer).
+ * hat (laufende Uhr zuerst), sonst Werkstatt (leer). An freien Tagen (Feiertag, Wochenende, Betriebsurlaub) ist das
+ * Soll 0 und der Feierabend nicht vorbelegt: dann zählt jede Stunde, die eingetragen wird.
  */
 export function vorschlag(db, benutzer, datum) {
-  const R = regeln(db), s = sollTag(R, datum);
+  const R = regeln(db), s = sollTag(R, datum), frei = !!freiGrund(db, R, benutzer, datum);
   const eigen = (z) => z.benutzerId ? z.benutzerId === benutzer.id : z.person === benutzer.name;
-  const uhr = (db.uhren || []).find((u) => eigen(u) && String(u.start || "").slice(0, 10) === datum);
+  const uhr = (db.uhren || []).find((u) => eigen(u) && lokalDatum(u.start) === datum);
   const zeiten = (db.zeiten || []).filter((z) => eigen(z) && z.datum === datum && z.projektId).sort((a, b) => String(b.bis || b.von || "").localeCompare(String(a.bis || a.von || "")));
   const projektId = uhr?.projektId || zeiten[0]?.projektId || "";
+  const beginn = s.beginn || R.tage.find((t) => t.an && t.beginn)?.beginn || "07:00", ende = frei ? "" : s.ende;
   return {
     id: eintragId(benutzer.id, datum), benutzerId: benutzer.id, person: benutzer.name, datum, art: "arbeit",
-    beginn: s.beginn || "07:00", ende: s.ende || "16:15", pause: s.pause, pauseRegel: s.pause, mittagAusgelassen: false,
-    soll: s.stunden, projektId, notiz: "",
+    beginn, ende, pause: ende ? pausenMinuten(R, datum, beginn, ende) : 0, mittagAusgelassen: false,
+    soll: frei ? 0 : s.stunden, projektId, notiz: "",
   };
 }
-
-/** „Mittag ausgelassen“ ist nur möglich, wenn die Regelpause des Tages die Mittagspause enthält. */
-export const mittagMoeglich = (R, e) => zahl(e.pauseRegel ?? e.pause) >= zahl(R.mittag) && zahl(R.mittag) > 0;
-/** Pause eines Eintrags aus Regelpause und „Mittag ausgelassen“. */
-export const pauseVon = (R, e) => Math.max(0, zahl(e.pauseRegel ?? e.pause) - (e.mittagAusgelassen && mittagMoeglich(R, e) ? zahl(R.mittag) : 0));
 
 // ---------- Konto ----------
 const eigeneEintraege = (db, benutzerId) => (db.feierabende || []).filter((e) => e.benutzerId === benutzerId);

@@ -424,7 +424,7 @@ export function vorgang() {
           if (bi === 3 && d >= S.plusTage(h, -4)) continue; // eine Person hat ein paar Tage vergessen
           const e = S.vorschlag(this.db, b, d), x = muster[n++ % muster.length], soll = S.sollTag(R, d);
           if (n % 23 === 0) { this.db.feierabende.push({ ...e, art: "krank", von: b.name, erfasst: d + "T16:30:00.000Z" }); continue; }
-          const mittag = soll.pause >= R.mittag && x === 30 && n % 2 === 0;
+          const mittag = S.mittagMoeglich(R, e) && x === 30 && n % 2 === 0;
           e.ende = S.uhrzeit(S.minuten(soll.ende) + (mittag ? 0 : x));
           e.mittagAusgelassen = mittag; e.pause = S.pauseVon(R, e);
           e.projektId = bi > 1 && projekte.length ? projekte[n % projekte.length] : "";

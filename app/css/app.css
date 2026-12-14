@@ -1665,3 +1665,12 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 .tabelle.eingabe .pause-ein { width: 112px; min-width: 112px; margin-left: auto; }
 .az-pause { width: 140px; min-width: 140px; }
 .tabelle.eingabe .pause-ein input { padding-right: 46px; }
+.az-pause-zeile { display: grid; grid-template-columns: minmax(110px, 1fr) 120px 110px auto auto 36px; gap: 8px; align-items: center; }
+.az-pause-zeile .chips { gap: 4px; flex-wrap: nowrap; }
+.az-pause-zeile .chip { padding: 0 9px; }
+.st-anderer { position: relative; overflow: hidden; }
+.st-anderer input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+@media (max-width: 860px) { .az-pause-zeile { grid-template-columns: 1fr 1fr 1fr; } .az-pause-zeile .chips { grid-column: 1 / -1; flex-wrap: wrap; } }
+.dialog-fuss.fa-fuss { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.fa-fuss .fa-speichern, .fa-fuss > .btn { flex: none; width: auto; }
+@media (max-width: 860px) { .fa-fuss .fa-speichern { min-width: 0; padding: 0 18px; } .fa-ergebnis b { font-size: 20px; } }

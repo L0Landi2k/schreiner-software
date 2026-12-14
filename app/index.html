@@ -1296,6 +1296,7 @@
                       <td class="r"><span class="badge" :class="p.fehlt ? 'warn' : 'ok'" x-text="p.fehlt ? p.fehlt + (p.fehlt === 1 ? ' Tag' : ' Tage') : 'vollständig'"></span></td>
                       <td @click.stop>
                         <span class="badge ok" x-show="p.abschluss" :title="p.abschluss ? 'von ' + p.abschluss.von : ''" x-text="p.abschluss ? 'bestätigt ' + datum(p.abschluss.am).slice(0, 6) : ''"></span>
+                        <span class="badge warn" x-show="p.abschluss && Math.abs((p.abschluss?.summe || 0) - p.summe) > 0.004" title="Nach der Bestätigung kam noch ein Eintrag dazu (z. B. von einem Gerät ohne Empfang). Bestätigung aufheben und neu bestätigen.">nachträglich geändert</span>
                         <button class="btn klein tonal" x-show="!p.abschluss && (p.eingetragen || p.fehlt)" @click="stBestaetigen(p.benutzer)">Bestätigen</button>
                         <span class="dim" x-show="!p.abschluss && !p.eingetragen && !p.fehlt">noch keine Einträge</span>
                       </td>
@@ -1320,6 +1321,7 @@
 
             <div class="reihe">
               <button class="btn tonal" x-show="stAktuellerMonat() && stDarfEintragen(b, heuteIso())" @click="feierabendOeffnen(heuteIso(), b)"><svg class="icon"><use href="#i-clock"/></svg><span x-text="b.id === ich()?.id ? 'Feierabend heute' : 'Heute eintragen'"></span></button>
+              <label class="btn ghost st-anderer" x-show="!m.abschluss"><svg class="icon"><use href="#i-calendar"/></svg>Anderen Tag<input type="date" :max="heuteIso()" @change="stAndererTag(b, $event.target.value); $event.target.value = ''" aria-label="Anderen Tag eintragen"></label>
               <button class="btn" x-show="stBuero() && !m.abschluss" @click="stKorrekturOeffnen(b)"><svg class="icon"><use href="#i-plus"/></svg>Korrektur oder Auszahlung</button>
               <span class="wachsen"></span>
               <button class="btn primary" x-show="stBuero() && !m.abschluss" @click="stBestaetigen(b)"><svg class="icon"><use href="#i-check"/></svg><span x-text="stMonatName().split(' ')[0] + ' bestätigen'"></span></button>
@@ -2286,14 +2288,27 @@
                       <td><label class="schalter"><input type="checkbox" x-model="t.an"><i></i></label></td>
                       <td><input type="time" x-model="t.beginn" :disabled="!t.an" :aria-label="'Beginn ' + azWochentag(i)"></td>
                       <td><input type="time" x-model="t.ende" :disabled="!t.an" :aria-label="'Feierabend ' + azWochentag(i)"></td>
-                      <td class="r"><div class="mit-einheit schmal-ein pause-ein"><input type="number" min="0" step="5" x-model.number="t.pause" :disabled="!t.an" :aria-label="'Pausen ' + azWochentag(i)"><em>Min.</em></div></td>
+                      <td class="r zahl dim" x-text="t.an ? azTagPause(i) + ' Min.' : ''"></td>
                       <td class="r zahl" x-text="t.an ? fmt(azTagSoll(i)) + ' Std.' : 'frei'"></td></tr>
                   </template>
                 </tbody>
               </table>
             </div>
+            <div class="card-body rand-oben stapel eng">
+              <div class="reihe zwischen"><b>Pausen (werden nicht gestempelt)</b><button class="btn klein" @click="azPauseNeu()"><svg class="icon"><use href="#i-plus"/></svg>Pause</button></div>
+              <template x-for="p in db.regeln.arbeitszeit.pausen" :key="p.id">
+                <div class="az-pause-zeile">
+                  <input x-model="p.name" aria-label="Name der Pause">
+                  <input type="time" x-model="p.um" aria-label="Beginn der Pause">
+                  <div class="mit-einheit"><input type="number" min="0" step="5" x-model.number="p.min" aria-label="Dauer"><em>Min.</em></div>
+                  <div class="chips schmal"><template x-for="(w, wi) in ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']" :key="wi"><button class="chip" :class="{ an: (p.tage || []).includes(wi) }" @click="azPauseTag(p, wi)" x-text="w"></button></template></div>
+                  <label class="schalter klein"><input type="checkbox" x-model="p.mittag"><i></i><span>„Mittag ausgelassen“</span></label>
+                  <button class="btn icon-btn ghost" @click="azPauseWeg(p)" aria-label="Pause entfernen"><svg class="icon"><use href="#i-x"/></svg></button>
+                </div>
+              </template>
+              <small class="klein-text dim">Abgezogen wird nur, was in der Anwesenheit liegt: Wer um 11 Uhr geht, bekommt keine Mittagspause abgezogen; wer um 10 Uhr kommt, keine Frühstückspause. Pausen mit Schalter „Mittag ausgelassen“ schreibt der gleichnamige Haken im Feierabend gut.</small>
+            </div>
             <div class="card-body kacheln">
-              <label class="kachel"><span>„Mittag ausgelassen“ zählt</span><div class="mit-einheit gross"><input type="number" min="0" step="5" x-model.number="db.regeln.arbeitszeit.mittag"><em>Min.</em></div><small>Nur an Tagen, deren Pause mindestens so lang ist.</small></label>
               <label class="kachel"><span>Selbst nachtragen</span><div class="mit-einheit gross"><input type="number" min="1" step="1" x-model.number="db.regeln.arbeitszeit.nachtragTage"><em>Tage</em></div><small>So viele Tage zurück erinnert die App an vergessene Tage. Älteres ändert das Büro.</small></label>
               <label class="kachel"><span>Frage auf der Startseite</span><div class="mit-einheit gross"><input type="number" min="0" step="15" x-model.number="db.regeln.arbeitszeit.fragenAb"><em>Min.</em></div><small>So viele Minuten vor dem regulären Feierabend erscheint „Bis wann warst du da?“.</small></label>
               <label class="kachel"><span>Uhrzeit-Tasten</span><div class="mit-einheit gross"><input type="number" min="5" step="5" x-model.number="db.regeln.arbeitszeit.schritt"><em>Min.</em></div><small>So viel ändert ein Tipp auf − oder +.</small></label>
@@ -3152,7 +3167,7 @@
                   <button type="button" class="chip" :class="{ an: dialog.daten.ende === v.zeit }" @click="dialog.daten.ende = v.zeit"><b x-text="v.zeit"></b> <span x-text="v.text"></span></button>
                 </template>
               </div>
-              <label class="schalter fa-mittag" x-show="fbMittagMoeglich()"><input type="checkbox" x-model="dialog.daten.mittagAusgelassen"><i></i><span><b>Mittag ausgelassen</b><small class="dim" x-text="'durchgearbeitet, zählt ' + stDauer((azR().mittag || 0) / 60) + ' mehr'"></small></span></label>
+              <label class="schalter fa-mittag" x-show="fbMittagMoeglich()"><input type="checkbox" x-model="dialog.daten.mittagAusgelassen"><i></i><span><b>Mittag ausgelassen</b><small class="dim" x-text="'durchgearbeitet, zählt ' + stDauer(fbMittagMinuten() / 60) + ' mehr'"></small></span></label>
               <button type="button" class="link" x-show="!dialog.beginnOffen" @click="dialog.beginnOffen = true" x-text="'Angefangen um ' + dialog.daten.beginn + ' · ändern'"></button>
               <label class="feld" x-show="dialog.beginnOffen"><span>Angefangen um</span><input type="time" step="300" x-model="dialog.daten.beginn"></label>
               <label class="feld"><span>Kommission</span>
@@ -3170,7 +3185,7 @@
       <div class="dialog-fuss fa-fuss">
         <div class="fa-ergebnis" :class="{ plus: fbErgebnis().diff > 0, minus: fbErgebnis().diff < 0 }">
           <b x-text="fbErgebnis().diff ? stText(fbErgebnis().diff) + ' Std.' : '±0 Std.'"></b>
-          <small x-text="(fbErgebnis().diff > 0 ? stDauer(fbErgebnis().diff) + ' Überstunden' : fbErgebnis().diff < 0 ? stDauer(fbErgebnis().diff) + ' weniger' : 'pünktlich') + ' · Konto danach ' + stText(fbSaldoDanach())"></small>
+          <small x-text="'Konto danach ' + stText(fbSaldoDanach()) + ' Std.'"></small>
         </div>
         <button class="btn primary gross fa-speichern" x-show="dialog.darf" @click="feierabendSpeichern()"><svg class="icon"><use href="#i-check"/></svg>Speichern</button>
         <button class="btn" x-show="!dialog.darf" @click="dialog = null">Schließen</button>

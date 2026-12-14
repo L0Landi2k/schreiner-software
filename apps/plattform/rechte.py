@@ -8,6 +8,7 @@ aus dem Code der Web-App abgeleitet (Feldnamen ohne „preis“ im Namen wie ``l
 Zurückschreiben dürfen diese Rollen nur eine Positivliste von Feldern.
 """
 import copy
+import datetime
 from dataclasses import dataclass
 
 from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER
@@ -174,7 +175,7 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None):
     oder wirft ``Abgelehnt``.
     """
     if liste in STUNDEN_LISTEN:
-        return _stunden_schreiben(sicht, liste, alt, neu, gesperrt or (lambda b, m: False))
+        return _stunden_schreiben(sicht, liste, schluessel, alt, neu, gesperrt or (lambda b, m: False))
     if liste == EINSTELLUNG and schluessel in GEHEIM_EINSTELLUNG:
         raise Abgelehnt("Schlüssel und Passwörter werden nicht am Server gespeichert")
     if liste == EINSTELLUNG and schluessel.startswith(NUR_SERVER_EINSTELLUNG) and not sicht.system:
@@ -260,7 +261,7 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None):
     raise Abgelehnt("Keine Berechtigung für " + liste)
 
 
-def _stunden_schreiben(sicht, liste, alt, neu, gesperrt):
+def _stunden_schreiben(sicht, liste, schluessel, alt, neu, gesperrt):
     if sicht.voll:
         return neu
     if liste == "stundenabschluesse":
@@ -275,6 +276,13 @@ def _stunden_schreiben(sicht, liste, alt, neu, gesperrt):
         if gesperrt(d.get("benutzerId") or sicht.person_id, str(d.get("datum") or "")[:7]):
             raise Abgelehnt("Dieser Monat ist vom Büro bestätigt")
     if neu is not None:
+        datum = str(neu.get("datum") or "")
+        # Ein Tag je Person: Schlüssel = Person + Datum (so kann niemand einen Tag eines Kollegen vorab belegen)
+        if schluessel != f"{sicht.person_id}-{datum}":
+            raise Abgelehnt("Schlüssel passt nicht zu Person und Datum")
+        morgen = (datetime.date.today() + datetime.timedelta(days=1)).isoformat()  # Zeitzonen-Spielraum
+        if datum > morgen:
+            raise Abgelehnt("Tage in der Zukunft können nicht eingetragen werden")
         neu = {**neu, "benutzerId": sicht.person_id, "person": sicht.person_name or neu.get("person", "")}
     return neu
 

@@ -126,3 +126,26 @@ test("Anzeige: Vorzeichen und Dauer", () => {
   assert.equal(S.dauerText(1.25), "1 Std. 15 Min.");
   assert.equal(S.dauerText(2), "2 Std.");
 });
+
+test("Pausen zählen nur, soweit die Person da war", () => {
+  const db = db0(), b = werker(db), R = S.regeln(db);
+  const rechne = (x) => { const e = { ...S.vorschlag(db, b, x.datum || "2026-12-14"), ...x }; return S.tagRechnen({ ...e, pause: S.pauseVon(R, e) }); };
+  assert.equal(rechne({ ende: "11:00" }).ist, 3.75); // vor dem Mittag gegangen: nur Frühstück
+  assert.equal(rechne({ beginn: "10:00" }).ist, 5.75); // nach dem Frühstück gekommen: nur Mittag
+  assert.equal(rechne({ ende: "12:15" }).ist, 4.75); // 15 Min. vom Mittag
+  assert.equal(S.mittagMoeglich(R, S.vorschlag(db, b, "2026-12-14")), true);
+  assert.equal(S.mittagMoeglich(R, { ...S.vorschlag(db, b, "2026-12-14"), ende: "11:00" }), false);
+});
+
+test("Arbeit an freien Tagen zählt voll, ohne Vorbelegung des Feierabends", () => {
+  const db = db0(), b = werker(db), R = S.regeln(db);
+  const sa = S.vorschlag(db, b, "2026-12-19");
+  assert.equal(sa.soll, 0);
+  assert.equal(sa.ende, "");
+  const e = { ...sa, beginn: "08:00", ende: "12:00" };
+  assert.equal(S.tagRechnen({ ...e, pause: S.pauseVon(R, e) }).diff, 3.75);
+  const ft = S.vorschlag(db, b, "2026-12-25");
+  assert.equal(ft.soll, 0);
+  const f = { ...ft, ende: "16:15" };
+  assert.equal(S.tagRechnen({ ...f, pause: S.pauseVon(R, f) }).diff, 9); // 25.12.2026 ist ein Freitag: nur Frühstückspause
+});

@@ -8,11 +8,16 @@ import { textbausteineStandard, SIGNATUR_STANDARD } from "./textbausteine.js";
 
 /** Arbeitszeit und Überstundenkonto (Platzhalter, in der App unter Einstellungen › Team änderbar). Index 0 = Montag … 6 = Sonntag. */
 export function arbeitszeitStandard() {
-  const tag = (an, beginn = "07:00", ende = "16:15", pause = 45) => ({ an, beginn, ende, pause });
+  const tag = (an, beginn = "07:00", ende = "16:15") => ({ an, beginn, ende });
   return {
     // Mo–Do 07:00–16:15 mit 15 Min. Frühstück und 30 Min. Mittag = 8,5 Std.; Fr 07:00–13:15 mit 15 Min. = 6 Std.; 40 Std./Woche
-    tage: [tag(true), tag(true), tag(true), tag(true), tag(true, "07:00", "13:15", 15), tag(false, "", "", 0), tag(false, "", "", 0)],
-    mittag: 30, // Minuten, die „Mittag ausgelassen“ gutschreibt (nur an Tagen, deren Pause mindestens so lang ist)
+    tage: [tag(true), tag(true), tag(true), tag(true), tag(true, "07:00", "13:15"), tag(false, "", ""), tag(false, "", "")],
+    // Pausen als feste Zeitfenster (werden nicht gestempelt). Abgezogen wird nur, was in der Anwesenheit liegt:
+    // Wer um 11 Uhr geht, bekommt keine Mittagspause abgezogen. tage = Wochentage, an denen die Pause gilt (0 = Montag).
+    pausen: [
+      { id: "fruehstueck", name: "Frühstück", um: "09:00", min: 15, mittag: false, tage: [0, 1, 2, 3, 4, 5, 6] },
+      { id: "mittag", name: "Mittag", um: "12:00", min: 30, mittag: true, tage: [0, 1, 2, 3, 5, 6] },
+    ],
     schritt: 15, // Minuten je Tipp auf − / + bei der Uhrzeit
     nachtragTage: 14, // so weit zurück erinnert die App und darf jede Person selbst nachtragen und korrigieren
     fragenAb: 60, // Minuten vor dem regulären Feierabend erscheint die Frage auf der Startseite
