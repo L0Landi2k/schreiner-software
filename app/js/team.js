@@ -98,7 +98,11 @@ export function team() {
       if (!ich) { this.melde("Bitte zuerst auswählen, wer an diesem Gerät arbeitet."); return this.benutzerWahl(); }
       const laeuft = this.meineUhr();
       if (laeuft) this.uhrStop(laeuft, true);
-      this.db.uhren.push({ id: id(), benutzerId: ich.id, person: ich.name, projektId: projektId || "", gruppe: gruppe || "", start: new Date().toISOString(), pauseMs: 0, pauseSeit: null });
+      const uhrNeu = { id: id(), benutzerId: ich.id, person: ich.name, projektId: projektId || "", gruppe: gruppe || "", start: new Date().toISOString(), pauseMs: 0, pauseSeit: null };
+      // Feierabend schon eingetragen (Ende liegt noch vor uns): auch die neue Uhr endet dann von selbst
+      const fa = this.meinFeierabend?.();
+      if (fa?.art === "arbeit" && fa.ende) { const bis = new Date(`${fa.datum}T${fa.ende}`).getTime(); if (bis > Date.now()) uhrNeu.endetUm = new Date(bis).toISOString(); }
+      this.db.uhren.push(uhrNeu);
       this.jetzt = Date.now();
       this.uhr.projektId = projektId || "";
       this.melde("Zeit läuft.");
@@ -124,7 +128,8 @@ export function team() {
       this.db.uhren = this.db.uhren.filter((x) => x.id !== u.id);
       if (std <= 0) return;
       const p = this.uhrProjekt(u);
-      this.db.zeiten.unshift({ id: id(), projektId: u.projektId, datum: u.start.slice(0, 10), person: u.person, benutzerId: u.benutzerId, stunden: std, taetigkeit: u.gruppe || "Arbeit", gruppe: u.gruppe || "", quelle: "Stempeluhr", von: u.start, bis: new Date(ende).toISOString() });
+      // Mit festem Ende (Feierabend) feste id: beenden zwei Geräte dieselbe Uhr, führt der Abgleich zusammen statt doppelt zu buchen
+      this.db.zeiten.unshift({ id: bisMs ? "z" + u.id : id(), projektId: u.projektId, datum: u.start.slice(0, 10), person: u.person, benutzerId: u.benutzerId, stunden: std, taetigkeit: u.gruppe || "Arbeit", gruppe: u.gruppe || "", quelle: "Stempeluhr", von: u.start, bis: new Date(ende).toISOString() });
       if (p) this.verlauf(p, `${u.person}: ${this.fmt(std)} Std. ${u.gruppe || "Arbeit"} gebucht`);
       if (!still) this.melde(`${this.fmt(std)} Std. gebucht${p ? " auf " + p.titel : ""}.`);
     },

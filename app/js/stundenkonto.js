@@ -145,13 +145,15 @@ export function stundenkonto() {
     /** Uhren beenden, deren eingetragener Feierabend erreicht ist (läuft mit dem Takt der App). */
     uhrenFeierabend() {
       const jetzt = Date.now();
-      for (const u of this.db.uhren.filter((x) => x.endetUm && new Date(x.endetUm).getTime() <= jetzt)) this.uhrStop(u, true, new Date(u.endetUm).getTime());
+      // nur die Uhr der Person an diesem Gerät (fremde beendet deren Gerät; feste id verhindert Doppelbuchung)
+      for (const u of this.db.uhren.filter((x) => x.benutzerId === this.geraet.benutzerId && x.endetUm && new Date(x.endetUm).getTime() <= jetzt)) this.uhrStop(u, true, new Date(u.endetUm).getTime());
     },
     feierabendLoeschen() {
       const d = this.dialog?.daten;
       if (!d || !this.dialog.darf || this.dialog.neu) return;
       if (!confirm(`Eintrag vom ${this.datum(d.datum)} löschen?`)) return;
       this.db.feierabende = this.db.feierabende.filter((x) => x.id !== d.id);
+      for (const u of this.db.uhren.filter((x) => x.benutzerId === d.benutzerId && x.endetUm)) delete u.endetUm;
       this.dialog = null;
     },
 
@@ -255,7 +257,7 @@ export function stundenkonto() {
     },
     azFeiertageJahr() { return [...S.feiertage(new Date().getFullYear(), this.azR().feiertage, []).entries()].map(([datum, name]) => ({ datum, name })); },
     azTagPause(i) { return this.stSoll(S.plusTage("2026-12-07", i)).pause; },
-    azPauseNeu() { this.db.regeln.arbeitszeit.pausen.push({ id: id(), name: "Pause", um: "15:00", min: 10, mittag: false, tage: [0, 1, 2, 3, 4] }); },
+    azPauseNeu() { (this.db.regeln.arbeitszeit.pausen ??= []).push({ id: id(), name: "Pause", um: "15:00", min: 10, mittag: false, tage: [0, 1, 2, 3, 4] }); },
     azPauseWeg(p) { this.db.regeln.arbeitszeit.pausen = this.db.regeln.arbeitszeit.pausen.filter((x) => x.id !== p.id); },
     azPauseTag(p, wi) { const t = new Set(p.tage || []); t.has(wi) ? t.delete(wi) : t.add(wi); p.tage = [...t].sort(); },
     azTagSoll(i) { return S.sollTag(this.azR(), S.plusTage("2026-12-07", i)).stunden; },
