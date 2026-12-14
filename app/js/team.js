@@ -110,9 +110,11 @@ export function team() {
       this.jetzt = Date.now();
     },
     /** Uhr anhalten und die Zeit beim Projekt und beim Benutzer buchen. */
-    uhrStop(u = this.meineUhr(), still = false) {
+    uhrStop(u = this.meineUhr(), still = false, bisMs = null) {
       if (!u) return;
-      let std = P.dauerStunden(u, Date.now());
+      // bisMs: Ende von außen (Feierabend eingetragen), nie vor dem Start und nie in der Zukunft
+      const ende = bisMs && bisMs > new Date(u.start).getTime() ? Math.min(bisMs, Date.now()) : Date.now();
+      let std = P.dauerStunden(u, ende);
       if (std > 12 && !still) {
         const eingabe = prompt(`Die Uhr läuft seit ${this.fmt(std, 1)} Stunden. Wie viele Stunden sollen gebucht werden?`, "8");
         if (eingabe === null) return;
@@ -122,7 +124,7 @@ export function team() {
       this.db.uhren = this.db.uhren.filter((x) => x.id !== u.id);
       if (std <= 0) return;
       const p = this.uhrProjekt(u);
-      this.db.zeiten.unshift({ id: id(), projektId: u.projektId, datum: u.start.slice(0, 10), person: u.person, benutzerId: u.benutzerId, stunden: std, taetigkeit: u.gruppe || "Arbeit", gruppe: u.gruppe || "", quelle: "Stempeluhr", von: u.start, bis: new Date().toISOString() });
+      this.db.zeiten.unshift({ id: id(), projektId: u.projektId, datum: u.start.slice(0, 10), person: u.person, benutzerId: u.benutzerId, stunden: std, taetigkeit: u.gruppe || "Arbeit", gruppe: u.gruppe || "", quelle: "Stempeluhr", von: u.start, bis: new Date(ende).toISOString() });
       if (p) this.verlauf(p, `${u.person}: ${this.fmt(std)} Std. ${u.gruppe || "Arbeit"} gebucht`);
       if (!still) this.melde(`${this.fmt(std)} Std. gebucht${p ? " auf " + p.titel : ""}.`);
     },

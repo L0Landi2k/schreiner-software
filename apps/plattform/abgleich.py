@@ -169,7 +169,8 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
             if liste in NUR_ANHAENGEN and isinstance(alt, dict) and isinstance(neu, dict):
                 neu = nachweis_bewahren(alt, neu)
             try:
-                ziel = rechte.schreiben(sicht, liste, schluessel, alt, neu)
+                ziel = rechte.schreiben(sicht, liste, schluessel, alt, neu, gesperrt=lambda person, monat: Datensatz.objects.filter(
+                    betrieb=betrieb, liste="stundenabschluesse", schluessel=f"{person}-{monat}", geloescht=False).exists())
             except rechte.Abgelehnt as e:
                 Protokoll.objects.create(
                     betrieb=betrieb, benutzer=benutzer, aktion="abgelehnt", liste=liste, schluessel=schluessel,
