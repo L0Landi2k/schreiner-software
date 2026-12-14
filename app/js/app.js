@@ -18,6 +18,7 @@ import { lieferpreise } from "./lieferpreise.js";
 import { server } from "./server.js";
 import { anfahrt } from "./anfahrt.js";
 import { aufmassWerkzeug } from "./aufmass.js";
+import { stundenkonto } from "./stundenkonto.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -33,6 +34,7 @@ function ergaenzen(d) {
   for (const k of Object.keys(s)) if (d[k] === undefined || d[k] === null) d[k] = s[k];
   for (const k of TEIL_OBJEKTE) d[k] = { ...s[k], ...d[k] };
   d.regeln.skizze = { ...s.regeln.skizze, ...(d.regeln.skizze || {}) };
+  d.regeln.arbeitszeit = { ...s.regeln.arbeitszeit, ...(d.regeln.arbeitszeit || {}) };
   // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
   for (const l of d.lieferanten || []) {
     const st = s.lieferanten.find((x) => x.id === l.id);
@@ -118,6 +120,7 @@ const SEITEN = [
   { id: "bestellungen", name: "Bestellungen", icon: "truck", schritt: 4 },
   { id: "posteingang", name: "Posteingang", icon: "inbox", gruppe: "Büro" },
   { id: "kalender", name: "Kalender", icon: "calendar", gruppe: "Büro" },
+  { id: "stunden", name: "Stundenkonto", icon: "clock", gruppe: "Büro" },
   { id: "rechnungen", name: "Rechnungen", icon: "receipt", gruppe: "Büro", buero: true },
   { id: "kunden", name: "Kunden", icon: "users", gruppe: "Büro" },
   { id: "werte", name: "Kalkulationswerte", icon: "sliders", gruppe: "Stammdaten", buero: true },
@@ -139,6 +142,7 @@ document.addEventListener("alpine:init", () => {
     ...server(SCHLUESSEL),
     ...anfahrt(SCHLUESSEL),
     ...aufmassWerkzeug(),
+    ...stundenkonto(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -188,6 +192,7 @@ document.addEventListener("alpine:init", () => {
     init() {
       this.spNeu();
       if (DEMO && !this.db.meta.demo && !this.db.projekte.length) { this.geraet.benutzerId ||= "b2"; this.geraetSpeichern(); this.demoLaden(); }
+      else if (DEMO && this.db.meta.demo && !this.db.feierabende.length) this.demoStunden(); // Demo von vor dem Stundenkonto
       // Demo: Posteingang mit den Beispielmails füllen (gleicher Weg wie echte Mails)
       if (DEMO && !this.db.post.length) setTimeout(() => this.postTestlauf({ still: true }), 400);
       this.route();
@@ -210,6 +215,11 @@ document.addEventListener("alpine:init", () => {
         this.outlookStart().finally(() => { if (amServer) return; this.kontoUebernehmen(); this.cloudStart(); this.postAutoStart(); });
       });
       setInterval(() => { if (this.db.uhren.length) this.jetzt = Date.now(); }, 1000);
+      // Takt für Feierabend-Frage, Tageswechsel und Uhren mit eingetragenem Feierabend, auch ohne laufende Uhr
+      const takt = () => { this.jetzt = Date.now(); this.uhrenFeierabend(); };
+      setInterval(takt, 30000);
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) takt(); });
+      setTimeout(takt, 1500);
       Alpine.effect(() => {
         const quelle = this.logoQuelle();
         this.logoOk = false;

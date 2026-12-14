@@ -3,6 +3,8 @@
 // Reine Funktionen ohne Oberfläche (Tests: app/tests/textbausteine.test.mjs).
 
 /** Anlässe in fester Reihenfolge; „allgemein“ passt immer. */
+import { arbeitszeitStandard } from "./standard.js";
+
 export const ANLAESSE = [
   { id: "angebot", name: "Angebot senden" },
   { id: "nachfassen", name: "Nachfassen" },
@@ -327,5 +329,7 @@ export function istStandardSaat(liste, schluessel, wert, texte = {}) {
     return !!st && ["anlass", "name", "betreff", "text"].every((f) => wert[f] === st[f]);
   }
   if (liste === "texte" && schluessel === "signatur") return wert === SIGNATUR_STANDARD;
+  // Regelarbeitszeit kam per Update dazu: unveränderte Startwerte überschreiben keine im Büro gepflegten Zeiten
+  if (liste === "regeln" && schluessel === "arbeitszeit") return JSON.stringify(wert) === JSON.stringify(arbeitszeitStandard());
   return false;
 }

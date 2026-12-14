@@ -218,6 +218,36 @@
           </div>
         </div>
 
+        <!-- Überstundenkonto: vergessene Tage nachtragen, sonst kurz vor Feierabend die eine Frage -->
+        <template x-if="ich() && kontoAktiv() && feierabendOffen().length">
+          <div class="card fa-frage warn">
+            <div class="card-body">
+              <div class="fa-frage-text"><span class="fa-zeichen"><svg class="icon"><use href="#i-clock"/></svg></span><div><b x-text="feierabendOffen().length === 1 ? stTagKurz(feierabendOffen()[0]) + ' fehlt noch dein Feierabend' : 'An ' + feierabendOffen().length + ' Tagen fehlt noch dein Feierabend'"></b><small>Ein Tipp genügt, wenn du pünktlich Schluss hattest.</small></div></div>
+              <div class="fa-tage">
+                <template x-for="d in feierabendOffen().slice().reverse().slice(0, 5)" :key="d">
+                  <div class="fa-tag">
+                    <span class="fa-tag-name" x-text="stTagKurz(d)"></span>
+                    <button class="btn tonal" @click="feierabendPuenktlich(d)"><svg class="icon"><use href="#i-check"/></svg><span x-text="'Pünktlich ' + stSoll(d).ende"></span></button>
+                    <button class="btn" @click="feierabendOeffnen(d)">Andere Zeit</button>
+                  </div>
+                </template>
+                <a class="link" x-show="feierabendOffen().length > 5" href="#/stunden" x-text="'Alle ' + feierabendOffen().length + ' Tage ansehen'"></a>
+              </div>
+            </div>
+          </div>
+        </template>
+        <template x-if="ich() && kontoAktiv() && !feierabendOffen().length && feierabendFragen()">
+          <div class="card fa-frage">
+            <div class="card-body">
+              <div class="fa-frage-text"><span class="fa-zeichen"><svg class="icon"><use href="#i-clock"/></svg></span><div><b>Feierabend? Bis wann warst du heute da?</b><small x-text="'Regulär bis ' + stSoll(heuteIso()).ende + ' Uhr. Länger geblieben oder Mittag ausgelassen? Dann „Andere Zeit“.'"></small></div></div>
+              <div class="fa-knoepfe">
+                <button class="btn primary gross" @click="feierabendPuenktlich()"><svg class="icon"><use href="#i-check"/></svg><span x-text="'Pünktlich Schluss · ' + stSoll(heuteIso()).ende"></span></button>
+                <button class="btn gross" @click="feierabendOeffnen()">Andere Zeit</button>
+              </div>
+            </div>
+          </div>
+        </template>
+
         <div class="heute-raster">
           <div class="stapel">
             <!-- Büro: was heute zu tun ist -->
@@ -323,6 +353,25 @@
           </div>
 
           <div class="stapel">
+            <!-- Überstundenkonto -->
+            <div class="card konto-karte" x-show="ich() && kontoAktiv()">
+              <div class="card-body">
+                <a class="konto-kopf" href="#/stunden">
+                  <div><small>Mein Stundenkonto</small><b class="konto-saldo" :class="{ plus: meinSaldo() > 0, minus: meinSaldo() < 0 }" x-text="stText(meinSaldo()) + ' Std.'"></b></div>
+                  <svg class="icon"><use href="#i-chevron"/></svg>
+                </a>
+                <div class="konto-heute">
+                  <template x-if="meinFeierabend()">
+                    <button class="konto-zeile" @click="feierabendOeffnen()"><span><b>Heute</b><small x-text="feierabendKurz(meinFeierabend())"></small></span><b class="konto-diff" :class="{ plus: stDiff(meinFeierabend()) > 0, minus: stDiff(meinFeierabend()) < 0 }" x-text="stText(stDiff(meinFeierabend()))"></b></button>
+                  </template>
+                  <template x-if="!meinFeierabend()">
+                    <button class="btn tonal breit-btn" @click="feierabendOeffnen()"><svg class="icon"><use href="#i-clock"/></svg>Feierabend eintragen</button>
+                  </template>
+                  <small class="dim" x-text="new Date().toLocaleDateString('de-DE', { month: 'long' }) + ' bisher ' + stText(meinMonatSumme()) + ' Std.'"></small>
+                </div>
+              </div>
+            </div>
+
             <!-- Stempeluhr -->
             <div class="card uhr-karte" :class="{ laeuft: meineUhr() && !meineUhr().pauseSeit }">
               <template x-if="!meineUhr()">
@@ -1209,6 +1258,102 @@
     </template>
 
     <!-- ============ RECHNUNGEN ============ -->
+    <!-- ============ STUNDENKONTO ============ -->
+    <template x-if="seite === 'stunden'">
+      <section class="seite">
+        <header class="kopf">
+          <div>
+            <h1 x-text="!stPerson() ? 'Stundenkonto' : stPerson().id === ich()?.id ? 'Mein Stundenkonto' : stPerson().name"></h1>
+            <p class="sub" x-text="!stPerson() ? 'Über- und Minusstunden aller Personen. Jeder trägt abends seinen Feierabend ein, das Büro bestätigt monatlich.' : 'Ein Eintrag je Arbeitstag: bis wann da, Mittag ausgelassen, Kommission. Bestätigte Monate sind festgeschrieben.'"></p>
+          </div>
+          <div class="kopf-aktion">
+            <button class="btn" x-show="stBuero() && stPerson()" @click="stPersonWahl(null)"><svg class="icon"><use href="#i-back"/></svg>Alle Personen</button>
+            <button class="btn" x-show="stBuero() && !stPerson() && ich() && kontoAktiv()" @click="stPersonWahl(ich())"><svg class="icon"><use href="#i-user"/></svg>Mein Konto</button>
+            <button class="btn" x-show="stBuero() && !stPerson()" @click="stCsv()"><svg class="icon"><use href="#i-download"/></svg>Tabelle für den Lohn</button>
+            <button class="btn primary" x-show="stBuero() && !stPerson()" :disabled="!stTeam().some(p => !p.abschluss && (p.eingetragen || p.fehlt))" @click="stAlleBestaetigen()"><svg class="icon"><use href="#i-check"/></svg>Monat bestätigen</button>
+          </div>
+        </header>
+
+        <div class="monat-wahl">
+          <button class="btn icon-btn ghost" @click="stMonatWechseln(-1)" aria-label="Monat davor"><svg class="icon dreh-180"><use href="#i-chevron"/></svg></button>
+          <b x-text="stMonatName()"></b>
+          <button class="btn icon-btn ghost" :disabled="stAktuellerMonat()" @click="stMonatWechseln(1)" aria-label="Monat danach"><svg class="icon"><use href="#i-chevron"/></svg></button>
+        </div>
+
+        <div class="card leer-karte" x-show="!ich() && !stBuero()"><b>Wer arbeitet an diesem Gerät?</b><span>Bitte unten links deinen Namen wählen, dann erscheint dein Stundenkonto.</span><button class="btn" @click="benutzerWahl()">Benutzer wählen</button></div>
+
+        <!-- Büro: alle Personen -->
+        <template x-if="stBuero() && !stPerson()">
+          <div class="card">
+            <div class="tabelle-rahmen">
+              <table class="tabelle klickbar st-team">
+                <thead><tr><th>Person</th><th class="r nur-breit">Übertrag</th><th class="r">Monat</th><th class="r">Konto</th><th class="r">Fehlt</th><th>Stand</th></tr></thead>
+                <tbody>
+                  <template x-for="p in stTeam()" :key="p.benutzer.id">
+                    <tr @click="stPersonWahl(p.benutzer)">
+                      <td><b x-text="p.benutzer.name"></b><small class="dim block" x-text="rolleName(p.benutzer) + ' · ' + p.eingetragen + ' Tage eingetragen'"></small></td>
+                      <td class="r zahl nur-breit" x-text="stText(p.vorher)"></td>
+                      <td class="r zahl"><b :class="{ plus: p.summe > 0, minus: p.summe < 0 }" x-text="stText(p.summe)"></b></td>
+                      <td class="r zahl"><b class="konto-wert" :class="{ plus: p.saldo > 0, minus: p.saldo < 0 }" x-text="stText(p.saldo) + ' Std.'"></b></td>
+                      <td class="r"><span class="badge" :class="p.fehlt ? 'warn' : 'ok'" x-text="p.fehlt ? p.fehlt + (p.fehlt === 1 ? ' Tag' : ' Tage') : 'vollständig'"></span></td>
+                      <td @click.stop>
+                        <span class="badge ok" x-show="p.abschluss" :title="p.abschluss ? 'von ' + p.abschluss.von : ''" x-text="p.abschluss ? 'bestätigt ' + datum(p.abschluss.am).slice(0, 6) : ''"></span>
+                        <span class="badge warn" x-show="p.abschluss && Math.abs((p.abschluss?.summe || 0) - p.summe) > 0.004" title="Nach der Bestätigung kam noch ein Eintrag dazu (z. B. von einem Gerät ohne Empfang). Bestätigung aufheben und neu bestätigen.">nachträglich geändert</span>
+                        <button class="btn klein tonal" x-show="!p.abschluss && (p.eingetragen || p.fehlt)" @click="stBestaetigen(p.benutzer)">Bestätigen</button>
+                        <span class="dim" x-show="!p.abschluss && !p.eingetragen && !p.fehlt">noch keine Einträge</span>
+                      </td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-body leer" x-show="!stTeam().length">Noch niemand führt ein Stundenkonto. Personen legst du unter Einstellungen › Team an.</div>
+            <div class="card-body rand-oben"><p class="klein-text dim">Konto = Übertrag + alle Über- und Minusstunden bis heute. Bestätigte Monate kann niemand mehr ändern; eine Bestätigung lässt sich in der Person wieder aufheben. Regelarbeitszeit, Feiertage und Betriebsurlaub: <a href="#/einstellungen" @click="einstTab = 'team'">Einstellungen › Team</a>.</p></div>
+          </div>
+        </template>
+
+        <!-- Konto einer Person -->
+        <template x-if="stPerson()">
+          <div class="stapel" x-data="{ get m() { return stMonatBild(stPerson()) }, get b() { return stPerson() } }">
+            <div class="konto-kacheln">
+              <div class="kachel konto-gross"><span>Konto gesamt</span><b class="konto-saldo" :class="{ plus: stSaldo(b) > 0, minus: stSaldo(b) < 0 }" x-text="stText(stSaldo(b)) + ' Std.'"></b><small x-text="stDauer(stSaldo(b)) + (stSaldo(b) >= 0 ? ' gut' : ' im Minus')"></small></div>
+              <div class="kachel"><span x-text="stMonatName()"></span><b x-text="stText(m.summe) + ' Std.'"></b><small x-text="'Übertrag ' + stText(m.vorher) + ' · Ende ' + stText(m.nachher)"></small></div>
+              <div class="kachel"><span>Stand</span><b x-text="m.abschluss ? 'Bestätigt' : 'Offen'"></b><small x-text="m.abschluss ? 'am ' + datum(m.abschluss.am) + ' von ' + m.abschluss.von : (m.fehlt ? (m.fehlt === 1 ? 'ein Tag fehlt noch' : m.fehlt + ' Tage fehlen noch') : 'noch nicht vom Büro bestätigt')"></small></div>
+            </div>
+
+            <div class="reihe">
+              <button class="btn tonal" x-show="stAktuellerMonat() && stDarfEintragen(b, heuteIso())" @click="feierabendOeffnen(heuteIso(), b)"><svg class="icon"><use href="#i-clock"/></svg><span x-text="b.id === ich()?.id ? 'Feierabend heute' : 'Heute eintragen'"></span></button>
+              <label class="btn ghost st-anderer" x-show="!m.abschluss"><svg class="icon"><use href="#i-calendar"/></svg>Anderen Tag<input type="date" :max="heuteIso()" @change="stAndererTag(b, $event.target.value); $event.target.value = ''" aria-label="Anderen Tag eintragen"></label>
+              <button class="btn" x-show="stBuero() && !m.abschluss" @click="stKorrekturOeffnen(b)"><svg class="icon"><use href="#i-plus"/></svg>Korrektur oder Auszahlung</button>
+              <span class="wachsen"></span>
+              <button class="btn primary" x-show="stBuero() && !m.abschluss" @click="stBestaetigen(b)"><svg class="icon"><use href="#i-check"/></svg><span x-text="stMonatName().split(' ')[0] + ' bestätigen'"></span></button>
+              <button class="btn ghost" x-show="stBuero() && m.abschluss" @click="stAufheben(b)"><svg class="icon"><use href="#i-lock"/></svg>Bestätigung aufheben</button>
+            </div>
+
+            <div class="card">
+              <div class="liste st-tage">
+                <template x-for="t in m.tage" :key="t.datum + (t.eintrag?.id || '')">
+                  <button class="st-tag" :class="{ fehlt: t.fehlt, frei: !t.eintrag && t.frei, korrektur: t.eintrag?.art === 'korrektur' }" :disabled="!t.eintrag && !t.fehlt" @click="t.fehlt ? feierabendOeffnen(t.datum, b) : t.eintrag && stTagOeffnen(b, t)">
+                    <span class="st-datum"><b x-text="new Date(t.datum + 'T12:00').getDate() + '.'"></b><small x-text="stWochentag(t.datum).slice(0, 2)"></small></span>
+                    <span class="st-was">
+                      <template x-if="t.fehlt"><span><b>Feierabend fehlt</b><small x-text="stDarfEintragen(b, t.datum) ? 'Antippen zum Nachtragen' : 'Nur das Büro kann das nachtragen'"></small></span></template>
+                      <template x-if="!t.eintrag && !t.fehlt"><span><b x-text="t.frei"></b><small>frei</small></span></template>
+                      <template x-if="t.eintrag && t.eintrag.art === 'korrektur'"><span><b x-text="'Korrektur' + (t.eintrag.notiz ? ': ' + t.eintrag.notiz : '')"></b><small x-text="'gebucht von ' + (t.eintrag.von || 'Büro')"></small></span></template>
+                      <template x-if="t.eintrag && t.eintrag.art !== 'korrektur'"><span><b x-text="t.eintrag.art === 'arbeit' ? t.eintrag.beginn + ' bis ' + t.eintrag.ende + (t.eintrag.mittagAusgelassen ? ' · ohne Mittag' : '') : feierabendKurz(t.eintrag)"></b><small x-text="[t.eintrag.art === 'arbeit' ? (t.eintrag.projektId ? stProjektName(t.eintrag.projektId) : 'Werkstatt') : '', t.eintrag.notiz, t.eintrag.von && t.eintrag.von !== t.eintrag.person ? 'eingetragen von ' + t.eintrag.von : ''].filter(Boolean).join(' · ')"></small></span></template>
+                    </span>
+                    <span class="st-diff" :class="{ plus: t.diff > 0, minus: t.diff < 0 }" x-show="t.eintrag" x-text="t.diff ? stText(t.diff) : '±0'"></span>
+                    <svg class="icon st-schloss" x-show="m.abschluss"><use href="#i-lock"/></svg>
+                  </button>
+                </template>
+                <div class="leer" x-show="!m.tage.length">In diesem Monat gibt es noch keine Einträge.</div>
+              </div>
+            </div>
+            <p class="klein-text dim" x-show="!stBuero()" x-text="'Die letzten ' + azR().nachtragTage + ' Tage kannst du selbst nachtragen und ändern, solange das Büro den Monat noch nicht bestätigt hat. Ältere Tage ändert das Büro.'"></p>
+          </div>
+        </template>
+      </section>
+    </template>
+
     <template x-if="seite === 'rechnungen'">
       <section class="seite">
         <header class="kopf">
@@ -2118,7 +2263,7 @@
                     <tr><td><input x-model="b.name" placeholder="Vor- und Nachname" aria-label="Name"></td>
                       <td><select x-model="b.rolle" aria-label="Rolle"><template x-for="r in db.rollen" :key="r.id"><option :value="r.id" :selected="r.id === b.rolle" x-text="r.name"></option></template></select></td>
                       <td><input type="email" x-model.trim="b.konto" placeholder="name@firma.de" aria-label="Microsoft-Konto"></td>
-                      <td class="r"><div class="mit-einheit schmal-ein"><input type="number" step="any" min="0" x-model.number="b.wochenstunden" aria-label="Wochenstunden"><em>Std.</em></div></td>
+                      <td class="r"><div class="mit-einheit schmal-ein pause-ein"><input type="number" step="any" min="0" x-model.number="b.wochenstunden" aria-label="Wochenstunden"><em>Std.</em></div></td>
                       <td class="r"><button class="btn icon-btn ghost" @click="benutzerLoeschen(b)" aria-label="Entfernen"><svg class="icon"><use href="#i-x"/></svg></button></td></tr>
                   </template>
                 </tbody>
@@ -2132,6 +2277,74 @@
               <label class="schalter"><input type="checkbox" x-model="db.outlook.anmeldung" :disabled="!outlookBereit()"><i></i><span><b>Anmeldung über Microsoft 365</b><small class="dim">Wer ein Microsoft-Konto eingetragen hat, wird an jedem Gerät über dieses Konto erkannt. Wechseln in eine andere Person geht dann nur mit deren Anmeldung, die Büro-PIN entfällt für sie.<template x-if="!outlookBereit()"><span> Dafür zuerst unter „Microsoft 365“ die Kennungen eintragen.</span></template></small></span></label>
               <p class="klein-text dim" x-show="msAnmeldung() && geraet.msKonto">An diesem Gerät angemeldet: <b x-text="geraet.msKonto"></b><span x-show="!kontoBenutzer()"> (keiner Person zugeordnet)</span>. <button class="link" @click="msKontoWechseln()">Anderes Konto</button></p>
             </div>
+          </div>
+          <div class="card">
+            <div class="card-head"><h2>Arbeitszeit und Stundenkonto</h2><span class="badge" x-text="'Soll ' + fmt(azWochenSoll()) + ' Std./Woche'"></span></div>
+            <div class="card-body"><p class="klein-text dim">Jede Person trägt abends nur ein, bis wann sie da war. Daraus und aus dieser Regelarbeitszeit rechnet die App Über- und Minusstunden. Pausen werden nicht gestempelt: Die bezahlte Arbeitszeit ist Ende minus Beginn minus Pause. Änderungen gelten für neue Einträge, alte Tage bleiben, wie sie waren.</p></div>
+            <div class="tabelle-rahmen">
+              <table class="tabelle eingabe">
+                <thead><tr><th>Tag</th><th>Arbeitstag</th><th>Beginn</th><th>Feierabend</th><th class="r az-pause">Pausen</th><th class="r">Soll</th></tr></thead>
+                <tbody>
+                  <template x-for="(t, i) in db.regeln.arbeitszeit.tage" :key="i">
+                    <tr><td x-text="azWochentag(i)"></td>
+                      <td><label class="schalter"><input type="checkbox" x-model="t.an"><i></i></label></td>
+                      <td><input type="time" x-model="t.beginn" :disabled="!t.an" :aria-label="'Beginn ' + azWochentag(i)"></td>
+                      <td><input type="time" x-model="t.ende" :disabled="!t.an" :aria-label="'Feierabend ' + azWochentag(i)"></td>
+                      <td class="r zahl dim" x-text="t.an ? azTagPause(i) + ' Min.' : ''"></td>
+                      <td class="r zahl" x-text="t.an ? fmt(azTagSoll(i)) + ' Std.' : 'frei'"></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-body rand-oben stapel eng">
+              <div class="reihe zwischen"><b>Pausen (werden nicht gestempelt)</b><button class="btn klein" @click="azPauseNeu()"><svg class="icon"><use href="#i-plus"/></svg>Pause</button></div>
+              <template x-for="p in db.regeln.arbeitszeit.pausen" :key="p.id">
+                <div class="az-pause-zeile">
+                  <input x-model="p.name" aria-label="Name der Pause">
+                  <input type="time" x-model="p.um" aria-label="Beginn der Pause">
+                  <div class="mit-einheit"><input type="number" min="0" step="5" x-model.number="p.min" aria-label="Dauer"><em>Min.</em></div>
+                  <div class="chips schmal"><template x-for="(w, wi) in ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So']" :key="wi"><button class="chip" :class="{ an: (p.tage || []).includes(wi) }" @click="azPauseTag(p, wi)" x-text="w"></button></template></div>
+                  <label class="schalter klein"><input type="checkbox" x-model="p.mittag"><i></i><span>„Mittag ausgelassen“</span></label>
+                  <button class="btn icon-btn ghost" @click="azPauseWeg(p)" aria-label="Pause entfernen"><svg class="icon"><use href="#i-x"/></svg></button>
+                </div>
+              </template>
+              <small class="klein-text dim">Abgezogen wird nur, was in der Anwesenheit liegt: Wer um 11 Uhr geht, bekommt keine Mittagspause abgezogen; wer um 10 Uhr kommt, keine Frühstückspause. Pausen mit Schalter „Mittag ausgelassen“ schreibt der gleichnamige Haken im Feierabend gut.</small>
+            </div>
+            <div class="card-body kacheln">
+              <label class="kachel"><span>Selbst nachtragen</span><div class="mit-einheit gross"><input type="number" min="1" step="1" x-model.number="db.regeln.arbeitszeit.nachtragTage"><em>Tage</em></div><small>So viele Tage zurück erinnert die App an vergessene Tage. Älteres ändert das Büro.</small></label>
+              <label class="kachel"><span>Frage auf der Startseite</span><div class="mit-einheit gross"><input type="number" min="0" step="15" x-model.number="db.regeln.arbeitszeit.fragenAb"><em>Min.</em></div><small>So viele Minuten vor dem regulären Feierabend erscheint „Bis wann warst du da?“.</small></label>
+              <label class="kachel"><span>Uhrzeit-Tasten</span><div class="mit-einheit gross"><input type="number" min="5" step="5" x-model.number="db.regeln.arbeitszeit.schritt"><em>Min.</em></div><small>So viel ändert ein Tipp auf − oder +.</small></label>
+            </div>
+            <div class="card-body rand-oben stapel eng">
+              <div class="reihe zwischen"><b>Gesetzliche Feiertage</b><select class="auto-breit" x-model="db.regeln.arbeitszeit.feiertage" aria-label="Feiertage"><option value="BY" :selected="db.regeln.arbeitszeit.feiertage === 'BY'">Bayern</option><option value="DE" :selected="db.regeln.arbeitszeit.feiertage === 'DE'">nur bundesweite</option><option value="" :selected="!db.regeln.arbeitszeit.feiertage">keine</option></select></div>
+              <div class="chips schmal">
+                <template x-for="f in azFeiertageJahr()" :key="f.name">
+                  <button class="chip" :class="{ an: !(db.regeln.arbeitszeit.feiertageAus || []).includes(f.name) }" @click="azFeiertagUmschalten(f.name)" :title="datum(f.datum)" x-text="f.name"></button>
+                </template>
+              </div>
+              <small class="klein-text dim">An Feiertagen fragt niemand nach dem Feierabend. Abgewählte Feiertage (z. B. Mariä Himmelfahrt in evangelischen Gemeinden) zählen als Arbeitstag. Urlaub und Krank aus dem Kalender gelten für die eingetragene Person ebenfalls als frei.</small>
+            </div>
+            <div class="card-body rand-oben stapel eng">
+              <div class="reihe zwischen"><b>Betriebsurlaub und Brückentage</b><button class="btn klein" @click="azFreierTagNeu()"><svg class="icon"><use href="#i-plus"/></svg>Zeitraum</button></div>
+              <template x-for="t in db.regeln.arbeitszeit.freieTage" :key="t.id">
+                <div class="reihe"><input class="wachsen" x-model="t.name" aria-label="Bezeichnung"><input type="date" x-model="t.datum" aria-label="von"><span class="dim">bis</span><input type="date" x-model="t.bis" :min="t.datum" aria-label="bis"><button class="btn icon-btn ghost" @click="azFreierTagWeg(t)" aria-label="Entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+              </template>
+              <small class="klein-text dim" x-show="!db.regeln.arbeitszeit.freieTage.length">Noch nichts eingetragen. Diese Tage zählen für alle als frei.</small>
+            </div>
+            <div class="tabelle-rahmen rand-oben">
+              <table class="tabelle eingabe">
+                <thead><tr><th>Person</th><th>Stundenkonto</th><th>Konto läuft ab</th><th class="r">Übertrag</th></tr></thead>
+                <tbody>
+                  <template x-for="b in db.benutzer" :key="b.id">
+                    <tr><td x-text="b.name || 'ohne Namen'"></td>
+                      <td><label class="schalter"><input type="checkbox" :checked="b.ueberstunden !== false" @change="b.ueberstunden = $event.target.checked"><i></i><span x-text="b.ueberstunden !== false ? 'führen' : 'aus'"></span></label></td>
+                      <td><input type="date" x-model="b.kontoAb" :disabled="b.ueberstunden === false" aria-label="Konto läuft ab"></td>
+                      <td class="r"><div class="mit-einheit schmal-ein pause-ein"><input type="number" step="0.25" x-model.number="b.kontoStart" :disabled="b.ueberstunden === false" placeholder="0" aria-label="Übertrag in Stunden"><em>Std.</em></div></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-body"><small class="klein-text dim">Übertrag = Stand vom Papier oder aus dem alten System. Ohne Datum läuft das Konto ab dem ersten Eintrag der Person.</small></div>
           </div>
           <div class="card">
             <div class="card-head"><h2>Aufmaß: Zeichnen und Laser</h2></div>
@@ -2927,6 +3140,72 @@
         <label class="feld ganz"><span>Notiz</span><input x-model="dialog.daten.notiz"></label>
       </div>
       <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="terminLoeschen(dialog.daten)">Löschen</button><button class="btn ghost" x-show="dialog.daten.projektId && dialog.daten.titel && dialog.daten.datum" @click="terminSpeichernBestaetigen()"><svg class="icon"><use href="#i-mail"/></svg>Speichern und bestätigen</button><span class="wachsen"></span><button class="btn primary" @click="terminSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'feierabend'">
+    <div class="dialog schmal fa-dialog" role="dialog" aria-modal="true" aria-label="Feierabend">
+      <div class="dialog-kopf"><div><h2 x-text="dialog.eigen ? 'Feierabend' : 'Feierabend · ' + dialog.daten.person"></h2><small class="dim" x-text="stTagLang(dialog.daten.datum)"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <p class="hinweis-zeile neutral" x-show="dialog.gesperrt">Dieser Monat ist vom Büro bestätigt und festgeschrieben.</p>
+        <p class="hinweis-zeile neutral" x-show="!dialog.gesperrt && !dialog.darf">Diesen Tag kann nur noch das Büro ändern.</p>
+        <fieldset class="fa-felder" :disabled="!dialog.darf">
+          <div class="segment" role="radiogroup" aria-label="Was war an dem Tag?">
+            <template x-for="a in [['arbeit', 'Gearbeitet'], ['urlaub', 'Urlaub'], ['krank', 'Krank'], ['abbau', 'Abgebaut']]" :key="a[0]">
+              <button type="button" role="radio" :aria-checked="dialog.daten.art === a[0]" :class="{ an: dialog.daten.art === a[0] }" @click="dialog.daten.art = a[0]" x-text="a[1]"></button>
+            </template>
+          </div>
+
+          <template x-if="dialog.daten.art === 'arbeit'">
+            <div class="stapel eng">
+              <div class="fa-frage-gross">Bis wann warst du da?</div>
+              <div class="fa-uhr">
+                <button type="button" class="fa-pm" @click="fbZeit(-(azR().schritt || 15))" :aria-label="'Früher um ' + (azR().schritt || 15) + ' Minuten'"><svg class="icon"><use href="#i-minus"/></svg></button>
+                <label class="fa-zeit"><b x-text="dialog.daten.ende || '--:--'"></b><input type="time" step="300" x-model="dialog.daten.ende" aria-label="Feierabend um"><small>Uhr · antippen zum Eingeben</small></label>
+                <button type="button" class="fa-pm" @click="fbZeit(azR().schritt || 15)" :aria-label="'Später um ' + (azR().schritt || 15) + ' Minuten'"><svg class="icon"><use href="#i-plus"/></svg></button>
+              </div>
+              <div class="chips schmal fa-chips">
+                <template x-for="v in fbVorschlaege()" :key="v.zeit">
+                  <button type="button" class="chip" :class="{ an: dialog.daten.ende === v.zeit }" @click="dialog.daten.ende = v.zeit"><b x-text="v.zeit"></b> <span x-text="v.text"></span></button>
+                </template>
+              </div>
+              <label class="schalter fa-mittag" x-show="fbMittagMoeglich()"><input type="checkbox" x-model="dialog.daten.mittagAusgelassen"><i></i><span><b>Mittag ausgelassen</b><small class="dim" x-text="'durchgearbeitet, zählt ' + stDauer(fbMittagMinuten() / 60) + ' mehr'"></small></span></label>
+              <button type="button" class="link" x-show="!dialog.beginnOffen" @click="dialog.beginnOffen = true" x-text="'Angefangen um ' + dialog.daten.beginn + ' · ändern'"></button>
+              <label class="feld" x-show="dialog.beginnOffen"><span>Angefangen um</span><input type="time" step="300" x-model="dialog.daten.beginn"></label>
+              <label class="feld"><span>Kommission</span>
+                <select x-model="dialog.daten.projektId"><option value="">Werkstatt</option><template x-for="p in uhrProjekte()" :key="p.id"><option :value="p.id" :selected="p.id === dialog.daten.projektId" x-text="p.nr + ' · ' + p.titel"></option></template></select>
+              </label>
+            </div>
+          </template>
+          <p class="klein-text dim" x-show="dialog.daten.art === 'urlaub' || dialog.daten.art === 'krank'">Zählt wie ein normaler Arbeitstag, das Konto bleibt gleich.</p>
+          <p class="klein-text dim" x-show="dialog.daten.art === 'abbau'" x-text="'Ganzer Tag frei mit Überstunden: ' + stText(-stSoll(dialog.daten.datum).stunden) + ' Std. vom Konto. Nur früher gegangen? Dann „Gearbeitet“ mit der Uhrzeit.'"></p>
+          <label class="feld"><span>Notiz <small class="dim">freiwillig</small></span><input x-model="dialog.daten.notiz" placeholder="z. B. Montage Küche länger"></label>
+        </fieldset>
+        <button type="button" class="link fa-loeschen" x-show="!dialog.neu && dialog.darf" @click="feierabendLoeschen()">Eintrag löschen</button>
+
+      </div>
+      <div class="dialog-fuss fa-fuss">
+        <div class="fa-ergebnis" :class="{ plus: fbErgebnis().diff > 0, minus: fbErgebnis().diff < 0 }">
+          <b x-text="fbErgebnis().diff ? stText(fbErgebnis().diff) + ' Std.' : '±0 Std.'"></b>
+          <small x-text="'Konto danach ' + stText(fbSaldoDanach()) + ' Std.'"></small>
+        </div>
+        <button class="btn primary gross fa-speichern" x-show="dialog.darf" @click="feierabendSpeichern()"><svg class="icon"><use href="#i-check"/></svg>Speichern</button>
+        <button class="btn" x-show="!dialog.darf" @click="dialog = null">Schließen</button>
+      </div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'stKorrektur'">
+    <div class="dialog schmal" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><div><h2>Korrektur oder Auszahlung</h2><small class="dim" x-text="dialog.benutzer.name"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <p class="hinweis-zeile neutral" x-show="dialog.gesperrt">Dieser Monat ist bestätigt.</p>
+        <div class="segment"><button type="button" :class="{ an: dialog.daten.richtung === 'ab' }" @click="dialog.daten.richtung = 'ab'">Abziehen</button><button type="button" :class="{ an: dialog.daten.richtung === 'zu' }" @click="dialog.daten.richtung = 'zu'">Gutschreiben</button></div>
+        <label class="feld"><span>Stunden</span><div class="mit-einheit gross"><input type="number" step="0.25" min="0" inputmode="decimal" x-model="dialog.daten.betrag" x-init="$nextTick(() => $el.focus())"><em>Std.</em></div></label>
+        <label class="feld"><span>Datum</span><input type="date" x-model="dialog.daten.datum"></label>
+        <label class="feld"><span>Grund</span><input x-model="dialog.daten.notiz" placeholder="z. B. 10 Std. mit Lohn November ausgezahlt"></label>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu && !dialog.gesperrt" @click="stKorrekturLoeschen()">Löschen</button><span class="wachsen"></span><button class="btn primary" :disabled="dialog.gesperrt" @click="stKorrekturSpeichern()">Buchen</button></div>
     </div>
   </template>
 
