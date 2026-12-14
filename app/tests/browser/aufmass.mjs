@@ -257,7 +257,7 @@ try {
   console.log("4. Handschrift-Notiz, KI wandelt in Text");
   await app(page, "a.db.ki.schluessel = 'sk-test';");
   await page.getByRole("button", { name: "Notiz", exact: true }).click();
-  await tippen(page, 200, 120);
+  await app(page, "a.awNotizNeu([200, 120]);"); // Schreibfeld (für ältere Notizen weiter da)
   const nf = await page.locator(".aw-notiz-flaeche").boundingBox();
   for (const [x1, y1, x2, y2] of [[0.1, 0.3, 0.3, 0.3], [0.35, 0.2, 0.35, 0.45], [0.4, 0.3, 0.7, 0.35]]) {
     await page.mouse.move(nf.x + nf.width * x1, nf.y + nf.height * y1); await page.mouse.down();
@@ -337,9 +337,19 @@ try {
   await ziehen(page, [[ende[0] + 4, ende[1] + 3], [ende[0] + 8, ende[1] + 260]], { schritte: 10, zittern: 2 });
   ww = await wd();
   pruefe(ww.length === 2 && ww[1].p[0] === ww[0].p[2] && ww[1].p[1] === ww[0].p[3], "neue Wand hängt an der Ecke");
+  // kurzer Strich auf der Wand (Fenster) ersetzt sie nicht
+  const mitte = await zuBild((ww[0].p[0] + ww[0].p[2]) / 2, ww[0].p[1]);
+  await app(page, "a.awWerkzeug('stift'); a.awWerkzeug('gerade');");
+  await ziehen(page, [[mitte[0] - 60, mitte[1] + 2], [mitte[0] + 60, mitte[1] + 1]], { schritte: 6, zittern: 1 });
+  const nachFenster = await wd();
+  pruefe(nachFenster.length === 3 && nachFenster[0].p.join() === ww[0].p.join(), "kurzer Strich auf der Wand ersetzt sie nicht");
+  await app(page, "a.awZurueck();");
   await app(page, "a.awWaehlen(a.awBlatt().elemente[0]);");
   await page.waitForTimeout(150);
-  pruefe(await page.locator(".aw-flaeche .griff").count() === 2, "gewählte Wand zeigt zwei Griffe");
+  pruefe(await page.locator(".aw-flaeche .griff").count() === 0, "mit Zeichenwerkzeug: keine Griffe, man kann an der Ecke weiterzeichnen");
+  await page.getByRole("button", { name: "Enden ziehen" }).click();
+  await page.waitForTimeout(150);
+  pruefe(await page.locator(".aw-flaeche .griff").count() === 2, "„Enden ziehen“ zeigt zwei Griffe");
   await bild(page, "pc-griffe");
   const g2 = await zuBild(ww[0].p[2], ww[0].p[3]);
   await ziehen(page, [[g2[0], g2[1]], [g2[0] + 120, g2[1] + 9]], { schritte: 8, zittern: 0 });
@@ -347,27 +357,50 @@ try {
   pruefe(ww[0].p[1] === ww[0].p[3], "Endpunkt gezogen, Wand bleibt waagrecht (eingerastet)");
   pruefe(ww[1].p[0] === ww[0].p[2] && ww[1].p[1] === ww[0].p[3], "angeschlossene Wand geht mit");
   // c) Einrasten aus: schräg gezeichneter Raum bleibt schräg, „Rechtwinklig machen“ richtet ihn aus
-  await app(page, "a.awFangUm(); a.aw.auswahl = '';");
+  await app(page, "a.awWerkzeug('gerade'); a.awFangUm(); a.aw.auswahl = '';");
   pruefe(await page.locator(".aw-fang").getAttribute("aria-pressed") === "false", "Einrasten-Schalter aus");
   await ziehen(page, [[250, 420], [560, 440], [545, 640], [238, 622], [251, 424]], { schritte: 10, zittern: 2 });
   let alle = await blatt(page);
   const raum = alle.filter((e) => e.art === "wand").slice(2);
   pruefe(raum.length === 4 && !raum.every((r) => r.p[0] === r.p[2] || r.p[1] === r.p[3]), "ohne Einrasten behalten die Wände ihren Winkel");
-  await app(page, "a.awFangUm(); a.awWaehlen(a.awBlatt().elemente.find(e => e.id === arg));", raum[1].id);
-  await page.getByRole("button", { name: "Rechtwinklig machen" }).click();
-  alle = await blatt(page);
-  const raum2 = alle.filter((e) => raum.some((r) => r.id === e.id));
-  pruefe(raum2.length === 4 && raum2.every((r) => r.p[0] === r.p[2] || r.p[1] === r.p[3]), "„Rechtwinklig machen“ richtet alle vier Wände aus");
-  pruefe(raum2[0].p[0] === raum2[3].p[2] && raum2[0].p[1] === raum2[3].p[3], "Raum bleibt geschlossen");
-  // d) Zug als Freihand zurück, dann wieder begradigen
+  // d) Zug als Freihand zurück, dann wieder begradigen (Einrasten noch aus: Winkel wie gezeichnet)
   await app(page, "a.awWaehlen(a.awBlatt().elemente.find(e => e.id === arg));", raum[0].id);
   await page.getByRole("button", { name: "Freihand", exact: true }).click();
   alle = await blatt(page);
   pruefe(alle.filter((e) => raum.some((r) => r.id === e.id)).length === 0 && alle.some((e) => e.art === "strich" && e.roh), "„Freihand“ macht aus den Wänden wieder den gezeichneten Strich");
   await page.getByRole("button", { name: "Begradigen / Form erkennen" }).click();
   alle = await blatt(page);
-  pruefe(alle.filter((e) => e.art === "wand").length === 6, "„Begradigen“ macht wieder vier Wände daraus");
+  const raumNeu = alle.filter((e) => e.art === "wand").slice(2);
+  pruefe(raumNeu.length === 4, "„Begradigen“ macht wieder vier Wände daraus");
+  // „Rechtwinklig machen“ richtet den schrägen Raum aus
+  await app(page, "a.awFangUm(); a.awWaehlen(a.awBlatt().elemente.find(e => e.id === arg));", raumNeu[1].id);
+  await page.getByRole("button", { name: "Rechtwinklig machen" }).click();
+  alle = await blatt(page);
+  const raum2 = alle.filter((e) => raumNeu.some((r) => r.id === e.id));
+  pruefe(raum2.length === 4 && raum2.every((r) => r.p[0] === r.p[2] || r.p[1] === r.p[3]), "„Rechtwinklig machen“ richtet alle vier Wände aus");
+  pruefe(raum2[0].p[0] === raum2[3].p[2] && raum2[0].p[1] === raum2[3].p[3], "Raum bleibt geschlossen");
+  pruefe(!raum2.some((r) => r.zug || r.roh), "nach dem Ausrichten gilt der alte Strich nicht mehr (kein Zurückspringen)");
   await app(page, "a.awWaehlen(null);");
+  // d2) Raum Wand für Wand: die letzte Wand trifft die Anfangsecke, der Raum ist geschlossen
+  await app(page, "a.awAendern(el => { el.length = 0; }); a.awSetzeAnsicht({ x: 0, y: 0, z: 1 });");
+  await ziehen(page, [[200, 150], [500, 152]], { schritte: 8, zittern: 1 });
+  await ziehen(page, [[502, 153], [503, 400]], { schritte: 8, zittern: 1 });
+  await ziehen(page, [[501, 401], [200, 404]], { schritte: 8, zittern: 1 });
+  await ziehen(page, [[201, 404], [212, 156]], { schritte: 8, zittern: 1 });
+  let rw = await wd();
+  pruefe(rw.length === 4 && rw.every((r) => r.p[0] === r.p[2] || r.p[1] === r.p[3]), "Wand für Wand: alle rechtwinklig");
+  pruefe(rw[3].p[2] === rw[0].p[0] && rw[3].p[3] === rw[0].p[1], `letzte Wand schließt den Raum (${rw[3].p} → ${rw[0].p.slice(0, 2)})`);
+  const kt = await app(page, "return a.awBlatt().elemente.filter(e => e.art === 'wand').length;");
+  await app(page, "a.awWaehlen(a.awBlatt().elemente[1]);");
+  await page.getByRole("button", { name: "Rechtwinklig machen" }).click();
+  pruefe(await app(page, "return a.meldung;").then((m) => /4 zusammenhängende/.test(m || "")), "„Rechtwinklig machen“ erfasst den ganzen Raum");
+  // Kettenmaß: zweite Maßlinie direkt am Ende der ersten
+  await app(page, "a.awPanelZu(); a.awWerkzeug('mass');");
+  await ziehen(page, [[200, 500], [400, 500]], { schritte: 6, zittern: 0 });
+  await ziehen(page, [[400, 500], [600, 500]], { schritte: 6, zittern: 0 });
+  const ms = (await blatt(page)).filter((e) => e.art === "mass");
+  pruefe(ms.length === 2 && Math.abs(ms[0].p[2] - ms[0].p[0] - 200) < 3, "Kettenmaß: zweite Maßlinie setzt am Ende der ersten an, die erste bleibt");
+  await app(page, "a.awPanelZu(); a.awWerkzeug('gerade');");
   // e) Kreis und Bogen mit dem Wände-Werkzeug
   const kreis = []; for (let i = 0; i <= 36; i++) { const t = (i / 36) * 2 * Math.PI * 0.98; kreis.push([1000 + 90 * Math.cos(t) + (i % 3), 300 + 90 * Math.sin(t) - (i % 2)]); }
   await ziehen(page, kreis, { schritte: 2, zittern: 1 });
@@ -432,6 +465,8 @@ try {
   await bild(h, "handy-dialog");
   await app(h, "a.awOeffnen('gerade');");
   await h.waitForTimeout(300);
+  const breite = await h.evaluate(() => Math.max(document.querySelector(".aw").scrollWidth, document.documentElement.scrollWidth));
+  pruefe(breite <= 390, `Handy: nichts ragt über den Rand (${breite} px)`);
   const fuss = await h.locator(".aw-fuss").boundingBox();
   pruefe(fuss.y + fuss.height <= 844 && fuss.y > 600, "Werkzeugleiste unten im Daumenbereich");
   await app(h, "a.laserKnopf();");

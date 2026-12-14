@@ -116,4 +116,6 @@ test("Neue Elemente: Kreis, Bogen, Pfeil, Handschrift auf dem Blatt; Telefonnumm
   assert.deepEqual([v.x, v.y], [110, 105]);
   assert.deepEqual(B2.telefonTeile("Muster 4711, Fr. Maier 0171 / 23 45 678").filter((t) => t.tel).map((t) => t.tel), ["0171 2345678".replace(" ", "")]);
   assert.equal(B2.telefonTeile("Breite 2350 mm").filter((t) => t.tel).length, 0);
+  assert.equal(B2.telefonTeile("Maße 0 1200 800 600").filter((t) => t.tel).length, 0);
+  assert.equal(B2.telefonTeile("089 123\n4567").filter((t) => t.tel).length, 0);
 });

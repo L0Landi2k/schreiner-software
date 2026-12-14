@@ -25,7 +25,14 @@ const NOTIZ_PAUSE_MS = 8000; // so lange gehören neue Schriftzüge zur selben N
 /** Auf die nächste 90° ausrichten, deutlich diagonale Linien (±10° um 45°) bleiben diagonal. */
 const rechtwinklig = (g) => { const d = Math.round(g / 45) * 45; return d % 90 !== 0 && Math.abs(g - d) <= 10 ? d : Math.round(g / 90) * 90; };
 /** Punktliste [x,y,…] mit wenigen Punkten (für roh/Handschrift in der Teamdatei). */
-const duenn = (pk, eps) => S.vereinfachen(S.punkte(pk), eps).flatMap((q) => [Math.round(q[0]), Math.round(q[1])]);
+const duenn = (pk, eps) => S.vereinfachen(S.punkte(pk), eps).flatMap((q) => [rd(q[0]), rd(q[1])]);
+/** Zeichenpunkte auf 1/100 Blatt-Einheit: auch stark gezoomt bleibt Handschrift rund (keine Treppen). */
+function rd(v) { return Math.round(v * 100) / 100; }
+/** Nach einer Formänderung gilt der gezeichnete Strich nicht mehr: Zug lösen (sonst springt „Winkel frei“ zurück). */
+function zugLoesen(el, ids) {
+  const zuege = new Set(el.filter((e) => ids.includes(e.id) && e.zug).map((e) => e.zug));
+  for (const e of el) if (zuege.has(e.zug)) { delete e.zug; delete e.roh; delete e.modus; }
+}
 
 export function aufmassWerkzeug() {
   return {
@@ -140,6 +147,7 @@ export function aufmassWerkzeug() {
     },
     /** Griffe des gewählten Elements: Endpunkte von Linien, Mitte eines Bogens, Halbachsen eines Kreises. */
     awGriffe(blatt = this.awBlatt()) {
+      if (this.aw?.werkzeug !== "hand") return [];
       const e = this.aw?.auswahl ? blatt.elemente.find((x) => x.id === this.aw.auswahl) : null;
       if (!e) return [];
       if (["wand", "mass", "pfeil"].includes(e.art)) return [{ i: 0, x: e.p[0], y: e.p[1] }, { i: 1, x: e.p[2], y: e.p[3] }];
@@ -206,6 +214,15 @@ export function aufmassWerkzeug() {
       const el = this.awBlatt().elemente;
       return el.find((e) => e.id === this.aw.auswahl) || (this.messZiel && !this.messZiel.startsWith("feld:") ? el.find((e) => e.id === this.messZiel) : null) || null;
     },
+    /** Auswahl-Blatt oben, wenn das gewählte Element unten liegt (damit es nicht verdeckt ist). */
+    awPanelOben(e) {
+      const a = this.aw;
+      if (!a?.h || !e) return false;
+      const b = B.elementBox(e, false);
+      return ((b.y1 + b.y2) / 2 - a.ansicht.y) * a.ansicht.z > a.h * 0.5;
+    },
+    /** Endpunkte ziehen: zu „Bewegen“ wechseln, Element bleibt gewählt (Griffe erscheinen). */
+    awAnpassen(e) { this.awWerkzeug("hand"); this.aw.auswahl = e.id; },
     awPanelZu() { this.awWaehlen(null); this.messZiel = ""; },
     awHilfeZu() { this.aw.hilfe = false; this.geraet.awHilfeGesehen = true; this.geraetSpeichern(); },
 
@@ -258,7 +275,7 @@ export function aufmassWerkzeug() {
         const x = this.awBlatt(true).elemente.find((y) => y.id === e.id);
         if (x) x.mm = mm > 0 ? mm : null;
       }
-      if (weiter) { const n = B.naechstesOffen(this.awBlatt(), e.id); if (n) this.awWaehlen(n); else { this.aw.auswahl = ""; this.messZiel = ""; } }
+      if (weiter) { const n = B.naechstesOffen(this.awBlatt(), e.id); this.aw.auswahl = ""; this.messZiel = n ? n.id : ""; }
     },
     awTextSetzen(e, t) {
       if (e.t === t) return;
@@ -294,6 +311,8 @@ export function aufmassWerkzeug() {
       zeiger.set(ev.pointerId, p);
       if (zeiger.size === 2) { // zwei Finger: zoomen und verschieben, angefangener Strich verfällt
         const [a, b] = [...zeiger.values()];
+        this.aw.vorschau = null;
+        if (geste?.art === "ziehen") for (const n of this.$refs.awFlaeche.querySelectorAll(`[data-id="${CSS.escape(geste.id)}"]`)) n.removeAttribute("transform");
         geste = { art: "pinch", ansicht: { ...this.aw.ansicht }, mitte: [(a.sx + b.sx) / 2, (a.sy + b.sy) / 2], abstand: Math.hypot(a.sx - b.sx, a.sy - b.sy) || 1 };
         this.aw.live = "";
         return;
@@ -304,21 +323,16 @@ export function aufmassWerkzeug() {
       const tol = 14 / this.aw.ansicht.z;
       if (ev.button === 1 || ev.button === 2 || fingerVerschiebt) { geste = { art: "pan", start: p, ansicht: { ...this.aw.ansicht }, bewegt: false }; return; }
       // Griff des gewählten Elements ziehen (Endpunkte nachträglich anpassen)
-      const griff = this.awGriffe().find((g) => Math.hypot(g.x - p.x, g.y - p.y) * this.aw.ansicht.z <= GRIFF_PX);
-      if (griff && w !== "radierer") { geste = { art: "griff", start: p, id: this.aw.auswahl, i: griff.i, bewegt: false }; return; }
-      // gewähltes Element mit jedem Werkzeug verschieben
-      if (this.aw.auswahl && w !== "radierer" && w !== "hand") {
-        const sel = this.awAuswahl();
-        // Fotos und Notizen nicht: darauf wird gezeichnet und geschrieben (Verschieben mit „Bewegen“)
-        if ((B.istLinie(sel) || sel?.art === "kreis") && B.trifft(sel, [p.x, p.y], tol)) { geste = { art: "ziehen", start: p, id: sel.id, bewegt: false, dx: 0, dy: 0 }; return; }
-      }
+      // Griffe gibt es nur mit „Bewegen“: so kann man mit den Zeichenwerkzeugen an jeder Ecke weiterzeichnen
+      const griff = w === "hand" ? this.awGriffe().find((g) => Math.hypot(g.x - p.x, g.y - p.y) * this.aw.ansicht.z <= GRIFF_PX) : null;
+      if (griff) { geste = { art: "griff", start: p, id: this.aw.auswahl, i: griff.i, bewegt: false }; return; }
       if (w === "hand") {
         const e = B.elementBei(this.awBlatt(), [p.x, p.y], tol);
         geste = e ? { art: "ziehen", start: p, id: e.id, bewegt: false, dx: 0, dy: 0 } : { art: "pan", start: p, ansicht: { ...this.aw.ansicht }, bewegt: false };
         return;
       }
       if (w === "radierer") { geste = { art: "radieren", start: p, bewegt: false, geloescht: 0 }; this.awRadieren(p, tol); return; }
-      geste = { art: "zeichnen", start: p, punkte: [Math.round(p.x), Math.round(p.y)], bewegt: false };
+      geste = { art: "zeichnen", start: p, punkte: [rd(p.x), rd(p.y)], bewegt: false };
       this.aw.live = "";
     },
     awZug(ev) {
@@ -350,13 +364,13 @@ export function aufmassWerkzeug() {
       if (geste.art === "zeichnen") {
         const pk = geste.punkte;
         if (a.werkzeug === "mass" || a.werkzeug === "pfeil") {
-          geste.punkte = [pk[0], pk[1], Math.round(p.x), Math.round(p.y)];
+          geste.punkte = [pk[0], pk[1], rd(p.x), rd(p.y)];
           a.live = a.werkzeug === "mass" ? B.pfadVon(this.awMassLinie(geste.punkte)) : this.awPfeilLive(geste.punkte);
           return;
         }
         if (Math.hypot(p.x - pk.at(-2), p.y - pk.at(-1)) * a.ansicht.z >= 2) {
           if (geste.form) return; // Form steht: kein Weiterzeichnen mehr
-          pk.push(Math.round(p.x), Math.round(p.y)); a.live = B.pfadVon(pk);
+          pk.push(rd(p.x), rd(p.y)); a.live = B.pfadVon(pk);
           if (a.werkzeug === "stift") { clearTimeout(halteUhr); const g = geste; halteUhr = setTimeout(() => this.awHalten(g), HALTEN_MS); }
         }
       }
@@ -377,7 +391,7 @@ export function aufmassWerkzeug() {
       }
       if (g.art === "griff") {
         const v = a.vorschau; a.vorschau = null;
-        if (g.bewegt && v) this.awAendern((el) => { for (let i = 0; i < el.length; i++) if (v[el[i].id]) el[i] = { ...v[el[i].id] }; });
+        if (g.bewegt && v) this.awAendern((el) => { for (let i = 0; i < el.length; i++) if (v[el[i].id]) el[i] = { ...v[el[i].id] }; zugLoesen(el, Object.keys(v)); });
         return;
       }
       const tol = 14 / a.ansicht.z;
@@ -386,7 +400,7 @@ export function aufmassWerkzeug() {
       if (g.art === "ziehen") {
         if (tipp) return this.awWaehlen(this.awBlatt().elemente.find((e) => e.id === g.id));
         for (const n of this.$refs.awFlaeche.querySelectorAll(`[data-id="${CSS.escape(g.id)}"]`)) n.removeAttribute("transform");
-        if (g.dx || g.dy) this.awAendern((el) => { const i = el.findIndex((e) => e.id === g.id); if (i >= 0) el[i] = B.verschoben(el[i], g.dx, g.dy); });
+        if (g.dx || g.dy) this.awAendern((el) => { const i = el.findIndex((e) => e.id === g.id); if (i >= 0) { el[i] = B.verschoben(el[i], g.dx, g.dy); zugLoesen(el, [g.id]); } });
         a.auswahl = g.id;
         return;
       }
@@ -395,14 +409,16 @@ export function aufmassWerkzeug() {
       const w = a.werkzeug, start = [g.punkte[0], g.punkte[1]];
       if (tipp) {
         // Tipp: vorhandene Wand/Maßlinie (oder anderes Element) wählen, sonst Text/Notiz anlegen
-        if (w === "notiz" && a.notizZug && Date.now() - a.notizZug.zeit < NOTIZ_PAUSE_MS) {
-          const n = this.awBlatt().elemente.find((x) => x.id === a.notizZug.id);
-          if (n && B.trifft(n, start, 30 / a.ansicht.z)) return this.awSchriftzug(start); // i-Punkt, Komma
+        if (w === "notiz") {
+          // i-Punkt, Komma: Tipp in eine Handschrift-Notiz gehört zur Schrift
+          const zuletzt = a.notizZug && Date.now() - a.notizZug.zeit < NOTIZ_PAUSE_MS ? this.awBlatt().elemente.find((x) => x.id === a.notizZug.id) : null;
+          const n = zuletzt && B.trifft(zuletzt, start, 30 / a.ansicht.z) ? zuletzt : B.elementBei(this.awBlatt(), start, 4 / a.ansicht.z, { arten: ["notiz"] });
+          if (n?.sk) return this.awSchriftzug(start);
         }
         const e = B.elementBei(this.awBlatt(), start, tol, { mitFotos: false });
         if (e) return this.awWaehlen(e);
         if (w === "text") return this.awTextNeu(start);
-        if (w === "notiz") return this.awNotizNeu(start);
+        if (w === "notiz") return this.awWaehlen(null); // geschrieben wird direkt aufs Blatt
         return this.awWaehlen(null);
       }
       if (w === "text") return;
@@ -419,7 +435,8 @@ export function aufmassWerkzeug() {
         if (Math.hypot(m[2] - m[0], m[3] - m[1]) * a.ansicht.z < 16) return;
         const e = { id: id(), art: "mass", p: m, f: a.farbe, d: Math.max(2, a.dicke / 2), mm: null };
         this.awAendern((el) => el.push(e));
-        return this.awWaehlen(e);
+        a.auswahl = ""; this.messZiel = e.id; // wartet aufs Maß; nächste Maßlinie kann direkt am Ende ansetzen
+        return;
       }
       if (w === "gerade") return this.awWandZug(g.punkte);
       if (w === "stift") {
@@ -439,7 +456,7 @@ export function aufmassWerkzeug() {
     awWandZug(punkte) {
       const a = this.aw, regeln = this.awRegeln(), zug = id();
       const roh = duenn(punkte, Math.max(0.5, 1.5 / a.ansicht.z));
-      const form = S.formErkennen(punkte, regeln);
+      const form = S.formErkennen(punkte, { ...regeln, minStich: 0.15 });
       if (form) {
         const e = { ...form, id: id(), f: a.farbe, d: a.dicke, zug, roh, ...(form.art === "kreis" ? { mm: null } : {}) };
         this.awAendern((el) => el.push(e));
@@ -448,8 +465,9 @@ export function aufmassWerkzeug() {
       }
       let r = S.begradigen(punkte, { ...regeln, endpunkte: a.fang ? this.awEcken() : [] });
       if (!r) return;
+      if (r.length === 1 && a.fang && this.awRaumSchliessen(r[0], regeln.fangAbstand, { f: a.farbe, d: a.dicke, zug })) return;
       if (r.length === 1) {
-        const tol = regeln.fangAbstand;
+        const tol = regeln.fangAbstand * 1.5;
         const alt = this.awBlatt().elemente.find((e) => e.art === "wand" && S.zeichnetNach(r[0], e.p, tol));
         if (alt) {
           // neu begradigen, ohne an den Ecken der alten Wand festzuhalten
@@ -462,6 +480,34 @@ export function aufmassWerkzeug() {
       // erste neue Wand wird Ziel für den Laser (bzw. das Maßfeld unten)
       a.auswahl = ""; this.messZiel = neu[0].id;
     },
+    /**
+     * Letzte Wand eines Raums (Anfang an einer Ecke, Ende knapp neben einer anderen): die Anfangsecke rutscht an ihrer
+     * Nachbarwand entlang, bis die neue Wand im eingerasteten Winkel genau die Zielecke trifft. So schließt der Raum.
+     */
+    awRaumSchliessen(seg, fang, stil) {
+      const el = this.awBlatt().elemente, waende = el.filter((e) => e.art === "wand");
+      const ecken = this.awEcken(), gleich = (q, x, y) => Math.abs(q[0] - x) <= 0.5 && Math.abs(q[1] - y) <= 0.5;
+      const s = [seg[0], seg[1]], e = [seg[2], seg[3]];
+      if (!ecken.some((q) => gleich(q, s[0], s[1])) || ecken.some((q) => gleich(q, e[0], e[1]))) return false;
+      const ziel = S.endpunktFangen(e, ecken.filter((q) => !gleich(q, s[0], s[1])), fang * 1.5);
+      if (!ziel) return false;
+      const nachbarn = waende.filter((w) => gleich([w.p[0], w.p[1]], s[0], s[1]) || gleich([w.p[2], w.p[3]], s[0], s[1]));
+      if (nachbarn.length !== 1) return false;
+      const n = nachbarn[0], k = gleich([n.p[0], n.p[1]], s[0], s[1]) ? 0 : 2, fern = [n.p[2 - k], n.p[3 - k]];
+      const dn = [s[0] - fern[0], s[1] - fern[1]], dw = [e[0] - s[0], e[1] - s[1]];
+      const neu = S.schnittpunkt(fern, dn, ziel, dw);
+      if (!neu || Math.hypot(neu[0] - s[0], neu[1] - s[1]) > fang * 2) return false;
+      const ecke = [Math.round(neu[0]), Math.round(neu[1])];
+      // andere Linien an der alten Ecke gehen mit
+      const w = { id: id(), art: "wand", p: [...ecke, ziel[0], ziel[1]], f: stil.f, d: stil.d, mm: null };
+      this.awAendern((l) => {
+        for (const x of l) if (x.art === "wand") for (const j of [0, 2]) if (gleich([x.p[j], x.p[j + 1]], s[0], s[1])) { x.p[j] = ecke[0]; x.p[j + 1] = ecke[1]; }
+        zugLoesen(l, [n.id]);
+        l.push(w);
+      });
+      this.aw.auswahl = ""; this.messZiel = w.id;
+      return true;
+    },
     /** Wand durch nachgezogene Linie ersetzen; Wände, die an ihren Ecken hingen, gehen mit. */
     awWandErsetzen(altId, p4) {
       this.awAendern((el) => {
@@ -472,6 +518,7 @@ export function aufmassWerkzeug() {
         const dreh = Math.hypot(p4[0] - alt[0], p4[1] - alt[1]) + Math.hypot(p4[2] - alt[2], p4[3] - alt[3]) > Math.hypot(p4[0] - alt[2], p4[1] - alt[3]) + Math.hypot(p4[2] - alt[0], p4[3] - alt[1]);
         const neu = dreh ? [p4[2], p4[3], p4[0], p4[1]] : p4.slice();
         w.p = neu;
+        zugLoesen(el, [altId]);
         for (const e of el) {
           if (e.id === altId || e.art !== "wand") continue;
           for (const k of [0, 2]) for (const j of [0, 2]) if (Math.abs(e.p[k] - alt[j]) <= 0.5 && Math.abs(e.p[k + 1] - alt[j + 1]) <= 0.5) { e.p[k] = neu[j]; e.p[k + 1] = neu[j + 1]; }
@@ -519,6 +566,7 @@ export function aufmassWerkzeug() {
       this.awAendern((el) => {
         const alt = new Map();
         k.ids.forEach((wid, i) => { const w = el.find((x) => x.id === wid); if (w) { alt.set(wid, w.p.slice()); w.p = [...q[i], ...q[i + 1]]; } });
+        zugLoesen(el, k.ids);
         // Linien, die an den alten Ecken hingen (Abzweige), mitnehmen
         const zuordnung = [];
         k.punkte.forEach((pt, i) => zuordnung.push([pt, q[i]]));
@@ -572,7 +620,7 @@ export function aufmassWerkzeug() {
       if (geste !== g || g.art !== "zeichnen" || this.aw?.werkzeug !== "stift" || g.punkte.length < 8) return;
       const regeln = this.awRegeln(), form = S.formErkennen(g.punkte, regeln);
       let teile;
-      if (form?.art === "kreis") teile = [form];
+      if (form?.art === "kreis") teile = [{ ...form, nurForm: true }];
       else if (form) teile = [form];
       else {
         const r = S.begradigen(g.punkte, { ...regeln, endpunkte: [] });
@@ -599,7 +647,7 @@ export function aufmassWerkzeug() {
     /** Schriftzug mit dem Notiz-Werkzeug: an die Notiz von eben (oder die darunter) anhängen, sonst neue Notiz. */
     awSchriftzug(pk) {
       const a = this.aw, z = a.ansicht.z;
-      const strich = duenn(pk, Math.max(0.3, 0.8 / z));
+      const strich = duenn(pk, 0.6 / z);
       let x1 = Infinity, y1 = Infinity, x2 = -Infinity, y2 = -Infinity;
       for (let i = 0; i + 1 < strich.length; i += 2) { x1 = Math.min(x1, strich[i]); x2 = Math.max(x2, strich[i]); y1 = Math.min(y1, strich[i + 1]); y2 = Math.max(y2, strich[i + 1]); }
       const nah = 60 / z, jetzt = Date.now(), el = this.awBlatt().elemente;
@@ -608,20 +656,20 @@ export function aufmassWerkzeug() {
       if (!passt(ziel)) ziel = [...el].reverse().find((e) => e.art === "notiz" && passt(e) && x1 >= e.x - nah / 2 && x2 <= e.x + e.b + nah * 3) || null;
       const rand = 6 / z;
       if (!ziel) {
-        const e = { id: id(), art: "notiz", x: Math.round(x1 - rand), y: Math.round(y1 - rand), b: 0, h: 0, sc: 1, sf: a.farbe, sd: Math.round(Math.max(2, Math.min(4, a.dicke - 1)) / z * 10) / 10, sk: [], t: "" };
-        e.sk.push(strich.map((v, i) => v - (i % 2 ? e.y : e.x)));
-        e.b = Math.round(x2 - x1 + 2 * rand); e.h = Math.round(y2 - y1 + 2 * rand);
+        const e = { id: id(), art: "notiz", x: rd(x1 - rand), y: rd(y1 - rand), b: 0, h: 0, sc: 1, sf: a.farbe, sd: Math.round(Math.max(2, Math.min(4, a.dicke - 1)) / z * 10) / 10, sk: [], t: "" };
+        e.sk.push(strich.map((v, i) => rd(v - (i % 2 ? e.y : e.x))));
+        e.b = rd(x2 - x1 + 2 * rand); e.h = rd(y2 - y1 + 2 * rand);
         this.awAendern((l) => l.push(e));
         a.notizZug = { id: e.id, zeit: jetzt };
         return;
       }
       this.awAendernEl(ziel.id, (n) => {
         const sc = Number(n.sc) > 0 ? n.sc : 1;
-        const nx = Math.round(Math.min(n.x, x1 - rand)), ny = Math.round(Math.min(n.y, y1 - rand));
+        const nx = rd(Math.min(n.x, x1 - rand)), ny = rd(Math.min(n.y, y1 - rand));
         const dx = (n.x - nx) / sc, dy = (n.y - ny) / sc;
-        n.sk = n.sk.map((s) => s.map((v, i) => Math.round((v + (i % 2 ? dy : dx)) * 10) / 10));
-        n.sk.push(strich.map((v, i) => Math.round(((v - (i % 2 ? ny : nx)) / sc) * 10) / 10));
-        n.b = Math.round(Math.max(n.x + n.b, x2 + rand) - nx); n.h = Math.round(Math.max(n.y + n.h, y2 + rand) - ny);
+        n.sk = n.sk.map((s) => s.map((v, i) => rd(v + (i % 2 ? dy : dx))));
+        n.sk.push(strich.map((v, i) => rd((v - (i % 2 ? ny : nx)) / sc)));
+        n.b = rd(Math.max(n.x + n.b, x2 + rand) - nx); n.h = rd(Math.max(n.y + n.h, y2 + rand) - ny);
         n.x = nx; n.y = ny;
         if (n.zeige === "text") n.zeige = "";
       });
@@ -664,7 +712,7 @@ export function aufmassWerkzeug() {
 
     /** Maßlinie: Richtung auf 0/45/90° fangen wie beim Begradigen. */
     awMassLinie(pk) {
-      const [x1, y1, x2, y2] = pk.length >= 4 ? pk : [pk[0], pk[1], pk[0], pk[1]];
+      const [x1, y1, x2, y2] = (pk.length >= 4 ? pk : [pk[0], pk[1], pk[0], pk[1]]).map(Math.round);
       const tol = (this.db.regeln.skizze || S.SKIZZE_STANDARD).winkelToleranz ?? 10;
       const grad = S.winkelFangen(Math.atan2(y2 - y1, x2 - x1) * 180 / Math.PI, this.aw?.fang === false ? 0 : tol), len = Math.hypot(x2 - x1, y2 - y1);
       return [x1, y1, Math.round(x1 + Math.cos(grad * Math.PI / 180) * len), Math.round(y1 + Math.sin(grad * Math.PI / 180) * len)];

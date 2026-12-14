@@ -3194,7 +3194,7 @@
         <li><b>Wände:</b> Raum mit dem Finger oder Stift skizzieren. Linien werden gerade (0, 45, 90°), Räume schließen sich rechtwinklig. Deutlich schräg gezogene Linien bleiben schräg.</li>
         <li><b>Maße:</b> Wand antippen und Maß eintippen. Mit Laser: einmal „Laser“ verbinden, Wand antippen, am Gerät messen. Der Wert springt hinein, danach ist die nächste Wand dran.</li>
         <li><b>Foto:</b> Foto aufs Blatt legen und mit „Maß“ direkt hineinbemaßen, mit „Text“ beschriften.</li>
-        <li><b>Nachträglich ändern:</b> Linie antippen, dann an den Kreisen ziehen. „Rechtwinklig machen“ richtet den ganzen Raum aus, „Winkel frei“ oder „Freihand“ nimmt das Einrasten zurück. Eine Wand nachziehen ersetzt sie. Unten „Einrasten“ schaltet das Fangen ganz ab.</li>
+        <li><b>Nachträglich ändern:</b> Linie antippen, „Enden ziehen“ (oder mit „Bewegen“ antippen), dann an den Kreisen ziehen. „Rechtwinklig machen“ richtet den ganzen Raum aus, „Winkel frei“ oder „Freihand“ nimmt das Einrasten zurück. Eine Wand nachziehen ersetzt sie. Unten „Einrasten“ schaltet das Fangen ganz ab.</li>
         <li><b>Formen:</b> Kreise werden rund, Bögen glatt. Mit dem Stift: am Ende kurz halten, dann wird es eine Linie oder Form.</li>
         <li><b>Notiz:</b> direkt aufs Blatt schreiben, mit „Pfeil“ zur Stelle zeigen. Notiz antippen, „In Text umwandeln“: die Handschrift bleibt stehen, der Text steht im Aufmaß zum Kopieren.</li>
         <li><b>Blatt bewegen:</b> mit zwei Fingern verschieben und zoomen, am PC Mausrad und „Bewegen“. Mit Stift zeichnet nur der Stift, der Finger verschiebt.</li>
@@ -3213,7 +3213,7 @@
     </div>
 
     <template x-for="e in [awPanel()].filter(Boolean)" :key="e.id">
-      <div class="aw-panel card" @pointerdown.stop>
+      <div class="aw-panel card" :class="{ oben: awPanelOben(e) }" @pointerdown.stop>
         <div class="reihe zwischen"><b x-text="awName(e)"></b><span class="reihe"><button class="btn klein ghost gefahr" @click="awLoeschen(e)"><svg class="icon"><use href="#i-trash"/></svg>Löschen</button><button class="btn icon-btn ghost" @click="awPanelZu()" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></span></div>
         <template x-if="['wand', 'mass', 'kreis', 'bogen', 'pfeil', 'strich'].includes(e.art)">
           <div class="aw-form">
@@ -3228,7 +3228,8 @@
             <span class="reihe">
               <button class="btn klein tonal" x-show="['wand', 'mass', 'pfeil', 'kreis'].includes(e.art)" @click="awRechtwinklig(e)"><svg class="icon"><use href="#i-ecke"/></svg><span x-text="e.art === 'wand' ? 'Rechtwinklig machen' : 'Gerade ausrichten'"></span></button>
               <button class="btn klein tonal" x-show="e.art === 'strich'" @click="awAlsForm(e)"><svg class="icon"><use href="#i-ecke"/></svg>Begradigen / Form erkennen</button>
-              <small class="dim" x-show="['wand', 'mass', 'pfeil', 'bogen', 'kreis'].includes(e.art)">Kreise an den Enden ziehen zum Anpassen</small>
+              <button class="btn klein ghost" x-show="['wand', 'mass', 'pfeil', 'bogen', 'kreis'].includes(e.art) && aw.werkzeug !== 'hand'" @click="awAnpassen(e)"><svg class="icon"><use href="#i-hand"/></svg>Enden ziehen</button>
+              <small class="dim nur-breit" x-show="['wand', 'mass', 'pfeil', 'bogen', 'kreis'].includes(e.art) && aw.werkzeug === 'hand'">An den Kreisen ziehen, um Enden anzupassen</small>
             </span>
           </div>
         </template>
@@ -3252,7 +3253,7 @@
               <button class="btn klein ghost" x-show="e.t" @click="awTextKopieren(e.t)"><svg class="icon"><use href="#i-copy"/></svg>Kopieren</button>
               <button class="btn klein ghost" @click="awGroesser(e, 1 / 1.25)">Kleiner</button><button class="btn klein ghost" @click="awGroesser(e, 1.25)">Größer</button>
             </span>
-            <small class="dim">Weiterschreiben: mit „Notiz“ einfach daneben schreiben. Pfeil zur Stelle mit „Pfeil“.</small>
+            <small class="dim nur-breit">Weiterschreiben: mit „Notiz“ einfach daneben schreiben. Pfeil zur Stelle mit „Pfeil“.</small>
           </div>
         </template>
         <template x-if="e.art === 'notiz' && !e.sk">
