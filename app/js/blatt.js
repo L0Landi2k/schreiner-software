@@ -145,12 +145,13 @@ export function trifft(e, p, tol) {
 
 /** Element verschieben (gibt ein neues Objekt zurück). */
 export function verschoben(e, dx, dy) {
-  if (Array.isArray(e.p)) return { ...e, p: e.p.map((v, i) => Math.round(v + (i % 2 ? dy : dx))) };
-  return { ...e, x: Math.round(e.x + dx), y: Math.round(e.y + dy) };
+  const r = (v) => Math.round(v * 100) / 100;
+  if (Array.isArray(e.p)) return { ...e, p: e.p.map((v, i) => r(v + (i % 2 ? dy : dx))) };
+  return { ...e, x: r(e.x + dx), y: r(e.y + dy) };
 }
 
 /** Wände und Maßlinien in Zeichenreihenfolge (Ziel für Maße vom Laser). */
-export const messbare = (blatt) => (blatt?.elemente || []).filter((e) => (e.art === "wand" || e.art === "mass" || e.art === "kreis") && gueltig(e));
+export const messbare = (blatt) => (blatt?.elemente || []).filter((e) => (e.art === "wand" || e.art === "mass" || (e.art === "kreis" && (!e.nurForm || hatMass(e)))) && gueltig(e));
 /** Nächste Wand/Maßlinie ohne Maß nach der angegebenen (im Kreis). */
 export function naechstesOffen(blatt, nachId) {
   const l = messbare(blatt);
@@ -313,7 +314,7 @@ export function blattSvgDatei(blatt, fotoSrc) {
 
 /** Text in Teile zerlegen, Telefonnummern (beginnen mit 0 oder +, mind. 7 Ziffern) als { text, tel }. */
 export function telefonTeile(t) {
-  const out = [], re = /(?:\+|\b0)[\d\s/()-]{6,}\d/g;
+  const out = [], re = /(?:\+[1-9]|\b0[1-9])[\d /()-]{5,}\d/g;
   let pos = 0, m;
   const text = String(t || "");
   while ((m = re.exec(text))) {

@@ -1519,7 +1519,7 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 .aw-werkzeuge button small { font-size: 11.5px; font-weight: 560; }
 .aw-werkzeuge button.an { background: var(--oak-soft); color: var(--ink); box-shadow: inset 0 0 0 1px var(--oak-line); }
 .aw-werkzeuge button.an .icon { color: var(--oak); }
-.aw-stil { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 2px 0; }
+.aw-stil { display: flex; align-items: center; justify-content: center; gap: 8px; padding: 2px 0; flex-wrap: wrap; min-width: 0; }
 .aw-farbe { width: 30px; height: 30px; border-radius: 50%; border: 3px solid var(--surface); background: var(--f); box-shadow: 0 0 0 1px var(--line-strong); cursor: pointer; padding: 0; }
 .aw-farbe.an { box-shadow: 0 0 0 2px var(--oak); }
 .aw-trenner { width: 1px; height: 22px; background: var(--line-strong); margin: 0 4px; }
@@ -1543,6 +1543,16 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 .notiz-zeile { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--line); border-radius: 10px; background: #fffdf4; }
 .notiz-zeile .notiz-text { flex: 1; white-space: pre-wrap; }
 .notiz-zeile.offen { background: var(--surface); }
+.aw-panel.oben { bottom: auto; top: 12px; }
+@media (max-width: 480px) {
+  .aw-fang small { display: none; }
+  .aw-fang { padding: 0 8px; }
+  .aw-stil { gap: 6px; }
+  .aw-farbe { width: 28px; height: 28px; }
+  .aw-dicke { width: 36px; }
+  .aw-panel .nur-breit { display: none; }
+  .aw-segment button { font-size: 12.5px; padding: 6px 4px; min-height: 36px; }
+}
 .aw-notiz { position: absolute; inset: 0; z-index: 6; background: var(--schleier); display: grid; place-items: center; padding: 12px; }
 .aw-notiz-karte { width: min(720px, 100%); padding: 14px 16px; display: grid; gap: 10px; max-height: 100%; overflow: auto; }
 .aw-notiz-flaeche { width: 100%; aspect-ratio: 2 / 1; display: block; background: #fff6d8 repeating-linear-gradient(transparent 0 39px, #eadba6 39px 40px); border-radius: 12px; border: 1px solid #e5d39a; touch-action: none; cursor: crosshair; }

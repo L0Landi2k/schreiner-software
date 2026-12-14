@@ -141,6 +141,9 @@ test("Nachträglich: ausrichten, Endpunkt ziehen, Nachziehen erkennen, Ketten", 
   assert.ok(!zeichnetNach([0, 0, 0, 300], [0, 0, 400, 0], 24));
   assert.ok(!zeichnetNach([0, 120, 400, 120], [0, 0, 400, 0], 24));
   assert.ok(!zeichnetNach([380, 0, 700, 0], [0, 0, 400, 0], 24));
+  assert.ok(!zeichnetNach([200, 2, 350, 1], [0, 0, 600, 0], 36), "kurzer Strich (Fenster) auf langer Wand");
+  assert.ok(!zeichnetNach([0, 65, 600, 64], [0, 0, 600, 0], 36), "parallele Linie im Raum");
+  assert.ok(zeichnetNach([-20, 20, 640, 14], [0, 0, 600, 0], 36), "Nachziehen etwas länger");
   const w = [
     { id: "a", p: [0, 0, 100, 0] }, { id: "b", p: [100, 0, 100, 100] }, { id: "c", p: [0, 100, 100, 100] }, { id: "d", p: [0, 100, 0, 0] },
     { id: "x", p: [500, 0, 600, 0] },

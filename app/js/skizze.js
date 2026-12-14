@@ -49,6 +49,7 @@ const einheit = (grad) => [Math.cos(grad * RAD), Math.sin(grad * RAD)];
 /** Projektion von p auf die Gerade durch q mit Richtung d (Einheitsvektor). */
 const projizieren = (q, d, p) => { const t = (p[0] - q[0]) * d[0] + (p[1] - q[1]) * d[1]; return [q[0] + t * d[0], q[1] + t * d[1]]; };
 /** Schnittpunkt zweier Geraden (Punkt + Richtung), null bei (fast) parallel. */
+export function schnittpunkt(p, d, q, e) { return schnitt(p, d, q, e); }
 function schnitt(p, d, q, e) {
   const n = d[0] * e[1] - d[1] * e[0];
   if (Math.abs(n) < 1e-6) return null;
@@ -211,15 +212,16 @@ export function zeichnetNach(neu, alt, tol) {
   if (la < 1 || ln < 1) return false;
   const w = Math.abs(winkelDiff(richtung(a, b), richtung(c, d)));
   if (Math.min(w, 180 - w) > 15) return false;
-  const t = Math.max(tol, la * 0.12);
-  if (abstandZuStrecke(c, a, b) > t || abstandZuStrecke(d, a, b) > t) {
-    // auch erlaubt: die neue ist länger und die alte liegt auf ihr
-    if (abstandZuStrecke(a, c, d) > t || abstandZuStrecke(b, c, d) > t) return false;
-  }
+  // nur echtes Nachziehen: fast gleich lang, nah an der alten (kurze Striche auf einer Wand sind Fenster/Türen)
+  if (ln < 0.7 * la) return false;
+  const t = tol;
+  const naheNeu = abstandZuStrecke(c, a, b) <= t && abstandZuStrecke(d, a, b) <= t;
+  const naheAlt = abstandZuStrecke(a, c, d) <= t && abstandZuStrecke(b, c, d) <= t; // neue ist länger, alte liegt auf ihr
+  if (!naheNeu && !naheAlt) return false;
   const e = [(b[0] - a[0]) / la, (b[1] - a[1]) / la];
   const s1 = (c[0] - a[0]) * e[0] + (c[1] - a[1]) * e[1], s2 = (d[0] - a[0]) * e[0] + (d[1] - a[1]) * e[1];
   const ueber = Math.min(la, Math.max(s1, s2)) - Math.max(0, Math.min(s1, s2));
-  return ueber >= 0.6 * Math.min(la, ln);
+  return ueber >= 0.7 * la;
 }
 
 const gleich = (x1, y1, x2, y2) => Math.abs(x1 - x2) <= 0.5 && Math.abs(y1 - y2) <= 0.5;
@@ -348,7 +350,7 @@ function schaerfsteEcke(g, geschlossen, k = 4) {
  *   null  keine Form (dann begradigen)
  * winkelToleranz richtet Ellipsen waagrecht/senkrecht aus; 0 = Drehung so lassen.
  */
-export function formErkennen(strich, { winkelToleranz = 10, fangAbstand = 24 } = {}) {
+export function formErkennen(strich, { winkelToleranz = 10, fangAbstand = 24, minStich = 0.08 } = {}) {
   const roh = punkte(strich);
   if (roh.length < 8) return null;
   let laenge = 0;
@@ -378,7 +380,7 @@ export function formErkennen(strich, { winkelToleranz = 10, fangAbstand = 24 } =
   const sehne = abstand(g[0], g.at(-1));
   const mitte = g[Math.floor(g.length / 2)];
   const stich = abstandZuStrecke(mitte, g[0], g.at(-1));
-  if (sehne < 1 || stich / sehne < 0.08 || k.r > laenge * 3) return null; // fast gerade
+  if (sehne < 1 || stich / sehne < minStich || k.r > laenge * 3) return null; // fast gerade
   const auf = (p) => { const d = abstand(p, [k.x, k.y]) || 1; return [Math.round(k.x + (p[0] - k.x) * k.r / d), Math.round(k.y + (p[1] - k.y) * k.r / d)]; };
   return { art: "bogen", p: [...auf(g[0]), ...auf(mitte), ...auf(g.at(-1))] };
 }
