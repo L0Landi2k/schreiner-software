@@ -342,6 +342,11 @@ try {
   await app(page, "a.awWerkzeug('stift'); a.awWerkzeug('gerade');");
   await ziehen(page, [[mitte[0] - 60, mitte[1] + 2], [mitte[0] + 60, mitte[1] + 1]], { schritte: 6, zittern: 1 });
   const nachFenster = await wd();
+  await app(page, "a.awZurueck();");
+  const wo = await zuBild(ww[0].p[0], ww[0].p[1]), we = await zuBild(ww[0].p[2], ww[0].p[3]);
+  await ziehen(page, [[wo[0] + 5, wo[1] + 32], [we[0] - 5, we[1] + 32]], { schritte: 8, zittern: 1 });
+  const nachParallel = await wd();
+  pruefe(nachParallel.length === 3 && nachParallel[0].p.join() === ww[0].p.join(), "parallele Linie 32 px daneben (außerhalb des Fangbereichs) ersetzt die Wand nicht");
   pruefe(nachFenster.length === 3 && nachFenster[0].p.join() === ww[0].p.join(), "kurzer Strich auf der Wand ersetzt sie nicht");
   await app(page, "a.awZurueck();");
   await app(page, "a.awWaehlen(a.awBlatt().elemente[0]);");
@@ -436,7 +441,11 @@ try {
   await app(page, "a.awWerkzeug('pfeil');");
   await ziehen(page, [[610, 485], [520, 420]], { schritte: 5, zittern: 0 });
   pruefe((await blatt(page)).some((e) => e.art === "pfeil"), "Pfeil von der Notiz zur Zeichnung");
-  await app(page, `a.db.ki.schluessel = 'sk-test'; a.awWaehlen(a.awBlatt().elemente.find(e => e.id === arg));`, notizen[0].id);
+  // Notiz antippen (mit Notiz-Werkzeug, nach der Schreibpause) wählt sie aus
+  await app(page, "a.db.ki.schluessel = 'sk-test'; a.awWerkzeug('notiz'); a.aw.notizZug = null;");
+  const nb = await zuBild(notizen[0].x + notizen[0].b / 2, notizen[0].y + notizen[0].h / 2);
+  await tippen(page, nb[0], nb[1]);
+  pruefe(await app(page, "return a.aw.auswahl;") === notizen[0].id && (await blatt(page)).find((e) => e.id === notizen[0].id).sk.length === 3, "Tipp auf die Notiz wählt sie aus, ohne Punkt hinzuzufügen");
   await page.route("https://api.anthropic.com/**", (r) => r.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ model: "claude-sonnet-5-5", stop_reason: "end_turn", usage: { input_tokens: 900, output_tokens: 20 }, content: [{ type: "text", text: "Fr. Maier 089 1234567\nMuster Eiche 4711" }] }) }));
   await page.getByRole("button", { name: "In Text umwandeln" }).click();
   await page.waitForFunction((i) => Alpine.$data(document.body).dialog.daten.blatt.elemente.find((e) => e.id === i)?.t, notizen[0].id);

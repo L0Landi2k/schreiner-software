@@ -131,7 +131,7 @@ export function begradigen(strich, opt = {}) {
           // letzte Ecke auf der vorletzten Wand so verschieben, dass die letzte Wand (gleiche Richtung) das Ziel trifft
           const ecke = schnitt(q[n - 2], einheit(ri[n - 2]), ziel, d);
           if (ecke && abstand(ecke, q[n - 1]) <= o.fangAbstand * 2) { q[n - 1] = ecke; q[n] = ziel; } else q[n] = p;
-        } else if (!startFest) {
+        } else if (!startFest && versatz <= o.fangAbstand / 2) {
           // einzelne Linie mit freiem Anfang: parallel verschieben, damit das Ende trifft
           const dx = ziel[0] - p[0], dy = ziel[1] - p[1];
           q[0] = [q[0][0] + dx, q[0][1] + dy]; q[1] = ziel;

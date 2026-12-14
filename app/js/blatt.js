@@ -185,7 +185,7 @@ export function umbrechen(text, zeichen) {
 
 const esc = (s) => String(s ?? "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 const farbe = (f) => (/^#[0-9a-f]{6}$/i.test(f || "") ? f : TINTE);
-const n = (v) => Math.round(Number(v) * 10) / 10;
+const n = (v) => Math.round(Number(v) * 100) / 100;
 
 /** Bogen durch drei Punkte als Punktliste (zum Treffen und für Grenzen). */
 export function bogenPunkte(p, n = 24) {
