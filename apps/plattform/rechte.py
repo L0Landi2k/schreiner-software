@@ -57,7 +57,7 @@ FREI_OHNE_PREISE = {"aufgaben", "lieferscheine", LAGERBUCH}
 PERSON_NUR_EIGEN = ("kontoStart", "kontoAb")
 PERSON_NUR_PLANUNG = ("wochenstunden",)
 FELDER_OHNE_PREISE = {
-    "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "notizen", "aufmass", "abnahme"},
+    "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "entnahme", "notizen", "aufmass", "abnahme"},
     "materialien": {"bestand"},
     "bestellungen": {"status"},  # dazu zeilen[].geliefert, siehe unten
 }
