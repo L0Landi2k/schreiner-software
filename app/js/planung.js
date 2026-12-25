@@ -124,3 +124,9 @@ export function nachkalkulation(db, p) {
     personen: [...personen.entries()].map(([name, stunden]) => ({ name, stunden: r2(stunden) })).sort((a, b) => b.stunden - a.stunden),
   };
 }
+
+/** Datum (JJJJ-MM-TT) eines Zeitpunkts in Ortszeit: eine Uhr, die kurz nach Mitternacht startet, gehört zum neuen Tag. */
+export function ortsDatum(zeit) {
+  const d = new Date(zeit);
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+}

@@ -97,7 +97,7 @@ export function team() {
       const ich = this.ich();
       if (!ich) { this.melde("Bitte zuerst auswählen, wer an diesem Gerät arbeitet."); return this.benutzerWahl(); }
       const laeuft = this.meineUhr();
-      if (laeuft) this.uhrStop(laeuft, true);
+      if (laeuft) { this.uhrStop(laeuft, true); if (this.db.uhren.some((x) => x.id === laeuft.id)) return; }
       const uhrNeu = { id: id(), benutzerId: ich.id, person: ich.name, projektId: projektId || "", gruppe: gruppe || "", start: new Date().toISOString(), pauseMs: 0, pauseSeit: null };
       // Feierabend schon eingetragen (Ende liegt noch vor uns): auch die neue Uhr endet dann von selbst
       const fa = this.meinFeierabend?.();
@@ -119,8 +119,9 @@ export function team() {
       // bisMs: Ende von außen (Feierabend eingetragen), nie vor dem Start und nie in der Zukunft
       const ende = bisMs && bisMs > new Date(u.start).getTime() ? Math.min(bisMs, Date.now()) : Date.now();
       let std = P.dauerStunden(u, ende);
-      if (std > 12 && !still) {
-        const eingabe = prompt(`Die Uhr läuft seit ${this.fmt(std, 1)} Stunden. Wie viele Stunden sollen gebucht werden?`, "8");
+      // Vergessene Uhr: immer nachfragen (auch beim stillen Beenden), nur nicht bei festem Ende durch den Feierabend
+      if (std > 12 && !bisMs) {
+        const eingabe = prompt(`Die Uhr${u.benutzerId !== this.geraet.benutzerId ? " von " + u.person : ""} läuft seit ${this.fmt(std, 1)} Stunden. Wie viele Stunden sollen gebucht werden?`, "8");
         if (eingabe === null) return;
         std = R.zahl(eingabe);
       }
@@ -128,8 +129,8 @@ export function team() {
       this.db.uhren = this.db.uhren.filter((x) => x.id !== u.id);
       if (std <= 0) return;
       const p = this.uhrProjekt(u);
-      // Mit festem Ende (Feierabend) feste id: beenden zwei Geräte dieselbe Uhr, führt der Abgleich zusammen statt doppelt zu buchen
-      this.db.zeiten.unshift({ id: bisMs ? "z" + u.id : id(), projektId: u.projektId, datum: u.start.slice(0, 10), person: u.person, benutzerId: u.benutzerId, stunden: std, taetigkeit: u.gruppe || "Arbeit", gruppe: u.gruppe || "", quelle: "Stempeluhr", von: u.start, bis: new Date(ende).toISOString() });
+      // Feste id aus der Uhr: beenden zwei Geräte dieselbe Uhr, führt der Abgleich zusammen statt doppelt zu buchen
+      this.db.zeiten.unshift({ id: "z" + u.id, projektId: u.projektId, datum: P.ortsDatum(u.start), person: u.person, benutzerId: u.benutzerId, stunden: std, taetigkeit: u.gruppe || "Arbeit", gruppe: u.gruppe || "", quelle: "Stempeluhr", von: u.start, bis: new Date(ende).toISOString() });
       if (p) this.verlauf(p, `${u.person}: ${this.fmt(std)} Std. ${u.gruppe || "Arbeit"} gebucht`);
       if (!still) this.melde(`${this.fmt(std)} Std. gebucht${p ? " auf " + p.titel : ""}.`);
     },

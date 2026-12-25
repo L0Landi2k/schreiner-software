@@ -189,6 +189,8 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
       if (!p.kundeId) return this.melde("Bitte zuerst einen Kunden wählen.");
       if (!netto || prozent <= 0 || prozent > 100) return this.melde("Bitte Kalkulation und Prozentsatz prüfen.");
       const betrag = r2(netto * prozent / 100);
+      const bisher = r2(this.abschlaegeVon(p).reduce((s, a) => s + a.netto, 0));
+      if (r2(bisher + betrag) > netto) return this.melde(`Mit diesem Abschlag wäre mehr berechnet als die Auftragssumme (bisher ${this.euro(bisher)} von ${this.euro(netto)} netto).`);
       if (!confirm(`Abschlagsrechnung über ${this.euro(betrag)} netto erstellen? Rechnungen lassen sich danach nicht mehr ändern, nur stornieren.`)) return;
       const n = this.abschlaegeVon(p).length + 1;
       const r = this.rechnungAnlegen(p, "Abschlagsrechnung", { netto: betrag, positionen: [{ titel: `${n}. Abschlag (${this.fmt(prozent)} %) auf den Auftrag „${p.betreff || p.titel}“`, beschreibung: p.angebotNr ? `gemäß Angebot ${p.angebotNr}, Auftragssumme ${this.euro(netto)} netto` : `Auftragssumme ${this.euro(netto)} netto`, menge: 1, einzel: betrag, gesamt: betrag }] });
@@ -200,6 +202,7 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
       if (!e.netto) return this.melde("Die Kalkulation enthält noch keine Positionen.");
       const ab = this.abschlaegeVon(p);
       const art = ab.length ? "Schlussrechnung" : "Rechnung";
+      if (r2(ab.reduce((s, a) => s + a.netto, 0)) > e.netto) return this.melde("Die Abschläge sind höher als die Auftragssumme. Bitte zuerst einen Abschlag stornieren oder die Kalkulation prüfen.");
       if (!confirm(`${art} über ${this.euro(e.netto)} netto erstellen? Rechnungen lassen sich danach nicht mehr ändern, nur stornieren.`)) return;
       const positionen = e.positionen.map((x) => ({ titel: x.position.titel, beschreibung: x.position.beschreibung, menge: x.stueck, einzel: x.einzel, gesamt: x.gesamt }));
       if (e.rabatt > 0) positionen.push({ titel: `Nachlass ${this.fmt(p.rabatt)} %`, beschreibung: "", menge: 1, einzel: -e.rabatt, gesamt: -e.rabatt });
@@ -208,10 +211,13 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
     },
     rechnungStornieren(r) {
       if (r.storniert || r.art === "Stornorechnung") return;
+      // Ein Abschlag, den eine gültige Schlussrechnung abzieht, bleibt stehen: sonst fehlt der Betrag am Ende ganz
+      const schluss = r.art === "Abschlagsrechnung" && this.db.rechnungen.find((x) => x.projektId === r.projektId && !x.storniert && x.art === "Schlussrechnung" && (x.abzuege || []).some((a) => a.nr === r.nr));
+      if (schluss) return this.melde(`Dieser Abschlag ist in der Schlussrechnung ${schluss.nr} abgezogen. Bitte zuerst die Schlussrechnung stornieren.`);
       if (!confirm(`Rechnung ${r.nr} stornieren? Es entsteht eine Stornorechnung mit eigener Nummer.`)) return;
       const p = this.db.projekte.find((x) => x.id === r.projektId);
-      const s = { ...JSON.parse(JSON.stringify(r)), id: id(), nr: this.nummer("rechnung"), art: "Stornorechnung", datum: heute(), stornoVon: r.nr, bezahltAm: "", storniert: false, abzuege: [],
-        positionen: r.positionen.map((x) => ({ ...x, einzel: -x.einzel, gesamt: -x.gesamt })), netto: -r.restNetto, restNetto: -r.restNetto, mwst: -r.mwst, brutto: -r.brutto };
+      const s = { ...JSON.parse(JSON.stringify(r)), id: id(), nr: this.nummer("rechnung"), art: "Stornorechnung", datum: heute(), stornoVon: r.nr, bezahltAm: "", storniert: false, abzuege: (r.abzuege || []).map((a) => ({ ...a, netto: -a.netto })),
+        positionen: r.positionen.map((x) => ({ ...x, einzel: -x.einzel, gesamt: -x.gesamt })), netto: -r.netto, restNetto: -r.restNetto, mwst: -r.mwst, brutto: -r.brutto };
       this.dialog = null;
       this.$nextTick(() => {
         r.storniert = true;
@@ -229,7 +235,7 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
     firmaVollstaendig() { const f = this.db.firma; return !!(f.iban && (f.steuernr || f.ustid)); },
 
     // =============== Verlauf, Aufwand ===============
-    verlauf(p, text) { (p.verlauf ||= []).unshift({ zeit: new Date().toISOString(), text }); if (p.verlauf.length > 200) p.verlauf.length = 200; },
+    verlauf(p, text) { (p.verlauf ||= []).unshift({ zeit: new Date().toISOString(), text, wer: this.ich?.()?.name || "" }); if (p.verlauf.length > 200) p.verlauf.length = 200; },
     statusSetzen(p, s) {
       if (p.status === s) return;
       p.status = s;
@@ -278,7 +284,7 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
     kw(d) { const x = new Date(d + "T12:00"); x.setDate(x.getDate() + 4 - (x.getDay() || 7)); return Math.ceil(((x - new Date(x.getFullYear(), 0, 1)) / 864e5 + 1) / 7); },
 
     // =============== Werkstatt-Ansicht ===============
-    werkstatt() { return this.geraet.ansicht === "werkstatt"; },
+    werkstatt() { return this.geraet.ansicht === "werkstatt" || this.rolle?.(this.ich?.())?.preise === false; },
     ansichtWerkstatt() { this.geraet.ansicht = "werkstatt"; this.geraetSpeichern(); this.route(); this.melde("Werkstatt-Ansicht: ohne Preise und Kalkulation."); },
     ansichtBuero() {
       if (!this.db.pinHash) { this.geraet.ansicht = "buero"; this.geraetSpeichern(); return; }
