@@ -100,14 +100,14 @@ def mischen(b, l, f, l_gewinnt=True):
     if isinstance(l, list) and isinstance(f, list) and (_verlauf(l) or _verlauf(f)) and all(
         _obj(x) and "zeit" in x for x in [*l, *f]
     ):
-        # Verlauf: nichts geht verloren, Reihenfolge nach Zeit
+        # Verlauf: nichts geht verloren, neueste zuerst (so führt ihn die Web-App)
         gesehen, out = set(), []
         for x in [*f, *l]:
             k = kanon([x.get("zeit"), x.get("text")])
             if k not in gesehen:
                 gesehen.add(k)
                 out.append(x)
-        return sorted(out, key=lambda x: str(x.get("zeit")))
+        return sorted(out, key=lambda x: str(x.get("zeit")), reverse=True)[:200]
     if (_mit_ids(l) or _mit_ids(f)) and isinstance(l, list) and isinstance(f, list) and all(
         _obj(x) and x.get("id") is not None for x in [*l, *f]
     ):
