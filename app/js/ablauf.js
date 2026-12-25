@@ -1,7 +1,7 @@
 // Ablauf eines Auftrags: nächster Schritt, Aufgaben für heute, Angebotsstatus mit Wiedervorlage,
 // Nachträge nach Auftragserteilung, Bestellvorschlag über alle Aufträge, Bausteine, Skizzen und Import.
 // Reine Funktionen, ohne Oberfläche (Tests in app/tests/ablauf.test.mjs).
-import { zahl, projektRechnen, positionRechnen, findeMaterial, plattenFlaeche, moebelZeilen, entnommenMenge } from "./rechnen.js";
+import { zahl, projektRechnen, positionRechnen, positionPruef, stueckZahl, findeMaterial, plattenFlaeche, moebelZeilen, entnommenMenge } from "./rechnen.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const isoTag = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
@@ -38,8 +38,12 @@ export function nachgefasst(db, p, heute) {
 }
 
 // ---------- Nachtrag: Änderungen nach Auftragserteilung ----------
-/** Beim Auftrag festhalten, was beauftragt wurde (je Position der Preis). */
+/**
+ * Beim Auftrag festhalten, was beauftragt wurde. `fest` friert je Position den Verkaufspreis ein: Einzelpreis,
+ * Stückzahl, Stückpreis ohne Anfahrt und den Prüfwert des Inhalts (siehe projektRechnen). Verändert p.
+ */
 export function auftragFesthalten(db, p, heute) {
+  for (const pos of p.positionen || []) delete pos.lautAuftrag; // Reste eines früheren Auftrags
   const r = projektRechnen(db, p);
   p.auftragStand = {
     datum: heute, netto: r.netto,
@@ -47,61 +51,97 @@ export function auftragFesthalten(db, p, heute) {
     titel: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.position.titel || ""])),
     // An- und Abfahrt je Stück, wie sie beim Auftrag in den Positionen steckte (bleibt danach fest)
     umlage: Object.fromEntries(r.positionen.filter((x) => x.umlage).map((x) => [x.position.id, x.umlage])),
+    fest: Object.fromEntries(r.positionen.map((x) => [x.position.id, { einzel: x.einzel, stueck: x.stueck, ohne: x.ohneUmlage, pruef: positionPruef(x.position) }])),
   };
   return p.auftragStand;
 }
 /**
  * Abweichungen zum Auftrag: geänderte Positionen (ohne Nachtragsvermerk), neue Positionen ohne
  * Nachtragsvermerk und entfallene (gelöschte) Positionen. `offen` zählt alle Abweichungen, auch wenn
- * sie sich im Betrag gegenseitig aufheben.
+ * sie sich im Betrag gegenseitig aufheben. Geänderte Werte (Stundensatz, Materialpreise) sind keine Abweichung.
  */
 export function nachtragPruefen(db, p) {
   const st = p.auftragStand;
   if (!st) return { geaendert: [], neu: [], entfallen: [], differenz: 0, offen: 0 };
   const geaendert = [], neu = [], da = new Set();
-  const preise = new Map(projektRechnen(db, p).positionen.map((x) => [x.position.id, x.gesamt]));
+  const rech = new Map(projektRechnen(db, p).positionen.map((x) => [x.position.id, x]));
   for (const pos of p.positionen || []) {
     da.add(pos.id);
     if (pos.nachtrag) continue;
-    const jetzt = preise.get(pos.id);
+    const x = rech.get(pos.id), jetzt = x.gesamt;
     if (!(pos.id in st.positionen)) neu.push({ pos, betrag: jetzt });
-    else if (Math.abs(jetzt - st.positionen[pos.id]) >= 0.01) geaendert.push({ pos, alt: st.positionen[pos.id], neu: jetzt, differenz: r2(jetzt - st.positionen[pos.id]) });
+    else if (Math.abs(jetzt - st.positionen[pos.id]) >= 0.01) geaendert.push({ pos, alt: st.positionen[pos.id], neu: jetzt, differenz: r2(jetzt - st.positionen[pos.id]), mengeDelta: x.mengeDelta, heute: x.heuteGesamt });
   }
   const entfallen = Object.entries(st.positionen).filter(([id]) => !da.has(id)).map(([id, alt]) => ({ id, titel: st.titel?.[id] || "Position", alt }));
   const differenz = r2(geaendert.reduce((s, g) => s + g.differenz, 0) + neu.reduce((s, n) => s + n.betrag, 0) - entfallen.reduce((s, e) => s + e.alt, 0));
   return { geaendert, neu, entfallen, differenz, offen: geaendert.length + neu.length + entfallen.length };
 }
+const tagText = (iso) => String(iso || "").split("-").reverse().join(".");
+/** Die Position gilt in ihrem jetzigen Stand als geklärt: Im Beleg steht sie wie beauftragt (siehe projektRechnen). */
+const alsGeklaert = (pos, g) => { pos.lautAuftrag = { stueck: stueckZahl(pos.stueck), pruef: positionPruef(pos), wert: g.heute }; };
 /**
- * Abweichungen als Nachtrag ausweisen: Geänderte Positionen bleiben beim beauftragten Preis,
- * die Differenz wird eine eigene Nachtrags-Position; neue Positionen bekommen den Nachtragsvermerk;
- * entfallene Positionen stehen wieder mit dem beauftragten Preis da, darunter die Minderung (negative Nachtrags-Position).
- * Gibt die Zahl der Nachtrags-Positionen zurück. Verändert p.
+ * Abweichungen als Nachtrag ausweisen: Geänderte Positionen bleiben im Beleg, wie sie beauftragt wurden (Menge und
+ * Einzelpreis des Auftrags), die Änderung wird eine eigene Nachtrags-Position: bei geänderter Stückzahl mit der
+ * Mehr- oder Mindermenge zum beauftragten Stückpreis, sonst als Differenz. Neue Positionen bekommen den
+ * Nachtragsvermerk; entfallene Positionen stehen wieder mit dem beauftragten Preis da, darunter die Minderung
+ * (negative Nachtrags-Position). Gibt die Zahl der Nachtrags-Positionen zurück. Verändert p.
  */
 export function nachtragAusweisen(db, p, heute, neueId) {
   const { geaendert, neu, entfallen } = nachtragPruefen(db, p);
-  const st = p.auftragStand, tag = heute.split("-").reverse().join(".");
+  const st = p.auftragStand, tag = tagText(heute), auftragTag = tagText(st.datum);
   let n = 0;
   for (const g of geaendert) {
-    const stueck = Math.max(1, zahl(g.pos.stueck) || 1);
-    g.pos.preisManuell = r2(g.alt / stueck);
-    // Der Stückpreis ist auf Cent gerundet: Was bei der Position wirklich stehen bleibt, gilt ab jetzt als
-    // beauftragt, der Rest (auch Rundungs-Cent) steht im Nachtrag. So bleibt die Summe richtig und die
-    // Position wird nicht bei jedem Prüfen erneut als geändert gemeldet.
-    const fest = positionRechnen(db, g.pos).gesamt;
-    st.positionen[g.pos.id] = fest;
-    const i = p.positionen.indexOf(g.pos);
-    p.positionen.splice(i + 1, 0, { id: neueId(), titel: `Nachtrag zu „${g.pos.titel}“`, beschreibung: `Änderung gegenüber dem Auftrag vom ${tag}.`, stueck: 1, preisManuell: r2(g.neu - fest), eingabe: null, zeilen: [], nachtrag: heute });
+    const f = st.fest?.[g.pos.id];
+    let nachtrag;
+    if (f) {
+      alsGeklaert(g.pos, g);
+      const d = g.mengeDelta;
+      if (d) nachtrag = { titel: `${d > 0 ? "Nachtrag" : "Minderung"} zu „${g.pos.titel}“`, beschreibung: `${Math.abs(d)} Stück ${d > 0 ? "zusätzlich" : "weniger"} gegenüber dem Auftrag vom ${auftragTag}.`, stueck: Math.abs(d), preisManuell: d > 0 ? zahl(f.ohne) : -zahl(f.ohne) };
+      else nachtrag = { titel: `Nachtrag zu „${g.pos.titel}“`, beschreibung: `Änderung gegenüber dem Auftrag vom ${auftragTag}.`, stueck: 1, preisManuell: g.differenz };
+    } else {
+      // Auftrag von vor dem Einfrieren der Preise: Die Position bleibt über einen Preis von Hand beim beauftragten
+      // Betrag. Der Stückpreis ist auf Cent gerundet: Was bei der Position wirklich stehen bleibt, gilt ab jetzt als
+      // beauftragt, der Rest (auch Rundungs-Cent) steht im Nachtrag.
+      g.pos.preisManuell = r2(g.alt / stueckZahl(g.pos.stueck));
+      const bleibt = positionRechnen(db, g.pos).gesamt;
+      st.positionen[g.pos.id] = bleibt;
+      nachtrag = { titel: `Nachtrag zu „${g.pos.titel}“`, beschreibung: `Änderung gegenüber dem Auftrag vom ${tag}.`, stueck: 1, preisManuell: r2(g.neu - bleibt) };
+    }
+    p.positionen.splice(p.positionen.indexOf(g.pos) + 1, 0, { id: neueId(), ...nachtrag, eingabe: null, zeilen: [], nachtrag: heute });
     n++;
   }
   for (const x of neu) { x.pos.nachtrag = heute; n++; }
   for (const e of entfallen) {
     // Die beauftragte Position kommt mit ihrem Preis zurück (ohne Material und Zeit), der Entfall steht
     // als Minderung darunter: So ist im Nachtragsangebot und in der Rechnung nachvollziehbar, was wegfiel.
-    p.positionen.push({ id: e.id, titel: e.titel, beschreibung: "", stueck: 1, preisManuell: e.alt, eingabe: null, zeilen: [] });
+    p.positionen.push(entfallenePosition(st, e));
     p.positionen.push({ id: neueId(), titel: `Entfall „${e.titel}“`, beschreibung: `Position entfällt gegenüber dem Auftrag (Minderung, vermerkt am ${tag}).`, stueck: 1, preisManuell: -e.alt, eingabe: null, zeilen: [], nachtrag: heute });
     n++;
   }
   return n;
+}
+/** Eine gelöschte, beauftragte Position mit Menge und Einzelpreis des Auftrags wiederherstellen (ohne Zeilen). */
+function entfallenePosition(st, e) {
+  const f = st.fest?.[e.id];
+  const pos = { id: e.id, titel: e.titel, beschreibung: "", stueck: f ? stueckZahl(f.stueck) : 1, preisManuell: f ? zahl(f.einzel) : e.alt, eingabe: null, zeilen: [] };
+  if (f) { f.pruef = positionPruef(pos); f.ohne = zahl(f.einzel); } // ab jetzt ist dieser Stand der beauftragte
+  return pos;
+}
+/**
+ * Abweichungen nicht berechnen: Der Preis bleibt, wie er beauftragt wurde. Geänderte Positionen behalten Material
+ * und Zeiten (für Bestellung und Nachkalkulation) und stehen im Beleg wie beauftragt; neue Positionen werden zu
+ * Nachträgen ohne Berechnung; gelöschte kommen mit dem beauftragten Preis zurück. Gibt die Zahl zurück. Verändert p.
+ */
+export function nachtragVerwerfen(db, p, heute) {
+  const { geaendert, neu, entfallen } = nachtragPruefen(db, p);
+  const st = p.auftragStand;
+  for (const g of geaendert) {
+    if (st.fest?.[g.pos.id]) alsGeklaert(g.pos, g);
+    else { g.pos.preisManuell = r2(g.alt / stueckZahl(g.pos.stueck)); st.positionen[g.pos.id] = positionRechnen(db, g.pos).gesamt; }
+  }
+  for (const x of neu) { x.pos.nachtrag = heute; x.pos.preisManuell = 0; }
+  for (const e of entfallen) p.positionen.push(entfallenePosition(st, e));
+  return geaendert.length + neu.length + entfallen.length;
 }
 
 // ---------- Nächster Schritt je Auftrag ----------
@@ -161,7 +201,7 @@ export function bestelltFuer(db, projektId) {
 export function bruttoBedarf(db, p) {
   const map = new Map();
   for (const pos of p.positionen || []) {
-    const stueck = Math.max(1, zahl(pos.stueck) || 1);
+    const stueck = stueckZahl(pos.stueck);
     for (const z of pos.zeilen || []) {
       if (z.typ !== "material") continue;
       const m = findeMaterial(db, z.ref);
@@ -246,7 +286,7 @@ export function bausteinAusPosition(pos, gruppe, neueId) {
 export function positionAusBaustein(db, b, neueId) {
   const eingabe = b.eingabe ? JSON.parse(JSON.stringify(b.eingabe)) : null;
   const zeilen = (b.zeilen || []).length ? b.zeilen : eingabe ? moebelZeilen(db, eingabe) : [];
-  return { id: neueId(), titel: b.titel || b.name, beschreibung: b.beschreibung || "", stueck: Math.max(1, zahl(b.stueck) || 1), preisManuell: null, eingabe, zeilen: zeilen.map(({ id, ...z }) => ({ ...z, id: neueId() })), baustein: b.id };
+  return { id: neueId(), titel: b.titel || b.name, beschreibung: b.beschreibung || "", stueck: stueckZahl(b.stueck), preisManuell: null, eingabe, zeilen: zeilen.map(({ id, ...z }) => ({ ...z, id: neueId() })), baustein: b.id };
 }
 
 // ---------- Skizze und Unterschrift (Striche statt Bild, klein in der Teamdatei) ----------

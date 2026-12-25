@@ -393,6 +393,11 @@ export function geraetespeicher(start, S, { ergaenzen, verdichten }) {
      * wird nichts überschrieben: Hinweis „neu laden“, und dieses Fenster speichert nicht mehr.
      * behalten = true: die eigene Abgleichs-Basis bleibt (Aufruf aus dem laufenden Abgleich).
      */
+    /** Vor dem Vergeben einer Belegnummer: Hat ein anderes Fenster dieses Geräts geschrieben, erst dessen Stand holen. */
+    async gsFrisch() {
+      if (this.gs.aus || this.gs.fremd) return;
+      try { if ((await ablage.kopf()).rev !== rev) await this.gsFremd(); } catch { /* nächster Anlass */ }
+    },
     async gsFremd(behalten = false) {
       if (this.gs.aus || this.gs.fremd) return;
       const beschaeftigt = () => !behalten && (halten || this.teamLaeuft?.() || this.serverLaeuft?.());

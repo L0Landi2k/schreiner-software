@@ -204,7 +204,85 @@ export function zusammenfuehren(lokal, fern, basis = null) {
   const buch = new Map();
   for (const e of [...(fern.lagerbuch || []), ...(lokal.lagerbuch || [])]) buch.set(`${e.datum}|${e.materialId}|${e.menge}`, e);
   out.lagerbuch = [...buch.values()].sort((a, b) => String(b.datum).localeCompare(String(a.datum))).slice(0, 500);
+  nummernBereinigen(out);
   return out;
+}
+
+// ---------- Doppelte Nummern (zwei Geräte haben vor dem Abgleich dieselbe Nummer vergeben) ----------
+/** Zeit des Anlegens aus der ID (beginnt mit Date.now() zur Basis 36); unbekannte IDs gelten als alt. */
+function angelegt(x) {
+  const t = parseInt(String(x.id || "").slice(0, 8), 36);
+  return String(x.id || "").length >= 12 && Number.isFinite(t) && t > 1e12 && t < 1e13 ? t : 0;
+}
+const frueher = (a, b) => angelegt(a) - angelegt(b) || (String(a.id) < String(b.id) ? -1 : 1);
+const NR_FORM = {
+  kunden: { art: "kunde", re: /^()(\d+)$/ },
+  projekte: { art: "projekt", re: /^(\d{4}-)(\d+)$/ },
+  bestellungen: { art: "bestellung", re: /^(BE-\d{4}-)(\d+)$/ },
+  angebote: { art: "angebot", re: /^(AN-\d{4}-)(\d+)$/ },
+};
+/** Nächste freie Nummer eines Nummernkreises im Muster der alten Nummer; zählt den Kreis im Stand hoch. */
+function naechsteNummer(stand, form, alt, belegt) {
+  const m = form.re.exec(String(alt)) || ["", "", ""];
+  let n = Number(stand.nummern?.[form.art]) || 0;
+  for (const nr of belegt) { const b = form.re.exec(String(nr)); if (b) n = Math.max(n, Number(b[2])); }
+  let neu;
+  do { n++; neu = m[1] + String(n).padStart(m[2].length, "0"); } while (belegt.has(neu));
+  (stand.nummern ||= {})[form.art] = n;
+  belegt.add(neu);
+  return neu;
+}
+/**
+ * Doppelt vergebene Nummern im zusammengeführten Stand auflösen. Jedes Gerät entscheidet aus demselben Stand gleich:
+ * Kunden, Projekte, Bestellungen: Der früher angelegte Datensatz behält die Nummer, spätere bekommen die nächste
+ * freie (bei Projekten behält sie zuerst, wer schon eine Rechnung hat, denn dort ist sie gedruckt).
+ * Angebotsnummern: nur bei noch nicht gesendeten Angeboten. Rechnungen und gesendete Angebote werden nie geändert
+ * (der Beleg ist vielleicht schon beim Kunden): Sie meldet `doppelteNummern` dem Büro. Verändert `stand`.
+ * Liefert die Änderungen [{ liste, id, alt, neu }].
+ */
+export function nummernBereinigen(stand) {
+  const aenderungen = [];
+  const mitRechnung = new Set((stand.rechnungen || []).map((r) => r.projektId));
+  const lauf = (liste, feld, form, rang) => {
+    const gruppen = new Map(), belegt = new Set();
+    for (const x of stand[liste] || []) { const nr = String(x[feld] || ""); if (!nr) continue; belegt.add(nr); (gruppen.get(nr) || gruppen.set(nr, []).get(nr)).push(x); }
+    const fertig = [];
+    for (const [nr, g] of [...gruppen.entries()].sort((a, b) => (a[0] < b[0] ? -1 : 1))) {
+      if (g.length < 2) continue;
+      g.sort((a, b) => rang(a) - rang(b) || frueher(a, b));
+      const fest = g.filter((x) => rang(x) === 0);
+      for (const x of g.slice(Math.max(1, fest.length))) fertig.push([x, nr]);
+    }
+    for (const [x, nr] of fertig) {
+      const neu = naechsteNummer(stand, form, nr, belegt);
+      const i = stand[liste].indexOf(x);
+      stand[liste][i] = { ...x, [feld]: neu, _g: (x._g || 0) + 1 };
+      aenderungen.push({ liste, id: x.id, alt: nr, neu });
+    }
+  };
+  lauf("kunden", "nr", NR_FORM.kunden, () => 1);
+  lauf("projekte", "nr", NR_FORM.projekte, (p) => (mitRechnung.has(p.id) ? 1 : 2));
+  lauf("bestellungen", "nr", NR_FORM.bestellungen, () => 1);
+  // Rang 0 = gesendet: behält die Nummer immer, auch wenn es mehrere sind (dann warnt doppelteNummern)
+  lauf("projekte", "angebotNr", NR_FORM.angebote, (p) => (angebotGesendet(p) ? 0 : 1));
+  return aenderungen;
+}
+const angebotGesendet = (p) => !!(p.angebotInfo?.gesendet || (p.angebotFassungen || []).length);
+/**
+ * Doppelte Belegnummern, die niemand automatisch ändern darf: Rechnungen (ohne stornierte) und gesendete Angebote.
+ * Liefert [{ art: "rechnung" | "angebot", nr, eintraege: [{ id, kunde, projektId }] }] für die Warnung im Büro.
+ */
+export function doppelteNummern(db) {
+  const kundeName = (id) => { const k = (db.kunden || []).find((x) => x.id === id); return k ? k.name || k.firma || "" : ""; };
+  const aus = [];
+  const sammeln = (art, liste, nrVon, eintrag) => {
+    const g = new Map();
+    for (const x of liste) { const nr = String(nrVon(x) || ""); if (nr) (g.get(nr) || g.set(nr, []).get(nr)).push(x); }
+    for (const [nr, l] of g) if (l.length > 1) aus.push({ art, nr, eintraege: [...l].sort(frueher).map(eintrag) });
+  };
+  sammeln("rechnung", (db.rechnungen || []).filter((r) => !r.storniert), (r) => r.nr, (r) => ({ id: r.id, projektId: r.projektId || "", kunde: r.kunde?.name || r.kunde?.firma || "ohne Kunde" }));
+  sammeln("angebot", (db.projekte || []).filter(angebotGesendet), (p) => p.angebotNr, (p) => ({ id: p.id, projektId: p.id, kunde: kundeName(p.kundeId) || p.titel || "ohne Kunde" }));
+  return aus;
 }
 
 /** KI-Verbrauch eines Monats sinkt nie: je Feld das Maximum beider Seiten. */

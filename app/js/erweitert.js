@@ -3,7 +3,8 @@
 // Alpine-Komponente einmischen lassen.
 import * as R from "./rechnen.js";
 import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon } from "./abgleich.js";
-import { auftragFesthalten } from "./ablauf.js";
+import { auftragFesthalten, nachtragPruefen } from "./ablauf.js";
+import * as B from "./belege.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
@@ -229,62 +230,108 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
     rechnungenVon(p) { return this.db.rechnungen.filter((r) => r.projektId === p.id); },
     abschlaegeVon(p) { return this.rechnungenVon(p).filter((r) => r.art === "Abschlagsrechnung" && !r.storniert); },
     hatSchluss(p) { return this.rechnungenVon(p).some((r) => (r.art === "Schlussrechnung" || r.art === "Rechnung") && !r.storniert); },
+    /** Rechnung anlegen und festschreiben (Rechenweg und Kopie von Firma und Texten: belege.js). */
     rechnungAnlegen(p, art, daten) {
-      const k = this.kunde(p.kundeId);
-      const faellig = new Date(); faellig.setDate(faellig.getDate() + R.zahl(this.db.werte.zahlungszielTage));
-      const r = {
-        id: id(), nr: this.nummer("rechnung"), art, projektId: p.id, projektNr: p.nr, betreff: p.betreff || p.titel, angebotNr: p.angebotNr || "",
-        datum: heute(), leistungsdatum: this.neueRechnung.leistungsdatum || this.leistungsdatumVorschlag(p), faelligAm: `${faellig.getFullYear()}-${String(faellig.getMonth() + 1).padStart(2, "0")}-${String(faellig.getDate()).padStart(2, "0")}`, bezahltAm: "", storniert: false, stornoVon: "",
-        kunde: k ? JSON.parse(JSON.stringify(k)) : null, mwstSatz: R.zahl(this.db.werte.mwst), abzuege: [], ...daten,
-      };
-      r.restNetto = r2(r.netto - r.abzuege.reduce((s, a) => s + a.netto, 0));
-      r.mwst = r2(r.restNetto * r.mwstSatz / 100);
-      r.brutto = r2(r.restNetto + r.mwst);
+      const r = B.rechnungBauen(this.db, { id: id(), nr: this.nummer("rechnung"), art, projekt: p, kunde: this.kunde(p.kundeId), heute: heute(), leistungsdatum: this.neueRechnung.leistungsdatum || this.leistungsdatumVorschlag(p), daten });
       this.db.rechnungen.unshift(r);
       this.verlauf(p, `${art} ${r.nr} erstellt`);
       this.melde(`${art} ${r.nr} erstellt.`);
       return this.db.rechnungen[0];
     },
-    abschlagErstellen(p) {
-      const prozent = R.zahl(this.neueRechnung.prozent);
-      const netto = this.rech(p).netto;
-      if (!p.kundeId) return this.melde("Bitte zuerst einen Kunden wählen.");
-      if (!netto || prozent <= 0 || prozent > 100) return this.melde("Bitte Kalkulation und Prozentsatz prüfen.");
-      const betrag = r2(netto * prozent / 100);
-      const bisher = r2(this.abschlaegeVon(p).reduce((s, a) => s + a.netto, 0));
-      if (r2(bisher + betrag) > netto) return this.melde(`Mit diesem Abschlag wäre mehr berechnet als die Auftragssumme (bisher ${this.euro(bisher)} von ${this.euro(netto)} netto).`);
-      if (!confirm(`Abschlagsrechnung über ${this.euro(betrag)} netto erstellen? Rechnungen lassen sich danach nicht mehr ändern, nur stornieren.`)) return;
-      const n = this.abschlaegeVon(p).length + 1;
-      const r = this.rechnungAnlegen(p, "Abschlagsrechnung", { netto: betrag, positionen: [{ titel: `${n}. Abschlag (${this.fmt(prozent)} %) auf den Auftrag „${p.betreff || p.titel}“`, beschreibung: p.angebotNr ? `gemäß Angebot ${p.angebotNr}, Auftragssumme ${this.euro(netto)} netto` : `Auftragssumme ${this.euro(netto)} netto`, menge: 1, einzel: betrag, gesamt: betrag }] });
-      this.druck = { art: "rechnung", id: r.id };
+    /** Ohne Pflichtangaben (§ 14 UStG) und Bankverbindung keine Rechnung: sagen, was fehlt, und dorthin führen. */
+    rechnungMoeglich() {
+      const fehlt = B.firmaFehlt(this.db.firma);
+      if (!fehlt.length) return true;
+      this.melde(`Für Rechnungen fehlt in den Firmendaten: ${fehlt.join(", ")}.`);
+      this.dialog = { art: "hinweis", titel: "Firmendaten unvollständig", text: `Für Rechnungen fehlt noch: ${fehlt.join(", ")}. Ohne diese Angaben ist eine Rechnung nicht gültig (§ 14 UStG) und der Kunde kann nicht überweisen.`, knopf: "Zu den Firmendaten", aktion: "zurFirma" };
+      return false;
     },
-    schlussErstellen(p) {
-      const e = this.rech(p);
+    firmaFehlt() { return B.firmaFehlt(this.db.firma); },
+    zurFirma() { this.dialog = null; this.einstTab = "firma"; this.gehe("einstellungen"); },
+    async abschlagErstellen(p) {
+      if (this.nrLaeuft) return;
       if (!p.kundeId) return this.melde("Bitte zuerst einen Kunden wählen.");
-      if (!e.netto) return this.melde("Die Kalkulation enthält noch keine Positionen.");
-      const ab = this.abschlaegeVon(p);
-      const art = ab.length ? "Schlussrechnung" : "Rechnung";
-      if (r2(ab.reduce((s, a) => s + a.netto, 0)) > e.netto) return this.melde("Die Abschläge sind höher als die Auftragssumme. Bitte zuerst einen Abschlag stornieren oder die Kalkulation prüfen.");
-      if (!confirm(`${art} über ${this.euro(e.netto)} netto erstellen? Rechnungen lassen sich danach nicht mehr ändern, nur stornieren.`)) return;
-      const positionen = e.positionen.map((x) => ({ titel: x.position.titel, beschreibung: x.position.beschreibung, menge: x.stueck, einzel: x.einzel, gesamt: x.gesamt }));
-      if (e.rabatt > 0) positionen.push({ titel: `Nachlass ${this.fmt(p.rabatt)} %`, beschreibung: "", menge: 1, einzel: -e.rabatt, gesamt: -e.rabatt });
-      const r = this.rechnungAnlegen(p, art, { netto: e.netto, positionen, abzuege: ab.map((a) => ({ nr: a.nr, datum: a.datum, netto: a.netto })) });
-      this.druck = { art: "rechnung", id: r.id };
+      if (!this.rechnungMoeglich()) return;
+      const pruefen = (p) => B.abschlagDaten(p, this.rech(p).netto, this.neueRechnung.prozent, this.abschlaegeVon(p), this);
+      let a = pruefen(p);
+      if (a.fehler) return this.melde(a.fehler);
+      if (!confirm(`Abschlagsrechnung über ${this.euro(a.betrag)} netto erstellen? Rechnungen lassen sich danach nicht mehr ändern, nur stornieren.`)) return;
+      if (!(await this.nummerVorbereiten("rechnung"))) return;
+      p = this.db.projekte.find((x) => x.id === p.id); // nach dem Abgleich frisch holen
+      a = p ? pruefen(p) : { fehler: "Das Projekt gibt es nicht mehr." };
+      if (a.fehler) return this.melde(a.fehler);
+      const r = this.rechnungAnlegen(p, "Abschlagsrechnung", a.daten);
+      const rid = r.id;
+      await this.nummerMelden();
+      this.druck = { art: "rechnung", id: rid };
     },
-    rechnungStornieren(r) {
-      if (r.storniert || r.art === "Stornorechnung") return;
+    async schlussErstellen(p) {
+      if (this.nrLaeuft) return;
+      if (!p.kundeId) return this.melde("Bitte zuerst einen Kunden wählen.");
+      if (!this.rechnungMoeglich()) return;
+      // Was seit dem Auftrag geändert und nicht als Nachtrag ausgewiesen ist, wird nicht still mit abgerechnet
+      if (nachtragPruefen(this.db, p).offen) { this.dialog = { art: "abweichung", projektId: p.id }; return; }
+      let s = B.schlussDaten(p, this.rech(p), this.abschlaegeVon(p), this);
+      if (s.fehler) return this.melde(s.fehler);
+      if (!confirm(`${s.art} über ${this.euro(s.daten.netto)} netto erstellen? Rechnungen lassen sich danach nicht mehr ändern, nur stornieren.`)) return;
+      if (!(await this.nummerVorbereiten("rechnung"))) return;
+      p = this.db.projekte.find((x) => x.id === p.id);
+      if (!p || this.hatSchluss(p)) return this.melde("Zu diesem Projekt wurde inzwischen auf einem anderen Gerät eine Rechnung gestellt.");
+      if (nachtragPruefen(this.db, p).offen) { this.dialog = { art: "abweichung", projektId: p.id }; return; }
+      s = B.schlussDaten(p, this.rech(p), this.abschlaegeVon(p), this);
+      if (s.fehler) return this.melde(s.fehler);
+      const r = this.rechnungAnlegen(p, s.art, s.daten);
+      const rid = r.id;
+      await this.nummerMelden();
+      this.druck = { art: "rechnung", id: rid };
+    },
+    /**
+     * Vor dem Vergeben einer Rechnungs- oder Angebotsnummer: den Stand anderer Fenster und der Teamdatei holen, damit
+     * zwei Geräte nicht dieselbe Nummer vergeben. Ist die Teamdatei nicht erreichbar, nur nach ausdrücklicher Bestätigung.
+     */
+    /** Eine eben vergebene Belegnummer sofort in die Teamdatei schreiben (und darauf warten), nicht erst nach der üblichen Wartezeit. */
+    async nummerMelden(art = "rechnung") {
+      if (!this.team.verbunden || this.srv?.aktiv) return;
+      this.nrLaeuft = art;
+      try {
+        for (let i = 0; i < 100 && laeuft; i++) await new Promise((ok) => setTimeout(ok, 100));
+        await this.abgleichen(true, true);
+      } finally { this.nrLaeuft = ""; }
+    },
+    async nummerVorbereiten(art) {
+      this.nrLaeuft = art;
+      try {
+        await this.gsFrisch?.();
+        if (this.srv?.aktiv) return true; // der Server vergibt bei Doppeln selbst neu
+        const eingerichtet = this.team.verbunden || this.team.brauchtFreigabe || this.team.anmelden || !!this.geraet.cloud;
+        if (!eingerichtet) return true;
+        if (this.team.verbunden) {
+          for (let i = 0; i < 100 && laeuft; i++) await new Promise((ok) => setTimeout(ok, 100));
+          await this.abgleichen(true, true);
+        }
+        if (this.team.verbunden && this.team.status === "ok") return true;
+        const was = art === "angebot" ? "Angebotsnummer" : "Rechnungsnummer";
+        return confirm(`Die Teamdatei ist gerade nicht erreichbar.\n\nOhne Verbindung kann dieselbe ${was} auf einem anderen Gerät vergeben werden. Trotzdem erstellen?`);
+      } finally { this.nrLaeuft = ""; }
+    },
+    async rechnungStornieren(r) {
+      if (r.storniert || r.art === "Stornorechnung" || this.nrLaeuft) return;
       // Ein Abschlag, den eine gültige Schlussrechnung abzieht, bleibt stehen: sonst fehlt der Betrag am Ende ganz
       const schluss = r.art === "Abschlagsrechnung" && this.db.rechnungen.find((x) => x.projektId === r.projektId && !x.storniert && x.art === "Schlussrechnung" && (x.abzuege || []).some((a) => a.nr === r.nr));
       if (schluss) return this.melde(`Dieser Abschlag ist in der Schlussrechnung ${schluss.nr} abgezogen. Bitte zuerst die Schlussrechnung stornieren.`);
       if (!confirm(`Rechnung ${r.nr} stornieren? Es entsteht eine Stornorechnung mit eigener Nummer.`)) return;
+      const rid = r.id;
+      if (!(await this.nummerVorbereiten("rechnung"))) return;
+      r = this.db.rechnungen.find((x) => x.id === rid);
+      if (!r || r.storniert) return this.melde("Diese Rechnung ist inzwischen storniert.");
       const p = this.db.projekte.find((x) => x.id === r.projektId);
-      const s = { ...JSON.parse(JSON.stringify(r)), id: id(), nr: this.nummer("rechnung"), art: "Stornorechnung", datum: heute(), stornoVon: r.nr, bezahltAm: "", storniert: false, abzuege: (r.abzuege || []).map((a) => ({ ...a, netto: -a.netto })),
-        positionen: r.positionen.map((x) => ({ ...x, einzel: -x.einzel, gesamt: -x.gesamt })), netto: -r.netto, restNetto: -r.restNetto, mwst: -r.mwst, brutto: -r.brutto };
+      const s = B.stornoBauen(this.db, r, { id: id(), nr: this.nummer("rechnung"), heute: heute() });
       this.dialog = null;
       this.$nextTick(() => {
         r.storniert = true;
         this.db.rechnungen.unshift(s);
         if (p) this.verlauf(p, `Rechnung ${r.nr} storniert (${s.nr})`);
+        this.nummerMelden();
         this.melde(`Stornorechnung ${s.nr} erstellt.`);
       });
     },
@@ -293,8 +340,15 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
     offeneSumme() { return this.db.rechnungen.filter((r) => this.rechnungOffen(r)).reduce((s, r) => s + r.brutto, 0); },
     rechnungOeffnen(r) { this.dialog = { art: "rechnung", daten: r }; },
     rechnungDrucken(r) { this.dialog = null; this.druck = { art: "rechnung", id: r.id }; },
+    /** „Bezahlt am“ eintragen: nicht vor dem Rechnungsdatum. */
+    bezahltSetzen(r, am) {
+      const fehler = B.bezahltFehler(r, am);
+      if (fehler) { this.melde(fehler); return false; }
+      r.bezahltAm = am || "";
+      return true;
+    },
     druckRechnung() { return this.druck?.art === "rechnung" ? this.db.rechnungen.find((r) => r.id === this.druck.id) || null : null; },
-    firmaVollstaendig() { const f = this.db.firma; return !!(f.iban && (f.steuernr || f.ustid)); },
+    firmaVollstaendig() { return !B.firmaFehlt(this.db.firma).length; },
 
     // =============== Verlauf, Aufwand ===============
     verlauf(p, text) { (p.verlauf ||= []).unshift({ zeit: new Date().toISOString(), text, wer: this.ich?.()?.name || "" }); if (p.verlauf.length > 200) p.verlauf.length = 200; },
@@ -341,7 +395,8 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
     },
     terminSpeichern() {
       const d = this.dialog;
-      if (!d.daten.titel.trim() || !d.daten.datum) return this.melde("Bitte Titel und Datum eintragen.");
+      const fehler = B.terminFehler(d.daten);
+      if (fehler) return this.melde(fehler);
       const p = d.montage ? this.db.projekte.find((x) => x.id === d.daten.projektId) : null;
       // mehrere Personen gewählt: jede bekommt ihren eigenen Termin (eigene Zeile im Wochenplan, eigene Auslastung)
       const personen = d.neu || p ? this.terminPersonen() : [];
