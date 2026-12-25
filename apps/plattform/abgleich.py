@@ -30,6 +30,8 @@ def _iso(ms):
 
 
 def liste_sichtbar(sicht, liste):
+    if sicht.nur_zeiten:
+        return liste in rechte.SICHTBAR_NUR_ZEITEN
     return sicht.voll or liste in rechte.SICHTBAR_OHNE_PREISE
 
 
@@ -47,6 +49,16 @@ def stand_holen(sicht, betrieb, seit=0):
         if daten is None and seit == 0:
             continue  # beim Erstabruf nichts zum Entfernen melden
         aus.append({"l": d.liste, "s": d.schluessel, "v": d.version, "d": daten})
+    # Rolle „nur Zeiten“: Welche Projekte und Kunden sie sieht, hängt an ihren Terminen. Hat sich an Terminen oder
+    # Uhren etwas geändert, kommen darum alle Projekte und Kunden noch einmal: die eigenen mit Inhalt, alle anderen
+    # als „entfernen“ (auch wenn sich das Projekt selbst nicht geändert hat).
+    if sicht.nur_zeiten and seit > 0 and not weiter and any(d.liste in ("termine", "uhren") for d in zeilen):
+        da = {(e["l"], e["s"]) for e in aus}
+        for d in Datensatz.objects.filter(betrieb=betrieb, liste__in=("projekte", "kunden")).order_by("version"):
+            if (d.liste, d.schluessel) in da:
+                continue
+            daten = None if d.geloescht else rechte.lesbar(sicht, d.liste, d.schluessel, d.daten)
+            aus.append({"l": d.liste, "s": d.schluessel, "v": d.version, "d": daten})
     bis = zeilen[-1].version if (weiter and zeilen) else betrieb.stand
     aus_ = {"stand": bis, "weiter": weiter, "datensaetze": aus}
     if seit == 0:  # für den Umzug vom Browser: hat der Betrieb überhaupt schon Daten?

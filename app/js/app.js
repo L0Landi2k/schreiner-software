@@ -28,6 +28,7 @@ import * as L from "./lager.js";
 import { lagerseite } from "./lagerseite.js";
 import { zahlungsseite } from "./zahlungsseite.js";
 import { bezahltNachziehen } from "./zahlungen.js";
+import { urlaubsseite } from "./urlaubsseite.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -45,6 +46,7 @@ function ergaenzen(d) {
   d.regeln.skizze = { ...s.regeln.skizze, ...(d.regeln.skizze || {}) };
   d.regeln.arbeitszeit = { ...s.regeln.arbeitszeit, ...(d.regeln.arbeitszeit || {}) };
   d.regeln.kundenUpdates = { ...s.regeln.kundenUpdates, ...(d.regeln.kundenUpdates || {}) };
+  d.regeln.urlaub = { ...s.regeln.urlaub, ...(d.regeln.urlaub || {}) };
   d.regeln.dokumente = { ...s.regeln.dokumente, ...(d.regeln.dokumente || {}) };
   for (const k of ["zahlung", "mahnung", "erechnung"]) d.regeln[k] = { ...s.regeln[k], ...(d.regeln[k] || {}) };
   textbausteineNachreichen(d); // z. B. Baufortschritt und Fertig-Meldung (12/2026)
@@ -145,14 +147,15 @@ const herunterladen = (name, inhalt, typ) => {
 };
 
 const SEITEN = [
-  { id: "start", name: "Heute", icon: "home" },
+  { id: "start", name: "Heute", icon: "home", zeiten: true },
   { id: "schnellpreis", name: "Schnellpreis", icon: "zap", schritt: 1, buero: true },
   { id: "projekte", name: "Projekte", icon: "folder", schritt: 2 },
   { id: "lager", name: "Material & Lager", kurz: "Lager", icon: "package", schritt: 3 },
   { id: "bestellungen", name: "Bestellungen", icon: "truck", schritt: 4 },
   { id: "posteingang", name: "Posteingang", icon: "inbox", gruppe: "Büro" },
-  { id: "kalender", name: "Kalender", icon: "calendar", gruppe: "Büro" },
-  { id: "stunden", name: "Stundenkonto", icon: "clock", gruppe: "Büro" },
+  { id: "kalender", name: "Kalender", icon: "calendar", gruppe: "Büro", zeiten: true },
+  { id: "stunden", name: "Stundenkonto", icon: "clock", gruppe: "Büro", zeiten: true },
+  { id: "urlaub", name: "Urlaub", icon: "sonne", gruppe: "Büro", zeiten: true },
   { id: "rechnungen", name: "Rechnungen", icon: "receipt", gruppe: "Büro", buero: true },
   { id: "kunden", name: "Kunden", icon: "users", gruppe: "Büro" },
   { id: "werte", name: "Kalkulationswerte", icon: "sliders", gruppe: "Stammdaten", buero: true },
@@ -194,6 +197,7 @@ document.addEventListener("alpine:init", () => {
     ...mappe(),
     ...lagerseite(),
     ...zahlungsseite(),
+    ...urlaubsseite(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -277,6 +281,8 @@ document.addEventListener("alpine:init", () => {
       this.fotosUmziehen();
       // Vom Plattform-Server ausgeliefert: Anmeldung und Abgleich über den Server, sonst Teamdatei wie bisher
       this.serverStart().then((amServer) => {
+        this.startFertig = true; // ab jetzt steht fest, ob ein Server da ist: sonst gilt die Benutzerwahl (personFehlt)
+        if (amServer) this.route(); // die Ansicht kommt vom Server, die Adresse neu auswerten
         if (!amServer) { this.einladungStart(); this.teamStart(); this.assistentPruefen(); }
         this.outlookStart().finally(() => { if (amServer) return; this.kontoUebernehmen(); this.cloudStart(); this.postAutoStart(); });
       });
@@ -308,9 +314,11 @@ document.addEventListener("alpine:init", () => {
     // ---------- Navigation ----------
     route() {
       const [, seite = "start", a, b] = location.hash.split("/");
-      const w = this.werkstatt();
+      const w = this.werkstatt(), nz = this.nurZeiten(); // „nur Zeiten“: keine Projekt-, Kunden- und Suchseiten
+      const frei = (s) => !(w && s.buero) && (!nz || s.zeiten);
       if (seite !== "posteingang" && this.pf) this.pf.detail = false; // Blatt am Handy nicht offen stehen lassen
-      if (seite === "projekt" && this.db.projekte.some((p) => p.id === a)) {
+      if (nz && !SEITEN.some((s) => s.id === seite && s.zeiten)) this.seite = "start";
+      else if (seite === "projekt" && this.db.projekte.some((p) => p.id === a)) {
         this.seite = "projekt"; this.projektId = a;
         // ohne Angabe öffnet der Reiter, in dem der nächste Schritt liegt
         this.tab = b || this.schritt(this.db.projekte.find((p) => p.id === a)).tab || (w ? "material" : "kalkulation");
@@ -326,7 +334,7 @@ document.addEventListener("alpine:init", () => {
         if (this.kundeId !== a) this.kundeFilter = "";
         this.seite = "kunde"; this.kundeId = a;
       } else if (seite === "suche") this.seite = "suche";
-      else if (SEITEN.some((s) => s.id === seite && !(w && s.buero))) { this.seite = seite; if (seite === "rechnungen") this.zl.ansicht = ["offen", "buch"].includes(a) ? a : "alle"; }
+      else if (SEITEN.some((s) => s.id === seite && frei(s))) { this.seite = seite; if (seite === "rechnungen") this.zl.ansicht = ["offen", "buch"].includes(a) ? a : "alle"; }
       else this.seite = "start";
       this.menuOffen = false;
       this.dialog = null;
@@ -334,7 +342,7 @@ document.addEventListener("alpine:init", () => {
     },
     gehe(seite, a, b) { location.hash = "#/" + [seite, a, b].filter(Boolean).join("/"); },
     geraetSpeichern() { localStorage.setItem(GERAET, JSON.stringify(this.geraet)); },
-    navSeiten(gruppe) { return SEITEN.filter((s) => (s.gruppe || "") === gruppe && !(this.werkstatt() && s.buero)); },
+    navSeiten(gruppe) { const nz = this.nurZeiten(); return SEITEN.filter((s) => (s.gruppe || "") === gruppe && !(this.werkstatt() && s.buero) && (!nz || s.zeiten)); },
     aktiv(s) { return this.seite === s.id || (s.id === "projekte" && this.seite === "projekt") || (s.id === "kunden" && this.seite === "kunde"); },
     melde(text) { this.meldung = text; clearTimeout(this._meldungTimer); this._meldungTimer = setTimeout(() => (this.meldung = ""), 3200); },
 
@@ -492,6 +500,7 @@ document.addEventListener("alpine:init", () => {
       this.gehe("projekt", p.id, "aufmass");
     },
     projektLoeschen(p) {
+      if (!this.darfLoeschen()) return this.melde("Projekte löscht das Büro.");
       // Rechnungen (auch stornierte) müssen ihr Projekt behalten: nicht löschen, sondern abschließen
       const re = this.db.rechnungen.filter((r) => r.projektId === p.id);
       if (re.length) { this.melde(`Zu diesem Projekt gibt es ${re.length === 1 ? "eine Rechnung" : re.length + " Rechnungen"} (${re.map((r) => r.nr).slice(0, 3).join(", ")}${re.length > 3 ? " …" : ""}). Es kann nicht gelöscht werden, nur abgeschlossen.`); this.dialog = { art: "hinweis", titel: "Projekt bleibt erhalten", text: `Zu Projekt ${p.nr} „${p.titel}“ gibt es ${re.length === 1 ? "eine Rechnung" : re.length + " Rechnungen"} (${re.map((r) => r.nr).join(", ")}). Rechnungen müssen aufbewahrt werden und brauchen ihr Projekt. Du kannst das Projekt abschließen; löschen geht nicht.` }; return; }
@@ -651,6 +660,7 @@ document.addEventListener("alpine:init", () => {
       this.dialog = null;
     },
     matLoeschen(m) {
+      if (!this.darfLoeschen()) return this.melde("Material löscht das Büro.");
       if (!confirm(`„${m.name}“ löschen? Bestehende Kalkulationen zeigen die Zeile dann als fehlend.`)) return;
       this.db.materialien = this.db.materialien.filter((x) => x.id !== m.id);
       this.dialog = null;
@@ -713,7 +723,7 @@ document.addEventListener("alpine:init", () => {
         if (p) this.verlauf(p, `${b.art} ${b.nr} geliefert`);
       }
     },
-    bestLoeschen(b) { if (confirm(`${b.art} ${b.nr} löschen?`)) { this.db.bestellungen = this.db.bestellungen.filter((x) => x.id !== b.id); this.dialog = null; } },
+    bestLoeschen(b) { if (!this.darfLoeschen()) return this.melde("Bestellungen löscht das Büro."); if (confirm(`${b.art} ${b.nr} löschen?`)) { this.db.bestellungen = this.db.bestellungen.filter((x) => x.id !== b.id); this.dialog = null; } },
     bestText(b) {
       const f = this.db.firma, l = this.lieferant(b.lieferantId), p = this.bestProjekt(b);
       const zeilen = b.zeilen.map((z, i) => `${i + 1}. ${this.fmt(z.menge)} ${z.einheit}  ${z.name}${z.artnr ? "  (Art.-Nr. " + z.artnr + ")" : ""}${z.hinweis ? "  – " + z.hinweis : ""}`);
@@ -766,6 +776,7 @@ document.addEventListener("alpine:init", () => {
       this.dialog = null;
     },
     kundeLoeschen(k) {
+      if (!this.darfLoeschen()) return this.melde("Kunden löscht das Büro.");
       if (this.db.projekte.some((p) => p.kundeId === k.id)) return this.melde("Der Kunde hat Projekte und kann nicht gelöscht werden.");
       if (confirm(`Kunde „${k.name || k.firma}“ löschen?`)) { this.dialog = null; if (this.seite === "kunde") this.gehe("kunden"); this.$nextTick(() => (this.db.kunden = this.db.kunden.filter((x) => x.id !== k.id))); }
     },

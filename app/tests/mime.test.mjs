@@ -12,7 +12,7 @@ test("Kopfzeilen: RFC 2047 (B und Q, gemischte Zeichensätze, benachbarte Wörte
   // UTF-8-Mehrbytezeichen über zwei kodierte Wörter verteilt
   assert.equal(woerterDekodieren("=?UTF-8?B?w6Q=?= =?UTF-8?B?w7Y=?="), "äö");
   const m = mimeLesen(CRLF(`From: =?utf-8?q?Kl=C3=B6pfer_Holz?= <Rechnung@Kloepfer.de>
-To: "Rauscher, Anton" <kontakt@schreinereirauscher.de>, buero@schreinereirauscher.de
+To: "Lindner, Karl" <kontakt@schreinereirauscher.de>, buero@schreinereirauscher.de
 Cc: a@b.de (Anna)
 Subject: Ihre Rechnung
  RE-2026-1 =?utf-8?q?f=C3=BCr_November?=

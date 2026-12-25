@@ -1,9 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { standard } from "../js/standard.js";
+import { standard, demoBenutzer } from "../js/standard.js";
 import { zerlegen, neueBasis, aenderungenFinden, uebernehmenVomServer, lesen, k, zuruecksetzen, nurVerwalter } from "../js/serverabgleich.js";
 
-const db0 = () => { const d = standard(); d.projekte = [{ id: "p1", titel: "Küche", status: "Anfrage", verlauf: [] }]; d.lagerbuch = [{ datum: "2026-12-01", materialId: "sp-weiss", menge: 2 }]; d.pinHash = "x"; return d; };
+const db0 = () => { const d = standard(); d.benutzer = demoBenutzer(); d.projekte = [{ id: "p1", titel: "Küche", status: "Anfrage", verlauf: [] }]; d.lagerbuch = [{ datum: "2026-12-01", materialId: "sp-weiss", menge: 2 }]; d.pinHash = "x"; return d; };
 /** Server im Kleinen: nimmt alles an, vergibt Versionen. */
 function server(basis, db) {
   const a = aenderungenFinden(basis, db);

@@ -295,10 +295,10 @@ test("Projektverlauf: Einträge von zwei Geräten bleiben beide, neueste zuerst"
   a.db.projekte[0].verlauf = [{ zeit: "2026-12-01T08:00:00Z", text: "Projekt angelegt" }];
   b.db.projekte[0].verlauf = [{ zeit: "2026-12-01T08:00:00Z", text: "Projekt angelegt" }];
   a.sync(datei, 100); b.sync(datei, 110);
-  a.db.projekte[0].verlauf.unshift({ zeit: "2026-12-02T08:00:00Z", text: "Status: Auftrag", wer: "Anton" });
-  b.db.projekte[0].verlauf.unshift({ zeit: "2026-12-02T09:00:00Z", text: "Tobias: 2 Std. gebucht", wer: "Tobias" });
+  a.db.projekte[0].verlauf.unshift({ zeit: "2026-12-02T08:00:00Z", text: "Status: Auftrag", wer: "Karl" });
+  b.db.projekte[0].verlauf.unshift({ zeit: "2026-12-02T09:00:00Z", text: "Felix: 2 Std. gebucht", wer: "Felix" });
   a.sync(datei, 200); b.sync(datei, 210); a.sync(datei, 220);
-  for (const g of [a, b]) assert.deepEqual(g.db.projekte[0].verlauf.map((v) => v.text), ["Tobias: 2 Std. gebucht", "Status: Auftrag", "Projekt angelegt"]);
+  for (const g of [a, b]) assert.deepEqual(g.db.projekte[0].verlauf.map((v) => v.text), ["Felix: 2 Std. gebucht", "Status: Auftrag", "Projekt angelegt"]);
 });
 
 // ---------- Doppelte Nummern ----------
@@ -368,7 +368,7 @@ test("Hinweise am Projekt: zwei Geräte legen je einen an und bestätigen gleich
   a.sync(datei, 100); b.sync(datei, 110); c.sync(datei, 120);
   const P = (g) => g.db.projekte.find((p) => p.id === "p1");
   // Projekt kennt noch keine Hinweise: beide Geräte legen gleichzeitig einen an
-  P(a).hinweise = [{ id: "h1", text: "Fronten gelb statt grün", wer: "Andreas", benutzerId: "b1", zeit: "2026-12-25T09:00:00Z", wichtig: true, gelesen: {} }];
+  P(a).hinweise = [{ id: "h1", text: "Fronten gelb statt grün", wer: "Michael", benutzerId: "b1", zeit: "2026-12-25T09:00:00Z", wichtig: true, gelesen: {} }];
   P(b).hinweise = [{ id: "h2", text: "Schlüssel beim Nachbarn", wer: "Max", benutzerId: "b2", zeit: "2026-12-25T09:05:00Z", wichtig: false, gelesen: {} }];
   a.sync(datei, 200); b.sync(datei, 210); a.sync(datei, 220); c.sync(datei, 230);
   for (const g of [a, b, c]) assert.deepEqual(P(g).hinweise.map((h) => h.id).sort(), ["h1", "h2"]);
@@ -376,11 +376,11 @@ test("Hinweise am Projekt: zwei Geräte legen je einen an und bestätigen gleich
   const H = (g, id) => P(g).hinweise.find((h) => h.id === id);
   H(b, "h1").gelesen = { ...H(b, "h1").gelesen, b2: "2026-12-25T10:00:00Z" };
   H(c, "h1").gelesen = { ...H(c, "h1").gelesen, b3: "2026-12-25T10:00:30Z" };
-  H(a, "h2").aufgehoben = { zeit: "2026-12-25T10:01:00Z", wer: "Andreas" };
+  H(a, "h2").aufgehoben = { zeit: "2026-12-25T10:01:00Z", wer: "Michael" };
   b.sync(datei, 300); c.sync(datei, 310); a.sync(datei, 320); b.sync(datei, 330); c.sync(datei, 340);
   for (const g of [a, b, c]) {
     assert.deepEqual(Object.keys(H(g, "h1").gelesen).sort(), ["b2", "b3"]);
-    assert.equal(H(g, "h2").aufgehoben.wer, "Andreas");
+    assert.equal(H(g, "h2").aufgehoben.wer, "Michael");
     assert.equal(P(g).hinweise.length, 2);
   }
   // danach ist Ruhe: niemand schreibt mehr
@@ -465,18 +465,18 @@ test("Lager: zwei Handys entnehmen gleichzeitig – Bestand, Lagerbuch und Menge
   const datei = { inhalt: null };
   const a = geraet(lagerStand()), b = geraet(lagerStand());
   a.sync(datei, 1000); b.sync(datei, 1100);
-  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), 3, { wer: "Tobias", zeit: "2026-12-10T08:00:00.000Z" });
+  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), 3, { wer: "Felix", zeit: "2026-12-10T08:00:00.000Z" });
   LG.entnahmeBuchen(b.db, p1Von(b), tpVon(b), 2, { wer: "Jonas", zeit: "2026-12-10T08:00:30.000Z" });
   a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200);
   for (const g of [a, b]) {
     assert.equal(tpVon(g).bestand, 5); // 10 − 3 − 2, nicht „der Letzte gewinnt“
     assert.equal(p1Von(g).entnahme.tp, 5);
     assert.equal(p1Von(g).entnommen, true);
-    assert.deepEqual(g.db.lagerbuch.map((e) => [e.wer, e.menge]).sort(), [["Jonas", -2], ["Tobias", -3]]);
+    assert.deepEqual(g.db.lagerbuch.map((e) => [e.wer, e.menge]).sort(), [["Felix", -3], ["Jonas", -2]]);
     assert.ok(!tpVon(g).bestandPruefen);
   }
   // danach bucht nur ein Gerät (Rückgabe): kein doppeltes Rechnen
-  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), -1, { wer: "Tobias", grund: "übrig", zeit: "2026-12-11T08:00:00.000Z" });
+  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), -1, { wer: "Felix", grund: "übrig", zeit: "2026-12-11T08:00:00.000Z" });
   a.sync(datei, 3000); b.sync(datei, 3100);
   assert.equal(tpVon(b).bestand, 6);
   assert.equal(p1Von(b).entnahme.tp, 4);
@@ -487,7 +487,7 @@ test("Lager: gleichzeitig mehr entnommen, als da ist – Bestand 0 und Vermerk �
   const datei = { inhalt: null };
   const a = geraet(lagerStand()), b = geraet(lagerStand());
   a.sync(datei, 1000); b.sync(datei, 1100);
-  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), 7, { wer: "Tobias" });
+  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), 7, { wer: "Felix" });
   LG.entnahmeBuchen(b.db, p1Von(b), tpVon(b), 6, { wer: "Jonas" });
   a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200);
   for (const g of [a, b]) {
@@ -519,7 +519,7 @@ test("Inventur: zwei Geräte zählen verschiedene Zeilen, beide Zählungen bleib
   const a = geraet(start()), b = geraet(start());
   a.sync(datei, 1000); b.sync(datei, 1100);
   const anderes = (g) => g.db.materialien.find((m) => m.id !== "tp");
-  LG.inventurZaehlen(a.db.inventuren[0], tpVon(a), 9, { wer: "Tobias", zeit: "2026-12-20T08:00:00.000Z" });
+  LG.inventurZaehlen(a.db.inventuren[0], tpVon(a), 9, { wer: "Felix", zeit: "2026-12-20T08:00:00.000Z" });
   LG.inventurZaehlen(b.db.inventuren[0], anderes(b), 4, { wer: "Jonas", zeit: "2026-12-20T08:01:00.000Z" });
   a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200);
   for (const g of [a, b]) {
