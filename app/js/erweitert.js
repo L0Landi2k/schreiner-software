@@ -6,6 +6,7 @@ import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon } from "./abgl
 import { auftragFesthalten, nachtragPruefen } from "./ablauf.js";
 import * as B from "./belege.js";
 import * as P from "./planung.js";
+import * as AR from "./arten.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
@@ -311,7 +312,7 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
           await this.abgleichen(true, true);
         }
         if (this.team.verbunden && this.team.status === "ok") return true;
-        const was = art === "angebot" ? "Angebotsnummer" : "Rechnungsnummer";
+        const was = { angebot: "Angebotsnummer", projekt: "Projektnummer" }[art] || "Rechnungsnummer";
         return confirm(`Die Teamdatei ist gerade nicht erreichbar.\n\nOhne Verbindung kann dieselbe ${was} auf einem anderen Gerät vergeben werden. Trotzdem erstellen?`);
       } finally { this.nrLaeuft = ""; }
     },
@@ -364,7 +365,10 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
     /** Liefert false, wenn vor dem Abschluss erst gefragt wird (offene Bestellung, Aufgabe oder Rechnung). */
     statusSetzen(p, s, { bestaetigt = false } = {}) {
       if (p.status === s) return true;
-      if (s === this.db.status.at(-1) && !bestaetigt) {
+      const ziel = AR.statusKey(this.db, s), abAuftrag = AR.PHASEN.indexOf(ziel) >= AR.PHASEN.indexOf("auftrag");
+      // Alternativ- und Bedarfspositionen: vor dem Auftrag wählt das Büro, was beauftragt ist (angebotseite.js)
+      if (abAuftrag && !p.auftragStand && !bestaetigt && this.agWahlOffen(p).length) { this.agWahlDialog(p, s); return false; }
+      if (ziel === "abgeschlossen" && !bestaetigt) {
         const offen = this.abschlussOffen(p);
         if (offen.length) { this.dialog = { art: "abschluss", projektId: p.id, titel: p.titel, status: s, offen }; return false; }
       }
@@ -372,16 +376,16 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
       this.verlauf(p, `Status: ${s}`);
       this.checklistenAusloesen(p, s);
       // beim Auftrag festhalten, was beauftragt wurde: spätere Änderungen werden Nachträge
-      if (this.db.status.indexOf(s) >= 2 && !p.auftragStand && (p.positionen || []).length) auftragFesthalten(this.db, p, heute());
+      if (abAuftrag && !p.auftragStand && R.zaehlPositionen(p).length) auftragFesthalten(this.db, p, heute());
       // zurück vor den Auftrag (z. B. versehentlich weitergeschaltet): wieder frei kalkulieren, solange kein Nachtrag ausgewiesen ist
-      if (this.db.status.indexOf(s) < 2 && p.auftragStand && !(p.positionen || []).some((x) => x.nachtrag)) delete p.auftragStand;
-      if (s === this.db.status.at(-1)) this.auftragAbschliessen(p);
+      if (!abAuftrag && p.auftragStand && !(p.positionen || []).some((x) => x.nachtrag)) delete p.auftragStand;
+      if (ziel === "abgeschlossen") { this.auftragAbschliessen(p); this.wartungNachAbschluss(p); }
       return true;
     },
     /** Status von Hand wählen (Leiste im Projekt): ohne das Rollen-Kennzeichen „löschen“ nur die Schritte der Werkstatt, vorwärts. */
     statusWaehlen(p, s) {
       if (p.status === s) return true;
-      if (!this.statusErlaubt(p, s)) { this.melde(this.db.status.indexOf(s) < this.db.status.indexOf(p.status) ? "Den Status zurücksetzen kann nur das Büro." : "Diesen Schritt setzt das Büro."); return false; }
+      if (!this.statusErlaubt(p, s)) { this.melde(AR.statusVor(this.db, s, p.status) ? "Den Status zurücksetzen kann nur das Büro." : "Diesen Schritt setzt das Büro."); return false; }
       return this.statusSetzen(p, s);
     },
     stundenAlsPosition(p) {
@@ -397,9 +401,9 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
     terminBearbeiten(t) { if (t.fest) return this.gehe("projekt", t.projektId, "akte"); this.dialog = { art: "termin", neu: false, daten: this.db.termine.find((x) => x.id === t.id) }; },
     /** Aus dem Projekt heraus einplanen: Art nach Phase, Titel steht schon da. */
     projektEinplanen(p) {
-      const montage = this.db.status.indexOf(p.status) >= 4;
+      const montage = AR.abPhase(this.db, p, "montage");
       this.terminNeu(p);
-      this.dialog.daten.art = montage ? "Montage" : this.db.status.indexOf(p.status) >= 2 ? "Fertigung" : "Aufmaß";
+      this.dialog.daten.art = montage ? "Montage" : AR.abPhase(this.db, p, "auftrag") ? "Fertigung" : "Aufmaß";
       this.terminTitelAuto();
     },
     /** Titel aus Art und Projekt vorschlagen, solange niemand selbst einen getippt hat. */
@@ -436,13 +440,12 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
       if (d.neu && personen.length > 1) this.melde(`${personen.length} Personen eingeplant.`);
       this.dialog = null;
     },
-    leistungsdatumVorschlag(p) { return (p?.abnahme?.unterschrieben && p.abnahme.datum) || heute(); },
+    leistungsdatumVorschlag(p) { return (p?.abnahme?.unterschrieben && p.abnahme.datum) || p?.erledigt?.datum || heute(); },
     terminLoeschen(t) { this.db.termine = this.db.termine.filter((x) => x.id !== t.id); this.dialog = null; },
     alleTermine() {
-      const ende = this.db.status.at(-1);
       // Steht die Montage schon als Termin mit Personen im Kalender, braucht es den Eintrag „Ganzes Team“ nicht noch einmal
       const geplant = (p) => this.db.termine.some((t) => t.projektId === p.id && t.art === "Montage" && t.datum <= p.montageTermin && (t.bis || t.datum) >= p.montageTermin);
-      const montagen = this.db.projekte.filter((p) => p.montageTermin && p.status !== ende && !geplant(p)).map((p) => ({ id: "m" + p.id, fest: true, datum: p.montageTermin, zeit: "", titel: "Montage: " + p.titel, art: "Montage", person: "", projektId: p.id }));
+      const montagen = this.db.projekte.filter((p) => p.montageTermin && !AR.istAbgeschlossen(this.db, p) && !geplant(p)).map((p) => ({ id: "m" + p.id, fest: true, datum: p.montageTermin, zeit: "", titel: "Montage: " + p.titel, art: "Montage", person: "", projektId: p.id }));
       return [...montagen, ...this.db.termine].sort((a, b) => (a.datum + (a.zeit || "")).localeCompare(b.datum + (b.zeit || "")));
     },
     kalenderTage() {

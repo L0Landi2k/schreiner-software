@@ -21,8 +21,8 @@ test("Startwerte: fünf Etappen, „Fertigung beginnt“ ohne Foto, „Fertig“
   assert.equal(e.etappen.length, 5);
   assert.equal(e.etappen[0].foto, false);
   assert.equal(e.etappen.at(-1).fertig, true);
-  assert.equal(e.etappen.find((x) => x.id === "start").bei, 3);
-  assert.equal(e.etappen.find((x) => x.id === "fertig").bei, 4);
+  assert.equal(e.etappen.find((x) => x.id === "start").bei, "fertigung");
+  assert.equal(e.etappen.find((x) => x.id === "fertig").bei, "montage");
 });
 
 test("Schalter am Projekt hat Vorrang vor der Betriebsregel; ausgeschaltete Funktion gilt für alle", () => {

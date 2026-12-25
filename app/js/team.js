@@ -4,6 +4,7 @@ import * as R from "./rechnen.js";
 import * as E from "./erkennen.js";
 import * as P from "./planung.js";
 import * as S from "./stunden.js";
+import * as AR from "./arten.js";
 
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -99,9 +100,9 @@ export function team() {
     uhrProjekt(u) { return this.db.projekte.find((p) => p.id === u.projektId) || null; },
     uhrTitel(u) { const p = this.uhrProjekt(u); return p ? `${p.titel} · ${this.kundeName(p.kundeId)}` : "Ohne Auftrag"; },
     uhrProjekte() {
-      const ende = this.db.status.at(-1);
-      if (this.nurZeiten()) return this.nzProjekte().filter((p) => p.status !== ende);
-      return this.db.projekte.filter((p) => p.status !== ende).sort((a, b) => Number(this.db.status.indexOf(b.status) >= 2) - Number(this.db.status.indexOf(a.status) >= 2));
+      const offen = (p) => !AR.istAbgeschlossen(this.db, p), auftrag = (p) => Number(AR.abPhase(this.db, p, "auftrag"));
+      if (this.nurZeiten()) return this.nzProjekte().filter(offen);
+      return this.db.projekte.filter(offen).sort((a, b) => auftrag(b) - auftrag(a));
     },
     uhrStart(projektId = this.uhr.projektId, gruppe = this.uhr.gruppe) {
       const ich = this.ich();

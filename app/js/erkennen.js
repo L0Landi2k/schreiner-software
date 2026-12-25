@@ -1,6 +1,7 @@
 // Erkennen und Verknüpfen: Lieferscheine lesen und Aufträgen zuordnen, Lieferstand je Projekt,
 // E-Mails vorsortieren, übergreifende Suche mit Tags. Reine Funktionen, ohne Oberfläche.
-import { zahl, materialBedarf, plattenFlaeche } from "./rechnen.js";
+import { zahl, materialBedarf, plattenFlaeche, zaehlPositionen } from "./rechnen.js";
+import * as AR from "./arten.js";
 
 // ---------- Text-Grundlagen ----------
 export const norm = (s) => String(s ?? "").toLowerCase().replace(/ä/g, "ae").replace(/ö/g, "oe").replace(/ü/g, "ue").replace(/ß/g, "ss").normalize("NFD").replace(/[̀-ͯ]/g, "");
@@ -74,7 +75,7 @@ export function lieferscheinLesen(db, text, hinweis = {}) {
       const nachname = k ? laut(woerter(k.name || k.firma).pop() || "") : "";
       const titel = woerter(p.titel).filter((w) => w.length >= 5 && !/^\d/.test(w)).map(laut);
       const name = nachname.length >= 3 && kw.has(nachname), imTitel = titel.some((w) => kw.has(w));
-      if (name || imTitel) kand.push({ p, punkte: (name ? 1 : 0) + (imTitel ? 2 : 0), offen: db.status.indexOf(p.status) < db.status.length - 1 });
+      if (name || imTitel) kand.push({ p, punkte: (name ? 1 : 0) + (imTitel ? 2 : 0), offen: !AR.istAbgeschlossen(db, p) });
     }
     // Name und Titel schlägt nur Name; laufende Aufträge schlagen abgeschlossene
     const max = Math.max(0, ...kand.map((x) => x.punkte));
@@ -95,7 +96,7 @@ export function lieferscheinLesen(db, text, hinweis = {}) {
   return { lieferantId, nummer, datum, projekte: [...projekte], bestellungen, zeilen: artikel };
 }
 
-const laufend = (db, p) => { const i = db.status.indexOf(p.status); return i >= 2 && i < db.status.length - 1; };
+const laufend = (db, p) => AR.laeuft(db, p);
 
 /** Gelieferte Menge je Material für ein Projekt (aus Bestellungen und frei zugeordneten Lieferscheinen). */
 export function geliefert(db, projekt) {
@@ -170,7 +171,7 @@ export function zuordnen(db, gelesen) {
       return out;
     }
     // keine Bestellung in der Plattform: direkt dem Auftrag zuordnen, der dieses Material braucht
-    const kandidaten = db.projekte.filter((p) => (laufend(db, p) || gelesen.projekte.includes(p.id)) && p.positionen.some((pos) => pos.zeilen.some((x) => x.typ === "material" && x.ref === z.materialId)))
+    const kandidaten = db.projekte.filter((p) => (laufend(db, p) || gelesen.projekte.includes(p.id)) && zaehlPositionen(p).some((pos) => (pos.zeilen || []).some((x) => x.typ === "material" && x.ref === z.materialId)))
       .map((p) => { const st = lieferstand(db, p).find((x) => x.material.id === z.materialId); return { p, fehlt: st ? st.bedarf - st.geliefert : 0, bezug: gelesen.projekte.includes(p.id) }; })
       .filter((k) => k.bezug || k.fehlt > 0.005)
       .sort((a, b) => Number(b.bezug) - Number(a.bezug) || String(a.p.erstellt).localeCompare(String(b.p.erstellt)));
@@ -195,7 +196,7 @@ export function belegZuordnen(db, daten) {
   const alles = `${daten.absender || ""}\n${daten.kommission || ""}\n${daten.kunde || ""}\n${daten.text || ""}`;
   const n = norm(alles);
   const lieferant = db.lieferanten.find((l) => { const w = woerter(l.name).filter((x) => x.length >= 4 && !["holz", "gmbh"].includes(x)); return w.length && w.every((x) => n.includes(x)); });
-  const offen = (p) => db.status.indexOf(p.status) < db.status.length - 1;
+  const offen = (p) => !AR.istAbgeschlossen(db, p);
   let kand = db.projekte.filter((p) => p.nr && new RegExp(`(^|[^0-9])${p.nr.replace(/[-/]/g, "[-/ ]?")}([^0-9]|$)`).test(alles)).map((p) => ({ p, punkte: 5 }));
   if (!kand.length) {
     const kw = new Set(woerter(`${daten.kommission || ""} ${daten.kunde || ""}`).map(laut));
@@ -310,11 +311,11 @@ export function verknuepfungen(db, p) {
   for (const b of db.belege || []) if (b.projektId === p.id) out.push({ typ: "Beleg", titel: [b.art, b.nummer].filter(Boolean).join(" "), unter: `${b.absender} · ${b.datum}`, link: "#/posteingang" });
   for (const t of db.termine || []) if (t.projektId === p.id) out.push({ typ: "Termin", titel: t.titel, unter: t.datum, link: "#/kalender" });
   // gleiche prägende Materialien in anderen Projekten
-  const eigen = new Set(p.positionen.flatMap((pos) => pos.zeilen.filter((z) => z.typ === "material").map((z) => z.ref)));
+  const eigen = new Set((p.positionen || []).flatMap((pos) => (pos.zeilen || []).filter((z) => z.typ === "material").map((z) => z.ref)));
   const praegend = new Set(db.materialien.filter((m) => eigen.has(m.id) && ["Platte", "Massivholz", "Tür"].includes(m.art) && m.id !== db.regeln.standardKorpus && m.id !== db.regeln.rueckwand).map((m) => m.id));
   for (const x of db.projekte) {
     if (x.id === p.id || (k && x.kundeId === k.id)) continue;
-    const gemeinsam = [...new Set(x.positionen.flatMap((pos) => pos.zeilen.filter((z) => z.typ === "material" && praegend.has(z.ref)).map((z) => z.ref)))];
+    const gemeinsam = [...new Set((x.positionen || []).flatMap((pos) => (pos.zeilen || []).filter((z) => z.typ === "material" && praegend.has(z.ref)).map((z) => z.ref)))];
     if (gemeinsam.length) out.push({ typ: "Projekt", titel: x.titel, unter: `gleiches Material: ${db.materialien.find((m) => m.id === gemeinsam[0]).name}`, link: `#/projekt/${x.id}/akte` });
   }
   return out;

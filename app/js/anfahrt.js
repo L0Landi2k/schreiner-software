@@ -5,6 +5,7 @@
 // Fällt der Routendienst aus, gilt Luftlinie × Umwegfaktor. Ohne Netz: km von Hand. Gesendet wird nur die
 // Adresse (Straße, PLZ, Ort), kein Kundenname.
 import * as R from "./rechnen.js";
+import { einsatzAdresse } from "./kundenpflege.js";
 
 const ZEIT = 9000; // ms je Anfrage
 
@@ -31,7 +32,8 @@ export function anfahrt(SCHLUESSEL) {
       return { adresse, km: "", minuten: "", quelle: "", ziel: "", stand: "", aus: false, fahrten: R.fahrtenSchnell(this.db) };
     },
     firmaAdresse() { const f = this.db.firma; return [f.strasse, [f.plz, f.ort].filter(Boolean).join(" ")].filter(Boolean).join(", "); },
-    kundeAdresse(p) { const k = this.kunde(p?.kundeId); return k ? [k.strasse, [k.plz, k.ort].filter(Boolean).join(" ")].filter((x) => x && x.trim()).join(", ") : ""; },
+    /** Adresse, zu der gefahren wird: die Baustelle des Projekts, sonst die des Kunden (kundenpflege.js). */
+    kundeAdresse(p) { return einsatzAdresse(p, this.kunde(p?.kundeId)); },
     anfahrtRech(a) { return R.anfahrtRechnen(this.db, a); },
     fahrtQuelle(e) {
       return { route: "Route berechnet", luftlinie: "Luftlinie × Umwegfaktor", hand: "von Hand eingetragen", richtwert: "Richtwert, bis eine Adresse eingetragen ist" }[e.quelle] || "";

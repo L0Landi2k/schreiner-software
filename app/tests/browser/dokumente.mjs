@@ -27,7 +27,7 @@ const server = http.createServer(async (q, r) => {
 await new Promise((ok) => server.listen(0, "127.0.0.1", ok));
 const BASIS = `http://127.0.0.1:${server.address().port}`;
 
-const fehler = [], konsole = [];
+const fehler = [], konsole = [], konsoleOffen = [];
 function pruefe(bedingung, text) {
   if (bedingung) console.log("  ok  " + text);
   else { console.log("  FEHLER  " + text); fehler.push(text); }
@@ -44,9 +44,16 @@ async function neueSeite(name, opt = {}) {
     if (m.type() !== "error") return;
     const url = m.location()?.url || "";
     if (/Failed to load resource/.test(m.text()) && /\/api\/v1\/ich$/.test(url)) return;
-    konsole.push(`[${name}] ${m.text()} ${url}`);
+    // Vollständig ausgeben: Wird ein Objekt oder Fehler gemeldet, steht in m.text() nur „Object“/„JSHandle@error“
+    const stelle = `${url}${m.location()?.lineNumber ? ":" + m.location().lineNumber : ""}`;
+    konsoleOffen.push(Promise.all(m.args().map((a) => a.evaluate((v) => {
+      if (v instanceof Error) return v.stack || `${v.name}: ${v.message}`;
+      if (v && typeof v === "object") { try { return JSON.stringify(v, Object.getOwnPropertyNames(v)); } catch { return String(v); } }
+      return String(v);
+    }).catch(() => String(a))))
+      .then((teile) => konsole.push(`[${name}] ${teile.join(" ") || m.text()} ${stelle}`), () => konsole.push(`[${name}] ${m.text()} ${stelle}`)));
   });
-  page.on("pageerror", (e) => konsole.push(`[${name}] ${e.message}`));
+  page.on("pageerror", (e) => konsole.push(`[${name}] ${e.stack || e.message}`));
   await ctx.route(/^https:\/\//, (r) => r.fulfill({ status: 200, contentType: "image/svg+xml", body: "<svg xmlns='http://www.w3.org/2000/svg' width='1' height='1'/>" }));
   return { ctx, page };
 }
@@ -381,6 +388,7 @@ try {
   console.log("  ABBRUCH  " + (e.stack || e));
   fehler.push(String(e.message || e));
 } finally {
+  await Promise.allSettled(konsoleOffen); // erst auslesen, dann schließen (sonst sind die Objekte weg)
   await browser.close();
   server.close();
 }
