@@ -18,7 +18,7 @@ from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER
 SICHTBAR_OHNE_PREISE = {
     "kunden", "projekte", "bestellungen", "lieferscheine", "termine", "zeiten", "benutzer", "rollen", "terminarten",
     "uhren", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben",
-    "feierabende", "stundenabschluesse", "kundenupdates",
+    "feierabende", "stundenabschluesse", "kundenupdates", "checklisten",
     EINSTELLUNG, NUMMER, LAGERBUCH,
 }
 # Mail-Klassen, die Rollen ohne Preise nie bekommen (zweite Sperre, falls „post“ für sie einmal sichtbar wird)
@@ -52,7 +52,8 @@ PREIS_PFADE = {
 }
 # Was Rollen ohne Preise schreiben dürfen
 EIGENE_LISTEN = {"zeiten", "uhren", "termine"}  # nur eigene Einträge, ganz
-# Anlegen und ändern frei; löschen: Aufgaben nur selbst angelegte, Lieferscheine gar nicht (das Büro bucht zurück)
+# Anlegen frei. Aufgaben: ändern/erledigen nur eigene, zugewiesene, „für alle“ und selbst angelegte, löschen nur selbst
+# angelegte. Lieferscheine: ändern frei, löschen gar nicht (das Büro bucht zurück)
 FREI_OHNE_PREISE = {"aufgaben", "lieferscheine", LAGERBUCH}
 # Stundenkonto der Kollegen: Übertrag und Beginn des Kontos sieht ohne Preisrecht nur die Person selbst.
 # ``wochenstunden`` fehlt nur, wer ohnehin bloß die eigenen Termine sieht: Mit „alle Termine“ rechnet der Wochenplan
@@ -60,7 +61,11 @@ FREI_OHNE_PREISE = {"aufgaben", "lieferscheine", LAGERBUCH}
 PERSON_NUR_EIGEN = ("kontoStart", "kontoAb")
 PERSON_NUR_PLANUNG = ("wochenstunden",)
 FELDER_OHNE_PREISE = {
-    "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "entnahme", "notizen", "aufmass", "abnahme"},
+    # ``hinweise`` (anlegen, „gelesen“ für sich selbst, eigene aufheben) und ``verlauf`` (Einträge mit Beträgen bleiben)
+    # werden eigens behandelt, siehe _hinweise_schreiben/_verlauf_schreiben. ``geaendert`` = „Zuletzt geändert“,
+    # ``checklisten`` = Vermerk, welche Checklisten-Vorlage am Projekt schon angelegt wurde (app/js/hinweise.js).
+    "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "entnahme", "notizen", "aufmass", "abnahme",
+                 "hinweise", "geaendert", "checklisten"},
     "materialien": {"bestand"},
     "bestellungen": {"status"},  # dazu zeilen[].geliefert, siehe unten
 }
@@ -68,7 +73,7 @@ FELDER_OHNE_PREISE = {
 # nie Korrekturen buchen, nie bestätigen und nichts in einem bestätigten Monat ändern. Mit Preisrecht (Büro) alles.
 STUNDEN_LISTEN = {"feierabende", "stundenabschluesse"}
 # Nur Verwalter
-NUR_VERWALTER_LISTEN = {"benutzer", "rollen", "preisquellen"}
+NUR_VERWALTER_LISTEN = {"benutzer", "rollen", "preisquellen", "checklisten"}  # Checklisten-Vorlagen sind Einstellungen
 NUR_VERWALTER_EINSTELLUNG = ("firma.", "werte.", "regeln.", "outlook.", "datev.", "ki.")
 # Rechnungen: nach dem Anlegen nur diese Änderungen
 RECHNUNG_AENDERBAR = {"bezahltAm", "versendet"}
@@ -174,7 +179,67 @@ def lesbar(sicht, liste, schluessel, daten):
     d = copy.deepcopy(daten)
     for p in PREIS_PFADE[liste]:
         _entfernen(d, p)
+    if liste == "projekte" and isinstance(d.get("verlauf"), list):
+        d["verlauf"] = [v for v in d["verlauf"] if not verlauf_hat_betrag(v)]
     return d
+
+
+def verlauf_hat_betrag(v):
+    """Verlaufseintrag, der Beträge nennt (wie ``hatBetrag`` in app/js/hinweise.js): Kennzeichen ``nurBuero`` oder,
+    bei Einträgen von früher, ein Eurozeichen im Text („Angebot … über 1.200,00 € gesendet“)."""
+    return isinstance(v, dict) and (v.get("nurBuero") is True or "€" in str(v.get("text") or ""))
+
+
+def _verlauf_schreiben(alt, neu):
+    """Verlauf von einem Gerät ohne Preisrecht: Es kennt die Einträge mit Beträgen nicht und darf sie darum weder
+    löschen noch selbst welche anlegen."""
+    if not isinstance(neu, list):
+        return alt
+    aus = [v for v in neu if isinstance(v, dict) and not verlauf_hat_betrag(v)]
+    aus += [v for v in (alt if isinstance(alt, list) else []) if verlauf_hat_betrag(v)]
+    return sorted(aus, key=lambda v: str(v.get("zeit") or ""), reverse=True)[:200]
+
+
+def _hinweise_schreiben(sicht, alt, neu):
+    """Hinweise am Projekt (app/js/hinweise.js) von einer Rolle ohne Preise: neue anlegen (immer unter eigenem Namen),
+    bei fremden nur das eigene „gelesen“ setzen, eigene ändern und aufheben. Nichts löschen."""
+    alt = [h for h in (alt if isinstance(alt, list) else []) if isinstance(h, dict)]
+    if not isinstance(neu, list):
+        return alt
+    eingang = {h.get("id"): h for h in neu if isinstance(h, dict) and h.get("id") is not None}
+    aus, bekannt = [], set()
+    for h in alt:
+        bekannt.add(h.get("id"))
+        n = eingang.get(h.get("id"))
+        if n is None:
+            aus.append(h)
+            continue
+        eigen = bool(sicht.person_id) and h.get("benutzerId") == sicht.person_id
+        ziel = {**n, "benutzerId": h.get("benutzerId"), "wer": h.get("wer"), "zeit": h.get("zeit")} if eigen else dict(h)
+        gelesen = dict(h.get("gelesen") or {}) if isinstance(h.get("gelesen"), dict) else {}
+        mein = (n.get("gelesen") or {}).get(sicht.person_id) if isinstance(n.get("gelesen"), dict) and sicht.person_id else None
+        if mein and sicht.person_id not in gelesen:
+            gelesen[sicht.person_id] = mein
+        ziel["gelesen"] = gelesen
+        aus.append(ziel)
+    for h in neu:
+        if not isinstance(h, dict) or h.get("id") is None or h.get("id") in bekannt:
+            continue
+        bekannt.add(h["id"])
+        mein = (h.get("gelesen") or {}).get(sicht.person_id) if isinstance(h.get("gelesen"), dict) and sicht.person_id else None
+        aus.append({**h, "benutzerId": sicht.person_id, "wer": sicht.person_name or h.get("wer", ""),
+                    "gelesen": {sicht.person_id: mein} if mein else {}})
+    return aus
+
+
+def _aufgabe_darf(sicht, alt, selbst_angelegt):
+    """Aufgabe ändern oder erledigen ohne Preisrecht: zugewiesene, „für alle“ (ohne Person) und selbst angelegte."""
+    person = alt.get("person") or ""
+    if not person or (sicht.person_name and person == sicht.person_name):
+        return True
+    if sicht.person_id and alt.get("vonId") == sicht.person_id:
+        return True
+    return bool(selbst_angelegt and selbst_angelegt())
 
 
 def sichtbar(sicht, liste, schluessel, daten):
@@ -268,6 +333,13 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None, selbst_angelegt
                 raise Abgelehnt("Lieferscheine löscht das Büro")
             if liste == "aufgaben" and not (selbst_angelegt and selbst_angelegt()):
                 raise Abgelehnt("Aufgaben anderer löscht das Büro")
+        if liste == "aufgaben" and neu is not None:
+            if alt is None:
+                neu = {**neu, "vonId": sicht.person_id, "von": sicht.person_name or neu.get("von", "")}
+            elif not _aufgabe_darf(sicht, alt, selbst_angelegt):
+                raise Abgelehnt("Aufgaben anderer ändert das Büro")
+            else:
+                neu = {**neu, **{k: alt[k] for k in ("vonId", "von") if k in alt}}
         return neu
     if liste == EINSTELLUNG and schluessel.startswith(NUR_PREISE_EINSTELLUNG):
         raise Abgelehnt("Posteingang-Regeln und DATEV nur mit Preisrecht")
@@ -281,7 +353,13 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None, selbst_angelegt
             raise Abgelehnt("Anlegen und Löschen nur mit Preisrecht")
         aus = copy.deepcopy(alt)
         for k in FELDER_OHNE_PREISE[liste]:
-            if k in neu:
+            if liste == "projekte" and k == "hinweise":
+                if "hinweise" in neu or "hinweise" in alt:
+                    aus[k] = _hinweise_schreiben(sicht, alt.get(k), neu.get(k))
+            elif liste == "projekte" and k == "verlauf":
+                if "verlauf" in neu:
+                    aus[k] = _verlauf_schreiben(alt.get(k), neu[k])
+            elif k in neu:
                 aus[k] = neu[k]
         if liste == "bestellungen":
             geliefert = {z.get("id"): z.get("geliefert") for z in neu.get("zeilen") or [] if isinstance(z, dict)}
