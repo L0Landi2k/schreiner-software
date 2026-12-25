@@ -2,6 +2,7 @@
 // das Änderungsprotokoll im Verlauf. Nur Methoden (keine Getter). Rechenlogik in hinweise.js.
 import * as H from "./hinweise.js";
 import * as A from "./ablauf.js";
+import * as AR from "./arten.js";
 import { checklistenStandard } from "./standard.js";
 
 const heute = () => A.isoTag(new Date());
@@ -95,7 +96,7 @@ export function akte() {
       this.aufgabeOeffnen(a);
     },
     /** Projekte zur Auswahl: laufende und das schon gewählte. */
-    aufgabeProjekte() { const ende = this.db.status.at(-1), da = this.dialog?.daten?.projektId; return this.db.projekte.filter((p) => p.status !== ende || p.id === da); },
+    aufgabeProjekte() { const da = this.dialog?.daten?.projektId; return this.db.projekte.filter((p) => !AR.istAbgeschlossen(this.db, p) || p.id === da); },
     aufgabeFrist(art) { this.dialog.daten.frist = H.fristWahl(art, heute()); },
     aufgabeFristIst(art) { return this.dialog.daten.frist === H.fristWahl(art, heute()); },
     async aufgabeFoto(ev) {

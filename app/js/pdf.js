@@ -196,6 +196,8 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
     platz(18); y += 2; kopfZeichnen();
     for (const tr of t.querySelectorAll("tbody tr")) {
       if (!sichtbar(tr)) continue;
+      // Gliederung wie in der Druckansicht: Zwischensumme fett, Alternativ-/Bedarfspositionen grau, Abschnitt ohne Linie
+      const art = tr.classList.contains("z-zwischensumme") ? "summe" : tr.classList.contains("z-abschnitt") ? "abschnitt" : tr.classList.contains("z-wahl") ? "wahl" : "";
       const zellen = [...tr.children].map((td, i) => {
         const b = td.querySelector(":scope > b"), sp = td.querySelector(":scope > span");
         const breite = breiten[i] - 3;
@@ -207,11 +209,12 @@ export async function pdfAusPapier(papier, { titel = "" } = {}) {
       zellen.forEach((z, i) => {
         let zy = y + 2;
         const x = rechts[i] ? xs[i] + breiten[i] - 1.5 : xs[i] + 1.5, opt = rechts[i] ? { align: "right" } : {};
-        if (z.t) { schrift(10, "normal", i === 0 && fest[0] ? FARBE.kopf : FARBE.text); for (const l of z.t) { doc.text(l, x, zy + 3.5, opt); zy += zeilenHoehe(10); } return; }
-        schrift(10, "bold"); for (const l of z.t1) { doc.text(l, x, zy + 3.5, opt); zy += zeilenHoehe(10); }
+        if (z.t) { schrift(10, art === "summe" ? "bold" : "normal", (i === 0 && fest[0]) || art === "wahl" ? FARBE.kopf : FARBE.text); for (const l of z.t) { doc.text(l, x, zy + 3.5, opt); zy += zeilenHoehe(10); } return; }
+        schrift(10, "bold", art === "wahl" ? FARBE.kopf : FARBE.text); for (const l of z.t1) { doc.text(l, x, zy + 3.5, opt); zy += zeilenHoehe(10); }
         schrift(9, "normal", [68, 70, 63]); for (const l of z.t2) { doc.text(l, x, zy + 3.3, opt); zy += zeilenHoehe(9); }
       });
       y += hoehe;
+      if (art === "abschnitt") continue;
       doc.setDrawColor(...FARBE.linie); doc.setLineWidth(0.1); doc.line(MM.links, y, MM.links + innen, y);
     }
     y += 5;

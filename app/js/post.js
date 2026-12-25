@@ -3,6 +3,7 @@
 // Nur Methoden (keine Getter).
 import * as R from "./rechnen.js";
 import * as E from "./erkennen.js";
+import * as AR from "./arten.js";
 import { pdfLesen } from "./postfach.js";
 
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
@@ -28,7 +29,7 @@ export function post(SCHLUESSEL) {
       return { geliefert: "geliefert", bestellt: "bestellt, noch nicht da", offen: "noch nicht bestellt", "vorrätig": "im Lager", entnommen: "aus Lager genommen" }[s.status];
     },
     lieferKlasse(s) { return { geliefert: "ok", teilweise: "warn", bestellt: "b-bestellt", offen: "", "vorrätig": "ok", entnommen: "ok" }[s.status]; },
-    wartetAufWare(p) { const i = this.db.status.indexOf(p.status); return i >= 2 && i < this.db.status.length - 1 && this.lieferQuote(p).gesamt > 0; },
+    wartetAufWare(p) { return AR.laeuft(this.db, p) && this.lieferQuote(p).gesamt > 0; },
     projektLieferscheine(p) { return this.db.lieferscheine.filter((l) => l.zeilen.some((z) => z.projektId === p.id)); },
 
     // ---------- Lieferscheine ----------
@@ -116,9 +117,8 @@ export function post(SCHLUESSEL) {
     lieferscheinZeileNeu(l) { l.zeilen.push({ id: id(), text: "", menge: 1, materialId: "", projektId: "", bestellungId: "", zeileId: "", sicher: false }); },
     lieferscheinProjektWahl(z) {
       // Aufträge, die dieses Material kalkuliert haben, zuerst
-      const braucht = (p) => p.positionen.some((pos) => pos.zeilen.some((x) => x.typ === "material" && x.ref === z.materialId));
-      const letzter = this.db.status.at(-1);
-      return this.db.projekte.filter((p) => p.status !== letzter || p.id === z.projektId).sort((a, b) => Number(braucht(b)) - Number(braucht(a)));
+      const braucht = (p) => R.zaehlPositionen(p).some((pos) => (pos.zeilen || []).some((x) => x.typ === "material" && x.ref === z.materialId));
+      return this.db.projekte.filter((p) => !AR.istAbgeschlossen(this.db, p) || p.id === z.projektId).sort((a, b) => Number(braucht(b)) - Number(braucht(a)));
     },
 
     // ---------- Text, Beispiel ----------
@@ -135,7 +135,7 @@ export function post(SCHLUESSEL) {
       this.postMeldung(l ? 1 : 0, l ? [] : ["dem Text"]);
     },
     postBeispiel() {
-      const p = this.db.projekte.find((x) => this.db.status.indexOf(x.status) >= 2 && x.status !== this.db.status.at(-1) && this.bedarf(x).some((b) => b.bestellen > 0));
+      const p = this.db.projekte.find((x) => AR.laeuft(this.db, x) && this.bedarf(x).some((b) => b.bestellen > 0));
       if (!p) return this.melde("Dafür braucht es ein Projekt im Status Auftrag mit Material in der Kalkulation.");
       const k = this.kunde(p.kundeId);
       const lid = this.bedarf(p).find((b) => b.bestellen > 0).material.lieferant;
@@ -253,7 +253,7 @@ export function post(SCHLUESSEL) {
         mails: this.db.post.filter((m) => m.kundeId === k.id && (!f || m.projektId === f)),
       };
     },
-    kundeUmsatz(k) { return this.db.projekte.filter((p) => p.kundeId === k.id && this.db.status.indexOf(p.status) >= 2).reduce((s, p) => s + this.rech(p).netto, 0); },
+    kundeUmsatz(k) { return this.db.projekte.filter((p) => p.kundeId === k.id && AR.abPhase(this.db, p, "auftrag")).reduce((s, p) => s + this.rech(p).netto, 0); },
     projektFuerKunde(k) { const p = this.projektAnlegen("Neues Projekt"); p.kundeId = k.id; this.gehe("projekt", p.id); },
 
     // ---------- Suche, Tags, Verknüpfungen ----------
@@ -271,6 +271,6 @@ export function post(SCHLUESSEL) {
     tagWeg(p, t) { p.tags = (p.tags || []).filter((x) => x !== t); },
     tagSuchen(t) { this.sucheText = t; this.gehe("suche"); },
     verknuepfungen(p) { return E.verknuepfungen(this.db, p); },
-    verwendetIn(m) { return this.db.projekte.filter((p) => p.positionen.some((pos) => pos.zeilen.some((z) => z.typ === "material" && z.ref === m.id))); },
+    verwendetIn(m) { return this.db.projekte.filter((p) => (p.positionen || []).some((pos) => (pos.zeilen || []).some((z) => z.typ === "material" && z.ref === m.id))); },
   };
 }

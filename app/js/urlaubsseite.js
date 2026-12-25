@@ -44,7 +44,7 @@ export function urlaubsseite() {
       const ids = P.eigeneProjektIds(this.db, this.ich(), this.stHeute());
       return this.db.projekte.filter((p) => ids.has(p.id));
     },
-    nzAdresse(p) { const k = this.kunde(p.kundeId); return k ? [k.name || k.firma, [k.strasse, [k.plz, k.ort].filter(Boolean).join(" ")].filter(Boolean).join(", ")].filter(Boolean).join(" · ") : ""; },
+    nzAdresse(p) { const k = this.kunde(p.kundeId); return k || this.baustelleHat(p) ? [k ? k.name || k.firma : "", this.baustelleText(p)].filter(Boolean).join(" · ") : ""; },
 
     // ---------- Grundlagen ----------
     uaRegeln() { return U.regeln(this.db); },

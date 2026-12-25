@@ -1,7 +1,8 @@
 // Ablauf eines Auftrags: nächster Schritt, Aufgaben für heute, Angebotsstatus mit Wiedervorlage,
 // Nachträge nach Auftragserteilung, Bestellvorschlag über alle Aufträge, Bausteine, Skizzen und Import.
 // Reine Funktionen, ohne Oberfläche (Tests in app/tests/ablauf.test.mjs).
-import { zahl, projektRechnen, positionRechnen, positionPruef, stueckZahl, findeMaterial, plattenFlaeche, moebelZeilen, entnommenMenge, lagerZuteilung, reserviertMenge } from "./rechnen.js";
+import { zahl, projektRechnen, positionRechnen, positionPruef, stueckZahl, findeMaterial, plattenFlaeche, moebelZeilen, entnommenMenge, lagerZuteilung, reserviertMenge, zaehlt, zaehlPositionen } from "./rechnen.js";
+import * as AR from "./arten.js";
 import { mindestFehl } from "./lager.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -9,15 +10,15 @@ export const isoTag = (d) => { const x = new Date(d); return `${x.getFullYear()}
 export function plusTage(tag, n) { const d = new Date(tag + "T12:00:00"); d.setDate(d.getDate() + zahl(n)); return isoTag(d); }
 const tageZwischen = (a, b) => Math.round((new Date(b + "T12:00:00") - new Date(a + "T12:00:00")) / 864e5);
 
-/** Index der Phase im Status-Ablauf (Anfrage 0, Angebot 1, Auftrag 2, Fertigung 3, Montage 4, Abgeschlossen 5). */
-export const phase = (db, p) => Math.max(0, db.status.indexOf(p.status));
+/** Schlüssel der Phase eines Projekts (anfrage, angebot, auftrag, fertigung, montage, erledigt, abgeschlossen), siehe arten.js. */
+export const phase = (db, p) => AR.phaseVon(db, p);
 
 // ---------- Angebot: gesendet, Wiedervorlage, Ergebnis ----------
 /** Stand des Angebots: entwurf | gesendet | faellig | angenommen | abgelehnt. */
 export function angebotsStand(db, p, heute) {
   const a = p.angebotInfo || {};
   if (a.ergebnis === "abgelehnt") return { stand: "abgelehnt", text: "Abgelehnt" + (a.grund ? ": " + a.grund : "") };
-  if (a.ergebnis === "angenommen" || phase(db, p) >= 2) return { stand: "angenommen", text: "Beauftragt" };
+  if (a.ergebnis === "angenommen" || AR.abPhase(db, p, "auftrag")) return { stand: "angenommen", text: "Beauftragt" };
   if (!a.gesendet) return { stand: "entwurf", text: p.angebotNr ? "Noch nicht gesendet" : "Noch kein Angebot" };
   const wv = a.wiedervorlage || plusTage(a.gesendet, db.werte.nachfassTage);
   const tage = tageZwischen(wv, heute);
@@ -48,6 +49,8 @@ export function auftragFesthalten(db, p, heute) {
   const r = projektRechnen(db, p);
   p.auftragStand = {
     datum: heute, netto: r.netto,
+    // Der Nachlass gehört zum Auftrag: Er steht ab jetzt fest (Aufträge von davor haben das Feld nicht)
+    rabatt: Math.min(100, Math.max(0, zahl(p.rabatt))),
     positionen: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.gesamt])),
     titel: Object.fromEntries(r.positionen.map((x) => [x.position.id, x.position.titel || ""])),
     // An- und Abfahrt je Stück, wie sie beim Auftrag in den Positionen steckte (bleibt danach fest)
@@ -68,7 +71,7 @@ export function nachtragPruefen(db, p) {
   const rech = new Map(projektRechnen(db, p).positionen.map((x) => [x.position.id, x]));
   for (const pos of p.positionen || []) {
     da.add(pos.id);
-    if (pos.nachtrag) continue;
+    if (pos.nachtrag || !zaehlt(pos)) continue; // Abschnitte, Alternativen und Bedarfspositionen sind nie beauftragt
     const x = rech.get(pos.id), jetzt = x.gesamt;
     if (!(pos.id in st.positionen)) neu.push({ pos, betrag: jetzt });
     else if (Math.abs(jetzt - st.positionen[pos.id]) >= 0.01) geaendert.push({ pos, alt: st.positionen[pos.id], neu: jetzt, differenz: r2(jetzt - st.positionen[pos.id]), mengeDelta: x.mengeDelta, heute: x.heuteGesamt });
@@ -152,41 +155,70 @@ export function nachtragVerwerfen(db, p, heute) {
  * Ergebnis: { text, unter, aktion, tab, dringend }
  */
 export function naechsterSchritt(db, p, k) {
-  const ph = phase(db, p), st = db.status;
-  const pos = (p.positionen || []).length;
+  const ph = phase(db, p), kurz = AR.istKurz(db, p), reiter = AR.reiterVon(db, p).haupt;
+  const pos = zaehlPositionen(p).length;
   const ang = angebotsStand(db, p, k.heute);
   const offeneMaengel = (k.aufgaben || []).filter((a) => !a.erledigt);
-  if (ang.stand === "abgelehnt") return { text: "Angebot abgelehnt", unter: ang.text, aktion: "tab", tab: "angebot", dringend: false, ruht: true };
-  if (ph === 0 || ph === 1) {
+  const rechnungen = k.rechnungen || [];
+  const hatRechnung = rechnungen.some((r) => r.art === "Schlussrechnung" || r.art === "Rechnung");
+  // Weiter in die nächste Phase dieser Projektart. Vor „Abgeschlossen“ steht immer die Rechnung.
+  const weiter = (unter) => {
+    const n = AR.naechstePhase(db, p);
+    if (!n) return { text: "Nachkalkulation ansehen", unter: "Auftrag ist abgeschlossen", aktion: "tab", tab: "nachkalkulation", dringend: false, ruht: true };
+    const status = AR.statusName(db, n);
+    if (n === "abgeschlossen") {
+      if (!hatRechnung) return { text: rechnungen.some((r) => r.art === "Abschlagsrechnung") ? "Schlussrechnung stellen" : "Rechnung stellen", unter, aktion: kurz ? "rechnungKurz" : "tab", tab: "rechnung", dringend: true };
+      return { text: "Auftrag abschließen", unter: "Rechnung ist gestellt", aktion: "status", status, dringend: false };
+    }
+    if (n === "auftrag") return { text: "Auftrag erteilen", unter, aktion: "status", status, dringend: true };
+    if (n === "fertigung") return { text: "Fertigung starten", unter, aktion: "status", status, dringend: false };
+    if (n === "montage") return { text: "Zur Montage", unter, aktion: "status", status, dringend: false };
+    if (n === "erledigt") return { text: "Als erledigt melden", unter, aktion: "erledigt", status, tab: "zeiten", dringend: false };
+    return { text: "Weiter: " + status, unter, aktion: "status", status, dringend: false };
+  };
+  if (ph === "anfrage" || ph === "angebot") {
+    // Kurzer Ablauf (Kleinauftrag, Wartung): kein Angebot, der Auftrag gilt mit der Zusage am Telefon
+    if (kurz) return weiter(pos ? "Leistung steht, es kann losgehen" : "Abgerechnet wird nach Aufwand");
+    if (ang.stand === "abgelehnt") return { text: "Angebot abgelehnt", unter: ang.text, aktion: "tab", tab: "angebot", dringend: false, ruht: true };
     if (!pos && !(p.aufmass || []).length) return { text: "Aufmaß erfassen", unter: "Maße, Fotos und Skizze vom Kunden. Ohne Aufmaß geht es über „Kalkulation“ direkt zum Preis.", aktion: "aufmassNeu", tab: "aufmass", dringend: false };
-    if (!pos) return { text: "Aufmaß kalkulieren", unter: `${p.aufmass.length} Aufmaß${p.aufmass.length === 1 ? "" : "e"} vorhanden`, aktion: "aufmassKalk", tab: "aufmass", dringend: true };
+    if (!pos) return (p.aufmass || []).length ? { text: "Aufmaß kalkulieren", unter: `${p.aufmass.length} Aufmaß${p.aufmass.length === 1 ? "" : "e"} vorhanden`, aktion: "aufmassKalk", tab: "aufmass", dringend: true } : { text: "Kalkulieren", unter: "Noch keine Position, die zählt", aktion: "tab", tab: "kalkulation", dringend: true };
     if (ang.stand === "entwurf") return { text: "Angebot senden", unter: p.angebotNr ? "Angebot " + p.angebotNr + " ist fertig" : "Kalkulation steht", aktion: "angebotSenden", tab: "angebot", dringend: true };
     if (ang.stand === "faellig") return { text: "Beim Kunden nachfassen", unter: ang.text, aktion: "nachfassen", tab: "angebot", dringend: true };
     return { text: "Auf Antwort des Kunden warten", unter: ang.text, aktion: "beauftragt", tab: "angebot", dringend: false, wartet: true };
   }
-  if (ph === 2) {
+  if (ang.stand === "abgelehnt" && !kurz) return { text: "Angebot abgelehnt", unter: ang.text, aktion: "tab", tab: "angebot", dringend: false, ruht: true };
+  if (ph === "auftrag") {
     const zuBestellen = k.zuBestellen || 0;
     if (zuBestellen > 0) return { text: "Material bestellen", unter: `${zuBestellen} Material${zuBestellen === 1 ? "" : "ien"} noch nicht bestellt`, aktion: "bestellen", tab: "material", dringend: true };
     const offen = (k.bestellungen || []).filter((b) => b.art === "Bestellung" && b.status === "offen");
     if (offen.length) return { text: "Bestellung absenden", unter: offen.map((b) => b.nr).join(", ") + " noch nicht verschickt", aktion: "bestellungSenden", tab: "material", dringend: true };
-    if (zahl(db.werte.abschlagProzent) > 0 && !(k.rechnungen || []).length && projektRechnen(db, p).netto >= zahl(db.werte.abschlagAb)) return { text: "Abschlagsrechnung stellen", unter: `${db.werte.abschlagProzent} % bei Auftrag`, aktion: "tab", tab: "rechnung", dringend: true };
+    if (!kurz && zahl(db.werte.abschlagProzent) > 0 && !rechnungen.length && projektRechnen(db, p).netto >= zahl(db.werte.abschlagAb)) return { text: "Abschlagsrechnung stellen", unter: `${db.werte.abschlagProzent} % bei Auftrag`, aktion: "tab", tab: "rechnung", dringend: true };
     const imLager = k.imLager || 0;
     if (imLager > 0) return { text: "Material aus dem Lager nehmen", unter: `${imLager} Material${imLager === 1 ? " liegt" : "ien liegen"} im Lager und ${imLager === 1 ? "wird" : "werden"} für diesen Auftrag ausgebucht`, aktion: "entnehmen", tab: "material", dringend: true };
-    return { text: "Fertigung starten", unter: "Material ist bestellt oder am Lager", aktion: "status", status: st[3], dringend: false };
+    return weiter(kurz ? "Arbeit getan? Zeit, Material und Foto festhalten" : "Material ist bestellt oder am Lager");
   }
-  if (ph === 3) {
+  if (ph === "fertigung") {
     const q = k.lieferQuote || { da: 0, gesamt: 0 };
     if (q.gesamt && q.da < q.gesamt) return { text: "Ware fehlt noch", unter: `${q.da} von ${q.gesamt} Materialien geliefert`, aktion: "tab", tab: "material", dringend: false, wartet: true };
-    if (!p.montageTermin) return { text: "Montage einplanen", unter: "Noch kein Montagetermin", aktion: "termin", dringend: true };
-    return { text: "Zur Montage", unter: "Montage am " + p.montageTermin.split("-").reverse().join("."), aktion: "status", status: st[4], dringend: false };
+    if (AR.naechstePhase(db, p) === "montage") {
+      if (!p.montageTermin) return { text: "Montage einplanen", unter: "Noch kein Montagetermin", aktion: "termin", dringend: true };
+      return weiter("Montage am " + p.montageTermin.split("-").reverse().join("."));
+    }
+    return weiter("Fertigung ist durch");
   }
-  if (ph === 4) {
+  if (ph === "montage") {
     const ab = p.abnahme || {};
-    if (ab.unterschrieben && ab.ergebnis === "nein") return { text: "Abnahme wiederholen", unter: "Abnahme wurde verweigert" + (offeneMaengel.length ? `, ${offeneMaengel.length} ${offeneMaengel.length === 1 ? "Mangel" : "Mängel"} offen` : ""), aktion: "tab", tab: "abnahme", dringend: true };
-    if (!ab.unterschrieben) return { text: "Abnahme mit dem Kunden", unter: "Protokoll mit Unterschrift und Fotos", aktion: "tab", tab: "abnahme", dringend: true };
+    // Die Abnahme mit dem Kunden gehört zum vollen Ablauf; Arten ohne den Reiter „Abnahme“ brauchen sie nicht
+    if (reiter.includes("abnahme")) {
+      if (ab.unterschrieben && ab.ergebnis === "nein") return { text: "Abnahme wiederholen", unter: "Abnahme wurde verweigert" + (offeneMaengel.length ? `, ${offeneMaengel.length} ${offeneMaengel.length === 1 ? "Mangel" : "Mängel"} offen` : ""), aktion: "tab", tab: "abnahme", dringend: true };
+      if (!ab.unterschrieben) return { text: "Abnahme mit dem Kunden", unter: "Protokoll mit Unterschrift und Fotos", aktion: "tab", tab: "abnahme", dringend: true };
+    }
     if (offeneMaengel.length) return { text: "Mängel beheben", unter: `${offeneMaengel.length} offen aus der Abnahme`, aktion: "tab", tab: "abnahme", dringend: true };
-    if (!(k.rechnungen || []).some((r) => r.art === "Schlussrechnung" || r.art === "Rechnung")) return { text: (k.rechnungen || []).some((r) => r.art === "Abschlagsrechnung") ? "Schlussrechnung stellen" : "Rechnung stellen", unter: "Abnahme ist erfolgt", aktion: "tab", tab: "rechnung", dringend: true };
-    return { text: "Auftrag abschließen", unter: "Rechnung ist gestellt", aktion: "status", status: st[5], dringend: false };
+    return weiter(reiter.includes("abnahme") ? "Abnahme ist erfolgt" : "Montage ist erledigt");
+  }
+  if (ph === "erledigt") {
+    if (offeneMaengel.length) return { text: "Mängel beheben", unter: `${offeneMaengel.length} offen`, aktion: "tab", tab: "abnahme", dringend: true };
+    return weiter("Arbeit ist erledigt" + (p.erledigt?.datum ? " seit " + p.erledigt.datum.split("-").reverse().join(".") : ""));
   }
   return { text: "Nachkalkulation ansehen", unter: "Auftrag ist abgeschlossen", aktion: "tab", tab: "nachkalkulation", dringend: false, ruht: true };
 }
@@ -201,7 +233,7 @@ export function bestelltFuer(db, projektId) {
 /** Materialbedarf eines Projekts inklusive Verschnitt: Map materialId → Menge. */
 export function bruttoBedarf(db, p) {
   const map = new Map();
-  for (const pos of p.positionen || []) {
+  for (const pos of zaehlPositionen(p)) {
     const stueck = stueckZahl(pos.stueck);
     for (const z of pos.zeilen || []) {
       if (z.typ !== "material") continue;
@@ -234,8 +266,7 @@ export function reservierterBestand(db, zuteilung = lagerZuteilung(db)) {
 export function bestellvorschlag(db, zuteilung = lagerZuteilung(db)) {
   const bedarf = new Map(); // materialId → { menge, projekte: [{id, nr, menge}] }
   for (const p of db.projekte || []) {
-    const ph = phase(db, p);
-    if (ph < 2 || ph > 3) continue;
+    if (!["auftrag", "fertigung"].includes(phase(db, p))) continue;
     for (const [mid, z] of zuteilung.je.get(p.id) || []) {
       if (z.fehlt <= 0.001) continue;
       const e = bedarf.get(mid) || bedarf.set(mid, { menge: 0, projekte: [] }).get(mid);

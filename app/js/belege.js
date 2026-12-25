@@ -6,6 +6,7 @@
 // - Pflichtangaben und Eingabegrenzen
 import { zahl, projektRechnen } from "./rechnen.js";
 import { anredeText } from "./textbausteine.js";
+import { belegPositionen } from "./angebot.js";
 import { skontoFuerRechnung, skontoZeile } from "./zahlungen.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
@@ -94,26 +95,31 @@ export function angebotFassung(db, p, kunde, opt = {}) {
   const w = { zahlungsziel: db.werte.zahlungszielTage, gueltig: db.werte.angebotGueltigTage, faellig: "" };
   const t = db.texte || {};
   const auftragTag = tagDeutsch(p.auftragStand?.datum);
+  // Alternativ- und Bedarfspositionen stehen mit Preis und Kennzeichnung im Angebot, aber in keiner Summe
+  const beleg = belegPositionen(e);
+  const eigen = p.angebotTexte || {}; // Vor- und Nachtext nur für dieses Angebot (sonst die Texte aus den Einstellungen)
   const aus = {
     art: nachtrag ? "Nachtragsangebot" : "Angebot", nr: sauber(p.angebotNr) + (nachtrag && p.angebotNr ? "-N" : ""), datum,
     gueltigBis: datum ? tagPlus(datum, db.werte.angebotGueltigTage) : "", projektNr: sauber(p.nr), betreff: sauber(p.betreff) || sauber(p.titel),
     kunde: kunde ? JSON.parse(JSON.stringify(kunde)) : null,
-    positionen: e.positionen.map((x) => ({ titel: sauber(x.position.titel), beschreibung: sauber(x.position.beschreibung), menge: x.menge, einzel: x.einzel, gesamt: x.gesamt })),
-    summe: e.summe, rabattProzent: e.rabatt > 0 ? zahl(p.rabatt) : 0, rabatt: e.rabatt, netto: e.netto, mwstSatz: zahl(db.werte.mwst), mwst: e.mwst, brutto: e.brutto,
+    positionen: beleg.positionen,
+    summe: e.summe, rabattProzent: e.rabatt > 0 ? e.rabattProzent : 0, rabatt: e.rabatt, netto: e.netto, mwstSatz: zahl(db.werte.mwst), mwst: e.mwst, brutto: e.brutto,
     texte: {
       anrede: anredeText(kunde),
       // Nachtragsangebot: eine Einleitung mit Bezug auf den Auftrag statt „vielen Dank für Ihre Anfrage“
-      einleitung: nachtrag ? `zu unserem Auftrag${auftragTag ? " vom " + auftragTag : ""} bieten wir Ihnen folgende zusätzliche bzw. geänderte Leistungen an:` : textFuellen(t.angebotEinleitung, w),
-      zahlung: textFuellen(t.zahlung, w), hinweis: textFuellen(t.hinweis, w), schluss: textFuellen(t.angebotSchluss, w), gruss: sauber(t.gruss),
+      einleitung: nachtrag ? `zu unserem Auftrag${auftragTag ? " vom " + auftragTag : ""} bieten wir Ihnen folgende zusätzliche bzw. geänderte Leistungen an:` : textFuellen(sauber(eigen.einleitung) || t.angebotEinleitung, w),
+      zahlung: textFuellen(t.zahlung, w), hinweis: textFuellen(t.hinweis, w), schluss: textFuellen(sauber(eigen.schluss) || t.angebotSchluss, w), gruss: sauber(t.gruss),
     },
     firma: firmaStand(db.firma),
   };
+  if (beleg.abschnitte.length) aus.abschnitte = beleg.abschnitte;
   if (opt.id) Object.assign(aus, { id: opt.id, gesendet: opt.heute || "", wie: sauber(opt.wie) });
   return aus;
 }
 /** Die zuletzt gesendete Fassung eines Angebots (oder null). */
 export function letzteFassung(p) { const l = p?.angebotFassungen; return Array.isArray(l) && l.length ? l[l.length - 1] : null; }
-const posKurz = (l) => JSON.stringify((l || []).map((x) => [x.titel, x.beschreibung, x.menge, x.einzel, x.gesamt]));
+// Reihenfolge, Nummern und Abschnitte zählen nicht: Reines Umsortieren oder Gliedern ist keine Abweichung
+const posKurz = (l) => JSON.stringify((l || []).map((x) => JSON.stringify(x.kenn ? [x.titel, x.beschreibung, x.menge, x.einzel, x.gesamt, x.kenn] : [x.titel, x.beschreibung, x.menge, x.einzel, x.gesamt])).sort());
 /**
  * Weicht die laufende Kalkulation vom gesendeten Angebot ab? Verglichen werden Positionen (Text, Menge, Preise),
  * Nachlass und Summe; `betrag` ist der Unterschied brutto (neu minus gesendet).
@@ -162,9 +168,13 @@ export function schlussDaten(p, e, abschlaege, f) {
   const ab = abschlaege || [];
   if (!e.netto) return { fehler: "Die Kalkulation enthält noch keine Positionen." };
   if (r2(ab.reduce((s, a) => s + a.netto, 0)) > e.netto) return { fehler: "Die Abschläge sind höher als die Auftragssumme. Bitte zuerst einen Abschlag stornieren oder die Kalkulation prüfen." };
-  const positionen = e.positionen.map((x) => ({ titel: x.position.titel, beschreibung: x.position.beschreibung, menge: x.menge ?? x.stueck, einzel: x.einzel, gesamt: x.gesamt }));
-  if (e.rabatt > 0) positionen.push({ titel: `Nachlass ${f.fmt(p.rabatt)} %`, beschreibung: "", menge: 1, einzel: -e.rabatt, gesamt: -e.rabatt });
-  return { art: ab.length ? "Schlussrechnung" : "Rechnung", daten: { netto: e.netto, positionen, abzuege: ab.map((a) => ({ nr: a.nr, datum: a.datum, netto: a.netto })) } };
+  // Nur was zählt: Alternativ- und Bedarfspositionen, die nicht beauftragt wurden, stehen in keiner Rechnung
+  const beleg = e.alle ? belegPositionen(e, { nurZaehlend: true }) : { positionen: e.positionen.map((x) => ({ titel: x.position.titel, beschreibung: x.position.beschreibung, menge: x.menge ?? x.stueck, einzel: x.einzel, gesamt: x.gesamt })), abschnitte: [] };
+  const positionen = beleg.positionen;
+  if (e.rabatt > 0) positionen.push({ titel: `Nachlass ${f.fmt(e.rabattProzent ?? p.rabatt)} %`, beschreibung: "", menge: 1, einzel: -e.rabatt, gesamt: -e.rabatt });
+  const daten = { netto: e.netto, positionen, abzuege: ab.map((a) => ({ nr: a.nr, datum: a.datum, netto: a.netto })) };
+  if (beleg.abschnitte.length) daten.abschnitte = beleg.abschnitte;
+  return { art: ab.length ? "Schlussrechnung" : "Rechnung", daten };
 }
 /** Stornorechnung zu einer Rechnung: gleiche Positionen mit umgekehrtem Vorzeichen, Firma vom Tag des Stornos. */
 export function stornoBauen(db, r, k) {
@@ -173,6 +183,7 @@ export function stornoBauen(db, r, k) {
     abzuege: (r.abzuege || []).map((a) => ({ ...a, netto: -a.netto })), positionen: (r.positionen || []).map((x) => ({ ...x, einzel: -x.einzel, gesamt: -x.gesamt })),
     netto: -r.netto, restNetto: -r.restNetto, mwst: -r.mwst, brutto: -r.brutto,
   };
+  if (r.abschnitte) s.abschnitte = r.abschnitte.map((a) => ({ ...a, summe: -a.summe }));
   // Zahlungen, Mahnungen und Vermerke gehören zur stornierten Rechnung, nicht zum Storno
   for (const f of ["versendet", "zahlungen", "mahnungen", "mahnsperre", "skonto", "datev"]) delete s[f];
   s.firma = firmaStand(db.firma);

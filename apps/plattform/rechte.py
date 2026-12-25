@@ -67,6 +67,9 @@ PREIS_PFADE = {
     "lieferscheine": ["zeilen[].preis"],
     # Inventur (app/js/lager.js): Das festgehaltene Ergebnis trägt den Einkaufspreis des Tages für den Wert der Differenz
     "inventuren": ["ergebnis[].preis"],
+    # Wartungsverträge (app/js/arten.js) tragen die Pauschale. Die Liste ist ohne Preisrecht ohnehin nicht sichtbar
+    # (nicht in SICHTBAR_OHNE_PREISE); der Eintrag hier ist die zweite Sperre, falls sie es einmal wird.
+    "wartungen": ["preis"],
 }
 # Was Rollen ohne Preise schreiben dürfen
 EIGENE_LISTEN = {"zeiten", "uhren", "termine"}  # nur eigene Einträge, ganz
@@ -85,7 +88,9 @@ FELDER_OHNE_PREISE = {
     # ``dokumente`` (Projektmappe, app/js/dokumente.js): hochladen ja, ändern und löschen nur eigene; Einträge „nur
     # Büro“ kennt das Gerät nicht, sie bleiben am Server erhalten, siehe _dokumente_schreiben.
     "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "entnahme", "notizen", "aufmass", "abnahme",
-                 "hinweise", "geaendert", "checklisten", "dokumente"},
+                 "hinweise", "geaendert", "checklisten", "dokumente",
+                 # „Erledigt melden“ beim Kleinauftrag (app/js/artenseite.js): Datum, wer, Notiz, Foto, Unterschrift
+                 "erledigt"},
     # Bestand ändert die Werkstatt nur über Entnahme, Rückgabe und Lieferschein (die Web-App bucht jede Änderung ins
     # Lagerbuch; Korrektur von Hand und Inventur-Abschluss bietet sie nur dem Büro an). ``bestandPruefen`` = Vermerk,
     # wenn mehr entnommen wurde, als im Bestand war.

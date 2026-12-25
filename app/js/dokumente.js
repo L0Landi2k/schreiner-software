@@ -5,6 +5,7 @@
 // Gelöscht wird mit Vermerk am Eintrag (`geloescht`), nie durch Entfernen: So schließt der Abgleich nie aus
 // bloßem Fehlen auf Löschen (ein Gerät ohne Preisrecht bekommt „nur Büro“-Einträge gar nicht erst).
 
+import * as AR from "./arten.js";
 export const PDOK = "pdok:";
 const MB = 1024 * 1024;
 const BILD = /^image\/(jpeg|png|webp|gif)$/;
@@ -169,11 +170,11 @@ export function mailsFuer(db, p) {
 export function projektWahl(db, text = "", kundeId = "") {
   const w = String(text || "").toLowerCase().split(/\s+/).filter(Boolean);
   const kunde = (id) => (db.kunden || []).find((k) => k.id === id);
-  const ende = (db.status || []).at(-1);
+  const fertig = (p) => AR.istAbgeschlossen(db, p);
   return (db.projekte || [])
     .map((p) => { const k = kunde(p.kundeId); return { p, kunde: k ? k.name || k.firma || "" : "", text: `${p.nr} ${p.titel} ${k ? `${k.name || ""} ${k.firma || ""} ${k.ort || ""}` : ""}`.toLowerCase() }; })
     .filter((x) => w.every((t) => x.text.includes(t)))
-    .sort((a, b) => Number(b.p.kundeId === kundeId && !!kundeId) - Number(a.p.kundeId === kundeId && !!kundeId) || Number(a.p.status === ende) - Number(b.p.status === ende))
+    .sort((a, b) => Number(b.p.kundeId === kundeId && !!kundeId) - Number(a.p.kundeId === kundeId && !!kundeId) || Number(fertig(a.p)) - Number(fertig(b.p)))
     .map((x) => ({ id: x.p.id, nr: x.p.nr, titel: x.p.titel || "Ohne Titel", kunde: x.kunde, kundeId: x.p.kundeId || "", status: x.p.status }));
 }
 /**
