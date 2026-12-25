@@ -98,31 +98,33 @@ def test_kundenseite_falsche_oder_abgeschaltete_kennung(stand):
     assert Client().get(f"/fortschritt/{TOKEN}").status_code == 404
 
 
-def test_foto_hochladen_und_zeigen(stand):
-    b, c = stand
-    sicht = c.get("/api/v1/ich").json()["sicht"]
-    hoch = lambda uid, inhalt=JPEG, nr=0: c.post("/api/v1/kundenseite/foto", json.dumps({"updateId": uid, "nr": nr, "inhalt": base64.b64encode(inhalt).decode()}), content_type="application/json", HTTP_X_SICHT=sicht)
-    assert hoch("u1").status_code == 200
-    assert hoch("u1").status_code == 200 and Datei.objects.filter(name="kundenupdate:u1:0").count() == 1  # gleiche Datei nur einmal
-    assert hoch("u1", b"<svg onload=alert(1)>").status_code == 400
-    assert hoch("unbekannt").status_code == 409
-    assert hoch("u2").status_code == 200  # Vorschlag: Datei liegt da, wird aber nicht gezeigt
+def _foto(b, kennung, inhalt=JPEG, typ="image/jpeg"):
+    from django.core.files.base import ContentFile
+    d = Datei(betrieb=b, name=kennung, typ=typ, groesse=len(inhalt), nur_preise=False, kennung=kennung)
+    d.inhalt.save(kennung.replace(":", "-") + ".jpg", ContentFile(inhalt), save=True)
+    return d
+
+
+def test_fotos_nur_von_gesendeten_updates_des_projekts(stand):
+    b, _ = stand
+    _foto(b, "foto:a")
+    _foto(b, "foto:b")  # hängt nur am Vorschlag u2
+    _foto(b, "foto:x", b"<svg onload=alert(1)>", "image/svg+xml")
+    abgleich.system_schreiben(b, [("kundenupdates", "u4", {"id": "u4", "projektId": "p1", "etappe": "fertig", "fotos": ["foto:x", "dok:dabc"], "status": "gesendet"})], "Test")
     html = Client().get(f"/fortschritt/{TOKEN}").content.decode()
-    assert f'src="{TOKEN}/foto/u1/0"' in html
+    assert f'src="{TOKEN}/foto/u1/0"' in html and "/foto/u4/" not in html
     r = Client().get(f"/fortschritt/{TOKEN}/foto/u1/0")
     assert r.status_code == 200 and r["Content-Type"] == "image/jpeg" and b"".join(r.streaming_content) == JPEG
+    assert Client().get(f"/fortschritt/{TOKEN}/foto/u1/1").status_code == 404
     assert Client().get(f"/fortschritt/{TOKEN}/foto/u2/0").status_code == 404  # nicht freigegeben
+    assert Client().get(f"/fortschritt/{TOKEN}/foto/u4/0").status_code == 404  # kein Bildtyp
     assert Client().get(f"/fortschritt/{'f' * 32}/foto/u1/0").status_code == 404  # fremdes Projekt
 
 
-def test_foto_hochladen_nur_buero(stand, django_user_model):
+def test_etappenname_bleibt_und_betrieb_kann_abschalten(stand):
     b, _ = stand
-    abgleich.system_schreiben(b, [("benutzer", "b3", {"id": "b3", "name": "Tom Werk", "rolle": "werkstatt"}),
-                                  ("rollen", "werkstatt", {"id": "werkstatt", "preise": False})], "Test")
-    u = django_user_model.objects.create_user(username="tom", password="Pw-lang-genug-123")
-    Mitglied.objects.create(benutzer=u, betrieb=b, person_id="b3")
-    c = Client()
-    c.post("/api/v1/anmelden", json.dumps({"benutzername": "tom", "passwort": "Pw-lang-genug-123"}), content_type="application/json")
-    sicht = c.get("/api/v1/ich").json()["sicht"]
-    r = c.post("/api/v1/kundenseite/foto", json.dumps({"updateId": "u1", "nr": 0, "inhalt": base64.b64encode(JPEG).decode()}), content_type="application/json", HTTP_X_SICHT=sicht)
-    assert r.status_code == 403
+    abgleich.system_schreiben(b, [("kundenupdates", "u5", {"id": "u5", "projektId": "p1", "etappe": "geloescht", "etappeName": "Glasarbeiten", "text": "ein Blick", "status": "gesendet"})], "Test")
+    html = Client().get(f"/fortschritt/{TOKEN}").content.decode()
+    assert "Glasarbeiten" in html and "geloescht" not in html and "Ein Blick" in html
+    abgleich.system_schreiben(b, [("_einstellung", "regeln.kundenUpdates", {"w": {"aktiv": False}})], "Test")
+    assert Client().get(f"/fortschritt/{TOKEN}").status_code == 404

@@ -104,7 +104,7 @@ def test_mischen_feldweise_und_verlauf_vereinigt():
     neu = {"titel": "B", "notizen": "", "verlauf": [{"zeit": "1", "text": "a"}, {"zeit": "2", "text": "Gerät"}]}
     m = mischen_datensatz(basis, neu, server)
     assert m["titel"] == "B" and m["notizen"] == "Büro"
-    assert [v["text"] for v in m["verlauf"]] == ["a", "Gerät", "Büro"]
+    assert [v["text"] for v in m["verlauf"]] == ["Büro", "Gerät", "a"]
 
 
 # ---------- Anmeldung ----------

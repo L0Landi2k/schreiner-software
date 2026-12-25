@@ -82,7 +82,7 @@ export function kundenupdates() {
       if (!e) return this.melde("Bitte eine Etappe wählen.");
       if (e.foto !== false && !d.fotos.length) return this.melde("Bitte zuerst ein Foto machen.");
       const ich = this.ich();
-      const u = K.meldungNeu({ id: neueId(), projektId: p.id, etappeId: e.id, text: K.meldungText(this.db, e.id, d.notiz), fotos: d.fotos, von: ich?.name || "", benutzerId: ich?.id || "", jetzt: new Date().toISOString() });
+      const u = K.meldungNeu({ id: neueId(), projektId: p.id, etappeId: e.id, etappeName: e.name, text: K.meldungText(this.db, e.id, d.notiz), notiz: d.notiz, fotos: d.fotos, von: ich?.name || "", benutzerId: ich?.id || "", jetzt: new Date().toISOString() });
       this.db.kundenupdates.push(u);
       this.verlauf(p, `Foto für den Kunden: ${e.name}${ich ? " (" + ich.name + ")" : ""}`);
       this.dialog = null;
@@ -101,7 +101,8 @@ export function kundenupdates() {
       const u = id ? this.db.kundenupdates.find((x) => x.id === id) : null;
       const p = this.db.projekte.find((x) => x.id === (u?.projektId || projektId));
       if (!p) return;
-      const et = u?.etappe || etappeId || K.naechsteEtappe(this.db, p)?.id || "";
+      // Etappe inzwischen gelöscht: auf die nächste ausweichen (die Auswahl zeigt sonst etwas anderes, als gilt)
+      const et = [u?.etappe, etappeId].find((x) => x && K.etappe(this.db, x)) || K.naechsteEtappe(this.db, p)?.id || "";
       this.dialog = { art: "kuPruefen", id: u?.id || "", projektId: p.id, etappe: et, text: this.kuText(p, u?.text || K.meldungText(this.db, et)), fotos: [...(u?.fotos || [])], weg: [], von: u?.von || "", am: u?.am || "", laeuft: false, geaendert: false };
     },
     kuPruefenEtappe(id) {
@@ -109,7 +110,7 @@ export function kundenupdates() {
       if (!d || !p) return;
       if (d.geaendert && !confirm("Deinen geänderten Text durch den Text der Etappe ersetzen?")) return;
       d.etappe = id;
-      const notiz = (this.db.kundenupdates.find((x) => x.id === d.id)?.text || "").split("\n\n").slice(1).join("\n\n");
+      const notiz = this.db.kundenupdates.find((x) => x.id === d.id)?.notiz || "";
       d.text = this.kuText(p, K.meldungText(this.db, id, notiz));
       d.geaendert = false;
     },
@@ -121,13 +122,14 @@ export function kundenupdates() {
       if (!d || d.art !== "kuPruefen" || d.laeuft) return;
       const p = this.db.projekte.find((x) => x.id === d.projektId), k = p && this.kunde(p.kundeId);
       if (!p || !k) return this.melde("Dem Projekt ist noch kein Kunde zugeordnet.");
+      if (!this.kuAn(p)) return this.melde("Für dieses Projekt sind Kunden-Updates ausgeschaltet (Akte). Der Kunde möchte keine.");
       const e = K.etappe(this.db, d.etappe);
       if (!e) return this.melde("Bitte eine Etappe wählen.");
       const fotos = d.fotos.filter((f) => !d.weg.includes(f));
       const ich = this.ich(), jetzt = new Date().toISOString();
       let u = this.db.kundenupdates.find((x) => x.id === d.id);
       if (!u) { u = K.meldungNeu({ id: neueId(), projektId: p.id, etappeId: e.id, von: ich?.name || "", benutzerId: ich?.id || "", jetzt }); this.db.kundenupdates.push(u); u = this.db.kundenupdates.at(-1); }
-      Object.assign(u, { etappe: e.id, text: d.text.trim(), fotos });
+      Object.assign(u, { etappe: e.id, etappeName: e.name, text: d.text.trim(), fotos });
       const uid = u.id, pid = p.id;
       // Projektseite für den Kunden nur im Server-Betrieb (der Server zeigt sie unter /fortschritt/<Kennung>)
       let link = "";
@@ -142,11 +144,20 @@ export function kundenupdates() {
           const blob = await this.fotoBlob(f).catch(() => null);
           if (blob) anh.push({ name: K.fotoName(this.db, e.id, i), blob });
         }
-        if (anh.length < fotos.length) this.melde(`${fotos.length - anh.length} Foto${fotos.length - anh.length === 1 ? " ist" : "s sind"} auf diesem Gerät noch nicht da und ${fotos.length - anh.length === 1 ? "fehlt" : "fehlen"} im Anhang.`);
+        const fehlt = fotos.length - anh.length;
+        if (fehlt && !confirm(`${fehlt === 1 ? "Ein Foto ist" : fehlt + " Fotos sind"} auf diesem Gerät noch nicht angekommen (es lädt noch vom Handy der Werkstatt). Trotzdem ${anh.length ? "nur mit den übrigen" : "ohne Foto"} weiter?`)) return;
         const p2 = this.db.projekte.find((x) => x.id === pid), k2 = this.kunde(p2.kundeId);
         const u2 = this.db.kundenupdates.find((x) => x.id === uid);
         const extra = K.mailWerte(this.db, p2, u2, heute(), { link });
-        this.mailOeffnen({ art: "fortschritt", anlass: e.fertig ? "fertig" : "fortschritt", kunde: k2, projekt: p2, an: k2?.email || "", titel: "E-Mail", extra, kundenUpdateId: uid }, anh);
+        const anlass = e.fertig ? "fertig" : "fortschritt";
+        this.mailOeffnen({ art: "fortschritt", anlass, kunde: k2, projekt: p2, an: k2?.email || "", titel: "E-Mail", extra, kundenUpdateId: uid }, anh);
+        // Eigener Baustein für den Anlass gelöscht: Startbaustein nehmen, sonst fehlt der Text des Updates in der Mail
+        const dlg = this.dialog;
+        if (dlg?.art === "versand" && this.db.textbausteine.find((b) => b.id === dlg.bausteinId)?.anlass !== anlass) {
+          const st = TB.textbausteineStandard().find((b) => b.anlass === anlass);
+          const m = st && TB.bausteinFuellen(st, this.mailKontext(dlg.info));
+          if (m) Object.assign(dlg, { betreff: m.betreff, text: m.text, fehlt: m.fehlt, unbekannt: m.unbekannt });
+        }
       } finally { if (this.dialog === d) d.laeuft = false; }
     },
     /** Nach dem Versand (aus versandVermerken): Meldung als gesendet vermerken. */
@@ -154,25 +165,6 @@ export function kundenupdates() {
       const u = this.db.kundenupdates.find((x) => x.id === id);
       if (!u) return;
       Object.assign(u, { status: "gesendet", gesendet: { am: new Date().toISOString(), wie, von: this.ich()?.name || "" } });
-      if (this.srv?.aktiv && (u.fotos || []).length) this.kuFotosHoch(id);
-    },
-    /** Server-Betrieb: Fotos für die Projektseite des Kunden hochladen (erst abgleichen, damit der Server das Update kennt). */
-    async kuFotosHoch(id) {
-      try {
-        await this.serverAbgleich();
-        const fotos = [...(this.db.kundenupdates.find((x) => x.id === id)?.fotos || [])];
-        for (const [nr, f] of fotos.entries()) {
-          const blob = await this.fotoBlob(f).catch(() => null);
-          if (!blob) continue;
-          const b = new Uint8Array(await blob.arrayBuffer());
-          let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
-          // Läuft gerade schon ein Abgleich, kennt der Server das Update evtl. noch nicht (409): kurz warten, nochmal
-          for (let versuch = 0; ; versuch++) {
-            try { await this.serverKundenFoto({ updateId: id, nr, inhalt: btoa(s) }); break; }
-            catch (e) { if (e.status !== 409 || versuch >= 3) throw e; await new Promise((ok) => setTimeout(ok, 3000)); await this.serverAbgleich(); }
-          }
-        }
-      } catch (e) { this.melde("Die Fotos für die Projektseite des Kunden sind noch nicht am Server: " + (e.message || e)); }
     },
     /** Nicht senden: Meldung bleibt als „nicht gesendet“ stehen, damit derselbe Vorschlag nicht wiederkommt. */
     kuVerwerfen(id, projektId = "", etappeId = "") {

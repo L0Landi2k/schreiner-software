@@ -256,7 +256,7 @@ document.addEventListener("alpine:init", () => {
     // ---------- Navigation ----------
     route() {
       const [, seite = "start", a, b] = location.hash.split("/");
-      const w = this.geraet.ansicht === "werkstatt";
+      const w = this.werkstatt();
       if (seite !== "posteingang" && this.pf) this.pf.detail = false; // Blatt am Handy nicht offen stehen lassen
       if (seite === "projekt" && this.db.projekte.some((p) => p.id === a)) {
         this.seite = "projekt"; this.projektId = a;

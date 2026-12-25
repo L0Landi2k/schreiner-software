@@ -86,7 +86,8 @@ export function faellig(db, jetzt) {
   const projekte = new Map((db.projekte || []).map((p) => [p.id, p]));
   for (const u of db.kundenupdates || []) {
     const p = projekte.get(u?.projektId);
-    if (u?.status === "vorschlag" && p) aus.push({ art: "vorschlag", u, p, am: u.am || "" });
+    // Kunde will keine Updates (mehr) oder Projekt ohne Kunde: wartende Fotos nicht anbieten
+    if (u?.status === "vorschlag" && p && p.kundeId && projektAn(db, p)) aus.push({ art: "vorschlag", u, p, am: u.am || "" });
   }
   const grenze = new Date(new Date(jetzt).getTime() - (Number(e.vorschlagTage) || 14) * 864e5).toISOString();
   for (const p of db.projekte || []) {
@@ -116,8 +117,9 @@ const plus = (tag, n) => { const d = new Date(tag + "T12:00:00"); d.setDate(d.ge
  */
 export function terminVorschlaege(db, heute, { vorlauf, anzahl } = {}) {
   const e = einstellung(db);
-  vorlauf = Number.isFinite(+vorlauf) ? +vorlauf : Number(e.terminVorlaufTage) || 0;
-  anzahl = Number.isFinite(+anzahl) ? +anzahl : Number(e.terminAnzahl) || 3;
+  const zahl = (x, std) => (x !== undefined && x !== null && x !== "" && Number.isFinite(+x) ? Math.max(0, +x) : std);
+  vorlauf = zahl(vorlauf, zahl(e.terminVorlaufTage, 5));
+  anzahl = zahl(anzahl, zahl(e.terminAnzahl, 3));
   const belegt = new Set();
   for (const t of db.termine || []) {
     if (!t?.datum || !/montage/i.test(t.art || "")) continue;
@@ -205,6 +207,7 @@ export function neuesToken(zufall = (n) => crypto.getRandomValues(new Uint8Array
 }
 
 /** Neue Meldung (Datensatz für db.kundenupdates). */
-export function meldungNeu({ id, projektId, etappeId, text, fotos = [], von = "", benutzerId = "", jetzt, status = "vorschlag" }) {
-  return { id, projektId, etappe: etappeId, text: text || "", fotos: [...fotos], von, benutzerId, am: jetzt, status };
+export function meldungNeu({ id, projektId, etappeId, etappeName = "", text, notiz = "", fotos = [], von = "", benutzerId = "", jetzt, status = "vorschlag" }) {
+  // etappeName bleibt am Datensatz, damit Akte und Kundenseite ihn auch nach dem Umbenennen/Löschen der Etappe zeigen
+  return { id, projektId, etappe: etappeId, etappeName, text: text || "", notiz: String(notiz || "").trim(), fotos: [...fotos], von, benutzerId, am: jetzt, status };
 }

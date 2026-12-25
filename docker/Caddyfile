@@ -7,7 +7,7 @@
 		Referrer-Policy same-origin
 		-Server
 	}
-	# Die frühere Server-Oberfläche ist mit gesetzter DOMAIN in Django abgeschaltet (ALT_OBERFLAECHE).
+	# Die frühere Server-Oberfläche ist in Django abgeschaltet (ALT_OBERFLAECHE, Standard 0).
 	reverse_proxy web:8000 {
 		header_up X-Forwarded-Proto https
 	}

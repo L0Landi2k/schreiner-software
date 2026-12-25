@@ -143,7 +143,16 @@ class Datei(models.Model):
     groesse = models.PositiveIntegerField(default=0)
     sha = models.CharField(max_length=64, blank=True, db_index=True, help_text="sha256 des Inhalts (gleiche Datei nur einmal)")
     nur_preise = models.BooleanField(default=True, help_text="Nur für Rollen mit Preisen sichtbar (z. B. Mail-Anhänge)")
+    kennung = models.CharField(
+        max_length=80, blank=True,
+        help_text="Verweis aus dem Datenstand der Web-App (foto:<id>, dok:d<sha>) für Fotos und Belegdateien der Geräte",
+    )
     erstellt = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        constraints = [
+            models.UniqueConstraint(fields=["betrieb", "kennung"], condition=~models.Q(kennung=""), name="datei_kennung_eindeutig"),
+        ]
 
 
 class Zugangsschluessel(models.Model):

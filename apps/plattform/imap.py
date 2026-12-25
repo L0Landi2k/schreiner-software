@@ -23,6 +23,7 @@ import io
 import logging
 import os
 import re
+import ssl
 import zipfile
 from datetime import datetime, timedelta
 from datetime import timezone as tz
@@ -228,7 +229,7 @@ def server_vorschlag(adresse):
 
 
 def _verbinden(p):
-    m = imaplib.IMAP4_SSL(p.server, p.port, timeout=30)
+    m = imaplib.IMAP4_SSL(p.server, p.port, timeout=30, ssl_context=ssl.create_default_context())
     m.login(p.benutzername, sicherheit.entschluesseln(p.passwort_verschluesselt))
     return m
 

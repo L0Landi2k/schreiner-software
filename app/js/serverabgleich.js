@@ -14,6 +14,7 @@ const GEHEIM = { ki: new Set(["schluessel"]) };
 // Neue Einträge dieser Listen erscheinen oben (neueste zuerst), sonst unten
 const OBEN = new Set(["projekte", "kunden", "rechnungen", "post", "lieferscheine", "belege", "zeiten", "bestellungen", "aufgaben", "preisabrufe"]);
 const istObj = (x) => x && typeof x === "object" && !Array.isArray(x);
+const tief = (x) => (x && typeof x === "object" ? JSON.parse(JSON.stringify(x)) : x);
 export const k = (l, s) => l + "\u0001" + s;
 export const teile = (key) => key.split("\u0001");
 export const lagerSchluessel = (e) => e.id || `${e.datum}|${e.materialId}|${e.menge}`;
@@ -94,8 +95,9 @@ export function lesen(db, l, s) {
 export function einsetzen(db, l, s, d) {
   if (l === EINSTELLUNG) {
     const [o, f] = s.split(/\.(.*)/s);
-    if (f !== undefined && SERVER_OBJEKTE.includes(o)) { if (GEHEIM[o]?.has(f)) return; db[o] ||= {}; if (d) db[o][f] = d.w; return; }
-    if (d) db[s] = d.w;
+    // Kopie: Der Wert gehört auch zur Basis. Sonst ändert eine Eingabe am Gerät die Basis mit und fällt nie auf.
+    if (f !== undefined && SERVER_OBJEKTE.includes(o)) { if (GEHEIM[o]?.has(f)) return; db[o] ||= {}; if (d) db[o][f] = tief(d.w); return; }
+    if (d) db[s] = tief(d.w);
     return;
   }
   if (l === NUMMER) { db.nummern ||= {}; if (d) db.nummern[s] = d.w; return; }
@@ -120,10 +122,15 @@ export function einsetzen(db, l, s, d) {
  * Antwort des Servers übernehmen (Ergebnisse eines POST oder Datensätze eines GET).
  * gesendet: Map(key → Inhalt, der geschickt wurde). Hat das Gerät den Datensatz seitdem wieder geändert,
  * bleibt die lokale Fassung stehen; sie geht mit der neuen Basis-Version beim nächsten Mal an den Server.
+ * neuaufbau: true = Basis neu aufbauen, der Stand des Geräts bleibt und wird zusammengeführt.
+ *            "leer" = das Gerät wurde gerade geleert (erste Anmeldung, anderer Zugang, andere Rolle) und hält nur
+ *            Startwerte: Der Server gilt für alles, was er liefert. Sonst blieben die Startwerte der Einstellungen
+ *            stehen und ein Verwalter-Gerät würde sie über die Werte des Betriebs schreiben.
  * Liefert true, wenn sich am Datenstand etwas geändert hat.
  */
 export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map(), neuaufbau = false) {
   let geaendert = false;
+  const leer = neuaufbau === "leer";
   for (const e of eintraege) {
     const key = k(e.l, e.s);
     if (e.status === "fehler") continue;
@@ -136,13 +143,66 @@ export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map(),
     basis.v[key] = e.v || 0;
     basis.d[key] = e.d === undefined ? null : e.d;
     const nurSaat = vorher === undefined && lokal !== undefined && saat(e.l, e.s, lokal, db.texte); // Startwert nach Update: Server gilt
-    if (lokalText !== erwartet && lokalText !== kanon(e.d ?? null) && !nurSaat) continue; // inzwischen lokal geändert: lokale Fassung bleibt
+    if (!leer && lokalText !== erwartet && lokalText !== kanon(e.d ?? null) && !nurSaat) continue; // inzwischen lokal geändert: lokale Fassung bleibt
     if (e.status === "abgelehnt" && e.d === null && lokal !== undefined && (e.l === EINSTELLUNG || e.l === NUMMER)) continue; // verborgene Einstellung: lokal lassen
     if (lokalText === kanon(e.d ?? null)) continue;
-    if (neuaufbau && lokal !== undefined && !nurSaat) continue; // Neuaufbau der Basis: Stand des Geräts bleibt und wird zusammengeführt
-    if (neuaufbau && e.d === null) continue;
+    if (neuaufbau === true && lokal !== undefined && !nurSaat) continue; // Neuaufbau der Basis: Stand des Geräts bleibt und wird zusammengeführt
+    if (neuaufbau === true && e.d === null) continue;
     einsetzen(db, e.l, e.s, e.d);
     geaendert = true;
   }
   return geaendert;
+}
+
+// ---------- Was nur Verwalter ändern (wie NUR_VERWALTER_LISTEN / NUR_VERWALTER_EINSTELLUNG in apps/plattform/rechte.py) ----------
+const NUR_VERWALTER_LISTEN = new Set(["benutzer", "rollen", "preisquellen"]);
+const NUR_VERWALTER_EINSTELLUNG = /^(firma|werte|regeln|outlook|datev|ki)\./;
+// Vom Gerät errechnete Werte in diesen Objekten (Lage der Firma für die Entfernung): nie zurücksetzen
+const ABGELEITET = new Set(["firma.lage"]);
+export const nurVerwalter = (l, s) => NUR_VERWALTER_LISTEN.has(l) || (l === EINSTELLUNG && NUR_VERWALTER_EINSTELLUNG.test(s));
+
+/** Felder, die es nur am Gerät gibt (neuer Programmstand), in den Wert des Servers nachfüllen. */
+function nachfuellen(ziel, lokal) {
+  for (const [f, v] of Object.entries(lokal)) {
+    if (ziel[f] === undefined || ziel[f] === null) ziel[f] = tief(v);
+    else if (istObj(ziel[f]) && istObj(v)) nachfuellen(ziel[f], v);
+  }
+  return ziel;
+}
+
+/**
+ * Der Server ist die Wahrheit: Was dieses Gerät nicht schicken darf (gesperrt(l, s) = true), aber abweichend vom
+ * letzten Server-Stand hält, wird auf den Server-Stand zurückgesetzt. Sonst rechnet z. B. ein Büro-Zugang ohne
+ * Verwalter-Recht still mit einem eigenen Stundensatz weiter.
+ * - Einstellung, die der Server kennt: Wert des Servers (Unterfelder, die nur das Gerät kennt, bleiben).
+ * - Einstellung, die der Server nicht kennt oder dieser Rolle nicht zeigt: bleibt (Startwert des Geräts).
+ * - Listen (Benutzer, Rollen): geänderte Einträge zurück, am Gerät angelegte weg, gelöschte wieder da.
+ *   Preisquellen bleiben außen vor: Ein Preisabruf im Büro schreibt dort seinen Stand, das ist kein Verstellen.
+ * Nur aufrufen, wenn die Basis vollständig ist (nach dem Holen). Liefert die zurückgesetzten [{ l, s }]. Verändert db.
+ */
+export function zuruecksetzen(basis, db, gesperrt = (l, s) => l !== "preisquellen" && nurVerwalter(l, s)) {
+  const jetzt = zerlegen(db), aus = [];
+  for (const [key, d] of jetzt) {
+    const [l, s] = teile(key);
+    if (!gesperrt(l, s) || (l === EINSTELLUNG && ABGELEITET.has(s))) continue;
+    const srv = basis.d[key];
+    if (srv === undefined || srv === null) {
+      if (l.startsWith("_") || jetzt.unvollstaendig.has(l)) continue;
+      einsetzen(db, l, s, null);
+      aus.push({ l, s });
+      continue;
+    }
+    const ziel = l === EINSTELLUNG && istObj(srv.w) && istObj(d.w) ? { w: nachfuellen(tief(srv.w), d.w) } : srv;
+    if (kanon(ziel) === kanon(d)) continue;
+    einsetzen(db, l, s, ziel);
+    aus.push({ l, s });
+  }
+  for (const key of Object.keys(basis.d)) {
+    if (jetzt.has(key) || basis.d[key] === null) continue;
+    const [l, s] = teile(key);
+    if (l.startsWith("_") || !gesperrt(l, s) || jetzt.unvollstaendig.has(l)) continue;
+    einsetzen(db, l, s, basis.d[key]);
+    aus.push({ l, s });
+  }
+  return aus;
 }
