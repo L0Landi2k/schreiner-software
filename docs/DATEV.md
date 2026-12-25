@@ -54,6 +54,7 @@ Im Rechenweg steht kein Konto fest.
 | `buUmsatzsteuer` | `{ 19: "3", 7: "2" }` | BU-Schlüssel Umsatzsteuer für Konten ohne Automatik |
 | `debitorStart` | `10000` | Beginn Debitorenbereich. Kundennummern (App: ab 10001) werden direkt Debitor, wenn sie passen |
 | `kreditorStart` | `70000` | Beginn Kreditorenbereich (Debitor < `kreditorStart` ≤ Kreditor) |
+| `sammeldebitor` | leer | Debitor für Kunden ohne eigene Nummer (`kunde.debitor`) und ohne passende Kundennummer. Leer = der Export meldet die Kunden und bietet „Debitorennummern vergeben“ an (siehe `docs/ZAHLUNGEN.md`) |
 | `festschreibung` | `false` | Kopffeld 21 und Feld 114 jeder Zeile (immer ausdrücklich 0/1) |
 | `diktatkuerzel` | `""` | 2 Zeichen, Kopffeld 18 |
 | `herkunft`, `exportiertVon` | `"SP"`, `"Schreiner-Plattform"` | Kopffelder 8 und 9 |

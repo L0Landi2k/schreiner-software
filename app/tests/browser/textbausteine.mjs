@@ -85,7 +85,7 @@ try {
   await app(page, "a.ich().gruss = 'Liebe Grüße'; const k = a.db.kunden.find(x => a.db.projekte.some(p => p.kundeId === x.id && p.angebotNr)); k.email = 'kunde@example.org'; k.anrede = 'Herr'; k.name = 'Thomas Müller';");
   await page.getByRole("button", { name: "Textbausteine", exact: true }).click();
   const zahl = await page.locator(".tb-liste .liste-zeile").count();
-  pruefe(zahl === 11, `11 Standard-Bausteine in der Liste, mit Baufortschritt und Fertig (${zahl})`);
+  pruefe(zahl === 14, `14 Standard-Bausteine in der Liste, mit Baufortschritt, Fertig und drei Mahnstufen (${zahl})`);
   const vorschau = await page.locator(".tb-vorschau").innerText();
   pruefe(/Sehr geehrter Herr Müller,/.test(vorschau) && /Liebe Grüße\s+Andreas Esser/.test(vorschau), "Vorschau mit Anrede aus dem Kundenstamm und eigener Grußformel");
   await page.locator(".tb-text").click();
