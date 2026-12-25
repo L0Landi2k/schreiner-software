@@ -1708,3 +1708,10 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 .huelle { display: contents; }
 .seite [inert]:not(.huelle), .seite .huelle[inert] > * { opacity: .62; cursor: not-allowed; }
 .seite [inert] [inert] { opacity: 1; }
+
+/* ARBEITSABLAUF: geführte Schritte */
+.felder > .ganz { grid-column: 1 / -1; }
+.felder > p.ganz { margin: 0; }
+/* Meldungen stehen über einem offenen Fenster, nicht auf dessen Knöpfen */
+body:has(.dialog-hg > .dialog) .toast { bottom: auto; top: 18px; }
+.zeichenflaeche .unterschrift-leer { fill: var(--faint); stroke: none; font-size: 44px; font-weight: 500; pointer-events: none; }
