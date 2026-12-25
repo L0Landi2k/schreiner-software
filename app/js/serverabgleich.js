@@ -5,6 +5,7 @@
 // (letzter Server-Stand je Datensatz mit Version) und schickt, was sich seitdem geändert hat.
 import { istStandardSaat } from "./textbausteine.js";
 import { kanon, OBJEKTE, EINFACH } from "./abgleich.js";
+import { bezahltNachziehen } from "./zahlungen.js";
 
 export const EINSTELLUNG = "_einstellung", NUMMER = "_nummer", LAGERBUCH = "_lagerbuch";
 const NIE = new Set(["pinHash", "geraet", "version", "geloescht", "stempel", "meta"]);
@@ -151,6 +152,8 @@ export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map(),
     einsetzen(db, e.l, e.s, e.d);
     geaendert = true;
   }
+  // „bezahlt am“ folgt aus den Zahlungen (zwei Geräte haben je eine Teilzahlung gebucht: erst zusammen ausgeglichen)
+  if (geaendert) bezahltNachziehen(db);
   return geaendert;
 }
 

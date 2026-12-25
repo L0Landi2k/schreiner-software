@@ -641,6 +641,43 @@ def postfaecher(request):
     return JsonResponse({"postfaecher": [_postfach_json(p) for p in b.postfaecher.order_by("name")]})
 
 
+# ---------------- E-Rechnung im Ausgang (ZUGFeRD/Factur-X) ----------------
+
+ERECHNUNG_MAX = 15 * 1024 * 1024  # PDF einer Rechnung (mit Logo) bleibt weit darunter
+
+
+@require_http_methods(["POST"])
+@api()
+def erechnung_pdf(request):
+    """PDF der Web-App und CII-XML → PDF mit eingebetteter ``factur-x.xml`` (Profil EN 16931). Nur Büro.
+
+    Die XML wird gegen das Schema geprüft und ihre Summen werden nachgerechnet; gespeichert wird hier nichts."""
+    import base64
+    import binascii
+
+    from . import erechnung
+
+    if not request.sicht.voll:
+        return fehler("E-Rechnungen erzeugt das Büro.", 403, code="preise")
+    d = _json(request)
+    xml = d.get("xml")
+    if not isinstance(xml, str) or not xml.strip() or not isinstance(d.get("pdf"), str):
+        return fehler("PDF und XML werden gebraucht.")
+    if len(d["pdf"]) > ERECHNUNG_MAX * 4 // 3 + 8 or len(xml) > 2 * 1024 * 1024:
+        return fehler("Die Datei ist zu groß.", 413)
+    try:
+        pdf = base64.b64decode(d["pdf"], validate=True)
+    except (binascii.Error, ValueError):
+        return fehler("Das PDF ist beschädigt.")
+    if not pdf.startswith(b"%PDF-"):
+        return fehler("Das ist kein PDF.", 415)
+    try:
+        aus = erechnung.pdf_mit_xml(pdf, xml, titel=str(d.get("titel") or "")[:200], autor=request.mitglied.betrieb.name)
+    except erechnung.ERechnungFehler as e:
+        return fehler(str(e), 400, code="erechnung")
+    return JsonResponse({"pdf": base64.b64encode(aus).decode("ascii")})
+
+
 # ---------------- Mails senden (Textbausteine, Belege) ----------------
 
 @require_http_methods(["GET", "POST"])

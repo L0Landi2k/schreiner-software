@@ -1,5 +1,6 @@
 // Abgleich des gemeinsamen Datenstands (Teamdatei).
 import { istStandardSaat } from "./textbausteine.js";
+import { bezahltAmVon } from "./zahlungen.js";
 // Jeder Datensatz trägt einen Zeitstempel seiner letzten Änderung (_g), jedes Einstellungsfeld einen
 // Stempel, jedes Löschen einen Vermerk. Zusammengeführt wird je Datensatz nach „neuester Stand gilt“.
 // Das Verfahren ist unempfindlich gegen überschriebene oder veraltete Dateien (z. B. durch OneDrive):
@@ -132,6 +133,38 @@ export function lagerMischen(liste, b, x, y, m, zeit = 0) {
   }
   return m;
 }
+/**
+ * Listen, an die nur angehängt wird (Zahlungen und Mahnungen einer Rechnung): Vereinigung über die id. Aus bloßem
+ * Fehlen wird nie auf Löschen geschlossen; gelöscht ist, was den Vermerk `geloescht` trägt (der frühere gilt).
+ * Feste Reihenfolge (Datum, Zeit, id), damit jedes Gerät dasselbe erhält. Wie eintraege_vereinen() in mischen.py.
+ */
+export function eintraegeVereinen(a, b) {
+  const liste = (x) => (Array.isArray(x) ? x.filter((e) => istObj(e) && e.id != null) : []);
+  const aus = new Map();
+  for (const e of [...liste(a), ...liste(b)]) {
+    const v = aus.get(e.id);
+    if (!v) aus.set(e.id, e);
+    else if (e.geloescht || v.geloescht) aus.set(e.id, e.geloescht && v.geloescht ? (String(v.geloescht) <= String(e.geloescht) ? v : e) : e.geloescht ? e : v);
+    else if (kanon(e) < kanon(v)) aus.set(e.id, e);
+  }
+  const s = (e) => [String(e.datum || ""), String(e.zeit || e.geloescht || ""), String(e.id)];
+  return [...aus.values()].sort((p, q) => { const x = s(p), y = s(q); for (let i = 0; i < 3; i++) if (x[i] !== y[i]) return x[i] < y[i] ? -1 : 1; return 0; });
+}
+export const RECHNUNG_ANHAENGE = ["zahlungen", "mahnungen"];
+/** Zahlungen, Mahnungen und DATEV-Vermerke beider Fassungen einer Rechnung im Sieger zusammenführen (oder null, wenn nichts zu tun ist). */
+function rechnungAnhaengeMischen(x, y, sieger) {
+  let neu = null;
+  for (const f of RECHNUNG_ANHAENGE) {
+    if (x[f] === undefined && y[f] === undefined) continue;
+    const v = eintraegeVereinen(x[f], y[f]);
+    if (kanon(v) !== kanon(sieger[f])) (neu ||= { ...sieger })[f] = v;
+  }
+  if ((Array.isArray(x.datev) || Array.isArray(y.datev)) && [x.datev, y.datev].every((v) => v === undefined || Array.isArray(v))) {
+    const v = vereinigung(x.datev, y.datev, "am");
+    if (kanon(v) !== kanon(sieger.datev)) (neu ||= { ...sieger }).datev = v;
+  }
+  return neu;
+}
 const mitIds = (a) => Array.isArray(a) && a.length > 0 && a.every((x) => istObj(x) && x.id != null);
 const nurTexte = (a) => Array.isArray(a) && a.every((x) => typeof x === "string") && new Set(a).size === a.length;
 
@@ -225,6 +258,12 @@ export function zusammenfuehren(lokal, fern, basis = null) {
         const bezahltAm = x.bezahltAm && y.bezahltAm ? (x.bezahltAm < y.bezahltAm ? x.bezahltAm : y.bezahltAm) : x.bezahltAm || y.bezahltAm || "";
         if (!!sieger.storniert !== storniert || (sieger.bezahltAm || "") !== bezahltAm) sieger = { ...sieger, storniert, bezahltAm, _g: Math.max(xg, yg) + 1 };
       }
+      // Zahlungen und Mahnungen sind der einzige Teil einer Rechnung, der wächst: je Eintrag über die id vereinen
+      // (zwei Geräte buchen gleichzeitig je eine Teilzahlung → beide bleiben), Löschvermerk gilt vor dem Eintrag.
+      if (y && k === "rechnungen") {
+        const neu = rechnungAnhaengeMischen(x, y, sieger);
+        if (neu) sieger = { ...neu, _g: Math.max(xg, yg, sieger._g || 0) + 1 };
+      }
       if (y && NUR_ANHAENGEN.has(k)) sieger = verlaufBewahren(x, y, sieger);
       // Projektmappe: Auch wenn nur eine Seite das Projekt geändert hat, geht kein Dokument durch bloßes Fehlen verloren
       if (y && k === "projekte" && (Array.isArray(x.dokumente) || Array.isArray(y.dokumente))) {
@@ -258,6 +297,13 @@ export function zusammenfuehren(lokal, fern, basis = null) {
   for (const e of [...(fern.lagerbuch || []), ...(lokal.lagerbuch || [])]) buch.set(e.id || `${e.datum}|${e.materialId}|${e.menge}`, e); // mit id: zwei gleiche Buchungen im selben Augenblick bleiben beide
   out.lagerbuch = [...buch.values()].sort((a, b) => String(b.datum).localeCompare(String(a.datum))).slice(0, 500);
   nummernBereinigen(out);
+  // „Bezahlt am“ folgt aus den Zahlungen (jedes Gerät rechnet aus demselben Stand dasselbe)
+  for (let i = 0; i < out.rechnungen.length; i++) {
+    const r = out.rechnungen[i];
+    if (!(Array.isArray(r.zahlungen) && r.zahlungen.length)) continue;
+    const soll = bezahltAmVon(r, out.regeln);
+    if ((r.bezahltAm || "") !== soll) out.rechnungen[i] = { ...r, bezahltAm: soll };
+  }
   return out;
 }
 

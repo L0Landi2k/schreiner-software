@@ -80,6 +80,7 @@ export function versand() {
         const r = this.druckRechnung(), p = this.db.projekte.find((x) => x.id === r.projektId), k = r.kunde || this.kunde(p?.kundeId);
         return { art: "rechnung", anlass: "rechnung", rechnung: r, projekt: p, kunde: k, titel: `${r.art} ${r.nr}`, an: k?.email || "" };
       }
+      if (d.art === "mahnung") return this.zlMahnInfo() || { art: "", titel: "Mahnung", an: "" };
       if (d.art === "aufmass") {
         const x = this.druckAufmass(), k = this.kunde(x?.p?.kundeId);
         return { art: "aufmass", anlass: "allgemein", projekt: x?.p, kunde: k, titel: `Aufmaß ${x?.p?.nr || ""} ${x?.a?.raum || ""}`.trim(), an: "" };
@@ -119,7 +120,8 @@ export function versand() {
     mailOeffnen(info, anhaenge = []) {
       this.dialog = { art: "versand", info, an: info.an || "", cc: "", ccZeigen: false, offen: null, fertig: null, nochmal: false, betreff: info.betreff || "", text: info.text || "", anhaenge, bausteinId: "", bausteinIdVorher: "", fehlt: [], unbekannt: [], geaendert: false, laeuft: false, weg: "" };
       if (info.art !== "bestellung") {
-        const b = TB.bausteinFuer(this.db.textbausteine, info.anlass || "allgemein");
+        // Mahnungen bringen den Baustein ihrer Stufe mit
+        const b = this.db.textbausteine.find((x) => x.id === info.bausteinId) || TB.bausteinFuer(this.db.textbausteine, info.anlass || "allgemein");
         if (b) this.mailBaustein(b.id, false);
       }
     },
@@ -139,6 +141,8 @@ export function versand() {
       this.pdfLaeuft = true;
       try {
         const x = await this.pdfAusDruck();
+        // Rechnung an einen Kunden mit E-Rechnung: die XML steckt auch im heruntergeladenen PDF
+        if (x.info.art === "rechnung" && x.info.rechnung) x.blob = await this.erPdf(x.info.rechnung, x.blob);
         this.dateiLaden(x.blob, x.name);
         // Festgeschriebene Belege (Rechnung, gesendete Angebotsfassung, unterschriebene Abnahme) auch in die Projektmappe
         this.dokBelegAblegen?.(x.info, x.blob, this.druck?.fassung || "");
@@ -157,7 +161,9 @@ export function versand() {
       this.pdfLaeuft = true;
       try {
         const { blob, name, info } = await this.pdfAusDruck();
-        this.mailOeffnen(info, [{ name, blob, beleg: true }]);
+        // Rechnung: im Format des Kunden (PDF, ZUGFeRD oder XRechnung mit XML), siehe erAnhaenge
+        const anhaenge = info.art === "rechnung" && info.rechnung ? await this.erAnhaenge(info.rechnung, blob, name) : [{ name, blob, beleg: true }];
+        if (anhaenge) this.mailOeffnen(info, anhaenge);
       } catch (e) { this.melde("PDF konnte nicht erzeugt werden: " + (e.message || e)); }
       finally { this.pdfLaeuft = false; }
     },
@@ -226,8 +232,8 @@ export function versand() {
     async mailMerken(d, nochmal = false) {
       try {
         const i = d.info;
-        const ref = { art: i.art, anlass: i.anlass, titel: i.titel, betrag: i.betrag, gueltigBis: i.gueltigBis, termin: i.termin || null, projektId: i.projekt?.id || "", rechnungId: i.rechnung?.id || "", mailId: i.mail?.id || "", kundeId: i.kunde?.id || "", kunde: i.kunde?.id ? null : i.kunde || null, nachtrag: !!this.druck?.nachtrag, extra: i.extra || null, kundenUpdateId: i.kundenUpdateId || "", stand: i.stand || null, fassungId: i.fassungId || "" };
-        const anh = await Promise.all(d.anhaenge.map(async (a) => ({ name: a.name, typ: a.blob.type, beleg: !!a.beleg, b64: bytesB64(new Uint8Array(await a.blob.arrayBuffer())) })));
+        const ref = { bausteinId: i.bausteinId || "", mahnung: i.mahnung || null, art: i.art, anlass: i.anlass, titel: i.titel, betrag: i.betrag, gueltigBis: i.gueltigBis, termin: i.termin || null, projektId: i.projekt?.id || "", rechnungId: i.rechnung?.id || "", mailId: i.mail?.id || "", kundeId: i.kunde?.id || "", kunde: i.kunde?.id ? null : i.kunde || null, nachtrag: !!this.druck?.nachtrag, extra: i.extra || null, kundenUpdateId: i.kundenUpdateId || "", stand: i.stand || null, fassungId: i.fassungId || "" };
+        const anh = await Promise.all(d.anhaenge.map(async (a) => ({ name: a.name, typ: a.blob.type, beleg: !!a.beleg, fest: !!a.fest, hinweis: a.hinweis || "", b64: bytesB64(new Uint8Array(await a.blob.arrayBuffer())) })));
         const daten = { ref, an: d.an, cc: d.cc, betreff: d.betreff, text: d.text, bausteinId: d.bausteinId, nochmal };
         try { sessionStorage.setItem(MAIL_MERK, JSON.stringify({ ...daten, anh })); return true; }
         catch { sessionStorage.setItem(MAIL_MERK, JSON.stringify({ ...daten, anh: [], ohneAnhang: true })); return true; } // zu groß: Text bleibt
@@ -247,8 +253,8 @@ export function versand() {
       sessionStorage.removeItem(MAIL_MERK);
       if (!m) return;
       const r = m.ref, p = this.db.projekte.find((x) => x.id === r.projektId) || null;
-      const info = { art: r.art, anlass: r.anlass, titel: r.titel, betrag: r.betrag, gueltigBis: r.gueltigBis, termin: r.termin, projekt: p, rechnung: this.db.rechnungen.find((x) => x.id === r.rechnungId) || null, mail: this.db.post.find((x) => x.id === r.mailId) || null, kunde: this.kunde(r.kundeId) || r.kunde || null, extra: r.extra || null, kundenUpdateId: r.kundenUpdateId || "", stand: r.stand || null, fassungId: r.fassungId || "" };
-      const anh = (m.anh || []).map((a) => ({ name: a.name, beleg: a.beleg, blob: new Blob([Uint8Array.from(atob(a.b64), (c) => c.charCodeAt(0))], { type: a.typ }) }));
+      const info = { bausteinId: r.bausteinId || "", mahnung: r.mahnung || null, art: r.art, anlass: r.anlass, titel: r.titel, betrag: r.betrag, gueltigBis: r.gueltigBis, termin: r.termin, projekt: p, rechnung: this.db.rechnungen.find((x) => x.id === r.rechnungId) || null, mail: this.db.post.find((x) => x.id === r.mailId) || null, kunde: this.kunde(r.kundeId) || r.kunde || null, extra: r.extra || null, kundenUpdateId: r.kundenUpdateId || "", stand: r.stand || null, fassungId: r.fassungId || "" };
+      const anh = (m.anh || []).map((a) => ({ name: a.name, beleg: a.beleg, fest: a.fest, hinweis: a.hinweis, blob: new Blob([Uint8Array.from(atob(a.b64), (c) => c.charCodeAt(0))], { type: a.typ }) }));
       this.mailOeffnen(info, anh);
       Object.assign(this.dialog, { an: m.an, cc: m.cc || "", betreff: m.betreff, text: m.text, bausteinId: m.bausteinId, bausteinIdVorher: m.bausteinId, geaendert: true, fehlt: [], nochmal: !!m.nochmal });
       if (r.nachtrag && p) this.druck = { art: "angebot", id: p.id, nachtrag: true };
@@ -388,6 +394,8 @@ export function versand() {
       this.dialog = null;
       if (!sicher) return;
       if (info.kundenUpdateId) this.kuGesendet?.(info.kundenUpdateId, wie);
+      // Mahnung: Stufe an der Rechnung vermerken, Schreiben am Projekt ablegen
+      if (info.art === "mahnung") { this.zlMahnungVermerken(info, beleg, wie); return; }
       if (info.art === "angebot" && p && !this.druck?.nachtrag && info.stand?.art !== "Nachtragsangebot") {
         this.druck = null;
         // Eine schon festgehaltene Fassung noch einmal geschickt: nur vermerken, keine neue Fassung

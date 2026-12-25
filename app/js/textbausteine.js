@@ -6,6 +6,7 @@
 import { arbeitszeitStandard, checklistenStandard } from "./standard.js";
 import { kundenUpdatesStandard } from "./kundeninfo.js";
 import { dokumenteStandard } from "./dokumente.js";
+import { zahlungStandard, mahnungStandard, erechnungStandard } from "./zahlungen.js";
 
 export const ANLAESSE = [
   { id: "angebot", name: "Angebot senden" },
@@ -13,6 +14,7 @@ export const ANLAESSE = [
   { id: "auftrag", name: "Auftragsbestätigung" },
   { id: "termin", name: "Terminbestätigung" },
   { id: "rechnung", name: "Rechnung senden" },
+  { id: "mahnung", name: "Zahlungserinnerung, Mahnung" },
   { id: "abnahme", name: "Abnahmeprotokoll senden" },
   { id: "fortschritt", name: "Baufortschritt" },
   { id: "fertig", name: "Fertig, Montagetermin" },
@@ -35,6 +37,11 @@ export const PLATZHALTER = [
   { id: "rechnung", name: "Rechnungsnr.", hilfe: "Nummer der Rechnung" },
   { id: "betrag", name: "Betrag", hilfe: "Bruttobetrag von Rechnung bzw. Angebot" },
   { id: "faellig", name: "Fällig am", hilfe: "Fälligkeitsdatum der Rechnung" },
+  { id: "rechnungDatum", name: "Rechnungsdatum", hilfe: "Datum der Rechnung" },
+  { id: "offen", name: "Offener Betrag", hilfe: "Was auf der Rechnung noch offen ist, mit Mahngebühr (nur bei Mahnungen)" },
+  { id: "frist", name: "Neue Frist", hilfe: "Bis wann jetzt zu zahlen ist (nur bei Mahnungen)" },
+  { id: "mahnstufe", name: "Mahnstufe", hilfe: "Name der Stufe, z. B. Zahlungserinnerung (nur bei Mahnungen)" },
+  { id: "mahngebuehr", name: "Mahngebühr", hilfe: "Gebühr dieser Mahnung, leer ohne Gebühr (nur bei Mahnungen)" },
   { id: "beleg", name: "Anhang", hilfe: "Name des angehängten Belegs, z. B. „Angebot A-2026-014“" },
   { id: "termin", name: "Termin", hilfe: "Datum und Uhrzeit des nächsten Termins im Projekt" },
   { id: "terminArt", name: "Terminart", hilfe: "Art des Termins, z. B. Aufmaß oder Montage" },
@@ -55,7 +62,7 @@ export const PLATZHALTER = [
 ];
 const BEKANNT = new Set(PLATZHALTER.map((p) => p.id));
 // Dürfen leer bleiben, ohne dass der Mail-Dialog „Noch nicht ausgefüllt“ meldet (Zeile fällt dann weg)
-const FREIWILLIG = new Set(["unterschrift", "kundenseite", "terminvorschlaege"]);
+const FREIWILLIG = new Set(["unterschrift", "kundenseite", "terminvorschlaege", "mahngebuehr"]);
 
 /** Startwert für den Unterschriftsblock; Zeilen ohne Inhalt fallen weg (z. B. „Tel.“ ohne Nummer). */
 export const SIGNATUR_STANDARD = "{gruss}\n\n{benutzer}\n{firma}\nTel. {telefon}\n{web}";
@@ -84,6 +91,12 @@ export function textbausteineStandard() {
       "{anrede}\n\nvielen Dank für Ihre Anfrage und Ihr Interesse an unserer Arbeit. Wir haben Ihre Nachricht erhalten und melden uns in den nächsten Tagen bei Ihnen.\n\nDamit wir Ihnen schnell ein Angebot machen können, helfen uns ein paar Fotos, grobe Maße und Ihre Vorstellungen zu Material und Farbe. Gerne kommen wir auch zu einem Aufmaß bei Ihnen vorbei.\n\n{unterschrift}"),
     T("tb-reklamation", "reklamation", "Antwort auf Reklamation", "Ihre Nachricht zu {betreff}",
       "{anrede}\n\nvielen Dank für Ihre Nachricht, und es tut uns leid, dass nicht alles so ist, wie es sein soll. Wir kümmern uns darum.\n\nIch melde mich in Kürze bei Ihnen, um einen Termin zu vereinbaren, an dem wir uns das vor Ort ansehen und beheben. Falls möglich, schicken Sie uns gerne vorab ein Foto.\n\n{unterschrift}"),
+    T("tb-mahnung-1", "mahnung", "Zahlungserinnerung", "Zahlungserinnerung zu Rechnung {rechnung}",
+      "{anrede}\n\nsicher ist es Ihrer Aufmerksamkeit entgangen: Unsere Rechnung {rechnung} vom {rechnungDatum} für „{betreff}“ ist noch offen. Im Anhang finden Sie unsere Zahlungserinnerung.\n\nBitte überweisen Sie den offenen Betrag von {offen} bis zum {frist}. Sollten Sie inzwischen gezahlt haben, betrachten Sie diese Nachricht bitte als gegenstandslos.\n\n{unterschrift}"),
+    T("tb-mahnung-2", "mahnung", "1. Mahnung", "{mahnstufe} zu Rechnung {rechnung}",
+      "{anrede}\n\nzu unserer Rechnung {rechnung} vom {rechnungDatum} konnten wir trotz unserer Erinnerung noch keinen Zahlungseingang feststellen. Im Anhang erhalten Sie unsere Mahnung.\n\nBitte überweisen Sie den offenen Betrag von {offen} bis spätestens {frist}.\n\n{unterschrift}"),
+    T("tb-mahnung-3", "mahnung", "2. Mahnung", "{mahnstufe} zu Rechnung {rechnung}",
+      "{anrede}\n\nunsere Rechnung {rechnung} vom {rechnungDatum} ist trotz Erinnerung und Mahnung weiterhin offen. Im Anhang erhalten Sie unsere letzte Mahnung.\n\nWir fordern Sie auf, den offenen Betrag von {offen} bis spätestens {frist} zu überweisen.\n\n{unterschrift}"),
     T("tb-kurz", "allgemein", "Kurze Nachricht", "{betreff}",
       "{anrede}\n\n\n\n{unterschrift}"),
   ];
@@ -113,7 +126,7 @@ export function textbausteineErgaenzen(d) {
   return d;
 }
 /** Bausteine, die nach dem ersten Anlegen per Update dazukamen, einmalig nachtragen (gelöschte bleiben gelöscht). */
-export const NACHGEREICHT = [["kuBausteine", ["tb-fortschritt", "tb-fertig"]]];
+export const NACHGEREICHT = [["kuBausteine", ["tb-fortschritt", "tb-fertig"]], ["mahnBausteine", ["tb-mahnung-1", "tb-mahnung-2", "tb-mahnung-3"]]];
 export function textbausteineNachreichen(d) {
   d.meta ||= {};
   if (!Array.isArray(d.textbausteine)) return d;
@@ -197,6 +210,7 @@ export function werteAus(kontext) {
     angebotDatum: datumDe(p?.angebotDatum),
     gueltigBis: kontext.gueltigBis || "",
     rechnung: r?.nr || "",
+    rechnungDatum: datumDe(r?.datum),
     betrag: euroDe(kontext.betrag ?? r?.brutto),
     faellig: datumDe(r?.faelligAm),
     beleg: kontext.beleg || "",
@@ -364,5 +378,9 @@ export function istStandardSaat(liste, schluessel, wert, texte = {}) {
   if (liste === "regeln" && schluessel === "arbeitszeit") return JSON.stringify(wert) === JSON.stringify(arbeitszeitStandard());
   if (liste === "regeln" && schluessel === "kundenUpdates") return JSON.stringify(wert) === JSON.stringify(kundenUpdatesStandard());
   if (liste === "regeln" && schluessel === "dokumente") return JSON.stringify(wert) === JSON.stringify(dokumenteStandard());
+  // Zahlungen, Mahnstufen, E-Rechnung kamen per Update dazu
+  if (liste === "regeln" && schluessel === "zahlung") return JSON.stringify(wert) === JSON.stringify(zahlungStandard());
+  if (liste === "regeln" && schluessel === "mahnung") return JSON.stringify(wert) === JSON.stringify(mahnungStandard());
+  if (liste === "regeln" && schluessel === "erechnung") return JSON.stringify(wert) === JSON.stringify(erechnungStandard());
   return false;
 }

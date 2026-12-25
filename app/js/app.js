@@ -26,6 +26,8 @@ import { mappe } from "./mappe.js";
 import * as B from "./belege.js";
 import * as L from "./lager.js";
 import { lagerseite } from "./lagerseite.js";
+import { zahlungsseite } from "./zahlungsseite.js";
+import { bezahltNachziehen } from "./zahlungen.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -44,6 +46,7 @@ function ergaenzen(d) {
   d.regeln.arbeitszeit = { ...s.regeln.arbeitszeit, ...(d.regeln.arbeitszeit || {}) };
   d.regeln.kundenUpdates = { ...s.regeln.kundenUpdates, ...(d.regeln.kundenUpdates || {}) };
   d.regeln.dokumente = { ...s.regeln.dokumente, ...(d.regeln.dokumente || {}) };
+  for (const k of ["zahlung", "mahnung", "erechnung"]) d.regeln[k] = { ...s.regeln[k], ...(d.regeln[k] || {}) };
   textbausteineNachreichen(d); // z. B. Baufortschritt und Fertig-Meldung (12/2026)
   // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
   for (const l of d.lieferanten || []) {
@@ -69,6 +72,7 @@ function ergaenzen(d) {
     d.benutzer = namen.map((name, i) => s.benutzer.find((b) => b.name === name) || { id: "p" + i + Date.now().toString(36), name, rolle: "werkstatt", wochenstunden: 40 });
     d.personen = [];
   }
+  bezahltNachziehen(d); // „bezahlt am“ folgt aus den Zahlungen (zahlungen.js)
   return d;
 }
 /** Fehlende Felder tief nachfüllen, ohne Werte des Nutzers zu überschreiben (Listen gelten als Wert). */
@@ -189,6 +193,7 @@ document.addEventListener("alpine:init", () => {
     ...akte(),
     ...mappe(),
     ...lagerseite(),
+    ...zahlungsseite(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -321,7 +326,7 @@ document.addEventListener("alpine:init", () => {
         if (this.kundeId !== a) this.kundeFilter = "";
         this.seite = "kunde"; this.kundeId = a;
       } else if (seite === "suche") this.seite = "suche";
-      else if (SEITEN.some((s) => s.id === seite && !(w && s.buero))) this.seite = seite;
+      else if (SEITEN.some((s) => s.id === seite && !(w && s.buero))) { this.seite = seite; if (seite === "rechnungen") this.zl.ansicht = ["offen", "buch"].includes(a) ? a : "alle"; }
       else this.seite = "start";
       this.menuOffen = false;
       this.dialog = null;
@@ -563,7 +568,7 @@ document.addEventListener("alpine:init", () => {
     },
     /** Firma des Belegs in der Druckansicht: bei Rechnungen und gesendeten Angeboten der Stand von damals. */
     druckFirma() {
-      const r = this.druckRechnung();
+      const r = this.druckRechnung() || this.druckMahnung()?.r;
       if (r) return B.rechnungSicht(this.db, r).firma;
       const p = this.druck?.fassung ? this.druckProjekt : null;
       const f = p && (p.angebotFassungen || []).find((x) => x.id === this.druck.fassung);
