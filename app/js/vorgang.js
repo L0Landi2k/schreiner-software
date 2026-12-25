@@ -5,6 +5,7 @@
 import * as R from "./rechnen.js";
 import * as A from "./ablauf.js";
 import * as S from "./stunden.js";
+import { demoBenutzer } from "./standard.js";
 import { tabelleLesen } from "./tabelle.js";
 import { blattVon, blattLeer } from "./blatt.js";
 import { doppelteNummern } from "./abgleich.js";
@@ -97,7 +98,7 @@ export function vorgang() {
     /** Offene Aufgaben, wie die Karte „Aufgaben“ sie dieser Person zeigt (eigene und die für alle; Büro auf Wunsch alle). */
     offeneAufgaben() { return this.aufgabenKarte().offen; },
     ueberfaellige() { return this.werkstatt() ? [] : this.db.rechnungen.filter((r) => this.rechnungStatus(r) === "überfällig"); },
-    heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.hinweiseOffen().length + this.ueberfaellige().length + (this.kuFaellig?.().length || 0); },
+    heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.hinweiseOffen().length + this.ueberfaellige().length + (this.kuFaellig?.().length || 0) + (this.uaOffene?.().length || 0); },
     zeigeTagesplan() { return this.werkstatt() || this.heuteAnsicht === "werkstatt"; },
 
     // ---------- Tagesplan Werkstatt und Montage (ohne Preise) ----------
@@ -476,6 +477,8 @@ export function vorgang() {
       for (const b of this.db.benutzer.filter((x) => x.name)) this.db.stundenabschluesse.push(S.abschlussBauen(this.db, b, vormonat, h, this.db.benutzer[0]?.name || "Büro", h + "T07:30:00.000Z"));
     },
     demoLaden() {
+      // Erfundenes Team (im echten Betrieb legt es der Assistent an), dazu ein Azubi mit der Rolle „nur Zeiten“
+      if (!this.db.benutzer.some((b) => b.name)) this.db.benutzer = [...demoBenutzer(), { id: "b6", name: "Emil Sommer", rolle: "zeiten", wochenstunden: 40 }];
       this.beispielLaden();
       const h = heute(), [p1, p2, p3] = this.db.projekte.slice().reverse(); // Einbauschrank (Auftrag), Theke (Angebot), Tisch (Anfrage)
       // Angebot vor 10 Tagen gesendet → nachfassen fällig

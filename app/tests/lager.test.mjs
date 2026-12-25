@@ -89,12 +89,12 @@ test("Mindestbestand: Nachbestellung rechnet mit frei verfügbar und unterwegs",
 test("Entnahme: Teilmengen mehrfach, Zusatz-Material, Rückgabe, alles im Lagerbuch", () => {
   const db = lager(10);
   const a = auftrag(db, "a", "2026-12-01"), b = auftrag(db, "b", "2026-12-02");
-  const wer = { wer: "Tobias", benutzerId: "u1" };
+  const wer = { wer: "Felix", benutzerId: "u1" };
   const e1 = L.entnahmeBuchen(db, a, tp(db), 2, { ...wer, zeit: "2026-12-10T08:00:00.000Z" });
   assert.equal(tp(db).bestand, 8);
   assert.deepEqual(a.entnahme, { tp: 2 });
   assert.equal(a.entnommen, true);
-  assert.deepEqual([e1.art, e1.menge, e1.bestand, e1.wer, e1.projektId, e1.projektNr], ["entnahme", -2, 8, "Tobias", "a", a.nr]);
+  assert.deepEqual([e1.art, e1.menge, e1.bestand, e1.wer, e1.projektId, e1.projektNr], ["entnahme", -2, 8, "Felix", "a", a.nr]);
   assert.ok(!("preis" in e1) && !("wert" in e1)); // keine Beträge im Lagerbuch
   // Rest bleibt für a reserviert, b bekommt nicht mehr
   let z = L.entnahmeZeilen(db, a)[0];
@@ -131,7 +131,7 @@ test("Entnahme: Teilmengen mehrfach, Zusatz-Material, Rückgabe, alles im Lagerb
 test("Entnahme über den Bestand: Bestand bleibt bei 0, Vermerk „Bestand prüfen“, Korrektur nimmt ihn weg", () => {
   const db = lager(3);
   const a = auftrag(db, "a", "2026-12-01");
-  const e = L.entnahmeBuchen(db, a, tp(db), 5, { wer: "Tobias" });
+  const e = L.entnahmeBuchen(db, a, tp(db), 5, { wer: "Felix" });
   assert.equal(tp(db).bestand, 0);
   assert.equal(e.fehl, 2);
   assert.equal(e.bestand, 0);
@@ -181,16 +181,16 @@ test("Inventur: zählen, unterbrechen, Differenz als Änderung buchen, Entnahme 
   db.inventuren.push(inv);
   assert.equal(L.laufendeInventur(db), inv);
   assert.deepEqual(L.inventurFortschritt(db, inv), { gezaehlt: 0, gesamt: L.inventurMaterial(db).length });
-  L.inventurZaehlen(inv, tp(db), 8, { wer: "Tobias", zeit: "2026-12-20T08:00:00.000Z" });
-  assert.deepEqual(inv.gezaehlt.tp, { menge: 8, buch: 10, wer: "Tobias", zeit: "2026-12-20T08:00:00.000Z" });
+  L.inventurZaehlen(inv, tp(db), 8, { wer: "Felix", zeit: "2026-12-20T08:00:00.000Z" });
+  assert.deepEqual(inv.gezaehlt.tp, { menge: 8, buch: 10, wer: "Felix", zeit: "2026-12-20T08:00:00.000Z" });
   const schr = db.materialien.find((m) => m.id === "schr");
-  L.inventurZaehlen(inv, schr, 100, { wer: "Tobias" });
+  L.inventurZaehlen(inv, schr, 100, { wer: "Felix" });
   L.inventurZaehlen(inv, schr, "", {}); // Zeile wieder offen
-  L.inventurZaehlen(inv, schr, 100, { wer: "Tobias" });
+  L.inventurZaehlen(inv, schr, 100, { wer: "Felix" });
   assert.equal(L.inventurFortschritt(db, inv).gezaehlt, 2);
   // nach dem Zählen wird noch entnommen
   const a = auftrag(db, "a", "2026-12-01");
-  L.entnahmeBuchen(db, a, tp(db), 3, { wer: "Tobias" });
+  L.entnahmeBuchen(db, a, tp(db), 3, { wer: "Felix" });
   assert.equal(tp(db).bestand, 7);
   assert.equal(L.inventurZeilen(db, inv).find((z) => z.id === "tp").diff, -2);
   assert.deepEqual(L.inventurSumme(db, inv), { gezaehlt: 2, differenzen: 1, mehr: 0, weniger: -20, saldo: -20 });
@@ -202,7 +202,7 @@ test("Inventur: zählen, unterbrechen, Differenz als Änderung buchen, Entnahme 
   assert.deepEqual([e.art, e.menge, e.bestand], ["inventur", -2, 5]);
   assert.match(e.grund, /^Inventur \d\d\.12\.2026$/);
   assert.equal(L.bewegungen(db, { art: "inventur" }).length, 1);
-  assert.deepEqual(inv.ergebnis.find((z) => z.id === "tp"), { id: "tp", name: "Testplatte", art: "Platte", einheit: "Stk", buch: 10, menge: 8, diff: -2, preis: 10, wer: "Tobias" });
+  assert.deepEqual(inv.ergebnis.find((z) => z.id === "tp"), { id: "tp", name: "Testplatte", art: "Platte", einheit: "Stk", buch: 10, menge: 8, diff: -2, preis: 10, wer: "Felix" });
   assert.equal(inv.offen, L.inventurMaterial(db).length - 2);
   // Protokoll: ohne Preise für die Werkstatt
   const ohne = L.inventurTabelle(db, inv), mit = L.inventurTabelle(db, inv, true);

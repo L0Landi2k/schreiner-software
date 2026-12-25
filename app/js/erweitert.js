@@ -5,6 +5,7 @@ import * as R from "./rechnen.js";
 import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon } from "./abgleich.js";
 import { auftragFesthalten, nachtragPruefen } from "./ablauf.js";
 import * as B from "./belege.js";
+import * as P from "./planung.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
@@ -377,6 +378,12 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
       if (s === this.db.status.at(-1)) this.auftragAbschliessen(p);
       return true;
     },
+    /** Status von Hand wählen (Leiste im Projekt): ohne das Rollen-Kennzeichen „löschen“ nur die Schritte der Werkstatt, vorwärts. */
+    statusWaehlen(p, s) {
+      if (p.status === s) return true;
+      if (!this.statusErlaubt(p, s)) { this.melde(this.db.status.indexOf(s) < this.db.status.indexOf(p.status) ? "Den Status zurücksetzen kann nur das Büro." : "Diesen Schritt setzt das Büro."); return false; }
+      return this.statusSetzen(p, s);
+    },
     stundenAlsPosition(p) {
       const std = this.istStunden(p);
       if (!std) return this.melde("Es sind noch keine Stunden gebucht.");
@@ -412,6 +419,9 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
       const d = this.dialog;
       const fehler = B.terminFehler(d.daten);
       if (fehler) return this.melde(fehler);
+      // Person an dem Tag abwesend (genehmigt): einmal warnen, nicht verbieten. Kollegen erfahren nur „abwesend“.
+      const fehlt = P.terminTrifftAbwesenheit(this.db, d.daten, d.neu ? this.terminPersonen() : d.daten.person ? [d.daten.person] : []).join(", ");
+      if (fehlt && d.abwGewarnt !== fehlt + d.daten.datum + (d.daten.bis || "")) { d.abwGewarnt = fehlt + d.daten.datum + (d.daten.bis || ""); d.abwWarnung = `${fehlt} ${fehlt.includes(",") ? "sind" : "ist"} in diesem Zeitraum abwesend. Trotzdem eintragen? Dann noch einmal auf „${d.neu ? "Anlegen" : "Fertig"}“.`; return; }
       const p = d.montage ? this.db.projekte.find((x) => x.id === d.daten.projektId) : null;
       // mehrere Personen gewählt: jede bekommt ihren eigenen Termin (eigene Zeile im Wochenplan, eigene Auslastung)
       const personen = d.neu || p ? this.terminPersonen() : [];
@@ -448,9 +458,11 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
     kw(d) { const x = new Date(d + "T12:00"); x.setDate(x.getDate() + 4 - (x.getDay() || 7)); return Math.ceil(((x - new Date(x.getFullYear(), 0, 1)) / 864e5 + 1) / 7); },
 
     // =============== Werkstatt-Ansicht ===============
-    werkstatt() { return this.geraet.ansicht === "werkstatt" || this.rolle?.(this.ich?.())?.preise === false; },
+    // Ohne gewählte Person (neues Gerät) gilt die Ansicht ohne Preise, bis jemand gewählt ist (personFehlt in urlaubsseite.js)
+    werkstatt() { return this.geraet.ansicht === "werkstatt" || this.rolle?.(this.ich?.())?.preise === false || !!this.personFehlt?.(); },
     ansichtWerkstatt() { this.geraet.ansicht = "werkstatt"; this.geraetSpeichern(); this.route(); this.melde("Werkstatt-Ansicht: ohne Preise und Kalkulation."); },
     ansichtBuero() {
+      if (this.personFehlt()) return this.benutzerWahl();
       if (!this.db.pinHash) { this.geraet.ansicht = "buero"; this.geraetSpeichern(); return; }
       this.dialog = { art: "pin", eingabe: "" };
     },

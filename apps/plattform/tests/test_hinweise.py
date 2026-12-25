@@ -6,11 +6,11 @@ from apps.plattform.mischen import LISTEN, mischen_datensatz
 
 WERK = rechte.Sicht(False, False, False, "b3", "Tom Werk")
 BUERO = rechte.Sicht(False, True, True, "b2", "Eva Büro")
-CHEF = rechte.Sicht(True, True, True, "b1", "Andreas")
+CHEF = rechte.Sicht(True, True, True, "b1", "Michael")
 
 
 def _h(id="h1", **x):
-    return {"id": id, "text": "Fronten gelb statt grün", "wer": "Andreas", "benutzerId": "b1", "zeit": "2026-12-25T09:00:00Z",
+    return {"id": id, "text": "Fronten gelb statt grün", "wer": "Michael", "benutzerId": "b1", "zeit": "2026-12-25T09:00:00Z",
             "wichtig": True, "gelesen": {}, **x}
 
 
@@ -21,7 +21,7 @@ def _p(**x):
 
 # ---------- Hinweise ----------
 def test_werkstatt_legt_hinweis_an_server_setzt_person():
-    neu = _p(hinweise=[_h("h9", benutzerId="b1", wer="Andreas", gelesen={"b1": "x", "b3": "2026-12-25T10:00:00Z"})])
+    neu = _p(hinweise=[_h("h9", benutzerId="b1", wer="Michael", gelesen={"b1": "x", "b3": "2026-12-25T10:00:00Z"})])
     aus = rechte.schreiben(WERK, "projekte", "p1", _p(), neu)
     assert [h["id"] for h in aus["hinweise"]] == ["h9"]
     assert aus["hinweise"][0]["benutzerId"] == "b3" and aus["hinweise"][0]["wer"] == "Tom Werk"
@@ -99,7 +99,7 @@ def _a(**x):
 
 
 def test_werkstatt_legt_aufgabe_an_und_erledigt_eigene_zugewiesene_und_die_fuer_alle():
-    neu = rechte.schreiben(WERK, "aufgaben", "a1", None, _a(vonId="b1", von="Andreas"))
+    neu = rechte.schreiben(WERK, "aufgaben", "a1", None, _a(vonId="b1", von="Michael"))
     assert neu["vonId"] == "b3" and neu["von"] == "Tom Werk"
     for alt in (_a(person=""), _a(person="Tom Werk"), _a(person="Max", vonId="b3")):
         assert rechte.schreiben(WERK, "aufgaben", "a1", alt, {**alt, "erledigt": True})["erledigt"] is True
@@ -116,7 +116,7 @@ def test_werkstatt_aendert_keine_fremden_aufgaben_und_loescht_nur_selbst_angeleg
         rechte.schreiben(WERK, "aufgaben", "a1", fremd, None, selbst_angelegt=lambda: False)
     assert rechte.schreiben(WERK, "aufgaben", "a1", _a(vonId="b3"), None, selbst_angelegt=lambda: True) is None
     # wer angelegt hat, lässt sich nicht umschreiben
-    alle = _a(vonId="b1", von="Andreas")
+    alle = _a(vonId="b1", von="Michael")
     assert rechte.schreiben(WERK, "aufgaben", "a1", alle, {**alle, "vonId": "b3", "erledigt": True})["vonId"] == "b1"
     assert rechte.schreiben(BUERO, "aufgaben", "a1", fremd, {**fremd, "erledigt": True})["erledigt"] is True
 

@@ -107,7 +107,7 @@ try {
   await ruhe(page);
   const zeilen = page.locator(".ku-todo");
   pruefe((await zeilen.count()) === 2, "Heute: zwei Kunden-Updates (Foto Teeküche, Einbauschrank fertig) – " + (await zeilen.count()));
-  pruefe(/Kunden-Update: Zuschnitt/.test(await zeilen.first().innerText()) || /Kunden-Update: Zuschnitt/.test(await zeilen.nth(1).innerText()), "Zeile „Kunden-Update: Zuschnitt“ mit Foto von Tobias");
+  pruefe(/Kunden-Update: Zuschnitt/.test(await zeilen.first().innerText()) || /Kunden-Update: Zuschnitt/.test(await zeilen.nth(1).innerText()), "Zeile „Kunden-Update: Zuschnitt“ mit Foto von Felix");
   await page.locator(".ku-todo").first().scrollIntoViewIfNeeded();
   await page.evaluate(() => window.scrollBy(0, 200));
   await bild(page, "4-pc-heute");

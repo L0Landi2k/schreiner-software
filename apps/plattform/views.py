@@ -145,6 +145,8 @@ def _ich(request):
         "verwalter": s.verwalter,
         "preise": s.voll,
         "alleTermine": s.alle_termine or s.verwalter,
+        "urlaub": s.urlaub,
+        "nurZeiten": s.nur_zeiten,
         "zweiterFaktor": m.totp_aktiv,
         "zweiterFaktorNoetig": zwei_faktor_noetig(m, s) and not m.totp_aktiv,
         "passwortAendern": m.passwort_aendern,

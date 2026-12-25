@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { standard } from "../js/standard.js";
+import { standard as standardLeer, demoBenutzer } from "../js/standard.js";
+const standard = () => ({ ...standardLeer(), benutzer: demoBenutzer() });
 import * as R from "../js/rechnen.js";
 import * as P from "../js/planung.js";
 
