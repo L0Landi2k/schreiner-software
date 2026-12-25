@@ -1923,3 +1923,100 @@ body:has(.dialog-hg > .dialog) .toast { bottom: auto; top: 18px; }
   .lg-korr > .btn { width: 100%; justify-content: center; }
 }
 @media print { .lg-scan { display: none !important; } .etikett { border-color: transparent; } }
+
+/* ---------- Zahlungen, offene Posten, Mahnwesen (zahlungsseite.js) ---------- */
+.zl-zeile { display: flex; align-items: center; border-bottom: 1px solid var(--line); transition: background var(--dauer); }
+.zl-zeile:last-child { border-bottom: 0; }
+.zl-zeile:hover { background: var(--surface-2); }
+.zl-zeile > .liste-zeile { flex: 1; min-width: 0; border-bottom: 0; }
+.zl-aktion { display: flex; gap: 8px; flex: none; padding-right: 20px; }
+.zl-heute .betrag { font-weight: 560; color: var(--bad); }
+.zl-todo small .betrag { font-weight: 600; color: var(--ink-2); }
+.zl-leiste { flex-wrap: wrap; gap: 10px; }
+.zl-sort { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.zl-sort select { height: 34px; width: auto; min-width: 150px; font-size: 13.5px; }
+.zl-tabelle td small { margin-top: 1px; font-size: 12.5px; }
+.zl-tabelle .zl-nr .link b { font-weight: 640; color: var(--ink); }
+.zl-tabelle .zl-kunde { font-weight: 560; }
+.zl-tabelle td.r { font-variant-numeric: tabular-nums; }
+.zl-tabelle th, .zl-tabelle td { padding-left: 10px; padding-right: 10px; }
+.zl-tabelle th:first-child, .zl-tabelle td:first-child { padding-left: 20px; }
+.zl-tabelle th:last-child, .zl-tabelle td:last-child { padding-right: 16px; }
+.zl-tabelle .zl-nr, .zl-tabelle td[data-t="Mahnstufe"] small { white-space: nowrap; }
+.zl-tabelle .zl-projekt small { max-width: 150px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zl-tabelle .zl-kunde { max-width: 200px; }
+.zl-nur-schmal { display: none; }
+.zl-knopfreihe { display: flex; gap: 8px; flex: none; }
+.todo .zl-knopfreihe .btn.tonal { min-width: 0; }
+.zl-tabelle .zl-knoepfe .reihe { flex-direction: column; align-items: stretch; gap: 6px; }
+.zl-tabelle .zl-knoepfe .btn { justify-content: center; white-space: nowrap; }
+.zl-ueber { display: inline-block; min-width: 26px; padding: 2px 8px; border-radius: 999px; background: var(--bad-soft); color: var(--bad); font-weight: 640; text-align: center; }
+.zl-sperre { color: var(--warn); font-weight: 560; }
+.zl-storno td { color: var(--muted); }
+.zl-block { display: grid; gap: 10px; padding-top: 14px; border-top: 1px solid var(--line); }
+.zl-block h3 { margin: 0; font-size: 13px; font-weight: 640; letter-spacing: .04em; text-transform: uppercase; color: var(--muted); }
+.zl-block .werte { margin: 0; }
+.dialog .werte.gross { margin-bottom: 0; }
+.zl-offen-zeile dd { font-size: 16px; }
+.zl-zahlung { display: flex; align-items: center; gap: 12px; padding: 9px 8px 9px 14px; border-bottom: 1px solid var(--line); font-size: 14px; }
+.zl-zahlung:last-child { border-bottom: 0; }
+.zl-zahlung > div { flex: 1; min-width: 0; display: grid; gap: 1px; }
+.zl-zahlung > div b { font-weight: 580; }
+.zl-zahlung > b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.zl-zahlung small { font-size: 12.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zl-teil { display: grid; gap: 12px; padding: 14px; border-radius: 14px; background: var(--surface-2); border: 1px solid var(--line); }
+.reihe.umbruch { flex-wrap: wrap; }
+.btn.an { background: var(--oak-soft); border-color: var(--oak); }
+.zl-stufe { display: grid; gap: 12px; padding: 14px 16px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+.zl-kundenfeld > .felder { padding: 14px; border: 1px solid var(--line); border-radius: 14px; background: var(--surface-2); }
+.zl-debitor .reihe { margin-top: 6px; flex-wrap: wrap; }
+.zl-anhang-hinweis { white-space: nowrap; }
+.anhang .zl-anhang-hinweis + .btn { margin-left: 0; }
+.zl-mahnleiste { max-width: 210mm; margin: 0 auto 12px; display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; padding: 12px 16px; border-radius: 14px; background: var(--surface); border: 1px solid var(--line); font-size: 13.5px; position: relative; z-index: 4; }
+.zl-mahnleiste > span { flex: 1 1 220px; align-self: center; color: var(--ink-2); }
+.zl-mahnleiste .feld { width: 150px; flex: none; }
+.zl-mahnleiste .feld > span:first-child { font-size: 12px; }
+.klein-text.ganz { grid-column: 1 / -1; margin: 0; }
+@media (max-width: 820px) {
+  .zl-zeile { flex-wrap: wrap; }
+  .zl-zeile > .liste-zeile { flex-basis: 100%; }
+  .zl-aktion { padding: 0 16px 12px; width: 100%; }
+  .zl-aktion .btn { flex: 1; justify-content: center; }
+  .zl-tabelle thead { display: none; }
+  .zl-tabelle, .zl-tabelle tbody, .zl-tabelle tfoot { display: block; }
+  .zl-tabelle tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 4px 12px; padding: 14px 16px; border-bottom: 1px solid var(--line); }
+  .zl-tabelle tbody tr:last-child { border-bottom: 0; }
+  .zl-tabelle td, .zl-tabelle tfoot td { padding: 0; border: 0; text-align: left; white-space: normal; font-size: 13.5px; }
+  .zl-tabelle td:empty { display: none; }
+  .zl-tabelle td[data-t] { grid-column: 1 / -1; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .zl-tabelle td[data-t]::before { content: attr(data-t); color: var(--muted); font-size: 12.5px; min-width: 104px; }
+  .zl-tabelle td[data-t] small { display: inline; }
+  .zl-tabelle .zl-nr { grid-column: 1; grid-row: 1; }
+  .zl-tabelle .zl-offen { grid-column: 2; grid-row: 1 / span 2; text-align: right; font-size: 15px; }
+  .zl-tabelle .zl-kunde { grid-column: 1; grid-row: 2; }
+  .zl-tabelle .zl-knoepfe { grid-column: 1 / -1; padding-top: 8px; }
+  .zl-tabelle .zl-knoepfe .reihe { flex-direction: row; flex-wrap: wrap; justify-content: flex-start; }
+  .zl-tabelle tfoot tr { border-top: 2px solid var(--line-strong); border-bottom: 0; font-weight: 650; }
+  .zl-buch td.zl-offen[data-t] { display: block; }
+  .zl-buch td.zl-offen[data-t]::before { content: none; }
+  .zl-buch tfoot td:first-child { grid-column: 1 / -1; }
+  .zl-mahnleiste { margin: 0 12px 12px; }
+  .zl-mahnleiste .feld { flex: 1 1 130px; width: auto; }
+  .zl-mahnleiste .btn { flex: 1 1 100%; justify-content: center; }
+  .zl-sort select { min-width: 0; }
+  .zl-tabelle th:first-child, .zl-tabelle td:first-child, .zl-tabelle td:last-child { padding-left: 0; padding-right: 0; }
+  .zl-tabelle .zl-projekt small { max-width: none; white-space: normal; }
+  .zl-tabelle .zl-kunde { max-width: none; }
+  .zl-nur-schmal { display: inline-flex; }
+}
+@media (max-width: 640px) {
+  .zl-kz { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .zl-kz > div { padding: 12px 14px; }
+  .zl-kz > div:last-child { grid-column: 1 / -1; }
+  .zl-kz b { font-size: 19px; }
+  .todo.zl-todo { flex-wrap: wrap; }
+  .todo.zl-todo .todo-text { flex-basis: 100%; }
+  .todo.zl-todo .zl-knopfreihe { width: 100%; }
+  .todo.zl-todo .zl-knopfreihe .btn { flex: 1; justify-content: center; padding: 0 8px; }
+}
+@media print { .zl-mahnleiste { display: none !important; } }

@@ -11,7 +11,7 @@ import copy
 import datetime
 from dataclasses import dataclass
 
-from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER
+from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER, eintraege_vereinen, vereinigung
 
 # Listen, die Rollen ohne Preise überhaupt sehen (alles andere, auch künftige Listen, bleibt verborgen)
 # Nicht darin: post (Posteingang), belege (Eingangsrechnungen mit Beträgen), ordner, rechnungen, preisquellen ...
@@ -24,7 +24,8 @@ SICHTBAR_OHNE_PREISE = {
 # Mail-Klassen, die Rollen ohne Preise nie bekommen (zweite Sperre, falls „post“ für sie einmal sichtbar wird)
 POST_KLASSEN_NUR_PREISE = {"eingangsrechnung", "mahnung", "zahlung", "lieferantenangebot"}
 # Einstellungen, die Rollen ohne Preise weder sehen noch ändern (Posteingang, DATEV, KI-Kosten)
-NUR_PREISE_EINSTELLUNG = ("postRegeln.", "datev.", "kiVerbrauch.", "postStand.", "ki.")
+# sowie Zahlungs- und Mahnregeln (Skonto, Mahngebühren, E-Rechnung je Kundenart)
+NUR_PREISE_EINSTELLUNG = ("postRegeln.", "datev.", "kiVerbrauch.", "postStand.", "ki.", "regeln.zahlung", "regeln.mahnung", "regeln.erechnung")
 # Schreibt nur der Server selbst (Mail-Abruf); Geräte nie
 NUR_SERVER_EINSTELLUNG = ("postStand.",)
 # Nie am Server speichern (Geheimnisse), egal von wem
@@ -83,7 +84,11 @@ STUNDEN_LISTEN = {"feierabende", "stundenabschluesse"}
 NUR_VERWALTER_LISTEN = {"benutzer", "rollen", "preisquellen", "checklisten"}  # Checklisten-Vorlagen sind Einstellungen
 NUR_VERWALTER_EINSTELLUNG = ("firma.", "werte.", "regeln.", "outlook.", "datev.", "ki.")
 # Rechnungen: nach dem Anlegen nur diese Änderungen
-RECHNUNG_AENDERBAR = {"bezahltAm", "versendet"}
+# (``mahnsperre`` = „nicht mahnen“ mit Grund, app/js/zahlungen.js)
+RECHNUNG_AENDERBAR = {"bezahltAm", "versendet", "mahnsperre"}
+# Dazu wachsen an der Rechnung: Zahlungen und Mahnungen (je Eintrag über die id vereint, vorhandene Einträge bleiben,
+# gelöscht wird mit Vermerk) und der DATEV-Exportvermerk ``datev`` (nur anhängen).
+RECHNUNG_ANHAENGE = ("zahlungen", "mahnungen")
 # Nummernkreise: höchstens so weit auf einmal vorstellen (Schutz vor Verstellen)
 NUMMER_SPRUNG = 50
 
@@ -338,7 +343,13 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None, selbst_angelegt
                     erlaubt[k] = neu[k]
             if neu.get("storniert") is True:
                 erlaubt["storniert"] = True
-            unterschiede = {k for k in set(alt) | set(neu) if k not in RECHNUNG_AENDERBAR | {"storniert", "_g"} and alt.get(k) != neu.get(k)}
+            for k in RECHNUNG_ANHAENGE:
+                if k in alt or k in neu:
+                    erlaubt[k] = eintraege_vereinen(alt.get(k), neu.get(k))
+            if isinstance(alt.get("datev"), list) or isinstance(neu.get("datev"), list):
+                erlaubt["datev"] = vereinigung(alt.get("datev"), neu.get("datev"), "am")
+            fest = RECHNUNG_AENDERBAR | set(RECHNUNG_ANHAENGE) | {"storniert", "datev", "_g"}
+            unterschiede = {k for k in set(alt) | set(neu) if k not in fest and alt.get(k) != neu.get(k)}
             if unterschiede:
                 raise Abgelehnt("Rechnungen sind festgeschrieben (geändert: " + ", ".join(sorted(unterschiede)[:5]) + ")")
             return erlaubt

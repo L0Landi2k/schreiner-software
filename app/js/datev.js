@@ -88,6 +88,7 @@ export function datevStandard() {
     buVorsteuer: { "19": "9", "7": "8" }, // BU-Schlüssel Vorsteuer bei Konten ohne Automatik
     buUmsatzsteuer: { "19": "3", "7": "2" }, // BU-Schlüssel Umsatzsteuer bei Konten ohne Automatik
     debitorStart: 10000, // erster Debitor (Kundennummern ab hier werden direkt übernommen)
+    sammeldebitor: "", // Kunden ohne eigene Debitorennummer laufen über dieses Konto (leer = jeder Kunde braucht eine Nummer)
     kreditorStart: 70000, // erster Kreditor
     festschreibung: false, // true: DATEV schreibt den Stapel beim Import fest
     diktatkuerzel: "", // 2 Zeichen
@@ -277,12 +278,47 @@ export function debitorVon(db, kunde) {
   const e = einstellungen(db);
   if (!kunde) return "";
   const aktuell = (db.kunden || []).find((k) => k.id === kunde.id) || {};
-  const kandidat = String(aktuell.debitor || kunde.debitor || kunde.nr || "").trim();
   const l = (Number(e.sachkontenlaenge) || 4) + 1;
-  if (!nurZiffern(kandidat) || kandidat.length !== l) return "";
-  const n = Number(kandidat);
-  if (n < Number(e.debitorStart) || n >= Number(e.kreditorStart)) return "";
-  return kandidat;
+  const passt = (k) => { const t = String(k || "").trim(); return nurZiffern(t) && t.length === l && Number(t) >= Number(e.debitorStart) && Number(t) < Number(e.kreditorStart) ? t : ""; };
+  // eigene Nummer, sonst Kundennummer im Debitorenbereich, sonst der Sammeldebitor aus den Einstellungen
+  return passt(aktuell.debitor || kunde.debitor) || passt(kunde.nr) || passt(e.sammeldebitor);
+}
+/** Ob ein Kunde eine eigene Debitorennummer hat (ohne Sammeldebitor). */
+export function debitorEigen(db, kunde) { return !!debitorVon({ ...db, datev: { ...(db.datev || {}), sammeldebitor: "" } }, kunde); }
+/** Kunden mit Rechnungen, für die es weder eigene Nummer noch Sammeldebitor gibt: [{ id, name, nr }]. */
+export function debitorFehlt(db) {
+  const aus = new Map();
+  for (const r of db.rechnungen || []) {
+    if (!r.kunde || debitorVon(db, r.kunde)) continue;
+    const k = (db.kunden || []).find((x) => x.id === r.kunde.id) || r.kunde;
+    aus.set(k.id || r.id, { id: k.id || "", name: name(k), nr: String(k.nr || "") });
+  }
+  return [...aus.values()];
+}
+/** Nächste freie Debitorennummer aus dem Nummernkreis ab `debitorStart`. */
+export function debitorVorschlag(db, belegt = null) {
+  const e = einstellungen(db), l = (Number(e.sachkontenlaenge) || 4) + 1;
+  const vergeben = belegt || new Set([...(db.kunden || []).flatMap((k) => [k.debitor, k.nr]), ...(db.rechnungen || []).map((r) => r.kunde?.debitor), e.sammeldebitor].map((x) => String(x || "").trim()).filter(nurZiffern));
+  let n = Number(e.debitorStart) || 10000;
+  while (vergeben.has(String(n))) n++;
+  if (n >= Number(e.kreditorStart) || String(n).length !== l) return "";
+  return String(n);
+}
+/**
+ * Allen Kunden mit Rechnung, aber ohne Debitor eine Nummer aus dem Nummernkreis geben (`kunde.debitor`, am Kunden
+ * änderbar). Rechnungen bleiben unberührt: Der Export liest die Nummer vom Kunden. Liefert die Anzahl. Verändert db.
+ */
+export function debitorenVergeben(db) {
+  let n = 0;
+  const ohne = { ...db, datev: { ...(db.datev || {}), sammeldebitor: "" } };
+  for (const f of debitorFehlt(ohne)) {
+    const k = (db.kunden || []).find((x) => x.id === f.id);
+    if (!k) continue;
+    const nr = debitorVorschlag(db);
+    if (!nr) break;
+    k.debitor = nr; n++;
+  }
+  return n;
 }
 /** Kreditor eines Belegs: am Beleg, sonst am Lieferanten. */
 export function kreditorVon(db, beleg) {
@@ -333,7 +369,7 @@ function ausgangZeilen(db, r, e) {
   const satz = zahl(r.mwstSatz);
   const debitor = debitorVon(db, r.kunde);
   if (!r.kunde) fehler.push("Rechnung ohne Kunde");
-  else if (!debitor) fehler.push(`Kein Debitor: Kundennummer „${r.kunde.nr || ""}“ passt nicht in den Debitorenbereich ab ${e.debitorStart} (Feld „debitor“ am Kunden setzen)`);
+  else if (!debitor) fehler.push(`Kein Debitor für ${name(r.kunde) || "den Kunden"}: Die Kundennummer „${r.kunde.nr || ""}“ liegt nicht im Debitorenbereich ab ${e.debitorStart}. Lösung: Debitorennummern vergeben (Knopf im Export) oder einen Sammeldebitor eintragen (Einstellungen › DATEV)`);
   const erloes = String(e.erloeskonten?.[satzSchluessel(satz)] || "");
   const fk = kontoPruefen(erloes, e, "Erlöskonto");
   if (fk) fehler.push(`${fk} (Steuersatz ${r2(satz)} %)`);

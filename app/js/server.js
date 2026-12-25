@@ -421,6 +421,12 @@ export function server(SCHLUESSEL, startBasis = null) {
     },
     /** Mail über das Postfach am Server senden oder als Entwurf ablegen (SMTP/IMAP am Server). */
     async serverMailSenden(daten) { return anfrage("mail/senden", { methode: "POST", daten }); },
+    /** ZUGFeRD/Factur-X am Server: PDF und CII-XML hin, PDF/A-3 mit eingebetteter factur-x.xml zurück (Uint8Array). */
+    async serverErechnungPdf(pdf, xml, titel = "") {
+      const b64 = (b) => { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
+      const r = await anfrage("erechnung/pdf", { methode: "POST", daten: { pdf: b64(pdf), xml, titel } });
+      return Uint8Array.from(atob(r.pdf), (c) => c.charCodeAt(0));
+    },
     async verwPostfachLoeschen(p) {
       if (!confirm(`Postfach ${p.name} entfernen? Bereits abgerufene Mails bleiben.`)) return;
       await anfrage("verwaltung/postfaecher", { methode: "POST", daten: { id: p.id, loeschen: true } }).catch((e) => this.melde(e.message));

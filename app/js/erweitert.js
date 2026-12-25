@@ -331,22 +331,18 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
         r.storniert = true;
         this.db.rechnungen.unshift(s);
         if (p) this.verlauf(p, `Rechnung ${r.nr} storniert (${s.nr})`);
+        const gezahlt = this.zlStand(r).guthaben;
+        if (gezahlt > 0) this.dialog = { art: "hinweis", titel: "Zahlung erstatten oder verrechnen", text: `Auf die stornierte Rechnung ${r.nr} sind ${this.euro(gezahlt)} eingegangen. Bitte erstatten oder mit der neuen Rechnung verrechnen; die Zahlungen stehen weiter an der stornierten Rechnung.` };
         this.nummerMelden();
         this.melde(`Stornorechnung ${s.nr} erstellt.`);
       });
     },
-    rechnungStatus(r) { return r.art === "Stornorechnung" ? "Storno" : r.storniert ? "storniert" : r.bezahltAm ? "bezahlt" : r.faelligAm < heute() ? "überfällig" : "offen"; },
-    rechnungOffen(r) { return r.art !== "Stornorechnung" && !r.storniert && !r.bezahltAm; },
-    offeneSumme() { return this.db.rechnungen.filter((r) => this.rechnungOffen(r)).reduce((s, r) => s + r.brutto, 0); },
+    // Stand einer Rechnung folgt aus ihren Zahlungen (zahlungen.js, Oberfläche in zahlungsseite.js)
+    rechnungStatus(r) { return this.zlStand(r).status; },
+    rechnungOffen(r) { const s = this.zlStand(r); return s.zaehlt && !s.ausgeglichen; },
+    offeneSumme() { return this.zlSummen().offen; },
     rechnungOeffnen(r) { this.dialog = { art: "rechnung", daten: r }; },
     rechnungDrucken(r) { this.dialog = null; this.druck = { art: "rechnung", id: r.id }; },
-    /** „Bezahlt am“ eintragen: nicht vor dem Rechnungsdatum. */
-    bezahltSetzen(r, am) {
-      const fehler = B.bezahltFehler(r, am);
-      if (fehler) { this.melde(fehler); return false; }
-      r.bezahltAm = am || "";
-      return true;
-    },
     druckRechnung() { return this.druck?.art === "rechnung" ? this.db.rechnungen.find((r) => r.id === this.druck.id) || null : null; },
     firmaVollstaendig() { return !B.firmaFehlt(this.db.firma).length; },
 

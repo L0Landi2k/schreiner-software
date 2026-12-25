@@ -6,6 +6,7 @@
 // - Pflichtangaben und Eingabegrenzen
 import { zahl, projektRechnen } from "./rechnen.js";
 import { anredeText } from "./textbausteine.js";
+import { skontoFuerRechnung, skontoZeile } from "./zahlungen.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const sauber = (v) => (v === undefined || v === null ? "" : String(v).trim());
@@ -139,6 +140,9 @@ export function rechnungBauen(db, k) {
   r.mwst = r2((r.restNetto * r.mwstSatz) / 100);
   r.brutto = r2(r.restNetto + r.mwst);
   r.zahlungszielTage = tage;
+  // Skonto (nur wenn in den Regeln ein Satz steht): Satz und Frist stehen fest an der Rechnung
+  const skonto = k.art === "Stornorechnung" ? null : skontoFuerRechnung(db.regeln);
+  if (skonto) r.skonto = skonto;
   r.firma = firmaStand(db.firma);
   r.texte = rechnungTexte(db, r);
   return r;
@@ -169,7 +173,8 @@ export function stornoBauen(db, r, k) {
     abzuege: (r.abzuege || []).map((a) => ({ ...a, netto: -a.netto })), positionen: (r.positionen || []).map((x) => ({ ...x, einzel: -x.einzel, gesamt: -x.gesamt })),
     netto: -r.netto, restNetto: -r.restNetto, mwst: -r.mwst, brutto: -r.brutto,
   };
-  delete s.versendet;
+  // Zahlungen, Mahnungen und Vermerke gehören zur stornierten Rechnung, nicht zum Storno
+  for (const f of ["versendet", "zahlungen", "mahnungen", "mahnsperre", "skonto", "datev"]) delete s[f];
   s.firma = firmaStand(db.firma);
   s.texte = { einleitung: STORNO_EINLEITUNG, hinweis: "", schluss: "", gruss: sauber(db.texte?.gruss) };
   return s;
@@ -181,7 +186,7 @@ export function stornoBauen(db, r, k) {
 export function rechnungSicht(db, r) {
   const storno = r.art === "Stornorechnung";
   const texte = r.texte || (storno ? { einleitung: STORNO_EINLEITUNG, hinweis: "", schluss: "", gruss: sauber(db.texte?.gruss) } : rechnungTexte(db, r));
-  return { firma: r.firma || firmaStand(db.firma), texte, leistungsdatum: sauber(r.leistungsdatum), abschlagHinweis: r.art === "Abschlagsrechnung" && !sauber(r.leistungsdatum) ? ABSCHLAG_HINWEIS : "" };
+  return { firma: r.firma || firmaStand(db.firma), texte, leistungsdatum: sauber(r.leistungsdatum), skonto: storno ? "" : skontoZeile(r), abschlagHinweis: r.art === "Abschlagsrechnung" && !sauber(r.leistungsdatum) ? ABSCHLAG_HINWEIS : "" };
 }
 
 // ---------- Eingabegrenzen ----------

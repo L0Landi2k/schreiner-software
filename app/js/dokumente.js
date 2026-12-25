@@ -128,6 +128,8 @@ export function belegAblage(info, { fassungId = "" } = {}) {
   if (!info?.projekt?.id) return null;
   let art = "", bezug = "", nurBuero = true;
   if (info.art === "rechnung" && info.rechnung?.nr) { art = "rechnung"; bezug = "rechnung:" + info.rechnung.nr; }
+  // Mahnschreiben: je Rechnung und Stufe einmal, erst wenn die Mahnung vermerkt ist (nicht der Entwurf)
+  else if (info.art === "mahnung" && info.rechnung?.nr && info.mahnung?.stufe && info.mahnung.id !== "entwurf") { art = "rechnung"; bezug = `mahnung:${info.rechnung.nr}:${info.mahnung.stufe}`; }
   else if (info.art === "angebot" && info.stand?.art === "Nachtragsangebot") { art = "angebot"; bezug = `nachtrag:${info.stand.nr}:${info.stand.datum || ""}:${Math.round((Number(info.stand.brutto) || 0) * 100)}`; }
   else if (info.art === "angebot" && (fassungId || info.fassungId)) { art = "angebot"; bezug = "angebot:" + (fassungId || info.fassungId); }
   else if (info.art === "abnahme" && info.projekt.abnahme?.unterschrieben) { art = "abnahme"; nurBuero = false; bezug = `abnahme:${info.projekt.id}:${info.projekt.abnahme.datum || ""}`; }

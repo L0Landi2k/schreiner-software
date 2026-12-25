@@ -7,6 +7,7 @@
 import { textbausteineStandard, SIGNATUR_STANDARD } from "./textbausteine.js";
 import { kundenUpdatesStandard } from "./kundeninfo.js";
 import { dokumenteStandard } from "./dokumente.js";
+import { zahlungStandard, mahnungStandard, erechnungStandard } from "./zahlungen.js";
 
 /** Checklisten-Vorlagen als Vorschlag: der Betrieb ändert sie unter Einstellungen › Checklisten. `ausloeser` = Statusname oder "" (von Hand). */
 export function checklistenStandard() {
@@ -420,6 +421,10 @@ export function standard() {
       kundenUpdates: kundenUpdatesStandard(),
       // Projektmappe: Arten der Dokumente, größte Datei, ab wann eine Datei nicht auf dem Gerät bleibt (dokumente.js)
       dokumente: dokumenteStandard(),
+      // Zahlungsarten, Rundungstoleranz, Skonto; Mahnstufen mit Fristen und Gebühren; E-Rechnung je Kundenart (zahlungen.js)
+      zahlung: zahlungStandard(),
+      mahnung: mahnungStandard(),
+      erechnung: erechnungStandard(),
       aufgabenErledigtTage: 14, // so lange bleiben erledigte Aufgaben auf „Heute“ eingeklappt sichtbar
       standardKorpus: "sp-weiss",
       rueckwand: "rueckwand",
