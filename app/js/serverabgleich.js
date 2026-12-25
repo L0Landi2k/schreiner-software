@@ -155,7 +155,7 @@ export function uebernehmenVomServer(basis, db, eintraege, gesendet = new Map(),
 }
 
 // ---------- Was nur Verwalter ändern (wie NUR_VERWALTER_LISTEN / NUR_VERWALTER_EINSTELLUNG in apps/plattform/rechte.py) ----------
-const NUR_VERWALTER_LISTEN = new Set(["benutzer", "rollen", "preisquellen"]);
+const NUR_VERWALTER_LISTEN = new Set(["benutzer", "rollen", "preisquellen", "checklisten"]);
 const NUR_VERWALTER_EINSTELLUNG = /^(firma|werte|regeln|outlook|datev|ki)\./;
 // Vom Gerät errechnete Werte in diesen Objekten (Lage der Firma für die Entfernung): nie zurücksetzen
 const ABGELEITET = new Set(["firma.lage"]);

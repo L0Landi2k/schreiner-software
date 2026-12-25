@@ -3,7 +3,7 @@
 // Reine Funktionen ohne Oberfläche (Tests: app/tests/textbausteine.test.mjs).
 
 /** Anlässe in fester Reihenfolge; „allgemein“ passt immer. */
-import { arbeitszeitStandard } from "./standard.js";
+import { arbeitszeitStandard, checklistenStandard } from "./standard.js";
 import { kundenUpdatesStandard } from "./kundeninfo.js";
 
 export const ANLAESSE = [
@@ -356,6 +356,8 @@ export function istStandardSaat(liste, schluessel, wert, texte = {}) {
     const st = saat.find((b) => b.id === (schluessel ?? wert.id));
     return !!st && ["anlass", "name", "betreff", "text"].every((f) => wert[f] === st[f]);
   }
+  // Checklisten-Vorlagen kamen per Update dazu: unveränderte Vorschläge überschreiben nichts, was der Betrieb schon angepasst hat
+  if (liste === "checklisten") { const st = checklistenStandard().find((v) => v.id === (schluessel ?? wert?.id)); if (!wert || !st) return false; const { _g, ...kern } = wert; return JSON.stringify(kern) === JSON.stringify(st); }
   if (liste === "texte" && schluessel === "signatur") return wert === SIGNATUR_STANDARD;
   // Regelarbeitszeit kam per Update dazu: unveränderte Startwerte überschreiben keine im Büro gepflegten Zeiten
   if (liste === "regeln" && schluessel === "arbeitszeit") return JSON.stringify(wert) === JSON.stringify(arbeitszeitStandard());

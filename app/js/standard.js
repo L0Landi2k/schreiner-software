@@ -7,6 +7,14 @@
 import { textbausteineStandard, SIGNATUR_STANDARD } from "./textbausteine.js";
 import { kundenUpdatesStandard } from "./kundeninfo.js";
 
+/** Checklisten-Vorlagen als Vorschlag: der Betrieb ändert sie unter Einstellungen › Checklisten. `ausloeser` = Statusname oder "" (von Hand). */
+export function checklistenStandard() {
+  const P = (id, text) => ({ id, text });
+  return [
+    { id: "cl-auftrag", name: "Auftrag starten", ausloeser: "Auftrag", punkte: [P("material", "Material bestellt"), P("zeichnung", "Werkstattzeichnung fertig"), P("liefertermine", "Liefertermine geprüft")] },
+    { id: "cl-montage", name: "Montage vorbereiten", ausloeser: "Montage", punkte: [P("beschlaege", "Beschläge vollständig?"), P("werkzeug", "Werkzeug und Maschinen gerichtet"), P("termin", "Kundentermin bestätigt"), P("abdecken", "Abdeckmaterial eingepackt"), P("zugang", "Schlüssel / Zugang geklärt")] },
+  ];
+}
 /** Arbeitszeit und Überstundenkonto (Platzhalter, in der App unter Einstellungen › Team änderbar). Index 0 = Montag … 6 = Sonntag. */
 export function arbeitszeitStandard() {
   const tag = (an, beginn = "07:00", ende = "16:15") => ({ an, beginn, ende });
@@ -279,7 +287,8 @@ export function standard() {
     feierabende: [], // Überstundenkonto: ein Eintrag je Person und Tag (siehe stunden.js)
     stundenabschluesse: [], // vom Büro bestätigte Monate je Person
     belege: [],
-    aufgaben: [], // Mängel aus der Abnahme und andere Aufgaben je Auftrag
+    aufgaben: [], // Aufgaben { id, art: "aufgabe"|"mangel", text, person ("" = alle), frist, projektId, foto, erledigt, checkliste? } – alte Einträge sind Mängel
+    checklisten: checklistenStandard(), // Vorlagen, aus denen beim Statuswechsel Aufgaben am Projekt entstehen
     // Bauteil-Bibliothek: fertige Positionen mit Text. Mit „eingabe“ (Schnellpreis-Maße) wird mit den
     // aktuellen Regeln und Preisen gerechnet, mit „zeilen“ werden feste Kalkulationszeilen übernommen.
     bausteine: [
@@ -408,6 +417,7 @@ export function standard() {
       arbeitszeit: arbeitszeitStandard(),
       // Kunden über den Baufortschritt informieren (Etappen, Texte, Terminvorschläge), siehe kundeninfo.js
       kundenUpdates: kundenUpdatesStandard(),
+      aufgabenErledigtTage: 14, // so lange bleiben erledigte Aufgaben auf „Heute“ eingeklappt sichtbar
       standardKorpus: "sp-weiss",
       rueckwand: "rueckwand",
       kante: "kante-weiss",

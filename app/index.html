@@ -273,8 +273,16 @@
             <!-- Büro: was heute zu tun ist -->
             <template x-if="!zeigeTagesplan()">
               <div class="card">
-                <div class="card-head"><h2>Zu tun</h2><span class="badge" :class="heuteListe().length + preiseFaellig().length + kuFaellig().length ? 'warn' : 'ok'" x-text="heuteListe().length + preiseFaellig().length + kuFaellig().length ? (heuteListe().length + preiseFaellig().length + kuFaellig().length) + ' offen' : 'alles erledigt'"></span></div>
+                <div class="card-head"><h2>Zu tun</h2><span class="badge" :class="heuteListe().length + hinweiseOffen().length + preiseFaellig().length + kuFaellig().length ? 'warn' : 'ok'" x-text="heuteListe().length + hinweiseOffen().length + preiseFaellig().length + kuFaellig().length ? (heuteListe().length + hinweiseOffen().length + preiseFaellig().length + kuFaellig().length) + ' offen' : 'alles erledigt'"></span></div>
                 <div class="liste">
+                  <template x-for="x in hinweiseOffen()" :key="'h' + x.h.id">
+                    <div class="todo stand-todo">
+                      <span class="post-zeichen warn"><svg class="icon"><use href="#i-alert"/></svg></span>
+                      <a class="todo-text" :href="'#/projekt/' + x.p.id + '/akte'"><b x-text="x.h.text"></b><small x-text="x.p.titel + ' · ' + hinweisWann(x.h)"></small></a>
+                      <img class="mini-foto" x-show="x.h.foto" :src="fotoSrc(x.h.foto)" alt="" @click="fotoZeigen(x.h.foto)">
+                      <button class="btn klein tonal" @click="hinweisLesen(x.p, x.h)">Gelesen</button>
+                    </div>
+                  </template>
                   <template x-for="x in heuteListe()" :key="x.p.id">
                     <div class="todo">
                       <a class="todo-text" :href="'#/projekt/' + x.p.id + '/' + (x.s.tab || '')"><b x-text="x.s.text"></b><small x-text="x.p.titel + ' · ' + kundeName(x.p.kundeId) + ' · ' + x.s.unter"></small></a>
@@ -298,7 +306,7 @@
                       <button class="btn klein tonal" @click="x.u ? kuPruefen(x.u.id) : kuPruefen('', x.p.id, x.etappe.id)">Ansehen und senden</button>
                     </div>
                   </template>
-                  <div class="leer" x-show="!heuteListe().length && !ueberfaellige().length && !preiseFaellig().length && !kuFaellig().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
+                  <div class="leer" x-show="!heuteListe().length && !hinweiseOffen().length && !ueberfaellige().length && !preiseFaellig().length && !kuFaellig().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
                 </div>
               </div>
             </template>
@@ -332,12 +340,40 @@
             <!-- Werkstatt und Montage: Tagesplan ohne Preise -->
             <template x-if="zeigeTagesplan()">
               <div class="stapel">
+                <div class="card" x-show="hinweiseOffen(tagesplanProjekte()).length">
+                  <div class="card-head"><h2>Wichtige Hinweise</h2><span class="badge warn" x-text="hinweiseOffen(tagesplanProjekte()).length"></span></div>
+                  <div class="liste">
+                  <template x-for="x in hinweiseOffen(tagesplanProjekte())" :key="'h' + x.h.id">
+                    <div class="todo stand-todo">
+                      <span class="post-zeichen warn"><svg class="icon"><use href="#i-alert"/></svg></span>
+                      <a class="todo-text" :href="'#/projekt/' + x.p.id + '/akte'"><b x-text="x.h.text"></b><small x-text="x.p.titel + ' · ' + hinweisWann(x.h)"></small></a>
+                      <img class="mini-foto" x-show="x.h.foto" :src="fotoSrc(x.h.foto)" alt="" @click="fotoZeigen(x.h.foto)">
+                      <button class="btn klein tonal" @click="hinweisLesen(x.p, x.h)">Gelesen</button>
+                    </div>
+                  </template>
+                  </div>
+                </div>
                 <template x-for="x in tagesplanProjekte()" :key="x.p.id">
                   <div class="card tagesplan">
                     <div class="card-head">
                       <div><h2 x-text="x.p.titel"></h2><small class="dim" x-text="'Kommission ' + x.p.nr + ' · ' + kundeName(x.p.kundeId) + (kunde(x.p.kundeId)?.ort ? ', ' + kunde(x.p.kundeId).ort : '')"></small></div>
                       <div class="reihe"><span class="badge" :class="x.montage ? 's-4' : 's-3'" x-text="x.montage ? 'Montage' + (x.p.montageTermin ? ' ' + tagName(x.p.montageTermin) : '') : 'Werkstatt'"></span><span class="badge" :class="lieferQuote(x.p).da === lieferQuote(x.p).gesamt ? 'ok' : 'warn'" x-show="lieferQuote(x.p).gesamt" x-text="lieferQuote(x.p).da === lieferQuote(x.p).gesamt ? 'Ware komplett' : 'Ware ' + lieferQuote(x.p).da + ' von ' + lieferQuote(x.p).gesamt"></span></div>
                     </div>
+                    <div class="stand" x-show="hinweisBand(x.p).length" x-data="{ mehr: false }">
+          <template x-for="(h, i) in hinweisBand(x.p)" :key="h.id">
+            <div class="stand-band" :class="{ weiter: i > 0 }" x-show="i === 0 || mehr">
+              <svg class="icon"><use href="#i-alert"/></svg>
+              <div class="stand-text"><small>Aktueller Stand</small><b x-text="h.text"></b><span x-text="hinweisWann(h)"></span><span class="stand-wer" x-show="!werkstatt()" x-text="hinweisGelesenText(h)"></span></div>
+              <img class="mini-foto" x-show="h.foto" :src="fotoSrc(h.foto)" alt="" @click="fotoZeigen(h.foto)">
+              <div class="stand-knoepfe">
+                <button class="btn klein" x-show="ich() && !hinweisVonMir(h) && !hinweisGelesen(h)" @click="hinweisLesen(x.p, h)"><svg class="icon"><use href="#i-check"/></svg>Gelesen</button>
+                <span class="stand-ok" x-show="hinweisGelesen(h)"><svg class="icon"><use href="#i-check"/></svg>gelesen</span>
+                <button class="btn klein ghost" x-show="hinweisDarfAufheben(h)" @click="hinweisAufheben(x.p, h)">Erledigt</button>
+              </div>
+            </div>
+          </template>
+          <button class="link stand-mehr" x-show="hinweisBand(x.p).length > 1" @click="mehr = !mehr" x-text="mehr ? 'Weniger zeigen' : '+' + (hinweisBand(x.p).length - 1) + (hinweisBand(x.p).length === 2 ? ' weiterer' : ' weitere')"></button>
+        </div>
                     <div class="liste">
                       <template x-for="pos in x.p.positionen.filter(pos => pos.zeilen.length || !pos.nachtrag)" :key="pos.id">
                         <div class="liste-zeile kompakt"><div><b x-text="(pos.stueck > 1 ? pos.stueck + ' × ' : '') + pos.titel"></b><small x-text="[masse(pos), posDetails(pos)].filter(Boolean).join(' · ') || pos.beschreibung"></small></div></div>
@@ -348,11 +384,22 @@
                         <button class="skizze-mini" @click="gehe('projekt', x.p.id, 'aufmass')"><svg class="blatt-vorschau" :view-box.camel="blattBox(a)" x-show="!blattLeer(a)" x-html="blattInhalt(a, 260)"></svg><img x-show="blattLeer(a) && a.fotos?.length" :src="fotoSrc(a.fotos?.[0])" alt=""><small x-text="a.raum || 'Aufmaß'"></small></button>
                       </template>
                     </div>
+                    <div class="checklisten" x-show="checklistenOffen(x.p).length">
+                    <template x-for="c in checklistenOffen(x.p)" :key="c.id">
+                      <div class="checkliste">
+                        <div class="checkliste-kopf"><b x-text="c.name"></b><span class="badge" :class="c.erledigt === c.gesamt ? 'ok' : 'warn'" x-text="c.erledigt + ' von ' + c.gesamt"></span></div>
+                        <template x-for="a in c.punkte" :key="a.id">
+                          <div class="todo kompakt"><button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" :aria-label="a.erledigt ? 'Wieder öffnen' : 'Erledigt'"><svg class="icon"><use href="#i-check"/></svg></button><div class="todo-text" :class="{ durch: a.erledigt }"><b x-text="a.text"></b><small x-show="a.erledigt && a.erledigtVon" x-text="a.erledigtVon"></small></div></div>
+                        </template>
+                      </div>
+                    </template>
+                    </div>
                     <div class="card-body reihe" >
                       <button class="btn primary" x-show="meineUhr()?.projektId !== x.p.id" @click="uhrStart(x.p.id, x.montage ? 'Montage' : 'Werkstatt')"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
                       <button class="btn primary" x-show="meineUhr()?.projektId === x.p.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button>
                       <a class="btn" :href="'#/projekt/' + x.p.id + '/material'"><svg class="icon"><use href="#i-package"/></svg>Material</a>
                       <a class="btn" x-show="x.montage" :href="'#/projekt/' + x.p.id + '/abnahme'"><svg class="icon"><use href="#i-check"/></svg>Abnahme</a>
+                      <button class="btn" @click="hinweisNeu(x.p)"><svg class="icon"><use href="#i-alert"/></svg>Hinweis</button>
                       <button class="btn" x-show="kuAn(x.p) && x.p.kundeId && !x.montage" @click="kuFotoStart(x.p)"><svg class="icon"><use href="#i-camera"/></svg>Foto für Kunden<i class="tab-zahl" x-show="kuMeineOffen(x.p).length" x-text="kuMeineOffen(x.p).length" title="beim Büro zur Freigabe"></i></button>
                     </div>
                   </div>
@@ -361,17 +408,34 @@
               </div>
             </template>
 
-            <div class="card" x-show="offeneAufgaben(zeigeTagesplan()).length">
-              <div class="card-head"><h2>Mängel und Aufgaben</h2><span class="badge warn" x-text="offeneAufgaben(zeigeTagesplan()).length"></span></div>
+            <div class="card aufgaben-karte" x-data="{ get k() { return aufgabenKarte() } }">
+              <div class="card-head"><div class="reihe"><h2>Aufgaben</h2><span class="badge warn" x-show="k.offen.length" x-text="k.offen.length"></span></div>
+                <div class="reihe">
+                  <div class="umschalter" x-show="!werkstatt() && ich()" role="tablist" aria-label="Wessen Aufgaben"><button :class="{ an: !aufgabenAlle }" @click="aufgabenAlle = false">Meine</button><button :class="{ an: aufgabenAlle }" @click="aufgabenAlle = true">Alle Personen</button></div>
+                  <button class="btn klein tonal" @click="aufgabeNeu()"><svg class="icon"><use href="#i-plus"/></svg>Aufgabe</button>
+                </div>
+              </div>
               <div class="liste">
-                <template x-for="a in offeneAufgaben(zeigeTagesplan()).slice(0, 8)" :key="a.id">
-                  <div class="todo">
-                    <button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" aria-label="Erledigt"><svg class="icon"><use href="#i-check"/></svg></button>
-                    <a class="todo-text" :href="'#/projekt/' + a.projektId + '/abnahme'"><b x-text="a.text"></b><small x-text="[aufgabenProjekt(a)?.titel, a.person, a.frist ? 'bis ' + datum(a.frist) : ''].filter(Boolean).join(' · ')" :class="{ warnung: a.frist && a.frist < heuteIso() }"></small></a>
+                <template x-for="a in k.offen" :key="a.id">
+                  <div class="todo" :class="{ ueberfaellig: aufgabeUeberfaellig(a) }">
+                    <button class="haken" @click="aufgabeErledigt(a)" aria-label="Erledigt"><svg class="icon"><use href="#i-check"/></svg></button>
+                    <button class="todo-text" @click="aufgabeAntippen(a)"><b x-text="a.text"></b><small x-text="aufgabeUnter(a)"></small></button>
                     <img class="mini-foto" x-show="a.foto" :src="fotoSrc(a.foto)" alt="" @click="fotoZeigen(a.foto)">
                   </div>
                 </template>
+                <div class="leer" x-show="!k.offen.length">Keine offenen Aufgaben. Mit „Aufgabe“ hältst du fest, was jemand erledigen soll, auch ohne Projekt.</div>
               </div>
+              <details class="erledigt-klappe" x-show="k.erledigt.length">
+                <summary x-text="'Erledigt (' + k.erledigt.length + ')'"></summary>
+                <div class="liste">
+                  <template x-for="a in k.erledigt" :key="a.id">
+                    <div class="todo">
+                      <button class="haken an" @click="aufgabeErledigt(a)" aria-label="Wieder öffnen"><svg class="icon"><use href="#i-check"/></svg></button>
+                      <div class="todo-text durch"><b x-text="a.text"></b><small x-text="aufgabeUnter(a)"></small></div>
+                    </div>
+                  </template>
+                </div>
+              </details>
             </div>
 
             <div class="card nur-buero" x-show="!zeigeTagesplan() && wartenListe().length">
@@ -662,8 +726,10 @@
               <button class="link nur-buero" x-show="projekt.kundeId" @click="kundeMailen({ projekt })">E-Mail an Kunden</button>
               <button class="link" x-show="!projekt.kundeId" @click="kundeNeu(projekt)">+ Neuer Kunde</button>
             </div>
+            <small class="dim zuletzt" x-show="zuletztText(projekt)" x-text="zuletztText(projekt)"></small>
           </div>
           <div class="projekt-rechts"><div class="summe-kopf nur-buero"><small>Netto</small><b x-text="euro(rech(projekt).netto)"></b></div><div class="reihe kopf-knoepfe">
+            <button class="btn klein hinweis-knopf" @click="hinweisNeu(projekt)" title="Änderung oder Absprache festhalten, die alle sehen sollen"><svg class="icon"><use href="#i-alert"/></svg>Hinweis</button>
             <button class="btn klein nur-buero" x-show="projekt.status !== db.status.at(-1)" @click="projektEinplanen(projekt)" title="Leute für diesen Auftrag im Kalender einplanen"><svg class="icon"><use href="#i-calendar"/></svg>Einplanen</button>
             <button class="btn klein" x-show="meineUhr()?.projektId !== projekt.id && projekt.status !== db.status.at(-1)" @click="uhrStart(projekt.id, uhr.gruppe)"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
             <button class="btn klein primary" x-show="meineUhr()?.projektId === projekt.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button></div></div>
@@ -675,6 +741,22 @@
           </template>
         </div>
 
+        <div class="stand" x-show="hinweisBand(projekt).length" x-data="{ mehr: false }">
+          <template x-for="(h, i) in hinweisBand(projekt)" :key="h.id">
+            <div class="stand-band" :class="{ weiter: i > 0 }" x-show="i === 0 || mehr">
+              <svg class="icon"><use href="#i-alert"/></svg>
+              <div class="stand-text"><small>Aktueller Stand</small><b x-text="h.text"></b><span x-text="hinweisWann(h)"></span><span class="stand-wer" x-show="!werkstatt()" x-text="hinweisGelesenText(h)"></span></div>
+              <img class="mini-foto" x-show="h.foto" :src="fotoSrc(h.foto)" alt="" @click="fotoZeigen(h.foto)">
+              <div class="stand-knoepfe">
+                <button class="btn klein" x-show="ich() && !hinweisVonMir(h) && !hinweisGelesen(h)" @click="hinweisLesen(projekt, h)"><svg class="icon"><use href="#i-check"/></svg>Gelesen</button>
+                <span class="stand-ok" x-show="hinweisGelesen(h)"><svg class="icon"><use href="#i-check"/></svg>gelesen</span>
+                <button class="btn klein ghost" x-show="hinweisDarfAufheben(h)" @click="hinweisAufheben(projekt, h)">Erledigt</button>
+              </div>
+            </div>
+          </template>
+          <button class="link stand-mehr" x-show="hinweisBand(projekt).length > 1" @click="mehr = !mehr" x-text="mehr ? 'Weniger zeigen' : '+' + (hinweisBand(projekt).length - 1) + (hinweisBand(projekt).length === 2 ? ' weiterer' : ' weitere')"></button>
+        </div>
+
         <template x-if="schrittFuerMich(projekt)">
           <div class="naechster" :class="{ dringend: schritt(projekt).dringend, ruht: schritt(projekt).ruht }" x-data="{ get s() { return schritt(projekt) } }">
             <div class="naechster-text"><small>Nächster Schritt</small><b x-text="s.text"></b><span x-text="s.unter"></span></div>
@@ -684,7 +766,7 @@
 
         <div class="tabs">
           <template x-for="t in [['aufmass', 'Aufmaß'], ['kalkulation', 'Kalkulation', 1], ['angebot', 'Angebot', 1], ['material', 'Material'], ['zeiten', 'Zeiten'], ['abnahme', 'Abnahme'], ['rechnung', 'Rechnung', 1], ['nachkalkulation', 'Nachkalkulation', 1], ['akte', 'Akte']].filter(t => !(werkstatt() && t[2]))" :key="t[0]">
-            <a class="tab" :class="{ an: tab === t[0] }" :href="'#/projekt/' + projekt.id + '/' + t[0]"><span x-text="t[1]"></span><i class="tab-zahl" x-show="t[0] === 'aufmass' && (projekt.aufmass || []).length" x-text="(projekt.aufmass || []).length"></i><i class="tab-zahl warn" x-show="t[0] === 'abnahme' && aufgabenVon(projekt).filter(a => !a.erledigt).length" x-text="aufgabenVon(projekt).filter(a => !a.erledigt).length"></i></a>
+            <a class="tab" :class="{ an: tab === t[0] }" :href="'#/projekt/' + projekt.id + '/' + t[0]"><span x-text="t[1]"></span><i class="tab-zahl" x-show="t[0] === 'aufmass' && (projekt.aufmass || []).length" x-text="(projekt.aufmass || []).length"></i><i class="tab-zahl warn" x-show="t[0] === 'abnahme' && maengelVon(projekt).filter(a => !a.erledigt).length" x-text="maengelVon(projekt).filter(a => !a.erledigt).length"></i><i class="tab-zahl warn" x-show="t[0] === 'akte' && aufgabenVon(projekt).filter(a => !a.erledigt && !istMangel(a)).length" x-text="aufgabenVon(projekt).filter(a => !a.erledigt && !istMangel(a)).length"></i></a>
           </template>
         </div>
 
@@ -740,14 +822,14 @@
               <div class="card">
                 <div class="card-head"><h2>Mängel</h2><button class="btn klein" @click="mangelNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Mangel erfassen</button></div>
                 <div class="liste">
-                  <template x-for="a in aufgabenVon(projekt)" :key="a.id">
+                  <template x-for="a in maengelVon(projekt)" :key="a.id">
                     <div class="todo">
                       <button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" aria-label="Erledigt"><svg class="icon"><use href="#i-check"/></svg></button>
                       <div class="todo-text" :class="{ durch: a.erledigt }"><b x-text="a.text"></b><small x-text="[a.person, a.frist ? 'bis ' + datum(a.frist) : '', a.erledigt ? 'erledigt ' + datum(a.erledigtAm) : ''].filter(Boolean).join(' · ')"></small></div>
                       <img class="mini-foto" x-show="a.foto" :src="fotoSrc(a.foto)" alt="" @click="fotoZeigen(a.foto)">
                     </div>
                   </template>
-                  <div class="leer" x-show="!aufgabenVon(projekt).length">Keine Mängel erfasst. Jeder Mangel wird eine Aufgabe mit Frist auf der Startseite.</div>
+                  <div class="leer" x-show="!maengelVon(projekt).length">Keine Mängel erfasst. Jeder Mangel wird eine Aufgabe mit Frist auf der Startseite.</div>
                 </div>
               </div>
               <div class="card">
@@ -1116,6 +1198,45 @@
         <div x-show="tab === 'akte'" class="spalten">
           <div class="stapel">
             <div class="card">
+              <div class="card-head"><div><h2>Aktueller Stand</h2><small class="dim">Änderungen und Absprachen mit Datum. Wichtige stehen oben im Projekt und im Tagesplan, bis sie erledigt sind.</small></div><button class="btn klein tonal" @click="hinweisNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Hinweis</button></div>
+              <div class="liste">
+                <template x-for="h in hinweiseAlle(projekt)" :key="h.id">
+                  <div class="liste-zeile kompakt hinweis-eintrag" :class="{ dim: h.aufgehoben }">
+                    <span class="hinweis-marke" :class="{ wichtig: h.wichtig && !h.aufgehoben }"></span>
+                    <div><b x-text="h.text"></b><small x-text="hinweisUnter(h)"></small><small x-show="h.wichtig && !werkstatt()" x-text="hinweisGelesenText(h)"></small></div>
+                    <img class="mini-foto" x-show="h.foto" :src="fotoSrc(h.foto)" alt="" @click="fotoZeigen(h.foto)">
+                    <button class="btn klein ghost" x-show="!h.aufgehoben && hinweisDarfAufheben(h)" @click="hinweisAufheben(projekt, h)">Erledigt</button>
+                  </div>
+                </template>
+                <div class="leer" x-show="!hinweiseAlle(projekt).length">Noch keine Hinweise. Ruft der Kunde an und ändert etwas, gehört es hierher: Dann sieht es jeder, der das Projekt öffnet.</div>
+              </div>
+            </div>
+            <div class="card">
+              <div class="card-head"><h2>Aufgaben und Checklisten</h2><div class="reihe">
+                <select class="schlicht" x-show="checklistenWahl(projekt).length" @change="checklisteAnlegen(projekt, db.checklisten.find(v => v.id === $event.target.value)); $event.target.value = ''" aria-label="Checkliste hinzufügen"><option value="">Checkliste hinzufügen …</option><template x-for="v in checklistenWahl(projekt)" :key="v.id"><option :value="v.id" x-text="v.name"></option></template></select>
+                <button class="btn klein tonal" @click="aufgabeNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Aufgabe</button></div></div>
+              <div class="checklisten" x-show="checklistenVon(projekt).length">
+              <template x-for="c in checklistenVon(projekt)" :key="c.id">
+                      <div class="checkliste">
+                        <div class="checkliste-kopf"><b x-text="c.name"></b><span class="badge" :class="c.erledigt === c.gesamt ? 'ok' : 'warn'" x-text="c.erledigt + ' von ' + c.gesamt"></span></div>
+                        <template x-for="a in c.punkte" :key="a.id">
+                          <div class="todo kompakt"><button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" :aria-label="a.erledigt ? 'Wieder öffnen' : 'Erledigt'"><svg class="icon"><use href="#i-check"/></svg></button><div class="todo-text" :class="{ durch: a.erledigt }"><b x-text="a.text"></b><small x-show="a.erledigt && a.erledigtVon" x-text="a.erledigtVon"></small></div></div>
+                        </template>
+                      </div>
+                    </template>
+              </div>
+              <div class="liste">
+                <template x-for="a in freieAufgabenVon(projekt)" :key="a.id">
+                  <div class="todo" :class="{ ueberfaellig: aufgabeUeberfaellig(a) }">
+                    <button class="haken" :class="{ an: a.erledigt }" @click="aufgabeErledigt(a)" :aria-label="a.erledigt ? 'Wieder öffnen' : 'Erledigt'"><svg class="icon"><use href="#i-check"/></svg></button>
+                    <button class="todo-text" :class="{ durch: a.erledigt }" @click="aufgabeOeffnen(a)"><b x-text="a.text"></b><small x-text="aufgabeUnter(a, false)"></small></button>
+                    <img class="mini-foto" x-show="a.foto" :src="fotoSrc(a.foto)" alt="" @click="fotoZeigen(a.foto)">
+                  </div>
+                </template>
+                <div class="leer" x-show="!freieAufgabenVon(projekt).length && !checklistenVon(projekt).length">Keine Aufgaben zu diesem Projekt. Mängel aus der Abnahme stehen im Reiter „Abnahme“.</div>
+              </div>
+            </div>
+            <div class="card">
               <div class="card-head"><h2>Termin und Notizen</h2><button class="btn klein" @click="terminNeu(projekt)"><svg class="icon"><use href="#i-plus"/></svg>Termin</button></div>
               <div class="card-body felder">
                 <label class="feld"><span>Montagetermin</span><input type="date" x-model="projekt.montageTermin"></label>
@@ -1126,7 +1247,7 @@
                     <input class="tag-neu" x-model="neuerTag" @keydown.enter.prevent="tagNeu(projekt)" @blur="tagNeu(projekt)" placeholder="+ Schlagwort" aria-label="Neues Schlagwort">
                   </div>
                 </div>
-                <label class="feld ganz"><span>Notizen zum Projekt</span><textarea rows="8" x-model="projekt.notizen" placeholder="Absprachen, Aufmaß, Besonderheiten …"></textarea></label>
+                <label class="feld ganz"><span>Notizen</span><textarea rows="8" x-model="projekt.notizen" placeholder="Absprachen, Aufmaß, Besonderheiten …"></textarea></label>
               </div>
             </div>
             <div class="nur-buero"><button class="btn ghost gefahr" @click="projektLoeschen(projekt)"><svg class="icon"><use href="#i-trash"/></svg>Projekt löschen</button></div>
@@ -1163,9 +1284,10 @@
           </div>
           <div class="card">
             <div class="card-head"><h2>Verlauf</h2></div>
+            <div class="card-body chips schmal verlauf-filter"><template x-for="a in verlaufArten" :key="a[0]"><button class="chip" :class="{ an: verlaufFilter === a[0] }" @click="verlaufFilter = a[0]" x-text="a[1]"></button></template></div>
             <div class="verlauf">
-              <template x-for="(v, i) in (projekt.verlauf || [])" :key="i"><div><i></i><b x-text="v.text"></b><small x-text="new Date(v.zeit).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + (v.wer ? ' · ' + v.wer : '')"></small></div></template>
-              <div class="leer" x-show="!(projekt.verlauf || []).length">Noch keine Einträge.</div>
+              <template x-for="(v, i) in verlaufSicht(projekt)" :key="v.zeit + i"><div><i></i><b x-text="v.text"></b><small x-text="new Date(v.zeit).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + (v.wer ? ' · ' + v.wer : '')"></small></div></template>
+              <div class="leer" x-show="!verlaufSicht(projekt).length" x-text="verlaufFilter ? 'Keine Einträge dieser Art.' : 'Noch keine Einträge.'"></div>
             </div>
           </div>
           </div>
@@ -2100,7 +2222,7 @@
       <section class="seite">
         <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div><div class="kopf-aktion" x-show="db.firma.checkliste"><a class="btn" :href="db.firma.checkliste" target="_blank" rel="noopener"><svg class="icon"><use href="#i-check"/></svg>Checkliste bis zum Live-Gang</a></div></header>
         <div class="tabs">
-          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['bausteine', 'Textbausteine'], ['kundenupdates', 'Kunden-Updates'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
+          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['bausteine', 'Textbausteine'], ['kundenupdates', 'Kunden-Updates'], ['checklisten', 'Checklisten'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]; if (t[0] === 'zugaenge') verwLaden(); if (t[0] === 'protokoll') verwProtokoll()" x-text="t[1]"></button>
           </template>
         </div>
@@ -2255,6 +2377,26 @@
             </div>
           </div>
           <div class="card"><div class="card-body"><p class="klein-text dim">Gute Bilder wirken, schlechte schaden: Unscharfe, dunkle oder unaufgeräumte Fotos lieber nicht senden. Updates gehören zum Auftrag und gehen nur an Kunden mit Projekt. Wer keine möchte, wird am Projekt ausgeschaltet. Lieber drei verlässliche Meldungen als viele, die dann ausbleiben.</p></div></div>
+        </div>
+
+        <div x-show="einstTab === 'checklisten'" class="stapel schmal-spalte" :inert="srvNurLesen()">
+          <div class="card">
+            <div class="card-head"><div><h2>Checklisten</h2><small class="dim">Aus einer Vorlage werden Aufgaben am Projekt, zum Abhaken in der Akte und im Tagesplan der Werkstatt. Mit Auslöser entstehen sie von selbst, sobald das Projekt in diesen Status wechselt (je Projekt einmal).</small></div><button class="btn klein tonal" @click="checklisteNeu()"><svg class="icon"><use href="#i-plus"/></svg>Checkliste</button></div>
+          </div>
+          <template x-for="v in db.checklisten" :key="v.id">
+            <div class="card checkliste-vorlage">
+              <div class="card-body stapel eng">
+                <div class="reihe zwischen"><input class="ku-etappe-name" x-model="v.name" aria-label="Name der Checkliste">
+                  <span class="reihe"><select class="schlicht klein-text" x-model="v.ausloeser" aria-label="Auslöser"><option value="">von Hand</option><template x-for="st in db.status" :key="st"><option :value="st" :selected="v.ausloeser === st" x-text="'bei Status ' + st"></option></template></select>
+                    <button class="btn icon-btn ghost klein" @click="checklisteWeg(v)" aria-label="Checkliste löschen"><svg class="icon"><use href="#i-trash"/></svg></button></span></div>
+                <template x-for="(x, i) in v.punkte" :key="x.id">
+                  <div class="reihe"><input class="wachsen" x-model="x.text" placeholder="Was ist zu prüfen?" aria-label="Punkt"><button class="btn icon-btn ghost klein" @click="v.punkte.splice(i, 1)" aria-label="Punkt entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+                </template>
+                <div><button class="btn klein ghost" @click="checklistePunktNeu(v)"><svg class="icon"><use href="#i-plus"/></svg>Punkt</button></div>
+              </div>
+            </div>
+          </template>
+          <div class="reihe"><span class="wachsen"></span><button class="btn klein ghost" @click="checklistenStartwerte()">Vorschläge wiederherstellen</button></div>
         </div>
 
         <div x-show="einstTab === 'lieferanten'" class="stapel">
@@ -3627,6 +3769,43 @@
     </div>
   </template>
 
+  <template x-if="dialog?.art === 'pjHinweis'">
+    <div class="dialog schmal" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><div><h2>Hinweis zum Projekt</h2><small class="dim" x-text="dialog.titel"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder">
+        <label class="feld ganz"><span>Was hat sich geändert?</span><textarea rows="3" x-model="dialog.daten.text" x-init="$nextTick(() => $el.focus())" placeholder="z. B. Kunde will die Fronten doch in Gelb statt Grün"></textarea></label>
+        <label class="schalter ganz"><input type="checkbox" x-model="dialog.daten.wichtig"><i></i><span>Wichtig für alle<small class="dim">steht oben im Projekt und im Tagesplan, bis er erledigt ist</small></span></label>
+        <div class="feld ganz"><span>Foto</span><div class="reihe"><img class="mini-foto" x-show="dialog.daten.foto" :src="fotoSrc(dialog.daten.foto)" alt=""><label class="btn klein"><svg class="icon"><use href="#i-camera"/></svg><span x-text="dialog.daten.foto ? 'Anderes Foto' : 'Foto machen'"></span><input type="file" accept="image/*" capture="environment" hidden @change="hinweisFoto($event)"></label></div></div>
+      </div>
+      <div class="dialog-fuss"><span class="wachsen"></span><button class="btn primary" @click="hinweisSpeichern()">Speichern</button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'aufgabe'">
+    <div class="dialog schmal" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neue Aufgabe' : 'Aufgabe'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder zwei">
+        <label class="feld ganz"><span>Was ist zu tun?</span><textarea rows="2" x-model="dialog.daten.text" x-init="$nextTick(() => dialog?.neu && $el.focus())" placeholder="z. B. Muster beim Lieferanten abholen"></textarea></label>
+        <label class="feld"><span>Wer</span><select x-model="dialog.daten.person"><option value="">Alle</option><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :value="b.name" :selected="b.name === dialog.daten.person" x-text="b.name"></option></template></select></label>
+        <label class="feld"><span>Bis</span><input type="date" x-model="dialog.daten.frist"></label>
+        <div class="feld ganz chips schmal"><template x-for="f in [['heute', 'Heute'], ['morgen', 'Morgen'], ['woche', 'Diese Woche']]" :key="f[0]"><button type="button" class="chip" :class="{ an: dialog.daten.frist && aufgabeFristIst(f[0]) }" @click="aufgabeFrist(f[0])" x-text="f[1]"></button></template><button type="button" class="chip" x-show="dialog.daten.frist" @click="dialog.daten.frist = ''">Ohne Frist</button></div>
+        <label class="feld ganz"><span>Projekt</span><select x-model="dialog.daten.projektId"><option value="">ohne Projekt</option><template x-for="p in aufgabeProjekte()" :key="p.id"><option :value="p.id" :selected="p.id === dialog.daten.projektId" x-text="p.nr + ' · ' + p.titel"></option></template></select></label>
+        <div class="feld ganz"><span>Foto</span><div class="reihe"><img class="mini-foto" x-show="dialog.daten.foto" :src="fotoSrc(dialog.daten.foto)" alt=""><label class="btn klein"><svg class="icon"><use href="#i-camera"/></svg><span x-text="dialog.daten.foto ? 'Anderes Foto' : 'Foto machen'"></span><input type="file" accept="image/*" capture="environment" hidden @change="aufgabeFoto($event)"></label></div></div>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu && aufgabeDarfLoeschen(dialog.daten)" @click="aufgabeLoeschen()">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="aufgabeSpeichern()">Speichern</button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'abschluss'">
+    <div class="dialog schmal" role="dialog" aria-modal="true">
+      <div class="dialog-kopf"><div><h2>Noch nicht alles erledigt</h2><small class="dim" x-text="dialog.titel"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel eng">
+        <ul class="abschluss-liste"><template x-for="(o, i) in dialog.offen" :key="i"><li x-text="o.text"></li></template></ul>
+      </div>
+      <div class="dialog-fuss"><span class="wachsen"></span><button class="btn" @click="dialog = null">Abbrechen</button><button class="btn primary" @click="abschlussTrotzdem()">Trotzdem abschließen</button></div>
+    </div>
+  </template>
+
   <template x-if="dialog?.art === 'mangel'">
     <div class="dialog schmal" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><h2>Mangel erfassen</h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
@@ -3858,8 +4037,8 @@
           <p><b>Abgenommene Leistungen</b></p>
           <ul><template x-for="pos in p.positionen" :key="pos.id"><li x-text="(pos.stueck > 1 ? pos.stueck + ' × ' : '') + pos.titel"></li></template></ul>
           <p><b>Ergebnis: </b><span x-text="({ ohne: 'Abgenommen ohne Mängel', mit: 'Abgenommen mit folgenden Mängeln', nein: 'Abnahme verweigert' })[ab.ergebnis]"></span></p>
-          <table class="brief-tabelle" x-show="aufgabenVon(p).length"><thead><tr><th>Nr.</th><th>Mangel</th><th>Frist</th><th>Erledigt</th></tr></thead><tbody>
-            <template x-for="(a, i) in aufgabenVon(p)" :key="a.id"><tr><td x-text="i + 1"></td><td x-text="a.text"></td><td x-text="datum(a.frist)"></td><td x-text="a.erledigt ? datum(a.erledigtAm) : ''"></td></tr></template>
+          <table class="brief-tabelle" x-show="maengelVon(p).length"><thead><tr><th>Nr.</th><th>Mangel</th><th>Frist</th><th>Erledigt</th></tr></thead><tbody>
+            <template x-for="(a, i) in maengelVon(p)" :key="a.id"><tr><td x-text="i + 1"></td><td x-text="a.text"></td><td x-text="datum(a.frist)"></td><td x-text="a.erledigt ? datum(a.erledigtAm) : ''"></td></tr></template>
           </tbody></table>
           <p x-show="ab.bemerkung"><b>Bemerkungen: </b><span x-text="ab.bemerkung"></span></p>
           <p x-text="db.texte.abnahme"></p>

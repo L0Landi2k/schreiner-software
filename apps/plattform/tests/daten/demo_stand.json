@@ -371,7 +371,7 @@
    "pause": 45,
    "mittagAusgelassen": false,
    "soll": 8.5,
-   "projektId": "mxn1kth6s2d99",
+   "projektId": "mxn1ktgwtchxk",
    "notiz": "Lieferung abgewartet",
    "von": "Tobias Esser",
    "erfasst": "2026-11-02T16:30:00.000Z"
@@ -387,7 +387,7 @@
    "pause": 45,
    "mittagAusgelassen": false,
    "soll": 8.5,
-   "projektId": "mxn1kth5a2fel",
+   "projektId": "mxn1ktgvy9lgr",
    "notiz": "",
    "von": "Tobias Esser",
    "erfasst": "2026-11-03T16:30:00.000Z"
@@ -403,7 +403,7 @@
    "pause": 45,
    "mittagAusgelassen": false,
    "soll": 8.5,
-   "projektId": "mxn1kth0mvrik",
+   "projektId": "mxn1ktgp5wirf",
    "notiz": "",
    "von": "Tobias Esser",
    "erfasst": "2026-11-04T16:30:00.000Z"
@@ -419,7 +419,7 @@
    "pause": 45,
    "mittagAusgelassen": false,
    "soll": 8.5,
-   "projektId": "mxn1kth747aa7",
+   "projektId": "mxn1ktgxbiiqy",
    "notiz": "Lieferung abgewartet",
    "von": "Raphael Frohnhöfer",
    "erfasst": "2026-11-02T16:30:00.000Z"
@@ -435,7 +435,7 @@
    "pause": 45,
    "mittagAusgelassen": false,
    "soll": 8.5,
-   "projektId": "mxn1kth7fb75g",
+   "projektId": "mxn1ktgx4c2qo",
    "notiz": "",
    "von": "Raphael Frohnhöfer",
    "erfasst": "2026-11-03T16:30:00.000Z"
@@ -451,7 +451,7 @@
    "pause": 45,
    "mittagAusgelassen": false,
    "soll": 8.5,
-   "projektId": "mxn1kth6s2d99",
+   "projektId": "mxn1ktgwtchxk",
    "notiz": "",
    "von": "Raphael Frohnhöfer",
    "erfasst": "2026-11-04T16:30:00.000Z"
@@ -467,7 +467,7 @@
    "pause": 45,
    "mittagAusgelassen": false,
    "soll": 8.5,
-   "projektId": "mxn1kth5a2fel",
+   "projektId": "mxn1ktgvy9lgr",
    "notiz": "",
    "von": "Gerhard Schlemmer",
    "erfasst": "2026-11-02T16:30:00.000Z"
@@ -483,7 +483,7 @@
    "pause": 45,
    "mittagAusgelassen": false,
    "soll": 8.5,
-   "projektId": "mxn1kth0mvrik",
+   "projektId": "mxn1ktgp5wirf",
    "notiz": "Endmontage fertig gemacht",
    "von": "Gerhard Schlemmer",
    "erfasst": "2026-11-03T16:30:00.000Z"
@@ -499,7 +499,7 @@
    "pause": 45,
    "mittagAusgelassen": false,
    "soll": 8.5,
-   "projektId": "mxn1kth747aa7",
+   "projektId": "mxn1ktgxbiiqy",
    "notiz": "",
    "von": "Gerhard Schlemmer",
    "erfasst": "2026-11-04T16:30:00.000Z"
@@ -631,7 +631,7 @@
    "datev": [],
    "nachweis": [
     {
-     "zeit": "2026-12-14T09:00:05.668Z",
+     "zeit": "2026-12-14T09:00:05.548Z",
      "wer": "automatisch",
      "was": "Aus Mail „Rechnung 2026-1158“ (2026-1158.pdf) gelesen"
     }
@@ -641,8 +641,184 @@
  ],
  "aufgaben": [
   {
-   "id": "mxn1kthepepo2",
-   "projektId": "mxn1kth0mvrik",
+   "id": "cl-mxn1ktgp5wirf-cl-auftrag-material",
+   "projektId": "mxn1ktgp5wirf",
+   "art": "aufgabe",
+   "text": "Material bestellt",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-auftrag",
+   "checklisteName": "Auftrag starten",
+   "nr": 0
+  },
+  {
+   "id": "cl-mxn1ktgp5wirf-cl-auftrag-zeichnung",
+   "projektId": "mxn1ktgp5wirf",
+   "art": "aufgabe",
+   "text": "Werkstattzeichnung fertig",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-auftrag",
+   "checklisteName": "Auftrag starten",
+   "nr": 1
+  },
+  {
+   "id": "cl-mxn1ktgp5wirf-cl-auftrag-liefertermine",
+   "projektId": "mxn1ktgp5wirf",
+   "art": "aufgabe",
+   "text": "Liefertermine geprüft",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-auftrag",
+   "checklisteName": "Auftrag starten",
+   "nr": 2
+  },
+  {
+   "id": "cl-mxn1ktgxbiiqy-cl-auftrag-material",
+   "projektId": "mxn1ktgxbiiqy",
+   "art": "aufgabe",
+   "text": "Material bestellt",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-auftrag",
+   "checklisteName": "Auftrag starten",
+   "nr": 0
+  },
+  {
+   "id": "cl-mxn1ktgxbiiqy-cl-auftrag-zeichnung",
+   "projektId": "mxn1ktgxbiiqy",
+   "art": "aufgabe",
+   "text": "Werkstattzeichnung fertig",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-auftrag",
+   "checklisteName": "Auftrag starten",
+   "nr": 1
+  },
+  {
+   "id": "cl-mxn1ktgxbiiqy-cl-auftrag-liefertermine",
+   "projektId": "mxn1ktgxbiiqy",
+   "art": "aufgabe",
+   "text": "Liefertermine geprüft",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-auftrag",
+   "checklisteName": "Auftrag starten",
+   "nr": 2
+  },
+  {
+   "id": "cl-mxn1ktgp5wirf-cl-montage-beschlaege",
+   "projektId": "mxn1ktgp5wirf",
+   "art": "aufgabe",
+   "text": "Beschläge vollständig?",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-montage",
+   "checklisteName": "Montage vorbereiten",
+   "nr": 0
+  },
+  {
+   "id": "cl-mxn1ktgp5wirf-cl-montage-werkzeug",
+   "projektId": "mxn1ktgp5wirf",
+   "art": "aufgabe",
+   "text": "Werkzeug und Maschinen gerichtet",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-montage",
+   "checklisteName": "Montage vorbereiten",
+   "nr": 1
+  },
+  {
+   "id": "cl-mxn1ktgp5wirf-cl-montage-termin",
+   "projektId": "mxn1ktgp5wirf",
+   "art": "aufgabe",
+   "text": "Kundentermin bestätigt",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-montage",
+   "checklisteName": "Montage vorbereiten",
+   "nr": 2
+  },
+  {
+   "id": "cl-mxn1ktgp5wirf-cl-montage-abdecken",
+   "projektId": "mxn1ktgp5wirf",
+   "art": "aufgabe",
+   "text": "Abdeckmaterial eingepackt",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-montage",
+   "checklisteName": "Montage vorbereiten",
+   "nr": 3
+  },
+  {
+   "id": "cl-mxn1ktgp5wirf-cl-montage-zugang",
+   "projektId": "mxn1ktgp5wirf",
+   "art": "aufgabe",
+   "text": "Schlüssel / Zugang geklärt",
+   "person": "",
+   "frist": "",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14",
+   "von": "Andreas Esser",
+   "vonId": "b2",
+   "checkliste": "cl-montage",
+   "checklisteName": "Montage vorbereiten",
+   "nr": 4
+  },
+  {
+   "id": "mxn1kth4jjb0n",
+   "projektId": "mxn1ktgp5wirf",
    "art": "Mangel",
    "text": "Tür rechts oben nachstellen, Spaltmaß ungleich",
    "person": "Tobias Esser",
@@ -650,6 +826,54 @@
    "foto": "",
    "erledigt": false,
    "erstellt": "2026-12-14"
+  }
+ ],
+ "checklisten": [
+  {
+   "id": "cl-auftrag",
+   "name": "Auftrag starten",
+   "ausloeser": "Auftrag",
+   "punkte": [
+    {
+     "id": "material",
+     "text": "Material bestellt"
+    },
+    {
+     "id": "zeichnung",
+     "text": "Werkstattzeichnung fertig"
+    },
+    {
+     "id": "liefertermine",
+     "text": "Liefertermine geprüft"
+    }
+   ]
+  },
+  {
+   "id": "cl-montage",
+   "name": "Montage vorbereiten",
+   "ausloeser": "Montage",
+   "punkte": [
+    {
+     "id": "beschlaege",
+     "text": "Beschläge vollständig?"
+    },
+    {
+     "id": "werkzeug",
+     "text": "Werkzeug und Maschinen gerichtet"
+    },
+    {
+     "id": "termin",
+     "text": "Kundentermin bestätigt"
+    },
+    {
+     "id": "abdecken",
+     "text": "Abdeckmaterial eingepackt"
+    },
+    {
+     "id": "zugang",
+     "text": "Schlüssel / Zugang geklärt"
+    }
+   ]
   }
  ],
  "bausteine": [
@@ -2334,6 +2558,7 @@
     }
    ]
   },
+  "aufgabenErledigtTage": 14,
   "standardKorpus": "sp-weiss",
   "rueckwand": "rueckwand",
   "kante": "kante-weiss",
@@ -2371,7 +2596,7 @@
  },
  "kunden": [
   {
-   "id": "mxn1kth0bk9g0",
+   "id": "mxn1ktgppugu9",
    "nr": "10001",
    "anrede": "Frau",
    "name": "Julia Beispiel",
@@ -2384,7 +2609,7 @@
    "notiz": "Beispielkunde"
   },
   {
-   "id": "mxn1kth0mfphm",
+   "id": "mxn1ktgpapxzi",
    "nr": "10002",
    "anrede": "Herr",
    "name": "Martin Muster",
@@ -2531,16 +2756,16 @@
  ],
  "projekte": [
   {
-   "id": "mxn1kth747aa7",
+   "id": "mxn1ktgxbiiqy",
    "nr": "2026-005",
    "titel": "Teeküche Praxis",
-   "kundeId": "mxn1kth0mfphm",
+   "kundeId": "mxn1ktgpapxzi",
    "status": "Fertigung",
    "erstellt": "2026-12-14",
    "rabatt": 0,
    "positionen": [
     {
-     "id": "mxn1kth7f3w6s",
+     "id": "mxn1ktgxbvmbf",
      "titel": "Unterschrank 60 cm mit 3 Auszügen",
      "beschreibung": "Unterschrank 600 mm mit drei Vollauszügen (Blum Legrabox), Korpus Spanplatte weiß, Fronten MDF lackiert, mit Sockelfüßen.",
      "stueck": 1,
@@ -2569,85 +2794,85 @@
        "typ": "material",
        "ref": "sp-weiss",
        "menge": 1.48,
-       "id": "mxn1kth7ilche"
+       "id": "mxn1ktgxtqhcm"
       },
       {
        "typ": "material",
        "ref": "mdf-lack",
        "menge": 0.43,
-       "id": "mxn1kth76x6n4"
+       "id": "mxn1ktgxct4dr"
       },
       {
        "typ": "material",
        "ref": "rueckwand",
        "menge": 0.43,
-       "id": "mxn1kth7p88iu"
+       "id": "mxn1ktgx62oe3"
       },
       {
        "typ": "material",
        "ref": "kante-weiss",
        "menge": 7.44,
-       "id": "mxn1kth7xinop"
+       "id": "mxn1ktgx71q3x"
       },
       {
        "typ": "material",
        "ref": "griff",
        "menge": 3,
-       "id": "mxn1kth7ypkoo"
+       "id": "mxn1ktgx7sytq"
       },
       {
        "typ": "material",
        "ref": "legrabox",
        "menge": 3,
-       "id": "mxn1kth7mczk6"
+       "id": "mxn1ktgx5zsng"
       },
       {
        "typ": "material",
        "ref": "sockelfuss",
        "menge": 4,
-       "id": "mxn1kth7ds067"
+       "id": "mxn1ktgxv7gjb"
       },
       {
        "typ": "leistung",
        "ref": "zuschnitt",
        "menge": 3,
-       "id": "mxn1kth7wliah"
+       "id": "mxn1ktgxmbxu1"
       },
       {
        "typ": "leistung",
        "ref": "bekanten",
        "menge": 7.44,
-       "id": "mxn1kth7f35ua"
+       "id": "mxn1ktgx5o64d"
       },
       {
        "typ": "leistung",
        "ref": "bohren",
        "menge": 8,
-       "id": "mxn1kth7pp10v"
+       "id": "mxn1ktgx0mo4i"
       },
       {
        "typ": "leistung",
        "ref": "korpus",
        "menge": 1,
-       "id": "mxn1kth70whli"
+       "id": "mxn1ktgxysdo1"
       },
       {
        "typ": "leistung",
        "ref": "schubkasten",
        "menge": 3,
-       "id": "mxn1kth7m3v7b"
+       "id": "mxn1ktgx4mmzq"
       },
       {
        "typ": "leistung",
        "ref": "farbe3",
        "menge": 0.86,
-       "id": "mxn1kth7a2sys"
+       "id": "mxn1ktgx38pcl"
       }
      ],
      "baustein": "b-us-auszug"
     },
     {
-     "id": "mxn1kth7reukj",
+     "id": "mxn1ktgxsmqr2",
      "titel": "Unterschrank 60 cm mit 3 Auszügen",
      "beschreibung": "Unterschrank 600 mm mit drei Vollauszügen (Blum Legrabox), Korpus Spanplatte weiß, Fronten MDF lackiert, mit Sockelfüßen.",
      "stueck": 1,
@@ -2676,85 +2901,85 @@
        "typ": "material",
        "ref": "sp-weiss",
        "menge": 1.48,
-       "id": "mxn1kth7szkxq"
+       "id": "mxn1ktgxo5z2h"
       },
       {
        "typ": "material",
        "ref": "mdf-lack",
        "menge": 0.43,
-       "id": "mxn1kth7zniu1"
+       "id": "mxn1ktgxvxpgy"
       },
       {
        "typ": "material",
        "ref": "rueckwand",
        "menge": 0.43,
-       "id": "mxn1kth7pgwhm"
+       "id": "mxn1ktgxcs6ae"
       },
       {
        "typ": "material",
        "ref": "kante-weiss",
        "menge": 7.44,
-       "id": "mxn1kth75i4co"
+       "id": "mxn1ktgxdsrjd"
       },
       {
        "typ": "material",
        "ref": "griff",
        "menge": 3,
-       "id": "mxn1kth7a4hx1"
+       "id": "mxn1ktgxv3pcj"
       },
       {
        "typ": "material",
        "ref": "legrabox",
        "menge": 3,
-       "id": "mxn1kth790d1d"
+       "id": "mxn1ktgxor2l8"
       },
       {
        "typ": "material",
        "ref": "sockelfuss",
        "menge": 4,
-       "id": "mxn1kth76m50q"
+       "id": "mxn1ktgx16z7m"
       },
       {
        "typ": "leistung",
        "ref": "zuschnitt",
        "menge": 3,
-       "id": "mxn1kth75n2un"
+       "id": "mxn1ktgxq76s6"
       },
       {
        "typ": "leistung",
        "ref": "bekanten",
        "menge": 7.44,
-       "id": "mxn1kth7vsfj2"
+       "id": "mxn1ktgxodnmc"
       },
       {
        "typ": "leistung",
        "ref": "bohren",
        "menge": 8,
-       "id": "mxn1kth8nluwm"
+       "id": "mxn1ktgxjdc0u"
       },
       {
        "typ": "leistung",
        "ref": "korpus",
        "menge": 1,
-       "id": "mxn1kth8nzggq"
+       "id": "mxn1ktgxioamh"
       },
       {
        "typ": "leistung",
        "ref": "schubkasten",
        "menge": 3,
-       "id": "mxn1kth8rhubl"
+       "id": "mxn1ktgxb8ahv"
       },
       {
        "typ": "leistung",
        "ref": "farbe3",
        "menge": 0.86,
-       "id": "mxn1kth8190kw"
+       "id": "mxn1ktgxr62b3"
       }
      ],
      "baustein": "b-us-auszug"
     },
     {
-     "id": "mxn1kth8r2uk9",
+     "id": "mxn1ktgxun6qb",
      "titel": "Unterschrank 60 cm mit Tür",
      "beschreibung": "Unterschrank 600 mm mit einer Drehtür und einem verstellbaren Fachboden, Fronten MDF lackiert.",
      "stueck": 1,
@@ -2783,91 +3008,91 @@
        "typ": "material",
        "ref": "sp-weiss",
        "menge": 1.81,
-       "id": "mxn1kth892ork"
+       "id": "mxn1ktgx6cvdb"
       },
       {
        "typ": "material",
        "ref": "mdf-lack",
        "menge": 0.43,
-       "id": "mxn1kth807aoh"
+       "id": "mxn1ktgx411wk"
       },
       {
        "typ": "material",
        "ref": "rueckwand",
        "menge": 0.43,
-       "id": "mxn1kth8jcm18"
+       "id": "mxn1ktgxsd4rl"
       },
       {
        "typ": "material",
        "ref": "kante-weiss",
        "menge": 5.88,
-       "id": "mxn1kth8eie9v"
+       "id": "mxn1ktgxe9jrr"
       },
       {
        "typ": "material",
        "ref": "band",
        "menge": 2,
-       "id": "mxn1kth8refiu"
+       "id": "mxn1ktgxzjfan"
       },
       {
        "typ": "material",
        "ref": "griff",
        "menge": 1,
-       "id": "mxn1kth8ka2ar"
+       "id": "mxn1ktgx28f1c"
       },
       {
        "typ": "material",
        "ref": "bodentraeger",
        "menge": 4,
-       "id": "mxn1kth8gx77z"
+       "id": "mxn1ktgxjunxx"
       },
       {
        "typ": "material",
        "ref": "sockelfuss",
        "menge": 4,
-       "id": "mxn1kth8wvgoa"
+       "id": "mxn1ktgxfg8ge"
       },
       {
        "typ": "leistung",
        "ref": "zuschnitt",
        "menge": 3,
-       "id": "mxn1kth8xea6t"
+       "id": "mxn1ktgx9u2tt"
       },
       {
        "typ": "leistung",
        "ref": "bekanten",
        "menge": 5.88,
-       "id": "mxn1kth8wgrcn"
+       "id": "mxn1ktgxiho1o"
       },
       {
        "typ": "leistung",
        "ref": "bohren",
        "menge": 7,
-       "id": "mxn1kth8233dl"
+       "id": "mxn1ktgx0tys8"
       },
       {
        "typ": "leistung",
        "ref": "korpus",
        "menge": 1,
-       "id": "mxn1kth8xgzsu"
+       "id": "mxn1ktgx8109f"
       },
       {
        "typ": "leistung",
        "ref": "front",
        "menge": 1,
-       "id": "mxn1kth8yosq9"
+       "id": "mxn1ktgxgsobq"
       },
       {
        "typ": "leistung",
        "ref": "farbe3",
        "menge": 0.86,
-       "id": "mxn1kth8r9ut6"
+       "id": "mxn1ktgxb6221"
       }
      ],
      "baustein": "b-us-tuer"
     },
     {
-     "id": "mxn1kth8z50pg",
+     "id": "mxn1ktgxn37ti",
      "titel": "Hängeschrank 80 cm",
      "beschreibung": "Hängeschrank 800 mm mit zwei Türen und zwei Fachböden, Fronten MDF lackiert.",
      "stueck": 1,
@@ -2896,85 +3121,85 @@
        "typ": "material",
        "ref": "sp-weiss",
        "menge": 1.61,
-       "id": "mxn1kth8le5jb"
+       "id": "mxn1ktgx34p4u"
       },
       {
        "typ": "material",
        "ref": "mdf-lack",
        "menge": 0.56,
-       "id": "mxn1kth8usvxe"
+       "id": "mxn1ktgxzezp2"
       },
       {
        "typ": "material",
        "ref": "rueckwand",
        "menge": 0.56,
-       "id": "mxn1kth87t5ma"
+       "id": "mxn1ktgxenzdv"
       },
       {
        "typ": "material",
        "ref": "kante-weiss",
        "menge": 9,
-       "id": "mxn1kth8vo426"
+       "id": "mxn1ktgxdxun9"
       },
       {
        "typ": "material",
        "ref": "band",
        "menge": 4,
-       "id": "mxn1kth89mf1b"
+       "id": "mxn1ktgxj3vhi"
       },
       {
        "typ": "material",
        "ref": "griff",
        "menge": 2,
-       "id": "mxn1kth8jo1f3"
+       "id": "mxn1ktgxsnbym"
       },
       {
        "typ": "material",
        "ref": "bodentraeger",
        "menge": 8,
-       "id": "mxn1kth8ik6sq"
+       "id": "mxn1ktgxky4zt"
       },
       {
        "typ": "leistung",
        "ref": "zuschnitt",
        "menge": 3,
-       "id": "mxn1kth8e65sz"
+       "id": "mxn1ktgxb8i7v"
       },
       {
        "typ": "leistung",
        "ref": "bekanten",
        "menge": 9,
-       "id": "mxn1kth827zl3"
+       "id": "mxn1ktgxdio4a"
       },
       {
        "typ": "leistung",
        "ref": "bohren",
        "menge": 9,
-       "id": "mxn1kth8h8r5w"
+       "id": "mxn1ktgx2kpgw"
       },
       {
        "typ": "leistung",
        "ref": "korpus",
        "menge": 1,
-       "id": "mxn1kth8tbdld"
+       "id": "mxn1ktgx6kiv6"
       },
       {
        "typ": "leistung",
        "ref": "front",
        "menge": 2,
-       "id": "mxn1kth8qqvne"
+       "id": "mxn1ktgx77df7"
       },
       {
        "typ": "leistung",
        "ref": "farbe3",
        "menge": 1.12,
-       "id": "mxn1kth8eevfe"
+       "id": "mxn1ktgx75lpo"
       }
      ],
      "baustein": "b-haenge"
     },
     {
-     "id": "mxn1kth8vncmm",
+     "id": "mxn1ktgxggeol",
      "titel": "Hängeschrank 80 cm",
      "beschreibung": "Hängeschrank 800 mm mit zwei Türen und zwei Fachböden, Fronten MDF lackiert.",
      "stueck": 1,
@@ -3003,85 +3228,85 @@
        "typ": "material",
        "ref": "sp-weiss",
        "menge": 1.61,
-       "id": "mxn1kth8ogskn"
+       "id": "mxn1ktgxg9ffp"
       },
       {
        "typ": "material",
        "ref": "mdf-lack",
        "menge": 0.56,
-       "id": "mxn1kth8t89fj"
+       "id": "mxn1ktgxnwcyx"
       },
       {
        "typ": "material",
        "ref": "rueckwand",
        "menge": 0.56,
-       "id": "mxn1kth8yj4ud"
+       "id": "mxn1ktgxbonqw"
       },
       {
        "typ": "material",
        "ref": "kante-weiss",
        "menge": 9,
-       "id": "mxn1kth8zvlse"
+       "id": "mxn1ktgx62fn9"
       },
       {
        "typ": "material",
        "ref": "band",
        "menge": 4,
-       "id": "mxn1kth8tp0uk"
+       "id": "mxn1ktgx7guu8"
       },
       {
        "typ": "material",
        "ref": "griff",
        "menge": 2,
-       "id": "mxn1kth8sixo5"
+       "id": "mxn1ktgxplf8o"
       },
       {
        "typ": "material",
        "ref": "bodentraeger",
        "menge": 8,
-       "id": "mxn1kth8onu62"
+       "id": "mxn1ktgxqaqy7"
       },
       {
        "typ": "leistung",
        "ref": "zuschnitt",
        "menge": 3,
-       "id": "mxn1kth852bbn"
+       "id": "mxn1ktgx13bos"
       },
       {
        "typ": "leistung",
        "ref": "bekanten",
        "menge": 9,
-       "id": "mxn1kth8zkrei"
+       "id": "mxn1ktgxmpl9n"
       },
       {
        "typ": "leistung",
        "ref": "bohren",
        "menge": 9,
-       "id": "mxn1kth82xwtf"
+       "id": "mxn1ktgxalhhx"
       },
       {
        "typ": "leistung",
        "ref": "korpus",
        "menge": 1,
-       "id": "mxn1kth84m00c"
+       "id": "mxn1ktgx8xx84"
       },
       {
        "typ": "leistung",
        "ref": "front",
        "menge": 2,
-       "id": "mxn1kth8rhsjc"
+       "id": "mxn1ktgxgt1sj"
       },
       {
        "typ": "leistung",
        "ref": "farbe3",
        "menge": 1.12,
-       "id": "mxn1kth83o552"
+       "id": "mxn1ktgxebpyq"
       }
      ],
      "baustein": "b-haenge"
     },
     {
-     "id": "mxn1kth8wo634",
+     "id": "mxn1ktgxk7xbo",
      "titel": "Verpacken und Lieferung",
      "beschreibung": "Verpacken, Verladen und Lieferung.",
      "stueck": 1,
@@ -3092,7 +3317,7 @@
        "typ": "leistung",
        "ref": "verpacken",
        "menge": 1,
-       "id": "mxn1kth8avq83"
+       "id": "mxn1ktgxnjhms"
       }
      ],
      "baustein": "b-verpacken"
@@ -3124,108 +3349,121 @@
    },
    "verlauf": [
     {
-     "zeit": "2026-12-14T09:00:00.193Z",
+     "zeit": "2026-12-14T09:00:00.182Z",
      "text": "Status: Fertigung",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.193Z",
+     "zeit": "2026-12-14T09:00:00.182Z",
      "text": "Bestellung BE-2026-0005 an Würth angelegt",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.192Z",
+     "zeit": "2026-12-14T09:00:00.182Z",
      "text": "Bestellung BE-2026-0003 an Seefelder angelegt",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.191Z",
+     "zeit": "2026-12-14T09:00:00.181Z",
      "text": "Bestellung BE-2026-0001 an Klöpfer Holz angelegt",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.188Z",
+     "zeit": "2026-12-14T09:00:00.178Z",
+     "text": "Checkliste „Auftrag starten“ angelegt (3 Punkte)",
+     "wer": "Andreas Esser",
+     "art": "aenderung"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.178Z",
      "text": "Status: Auftrag",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.188Z",
+     "zeit": "2026-12-14T09:00:00.178Z",
      "text": "Status: Angebot",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.188Z",
+     "zeit": "2026-12-14T09:00:00.177Z",
      "text": "Angebot AN-2026-0003 erstellt",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.187Z",
+     "zeit": "2026-12-14T09:00:00.177Z",
      "text": "Projekt angelegt"
     }
    ],
+   "geaendert": {
+    "zeit": "2026-12-14T09:00:00.182Z",
+    "wer": "Andreas Esser"
+   },
    "angebotInfo": {
     "gesendet": "2026-11-14",
     "ergebnis": "angenommen"
+   },
+   "checklisten": {
+    "cl-auftrag": "2026-12-14T09:00:00.178Z"
    },
    "auftragStand": {
     "datum": "2026-12-14",
     "netto": 4080,
     "positionen": {
-     "mxn1kth7f3w6s": 970,
-     "mxn1kth7reukj": 970,
-     "mxn1kth8r2uk9": 590,
-     "mxn1kth8z50pg": 700,
-     "mxn1kth8vncmm": 700,
-     "mxn1kth8wo634": 150
+     "mxn1ktgxbvmbf": 970,
+     "mxn1ktgxsmqr2": 970,
+     "mxn1ktgxun6qb": 590,
+     "mxn1ktgxn37ti": 700,
+     "mxn1ktgxggeol": 700,
+     "mxn1ktgxk7xbo": 150
     },
     "titel": {
-     "mxn1kth7f3w6s": "Unterschrank 60 cm mit 3 Auszügen",
-     "mxn1kth7reukj": "Unterschrank 60 cm mit 3 Auszügen",
-     "mxn1kth8r2uk9": "Unterschrank 60 cm mit Tür",
-     "mxn1kth8z50pg": "Hängeschrank 80 cm",
-     "mxn1kth8vncmm": "Hängeschrank 80 cm",
-     "mxn1kth8wo634": "Verpacken und Lieferung"
+     "mxn1ktgxbvmbf": "Unterschrank 60 cm mit 3 Auszügen",
+     "mxn1ktgxsmqr2": "Unterschrank 60 cm mit 3 Auszügen",
+     "mxn1ktgxun6qb": "Unterschrank 60 cm mit Tür",
+     "mxn1ktgxn37ti": "Hängeschrank 80 cm",
+     "mxn1ktgxggeol": "Hängeschrank 80 cm",
+     "mxn1ktgxk7xbo": "Verpacken und Lieferung"
     },
     "umlage": {
-     "mxn1kth7f3w6s": 34.06445292620865,
-     "mxn1kth7reukj": 34.06445292620865,
-     "mxn1kth8r2uk9": 20.584402035623413,
-     "mxn1kth8z50pg": 24.59198473282443,
-     "mxn1kth8vncmm": 24.59198473282443,
-     "mxn1kth8wo634": 5.282722646310432
+     "mxn1ktgxbvmbf": 34.06445292620865,
+     "mxn1ktgxsmqr2": 34.06445292620865,
+     "mxn1ktgxun6qb": 20.584402035623413,
+     "mxn1ktgxn37ti": 24.59198473282443,
+     "mxn1ktgxggeol": 24.59198473282443,
+     "mxn1ktgxk7xbo": 5.282722646310432
     },
     "fest": {
-     "mxn1kth7f3w6s": {
+     "mxn1ktgxbvmbf": {
       "einzel": 970,
       "stueck": 1,
       "ohne": 935,
       "pruef": "1az02fe-1iitlvc"
      },
-     "mxn1kth7reukj": {
+     "mxn1ktgxsmqr2": {
       "einzel": 970,
       "stueck": 1,
       "ohne": 935,
       "pruef": "1az02fe-1iitlvc"
      },
-     "mxn1kth8r2uk9": {
+     "mxn1ktgxun6qb": {
       "einzel": 590,
       "stueck": 1,
       "ohne": 565,
       "pruef": "1oeu73f-1sclilp"
      },
-     "mxn1kth8z50pg": {
+     "mxn1ktgxn37ti": {
       "einzel": 700,
       "stueck": 1,
       "ohne": 675,
       "pruef": "1xkbck8-qzppjx"
      },
-     "mxn1kth8vncmm": {
+     "mxn1ktgxggeol": {
       "einzel": 700,
       "stueck": 1,
       "ohne": 675,
       "pruef": "1xkbck8-qzppjx"
      },
-     "mxn1kth8wo634": {
+     "mxn1ktgxk7xbo": {
       "einzel": 150,
       "stueck": 1,
       "ohne": 145,
@@ -3242,7 +3480,7 @@
      "projektNr": "2026-005",
      "betreff": "Teeküche Praxis",
      "kunde": {
-      "id": "mxn1kth0mfphm",
+      "id": "mxn1ktgpapxzi",
       "nr": "10002",
       "anrede": "Herr",
       "name": "Martin Muster",
@@ -3332,17 +3570,17 @@
       "iban": "DE00 0000 0000 0000 0000 00",
       "bic": ""
      },
-     "id": "mxn1kti10v2ph",
+     "id": "mxn1kthuqx32d",
      "gesendet": "2026-11-14",
      "wie": ""
     }
    ]
   },
   {
-   "id": "mxn1kth7fb75g",
+   "id": "mxn1ktgx4c2qo",
    "nr": "2026-004",
    "titel": "Garderobe Diele",
-   "kundeId": "mxn1kth0bk9g0",
+   "kundeId": "mxn1ktgppugu9",
    "status": "Anfrage",
    "erstellt": "2026-12-14",
    "rabatt": 0,
@@ -3373,13 +3611,13 @@
    },
    "verlauf": [
     {
-     "zeit": "2026-12-14T09:00:00.187Z",
+     "zeit": "2026-12-14T09:00:00.177Z",
      "text": "Projekt angelegt"
     }
    ],
    "aufmass": [
     {
-     "id": "mxn1kth7h22on",
+     "id": "mxn1ktgx60n2i",
      "raum": "Garderobe Diele",
      "typId": "garderobe",
      "breite": 1600,
@@ -3486,16 +3724,16 @@
    ]
   },
   {
-   "id": "mxn1kth6s2d99",
+   "id": "mxn1ktgwtchxk",
    "nr": "2026-003",
    "titel": "Esstisch Eiche",
-   "kundeId": "mxn1kth0bk9g0",
+   "kundeId": "mxn1ktgppugu9",
    "status": "Anfrage",
    "erstellt": "2026-12-14",
    "rabatt": 0,
    "positionen": [
     {
-     "id": "mxn1kth6wadgu",
+     "id": "mxn1ktgw72yc5",
      "titel": "Tisch 2.200 × 950 mm",
      "beschreibung": "Tisch mit Massivholzplatte und Gestell. Material: Eiche massiv 40 mm, gehobelt und verleimt. Oberfläche: Geölt, 2× aufgetragen (Hartwachsöl). Inklusive Lieferung und Montage.",
      "stueck": 1,
@@ -3522,43 +3760,43 @@
      },
      "zeilen": [
       {
-       "id": "mxn1kth71lmlk",
+       "id": "mxn1ktgw7vj7w",
        "typ": "material",
        "ref": "eiche-40",
        "menge": 2.09
       },
       {
-       "id": "mxn1kth7bn59j",
+       "id": "mxn1ktgwieiii",
        "typ": "leistung",
        "ref": "massiv",
        "menge": 2.09
       },
       {
-       "id": "mxn1kth7z8q3x",
+       "id": "mxn1ktgw1pcx5",
        "typ": "leistung",
        "ref": "oel2",
        "menge": 4.18
       },
       {
-       "id": "mxn1kth7e015s",
+       "id": "mxn1ktgw0evi9",
        "typ": "material",
        "ref": "tischgestell",
        "menge": 1
       },
       {
-       "id": "mxn1kth78kuud",
+       "id": "mxn1ktgwn3bs7",
        "typ": "leistung",
        "ref": "regie",
        "menge": 2
       },
       {
-       "id": "mxn1kth72ncmc",
+       "id": "mxn1ktgw1o8g6",
        "typ": "leistung",
        "ref": "planung",
        "menge": 1
       },
       {
-       "id": "mxn1kth7eh4vg",
+       "id": "mxn1ktgwlkni6",
        "typ": "leistung",
        "ref": "verpacken",
        "menge": 1
@@ -3592,22 +3830,22 @@
    },
    "verlauf": [
     {
-     "zeit": "2026-12-14T09:00:00.186Z",
+     "zeit": "2026-12-14T09:00:00.176Z",
      "text": "Projekt angelegt"
     }
    ]
   },
   {
-   "id": "mxn1kth5a2fel",
+   "id": "mxn1ktgvy9lgr",
    "nr": "2026-002",
    "titel": "Empfangstheke und Sideboard",
-   "kundeId": "mxn1kth0mfphm",
+   "kundeId": "mxn1ktgpapxzi",
    "status": "Angebot",
    "erstellt": "2026-12-14",
    "rabatt": 0,
    "positionen": [
     {
-     "id": "mxn1kth5p45rv",
+     "id": "mxn1ktgvyzs5f",
      "titel": "Sideboard 1.800 × 750 × 450 mm",
      "beschreibung": "Sideboard nach Maß mit Türen und Schubkästen. Korpus: Spanplatte Eiche Halifax natur 19 mm (Egger H1180). 2 Türen, 3 Schubkästen, 2 Fachböden. Inklusive Lieferung und Montage.",
      "stueck": 1,
@@ -3634,103 +3872,103 @@
      },
      "zeilen": [
       {
-       "id": "mxn1kth6ad09h",
+       "id": "mxn1ktgv5b18s",
        "typ": "material",
        "ref": "sp-eiche",
        "menge": 5.13
       },
       {
-       "id": "mxn1kth6u640m",
+       "id": "mxn1ktgvys5w0",
        "typ": "material",
        "ref": "rueckwand",
        "menge": 1.35
       },
       {
-       "id": "mxn1kth6tc5oj",
+       "id": "mxn1ktgv0ctu4",
        "typ": "material",
        "ref": "kante-eiche",
        "menge": 20
       },
       {
-       "id": "mxn1kth6xq0dg",
+       "id": "mxn1ktgvg61ju",
        "typ": "material",
        "ref": "band",
        "menge": 4
       },
       {
-       "id": "mxn1kth6o2ic6",
+       "id": "mxn1ktgvis1a0",
        "typ": "material",
        "ref": "griff",
        "menge": 5
       },
       {
-       "id": "mxn1kth6ao7dr",
+       "id": "mxn1ktgvn7h9w",
        "typ": "material",
        "ref": "legrabox",
        "menge": 3
       },
       {
-       "id": "mxn1kth6c18oc",
+       "id": "mxn1ktgvsphvw",
        "typ": "material",
        "ref": "bodentraeger",
        "menge": 8
       },
       {
-       "id": "mxn1kth6n5skn",
+       "id": "mxn1ktgvrp4ro",
        "typ": "material",
        "ref": "sockelfuss",
        "menge": 8
       },
       {
-       "id": "mxn1kth6ohdt1",
+       "id": "mxn1ktgvc7fdv",
        "typ": "leistung",
        "ref": "zuschnitt",
        "menge": 3
       },
       {
-       "id": "mxn1kth674psf",
+       "id": "mxn1ktgvchkd6",
        "typ": "leistung",
        "ref": "bekanten",
        "menge": 20
       },
       {
-       "id": "mxn1kth61dvw0",
+       "id": "mxn1ktgvqlivq",
        "typ": "leistung",
        "ref": "bohren",
        "menge": 17
       },
       {
-       "id": "mxn1kth6xjmci",
+       "id": "mxn1ktgvq6er3",
        "typ": "leistung",
        "ref": "korpus",
        "menge": 2
       },
       {
-       "id": "mxn1kth6d2kx7",
+       "id": "mxn1ktgvg8qwg",
        "typ": "leistung",
        "ref": "front",
        "menge": 2
       },
       {
-       "id": "mxn1kth60c7gd",
+       "id": "mxn1ktgvxaoya",
        "typ": "leistung",
        "ref": "schubkasten",
        "menge": 3
       },
       {
-       "id": "mxn1kth6vtuff",
+       "id": "mxn1ktgvtsrzt",
        "typ": "leistung",
        "ref": "montage",
        "menge": 2
       },
       {
-       "id": "mxn1kth65vkkj",
+       "id": "mxn1ktgvbz8oe",
        "typ": "leistung",
        "ref": "planung",
        "menge": 1
       },
       {
-       "id": "mxn1kth62zzny",
+       "id": "mxn1ktgvyldne",
        "typ": "leistung",
        "ref": "verpacken",
        "menge": 1
@@ -3738,7 +3976,7 @@
      ]
     },
     {
-     "id": "mxn1kth6jplbg",
+     "id": "mxn1ktgvcurle",
      "titel": "Regal 1.200 × 2.000 × 350 mm",
      "beschreibung": "Offenes Regal nach Maß mit Fachböden. Korpus: Spanplatte Weiß 19 mm (Egger W1000 ST9). 4 Fachböden. Inklusive Lieferung und Montage.",
      "stueck": 1,
@@ -3765,67 +4003,67 @@
      },
      "zeilen": [
       {
-       "id": "mxn1kth6zv0y4",
+       "id": "mxn1ktgwpmgwg",
        "typ": "material",
        "ref": "sp-weiss",
        "menge": 4.48
       },
       {
-       "id": "mxn1kth6981l6",
+       "id": "mxn1ktgwxqn4i",
        "typ": "material",
        "ref": "rueckwand",
        "menge": 2.4
       },
       {
-       "id": "mxn1kth691a1z",
+       "id": "mxn1ktgwt2ram",
        "typ": "material",
        "ref": "kante-weiss",
        "menge": 12.8
       },
       {
-       "id": "mxn1kth6xbn65",
+       "id": "mxn1ktgwzqaii",
        "typ": "material",
        "ref": "bodentraeger",
        "menge": 16
       },
       {
-       "id": "mxn1kth61nnkx",
+       "id": "mxn1ktgwdkbfp",
        "typ": "leistung",
        "ref": "zuschnitt",
        "menge": 3
       },
       {
-       "id": "mxn1kth639dje",
+       "id": "mxn1ktgwx8gr8",
        "typ": "leistung",
        "ref": "bekanten",
        "menge": 12.8
       },
       {
-       "id": "mxn1kth6peoez",
+       "id": "mxn1ktgw80pbc",
        "typ": "leistung",
        "ref": "bohren",
        "menge": 14
       },
       {
-       "id": "mxn1kth6htv2y",
+       "id": "mxn1ktgwwl93u",
        "typ": "leistung",
        "ref": "korpus",
        "menge": 2
       },
       {
-       "id": "mxn1kth6wntrh",
+       "id": "mxn1ktgwi2s6y",
        "typ": "leistung",
        "ref": "montage",
        "menge": 2
       },
       {
-       "id": "mxn1kth607yop",
+       "id": "mxn1ktgw7657w",
        "typ": "leistung",
        "ref": "planung",
        "menge": 1
       },
       {
-       "id": "mxn1kth6bmbev",
+       "id": "mxn1ktgw881bt",
        "typ": "leistung",
        "ref": "verpacken",
        "menge": 1
@@ -3859,20 +4097,24 @@
    },
    "verlauf": [
     {
-     "zeit": "2026-12-14T09:00:00.186Z",
+     "zeit": "2026-12-14T09:00:00.176Z",
      "text": "Status: Angebot",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.186Z",
+     "zeit": "2026-12-14T09:00:00.176Z",
      "text": "Angebot AN-2026-0002 erstellt",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.185Z",
+     "zeit": "2026-12-14T09:00:00.175Z",
      "text": "Projekt angelegt"
     }
    ],
+   "geaendert": {
+    "zeit": "2026-12-14T09:00:00.176Z",
+    "wer": "Andreas Esser"
+   },
    "angebotInfo": {
     "gesendet": "2026-12-04",
     "wiedervorlage": "2026-12-11"
@@ -3886,7 +4128,7 @@
      "projektNr": "2026-002",
      "betreff": "Empfangstheke und Sideboard",
      "kunde": {
-      "id": "mxn1kth0mfphm",
+      "id": "mxn1ktgpapxzi",
       "nr": "10002",
       "anrede": "Herr",
       "name": "Martin Muster",
@@ -3948,23 +4190,23 @@
       "iban": "DE00 0000 0000 0000 0000 00",
       "bic": ""
      },
-     "id": "mxn1kti0c7we3",
+     "id": "mxn1kthtu2j42",
      "gesendet": "2026-12-04",
      "wie": ""
     }
    ]
   },
   {
-   "id": "mxn1kth0mvrik",
+   "id": "mxn1ktgp5wirf",
    "nr": "2026-001",
    "titel": "Einbauschrank Schlafzimmer",
-   "kundeId": "mxn1kth0bk9g0",
+   "kundeId": "mxn1ktgppugu9",
    "status": "Montage",
    "erstellt": "2026-12-14",
    "rabatt": 0,
    "positionen": [
     {
-     "id": "mxn1kth0g6vms",
+     "id": "mxn1ktgqql1sk",
      "titel": "Einbauschrank 3.000 × 2.500 × 600 mm",
      "beschreibung": "Einbauschrank nach Maß, passgenau eingebaut, mit verstellbaren Fachböden. Korpus: Spanplatte Weiß 19 mm (Egger W1000 ST9). Fronten: MDF Lackqualität 19 mm. Oberfläche: Farblack deckend, Füller + 2× Decklack. 5 Türen, 15 Fachböden. Inklusive Lieferung und Montage.",
      "stueck": 1,
@@ -3991,97 +4233,97 @@
      },
      "zeilen": [
       {
-       "id": "mxn1kth32amie",
+       "id": "mxn1ktgs72j4u",
        "typ": "material",
        "ref": "sp-weiss",
        "menge": 21.6
       },
       {
-       "id": "mxn1kth3q9w90",
+       "id": "mxn1ktgsiqqmn",
        "typ": "material",
        "ref": "mdf-lack",
        "menge": 7.5
       },
       {
-       "id": "mxn1kth31yjoi",
+       "id": "mxn1ktgsbmwsr",
        "typ": "material",
        "ref": "rueckwand",
        "menge": 7.5
       },
       {
-       "id": "mxn1kth3nnewt",
+       "id": "mxn1ktgsd5myj",
        "typ": "material",
        "ref": "kante-weiss",
        "menge": 67
       },
       {
-       "id": "mxn1kth3wjy2v",
+       "id": "mxn1ktgs776ma",
        "typ": "material",
        "ref": "band",
        "menge": 25
       },
       {
-       "id": "mxn1kth3l488x",
+       "id": "mxn1ktgsulp0d",
        "typ": "material",
        "ref": "griff",
        "menge": 5
       },
       {
-       "id": "mxn1kth3p47rn",
+       "id": "mxn1ktgsrepxa",
        "typ": "material",
        "ref": "bodentraeger",
        "menge": 60
       },
       {
-       "id": "mxn1kth3rkh1n",
+       "id": "mxn1ktgszesnj",
        "typ": "leistung",
        "ref": "zuschnitt",
        "menge": 9
       },
       {
-       "id": "mxn1kth3vuz0n",
+       "id": "mxn1ktgsdq5c2",
        "typ": "leistung",
        "ref": "bekanten",
        "menge": 67
       },
       {
-       "id": "mxn1kth3k1sjo",
+       "id": "mxn1ktgs78bs3",
        "typ": "leistung",
        "ref": "bohren",
        "menge": 35
       },
       {
-       "id": "mxn1kth3lly66",
+       "id": "mxn1ktgs3in83",
        "typ": "leistung",
        "ref": "korpus",
        "menge": 3
       },
       {
-       "id": "mxn1kth3yn2fz",
+       "id": "mxn1ktgs6eegf",
        "typ": "leistung",
        "ref": "front",
        "menge": 5
       },
       {
-       "id": "mxn1kth35kezb",
+       "id": "mxn1ktgsactiu",
        "typ": "leistung",
        "ref": "farbe3",
        "menge": 15
       },
       {
-       "id": "mxn1kth3qda26",
+       "id": "mxn1ktgs8rhh2",
        "typ": "leistung",
        "ref": "montage",
        "menge": 3
       },
       {
-       "id": "mxn1kth39av62",
+       "id": "mxn1ktgs048mm",
        "typ": "leistung",
        "ref": "planung",
        "menge": 1
       },
       {
-       "id": "mxn1kth3et9my",
+       "id": "mxn1ktgsakfr7",
        "typ": "leistung",
        "ref": "verpacken",
        "menge": 1
@@ -4115,59 +4357,79 @@
    },
    "verlauf": [
     {
-     "zeit": "2026-12-14T09:00:00.194Z",
+     "zeit": "2026-12-14T09:00:00.184Z",
+     "text": "Checkliste „Montage vorbereiten“ angelegt (5 Punkte)",
+     "wer": "Andreas Esser",
+     "art": "aenderung"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.184Z",
      "text": "Status: Montage",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.194Z",
+     "zeit": "2026-12-14T09:00:00.184Z",
      "text": "Bestellung BE-2026-0009 an Würth angelegt",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.194Z",
+     "zeit": "2026-12-14T09:00:00.184Z",
      "text": "Bestellung BE-2026-0008 an Seefelder angelegt",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.194Z",
+     "zeit": "2026-12-14T09:00:00.184Z",
      "text": "Bestellung BE-2026-0007 an Klöpfer Holz angelegt",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.183Z",
+     "zeit": "2026-12-14T09:00:00.173Z",
+     "text": "Checkliste „Auftrag starten“ angelegt (3 Punkte)",
+     "wer": "Andreas Esser",
+     "art": "aenderung"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.173Z",
      "text": "Status: Auftrag",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.183Z",
+     "zeit": "2026-12-14T09:00:00.173Z",
      "text": "Status: Angebot",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.183Z",
+     "zeit": "2026-12-14T09:00:00.172Z",
      "text": "Angebot AN-2026-0001 erstellt",
      "wer": "Andreas Esser"
     },
     {
-     "zeit": "2026-12-14T09:00:00.180Z",
+     "zeit": "2026-12-14T09:00:00.169Z",
      "text": "Projekt angelegt"
     }
    ],
+   "geaendert": {
+    "zeit": "2026-12-14T09:00:00.184Z",
+    "wer": "Andreas Esser"
+   },
+   "checklisten": {
+    "cl-auftrag": "2026-12-14T09:00:00.173Z",
+    "cl-montage": "2026-12-14T09:00:00.184Z"
+   },
    "auftragStand": {
     "datum": "2026-12-14",
     "netto": 5160,
     "positionen": {
-     "mxn1kth0g6vms": 5160
+     "mxn1ktgqql1sk": 5160
     },
     "titel": {
-     "mxn1kth0g6vms": "Einbauschrank 3.000 × 2.500 × 600 mm"
+     "mxn1ktgqql1sk": "Einbauschrank 3.000 × 2.500 × 600 mm"
     },
     "umlage": {
-     "mxn1kth0g6vms": 195.8
+     "mxn1ktgqql1sk": 195.8
     },
     "fest": {
-     "mxn1kth0g6vms": {
+     "mxn1ktgqql1sk": {
       "einzel": 5160,
       "stueck": 1,
       "ohne": 4960,
@@ -4300,17 +4562,17 @@
  ],
  "bestellungen": [
   {
-   "id": "mxn1kthea07ks",
+   "id": "mxn1kth4uvnbg",
    "nr": "BE-2026-0009",
    "art": "Bestellung",
    "lieferantId": "wuerth",
-   "projektId": "mxn1kth0mvrik",
+   "projektId": "mxn1ktgp5wirf",
    "datum": "2026-12-14",
    "status": "geliefert",
    "notiz": "",
    "zeilen": [
     {
-     "id": "mxn1kthe5buqe",
+     "id": "mxn1kth4dp8za",
      "materialId": "griff",
      "name": "Möbelgriff Edelstahl 160 mm",
      "artnr": "",
@@ -4321,7 +4583,7 @@
      "geliefert": 5
     },
     {
-     "id": "mxn1kthekf7cv",
+     "id": "mxn1kth4rj2pc",
      "materialId": "bodentraeger",
      "name": "Bodenträger 5 mm",
      "artnr": "",
@@ -4334,17 +4596,17 @@
    ]
   },
   {
-   "id": "mxn1ktheonjk3",
+   "id": "mxn1kth4fny2t",
    "nr": "BE-2026-0008",
    "art": "Bestellung",
    "lieferantId": "seefelder",
-   "projektId": "mxn1kth0mvrik",
+   "projektId": "mxn1ktgp5wirf",
    "datum": "2026-12-14",
    "status": "geliefert",
    "notiz": "",
    "zeilen": [
     {
-     "id": "mxn1kthez4qqz",
+     "id": "mxn1kth4ujkgq",
      "materialId": "band",
      "name": "Topfband Blum Clip top Blumotion 110°",
      "artnr": "",
@@ -4357,17 +4619,17 @@
    ]
   },
   {
-   "id": "mxn1ktheq3aoo",
+   "id": "mxn1kth4ha0t2",
    "nr": "BE-2026-0007",
    "art": "Bestellung",
    "lieferantId": "kloepfer",
-   "projektId": "mxn1kth0mvrik",
+   "projektId": "mxn1ktgp5wirf",
    "datum": "2026-12-14",
    "status": "geliefert",
    "notiz": "",
    "zeilen": [
     {
-     "id": "mxn1kthesl6cz",
+     "id": "mxn1kth4ioegf",
      "materialId": "sp-weiss",
      "name": "Spanplatte Weiß 19 mm (Egger W1000 ST9)",
      "artnr": "",
@@ -4378,7 +4640,7 @@
      "geliefert": 28.08
     },
     {
-     "id": "mxn1ktheyws2a",
+     "id": "mxn1kth4zc0ah",
      "materialId": "mdf-lack",
      "name": "MDF Lackqualität 19 mm",
      "artnr": "",
@@ -4389,7 +4651,7 @@
      "geliefert": 9.38
     },
     {
-     "id": "mxn1kthe3ywcq",
+     "id": "mxn1kth4oc96i",
      "materialId": "rueckwand",
      "name": "Rückwand Weiß 8 mm",
      "artnr": "",
@@ -4400,7 +4662,7 @@
      "geliefert": 8.63
     },
     {
-     "id": "mxn1kthe2ubps",
+     "id": "mxn1kth4heb3q",
      "materialId": "kante-weiss",
      "name": "ABS-Kante Weiß 23 × 1 mm",
      "artnr": "",
@@ -4413,17 +4675,17 @@
    ]
   },
   {
-   "id": "mxn1kthd2tz7k",
+   "id": "mxn1kth2s9dzw",
    "nr": "BE-2026-0005",
    "art": "Bestellung",
    "lieferantId": "wuerth",
-   "projektId": "mxn1kth747aa7",
+   "projektId": "mxn1ktgxbiiqy",
    "datum": "2026-12-14",
    "status": "geliefert",
    "notiz": "Sammelbestellung Würth am 14.12.2026",
    "zeilen": [
     {
-     "id": "mxn1kthdyf0pz",
+     "id": "mxn1kth2vkl6h",
      "materialId": "griff",
      "name": "Möbelgriff Edelstahl 160 mm",
      "artnr": "",
@@ -4434,7 +4696,7 @@
      "geliefert": 11
     },
     {
-     "id": "mxn1kthdkjq05",
+     "id": "mxn1kth20rnmj",
      "materialId": "bodentraeger",
      "name": "Bodenträger 5 mm",
      "artnr": "",
@@ -4445,7 +4707,7 @@
      "geliefert": 20
     },
     {
-     "id": "mxn1kthdlxoca",
+     "id": "mxn1kth23u5lq",
      "materialId": "sockelfuss",
      "name": "Sockelfuß verstellbar 100 mm",
      "artnr": "",
@@ -4458,17 +4720,17 @@
    ]
   },
   {
-   "id": "mxn1kthcsswll",
+   "id": "mxn1kth2yrffg",
    "nr": "BE-2026-0003",
    "art": "Bestellung",
    "lieferantId": "seefelder",
-   "projektId": "mxn1kth747aa7",
+   "projektId": "mxn1ktgxbiiqy",
    "datum": "2026-12-14",
    "status": "bestellt",
    "notiz": "Sammelbestellung Seefelder am 14.12.2026",
    "zeilen": [
     {
-     "id": "mxn1kthcz3je5",
+     "id": "mxn1kth1tcaj6",
      "materialId": "band",
      "name": "Topfband Blum Clip top Blumotion 110°",
      "artnr": "",
@@ -4478,7 +4740,7 @@
      "hinweis": ""
     },
     {
-     "id": "mxn1kthc3ogbw",
+     "id": "mxn1kth2hav3z",
      "materialId": "legrabox",
      "name": "Blum Legrabox pure M 500 mm",
      "artnr": "",
@@ -4490,17 +4752,17 @@
    ]
   },
   {
-   "id": "mxn1kthbvj3v2",
+   "id": "mxn1kth0gxfd5",
    "nr": "BE-2026-0001",
    "art": "Bestellung",
    "lieferantId": "kloepfer",
-   "projektId": "mxn1kth747aa7",
+   "projektId": "mxn1ktgxbiiqy",
    "datum": "2026-12-14",
    "status": "bestellt",
    "notiz": "Sammelbestellung Klöpfer Holz am 14.12.2026",
    "zeilen": [
     {
-     "id": "mxn1kthbu324n",
+     "id": "mxn1kth0joegd",
      "materialId": "sp-weiss",
      "name": "Spanplatte Weiß 19 mm (Egger W1000 ST9)",
      "artnr": "",
@@ -4510,7 +4772,7 @@
      "hinweis": ""
     },
     {
-     "id": "mxn1kthbo65eh",
+     "id": "mxn1kth0udyes",
      "materialId": "mdf-lack",
      "name": "MDF Lackqualität 19 mm",
      "artnr": "",
@@ -4520,7 +4782,7 @@
      "hinweis": ""
     },
     {
-     "id": "mxn1kthb6pjbo",
+     "id": "mxn1kth0y7sis",
      "materialId": "rueckwand",
      "name": "Rückwand Weiß 8 mm",
      "artnr": "",
@@ -4530,7 +4792,7 @@
      "hinweis": ""
     },
     {
-     "id": "mxn1kthbcwcx3",
+     "id": "mxn1kth0gz4y8",
      "materialId": "kante-weiss",
      "name": "ABS-Kante Weiß 23 × 1 mm",
      "artnr": "",
@@ -4589,12 +4851,12 @@
    "stand": "abgelegt",
    "nachweis": [
     {
-     "zeit": "2026-12-14T09:00:05.668Z",
+     "zeit": "2026-12-14T09:00:05.548Z",
      "wer": "automatisch",
      "was": "Eingang erfasst (Datei, Testlauf)"
     },
     {
-     "zeit": "2026-12-14T09:00:05.668Z",
+     "zeit": "2026-12-14T09:00:05.548Z",
      "wer": "automatisch",
      "was": "neu → abgelegt: Eingangsrechnung: Rechnung im Anhang „2026-1158.pdf“"
     }
@@ -5808,7 +6070,7 @@
  },
  "termine": [
   {
-   "id": "mxn1ktheonpn7",
+   "id": "mxn1kth4vnjnk",
    "datum": "2026-12-14",
    "zeit": "08:00",
    "titel": "Aufmaß Familie Beispiel",
@@ -5816,11 +6078,11 @@
    "person": "Andreas Esser",
    "bis": "",
    "stunden": "",
-   "projektId": "mxn1kth7fb75g",
+   "projektId": "mxn1ktgx4c2qo",
    "notiz": ""
   },
   {
-   "id": "mxn1kthe0x7no",
+   "id": "mxn1kth4bcftd",
    "datum": "2026-12-15",
    "zeit": "",
    "titel": "Fertigung Teeküche",
@@ -5828,7 +6090,7 @@
    "person": "Raphael Frohnhöfer",
    "bis": "2026-12-17",
    "stunden": "",
-   "projektId": "mxn1kth747aa7",
+   "projektId": "mxn1ktgxbiiqy",
    "notiz": ""
   }
  ],
@@ -5867,7 +6129,7 @@
  },
  "meta": {
   "letzteSicherung": null,
-  "erstellt": "2026-12-14T09:00:00.159Z",
+  "erstellt": "2026-12-14T09:00:00.147Z",
   "anfahrtUmgestellt": true,
   "demo": true,
   "eingerichtet": true

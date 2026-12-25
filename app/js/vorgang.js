@@ -49,7 +49,7 @@ export function vorgang() {
     imLagerFuer(p) { return this.bedarf(p).filter((b) => b.ausLager > 0 && b.entnommen < b.bedarf - 0.005).length; },
     aufgabenVon(p) { return this.db.aufgaben.filter((a) => a.projektId === p.id); },
     ablaufKontext(p) {
-      return { heute: heute(), bestellungen: this.projektBestellungen(p), rechnungen: this.rechnungenVon(p).filter((r) => !r.storniert && r.art !== "Stornorechnung"), lieferQuote: A.phase(this.db, p) === 3 ? this.lieferQuote(p) : null, aufgaben: this.aufgabenVon(p), zuBestellen: A.phase(this.db, p) === 2 ? this.zuBestellen(p) : 0, imLager: A.phase(this.db, p) === 2 ? this.imLagerFuer(p) : 0 };
+      return { heute: heute(), bestellungen: this.projektBestellungen(p), rechnungen: this.rechnungenVon(p).filter((r) => !r.storniert && r.art !== "Stornorechnung"), lieferQuote: A.phase(this.db, p) === 3 ? this.lieferQuote(p) : null, aufgaben: this.maengelVon(p), zuBestellen: A.phase(this.db, p) === 2 ? this.zuBestellen(p) : 0, imLager: A.phase(this.db, p) === 2 ? this.imLagerFuer(p) : 0 };
     },
     schritt(p) { return A.naechsterSchritt(this.db, p, this.ablaufKontext(p)); },
     /** Schritte, die Preise oder Büroarbeit betreffen, sieht die Werkstatt nicht. */
@@ -68,7 +68,7 @@ export function vorgang() {
         case "entnehmen": this.entnehmen(p, true); return this.gehe("projekt", p.id, "material");
         case "aufmassNeu": this.gehe("projekt", p.id, "aufmass"); return this.aufmassNeu(p);
         case "bestellungSenden": { const b = this.projektBestellungen(p).find((x) => x.art === "Bestellung" && x.status === "offen"); return b ? this.bestOeffnen(b) : null; }
-        case "status": this.statusSetzen(p, s.status); return this.melde(`${p.titel}: ${s.status}`);
+        case "status": return this.statusSetzen(p, s.status) ? this.melde(`${p.titel}: ${s.status}`) : null;
         case "termin": this.terminNeu(p); Object.assign(this.dialog.daten, { art: "Montage", titel: "Montage: " + p.titel, projektId: p.id }); this.dialog.montage = true; return;
         default: return this.gehe("projekt", p.id, s.tab);
       }
@@ -93,12 +93,10 @@ export function vorgang() {
     wartenListe() { return this.laufendeProjekte().map((p) => ({ p, s: this.schritt(p) })).filter((x) => x.s.wartet); },
     termineHeute() { const h = heute(); return this.termineSichtbar().filter((t) => t.datum <= h && (t.bis || t.datum) >= h); },
     termineMorgen() { const m = A.plusTage(heute(), 1); return this.termineSichtbar().filter((t) => t.datum <= m && (t.bis || t.datum) >= m); },
-    offeneAufgaben(nurMeine = false) {
-      const ich = this.ich()?.name;
-      return this.db.aufgaben.filter((a) => !a.erledigt && (!nurMeine || !a.person || a.person === ich)).sort((a, b) => (a.frist || "9").localeCompare(b.frist || "9"));
-    },
+    /** Offene Aufgaben, wie die Karte „Aufgaben“ sie dieser Person zeigt (eigene und die für alle; Büro auf Wunsch alle). */
+    offeneAufgaben() { return this.aufgabenKarte().offen; },
     ueberfaellige() { return this.db.rechnungen.filter((r) => this.rechnungStatus(r) === "überfällig"); },
-    heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.ueberfaellige().length + (this.kuFaellig?.().length || 0); },
+    heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.hinweiseOffen().length + this.ueberfaellige().length + (this.kuFaellig?.().length || 0); },
     zeigeTagesplan() { return this.werkstatt() || this.heuteAnsicht === "werkstatt"; },
 
     // ---------- Tagesplan Werkstatt und Montage (ohne Preise) ----------
@@ -351,7 +349,7 @@ export function vorgang() {
      */
     abnahmeVon(p) {
       if (p.abnahme) return p.abnahme;
-      if (!this.abnahmeEntwurf[p.id]) this.abnahmeEntwurf[p.id] = { datum: heute(), ort: "", anwesend: this.kundeName(p.kundeId) !== "Kein Kunde" ? this.kundeName(p.kundeId) : "", fuerUns: this.ich()?.name || "", ergebnis: this.aufgabenVon(p).length ? "mit" : "ohne", bemerkung: "", fotos: [], kunde: { striche: [] }, firma: { striche: [] }, unterschrieben: false };
+      if (!this.abnahmeEntwurf[p.id]) this.abnahmeEntwurf[p.id] = { datum: heute(), ort: "", anwesend: this.kundeName(p.kundeId) !== "Kein Kunde" ? this.kundeName(p.kundeId) : "", fuerUns: this.ich()?.name || "", ergebnis: this.maengelVon(p).length ? "mit" : "ohne", bemerkung: "", fotos: [], kunde: { striche: [] }, firma: { striche: [] }, unterschrieben: false };
       return this.abnahmeEntwurf[p.id];
     },
     abnahmeHalten(p) {
@@ -368,7 +366,7 @@ export function vorgang() {
       ab.kunde.striche = []; ab.firma.striche = [];
       this.verlauf(p, "Abnahmeprotokoll wieder geöffnet");
     },
-    mangelNeu(p) { this.dialog = { art: "mangel", projekt: p, daten: { id: id(), projektId: p.id, art: "Mangel", text: "", person: "", frist: A.plusTage(heute(), 14), foto: "", erledigt: false, erstellt: heute() } }; },
+    mangelNeu(p) { this.dialog = { art: "mangel", projekt: p, daten: { id: id(), projektId: p.id, art: "mangel", text: "", person: "", frist: A.plusTage(heute(), 14), foto: "", erledigt: false, erstellt: heute(), von: this.ich()?.name || "", vonId: this.ich()?.id || "" } }; },
     async mangelFoto(ev) {
       const f = ev.target.files[0];
       ev.target.value = "";
@@ -385,8 +383,10 @@ export function vorgang() {
       this.dialog = null;
     },
     aufgabeErledigt(a) {
+      if (!this.aufgabeDarf(a)) return this.melde("Diese Aufgabe gehört " + (a.person || "jemand anderem") + ".");
       a.erledigt = !a.erledigt;
       a.erledigtAm = a.erledigt ? heute() : "";
+      a.erledigtVon = a.erledigt ? this.ich()?.name || "" : "";
       const p = this.db.projekte.find((x) => x.id === a.projektId);
       if (p) this.verlauf(p, (a.erledigt ? "Erledigt: " : "Wieder offen: ") + a.text);
     },
@@ -394,8 +394,8 @@ export function vorgang() {
       const ab = this.abnahmeHalten(p);
       // eine verweigerte Abnahme unterschreibt der Kunde in der Regel nicht
       if (ab.ergebnis !== "nein" && !ab.kunde.striche.length) return this.melde("Bitte zuerst vom Kunden unterschreiben lassen.");
-      if (ab.ergebnis === "ohne" && this.aufgabenVon(p).some((a) => !a.erledigt)) ab.ergebnis = "mit";
-      if (ab.ergebnis === "mit" && !this.aufgabenVon(p).length) return this.melde("Bitte die Mängel erfassen oder „ohne Mängel“ wählen.");
+      if (ab.ergebnis === "ohne" && this.maengelVon(p).some((a) => !a.erledigt)) ab.ergebnis = "mit";
+      if (ab.ergebnis === "mit" && !this.maengelVon(p).length) return this.melde("Bitte die Mängel erfassen oder „ohne Mängel“ wählen.");
       ab.unterschrieben = true;
       ab.zeit = new Date().toISOString();
       this.verlauf(p, "Abnahme " + ({ ohne: "ohne Mängel", mit: "mit Mängeln", nein: "verweigert" })[ab.ergebnis]);
