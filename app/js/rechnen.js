@@ -4,7 +4,10 @@
 // die ein Betrieb pflegen müsste – die Startwerte liegen in standard.js und sind in der App änderbar.
 
 export const zahl = (v) => {
-  if (typeof v === "string") v = v.replace(",", ".");
+  if (typeof v === "string") {
+    v = v.replace(/[\s€%]/g, "");
+    v = v.includes(",") ? v.replace(/\./g, "").replace(",", ".") : v; // „1.234,56“: Punkt ist Tausendertrennung
+  }
   const n = Number(v);
   return Number.isFinite(n) ? n : 0;
 };
@@ -117,7 +120,7 @@ export function projektRechnen(db, projekt) {
   }
   const positionen = roh.map(({ p, r }) => ({ position: p, ...(umlage.has(p.id) ? positionRechnen(db, p, umlage.get(p.id)) : r) }));
   const summe = positionen.reduce((s, p) => s + p.gesamt, 0);
-  const rabatt = r2(summe * pct(projekt.rabatt));
+  const rabatt = r2(summe * Math.min(1, Math.max(0, pct(projekt.rabatt))));
   const netto = r2(summe - rabatt);
   const mwst = r2(netto * pct(db.werte.mwst));
   const k = (f) => positionen.reduce((s, p) => s + p[f] * p.stueck, 0);

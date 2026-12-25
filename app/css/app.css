@@ -1701,3 +1701,10 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 .dialog-fuss.fa-fuss { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .fa-fuss .fa-speichern, .fa-fuss > .btn { flex: none; width: auto; }
 @media (max-width: 860px) { .fa-fuss .fa-speichern { min-width: 0; padding: 0 18px; } .fa-ergebnis b { font-size: 20px; } }
+
+/* ============ SERVER-BETRIEB: NUR ZUM ANSEHEN ============ */
+/* Was nur Verwalter ändern (Firmendaten, Kalkulationswerte, Benutzer, Rollen …), ist für alle anderen gesperrt
+   (:inert="srvNurLesen()"). .huelle = Klammer ohne eigenes Kästchen, damit Raster und Abstände bleiben. */
+.huelle { display: contents; }
+.seite [inert]:not(.huelle), .seite .huelle[inert] > * { opacity: .62; cursor: not-allowed; }
+.seite [inert] [inert] { opacity: 1; }

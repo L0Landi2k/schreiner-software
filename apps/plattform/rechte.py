@@ -49,7 +49,13 @@ PREIS_PFADE = {
 }
 # Was Rollen ohne Preise schreiben dürfen
 EIGENE_LISTEN = {"zeiten", "uhren", "termine"}  # nur eigene Einträge, ganz
+# Anlegen und ändern frei; löschen: Aufgaben nur selbst angelegte, Lieferscheine gar nicht (das Büro bucht zurück)
 FREI_OHNE_PREISE = {"aufgaben", "lieferscheine", LAGERBUCH}
+# Stundenkonto der Kollegen: Übertrag und Beginn des Kontos sieht ohne Preisrecht nur die Person selbst.
+# ``wochenstunden`` fehlt nur, wer ohnehin bloß die eigenen Termine sieht: Mit „alle Termine“ rechnet der Wochenplan
+# (app/js/planung.js, wochenplan) daraus die Auslastung jeder Person.
+PERSON_NUR_EIGEN = ("kontoStart", "kontoAb")
+PERSON_NUR_PLANUNG = ("wochenstunden",)
 FELDER_OHNE_PREISE = {
     "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "notizen", "aufmass", "abnahme"},
     "materialien": {"bestand"},
@@ -128,16 +134,30 @@ def ist_eigen(sicht, liste, daten):
     return bool(sicht.person_name) and daten.get("person") == sicht.person_name
 
 
+def ist_betriebstermin(liste, daten):
+    """Termin ohne Person (Betriebsurlaub, Betriebsversammlung ...): gilt dem ganzen Team und ist für alle sichtbar,
+    wie in der Web-App (app/js/planung.js, sichtbareTermine). Ändern dürfen ihn nur Rollen mit „alle Termine“."""
+    return liste == "termine" and isinstance(daten, dict) and not daten.get("person") and not daten.get("benutzerId")
+
+
+def _eigen_oder_fuer_alle(sicht, liste, daten):
+    return ist_eigen(sicht, liste, daten) or ist_betriebstermin(liste, daten)
+
+
 def lesbar(sicht, liste, schluessel, daten):
     """Gefilterte Kopie für diese Sicht oder None (nicht sichtbar)."""
     if sicht.verwalter:
         return daten
     if liste in STUNDEN_LISTEN and not sicht.voll and daten is not None and not ist_eigen(sicht, liste, daten):
         return None
-    if liste in EIGENE_LISTEN and not sicht.alle_termine and daten is not None and not ist_eigen(sicht, liste, daten):
+    if liste in EIGENE_LISTEN and not sicht.alle_termine and daten is not None and not _eigen_oder_fuer_alle(sicht, liste, daten):
         return None
     if sicht.preise:
         return daten
+    if liste == "benutzer" and isinstance(daten, dict) and schluessel != sicht.person_id:
+        weg = PERSON_NUR_EIGEN + (() if sicht.alle_termine else PERSON_NUR_PLANUNG)
+        if any(k in daten for k in weg):
+            daten = {k: v for k, v in daten.items() if k not in weg}
     if liste not in SICHTBAR_OHNE_PREISE:
         return None
     if liste == EINSTELLUNG and schluessel.startswith("werte.") and schluessel[6:] in PREIS_WERTE:
@@ -158,7 +178,7 @@ def sichtbar(sicht, liste, schluessel, daten):
     """Ob ein (auch gelöschter) Datensatz dieser Sicht überhaupt gemeldet wird."""
     if sicht.verwalter or sicht.preise:
         if liste in EIGENE_LISTEN and not sicht.alle_termine and daten is not None:
-            return ist_eigen(sicht, liste, daten)
+            return _eigen_oder_fuer_alle(sicht, liste, daten)
         return True
     return lesbar(sicht, liste, schluessel, daten) is not None or (daten is None and liste in SICHTBAR_OHNE_PREISE)
 
@@ -167,10 +187,11 @@ class Abgelehnt(Exception):
     pass
 
 
-def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None):
+def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None, selbst_angelegt=None):
     """Prüft eine Änderung. alt/neu = gespeicherter/eingehender Inhalt (None = gibt es nicht / löschen).
 
     ``gesperrt(benutzer_id, monat)`` sagt, ob ein Monat im Stundenkonto vom Büro bestätigt ist.
+    ``selbst_angelegt()`` sagt, ob die schreibende Person diesen Datensatz angelegt hat (laut Protokoll).
     Liefert den Inhalt, der gespeichert werden soll (bei Rollen ohne Preise auf erlaubte Felder beschränkt),
     oder wirft ``Abgelehnt``.
     """
@@ -237,6 +258,11 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None):
         return neu
     # Ab hier: Rollen ohne Preise
     if liste in FREI_OHNE_PREISE:
+        if neu is None and alt is not None:
+            if liste == "lieferscheine":
+                raise Abgelehnt("Lieferscheine löscht das Büro")
+            if liste == "aufgaben" and not (selbst_angelegt and selbst_angelegt()):
+                raise Abgelehnt("Aufgaben anderer löscht das Büro")
         return neu
     if liste == EINSTELLUNG and schluessel.startswith(NUR_PREISE_EINSTELLUNG):
         raise Abgelehnt("Posteingang-Regeln und DATEV nur mit Preisrecht")
