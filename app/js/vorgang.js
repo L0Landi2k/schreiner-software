@@ -98,8 +98,6 @@ export function vorgang() {
     },
     ueberfaellige() { return this.db.rechnungen.filter((r) => this.rechnungStatus(r) === "überfällig"); },
     heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.ueberfaellige().length + (this.kuFaellig?.().length || 0); },
-    /** Der Browser-Speicher fasst nur wenige MB (und der Teamabgleich hält eine zweite Kopie): rechtzeitig warnen. */
-    speicherKnapp() { return this.speicherZeichen > 1500000; },
     zeigeTagesplan() { return this.werkstatt() || this.heuteAnsicht === "werkstatt"; },
 
     // ---------- Tagesplan Werkstatt und Montage (ohne Preise) ----------
@@ -410,9 +408,9 @@ export function vorgang() {
     // ---------- Demo-Betrieb ----------
     istDemo() { return !!this.db.meta.demo; },
     demoOeffnen() { window.open(location.pathname + "?profil=demo&demo=1#/start", "_blank", "noopener"); },
-    demoZuruecksetzen() {
+    async demoZuruecksetzen() {
       if (!confirm("Demo-Daten auf den Anfang zurücksetzen?")) return;
-      localStorage.removeItem(this.speicherSchluessel);
+      await this.gsLeeren();
       location.reload();
     },
     /** Demo: Stundenkonten der letzten Wochen, Vormonat vom Büro bestätigt, gestern fehlt beim Demo-Benutzer. */

@@ -34,11 +34,17 @@ const dateiAblage = (h) => ({
   async schreiben(text) { const w = await h.createWritable(); await w.write(text); await w.close(); return (await h.getFile()).lastModified; },
 });
 
-export function erweiterung(SCHLUESSEL, PROFIL) {
-  const BASIS = SCHLUESSEL + "-basis", HANDLE = "teamdatei" + PROFIL;
+/** Teamdatei gelesen, aber kein gültiger Stand (halb geschrieben, abgeschnitten): kein Netzfehler. */
+const defektFehler = () => Object.assign(new Error("Die Teamdatei ist beschädigt (kein vollständiger Datenstand)."), { defekt: true });
+const DEFEKT_AB = 3; // so viele Leseversuche in Folge müssen scheitern, bevor das Neuschreiben angeboten wird
+const DEFEKT_DAUER = new URLSearchParams(location.search).has("opfs") ? 0 : 20000; // und so lange muss es schon dauern (ms)
+
+export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
+  const HANDLE = "teamdatei" + PROFIL;
   // ablage = wo die Teamdatei liegt: Datei auf dem PC oder Microsoft 365 (cloud.js). Beide bieten marke(), lesen(), schreiben().
-  let ablage = null, basis = null, laeuft = false, timer = null, gesehen = null, zuletzt = 0;
-  try { basis = JSON.parse(localStorage.getItem(BASIS) || "null"); } catch { basis = null; }
+  // basis = Stand des letzten Abgleichs; liegt mit dem Datenstand zusammen im Gerätespeicher (speicher.js) und wird
+  // nur in einer Transaktion mit ihm geschrieben.
+  let ablage = null, basis = startBasis, laeuft = false, timer = null, gesehen = null, zuletzt = 0, defektZahl = 0, defektSeit = 0;
 
   return {
     // =============== Teamdatei ===============
@@ -107,18 +113,21 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
     async teamTrennen() {
       if (!confirm("Teamdatei trennen? Die Daten bleiben auf diesem Gerät und in der Datei erhalten.")) return;
       ablage = null; basis = null;
-      localStorage.removeItem(BASIS);
+      await this.standSichern({ basis: null });
       await idbSetzen(HANDLE, undefined).catch(() => {});
       if (this.geraet.cloud) { delete this.geraet.cloud; this.geraetSpeichern(); }
-      Object.assign(this.team, { verbunden: false, brauchtFreigabe: false, anmelden: false, name: "", art: "", zeit: null, status: "", fehler: "" });
+      Object.assign(this.team, { verbunden: false, brauchtFreigabe: false, anmelden: false, name: "", art: "", zeit: null, status: "", fehler: "", defekt: false });
     },
+    teamLaeuft() { return laeuft; },
+    /** Ein anderes Fenster hat abgeglichen: dessen Basis gilt jetzt (gehört zum übernommenen Datenstand). */
+    teamBasisSetzen(b) { basis = b; gesehen = null; },
     teamAnstossen() { if (this.srv?.aktiv) return this.serverAnstossen(); if (!this.team.verbunden) return; clearTimeout(timer); timer = setTimeout(() => this.abgleichen(), 1200); },
     /** erzwingen: Datei auf jeden Fall lesen. frisch: Wartezeit der Ablage (Microsoft 365) überspringen. */
     async abgleichen(erzwingen = false, frisch = false) {
       if (this.srv?.aktiv) return this.serverAbgleich();
       if (!ablage || !this.team.verbunden || laeuft) return;
       laeuft = true;
-      let nochmal = false;
+      let nochmal = false, uebernommen = null;
       try {
         // Ohne gemerkten Abgleichsstand gilt bei Unterschieden die Teamdatei (Stempel 0), Neues von hier bleibt erhalten.
         let lokal = stempeln(basis, teamStand(this.db), basis ? Date.now() : 0);
@@ -126,32 +135,84 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
         if (!erzwingen && !frisch && unveraendert && Date.now() - zuletzt < (ablage.takt || 0)) return;
         zuletzt = Date.now();
         const marke = await ablage.marke();
-        if (!erzwingen && unveraendert && marke === gesehen) { this.team.status = "ok"; this.team.zeit = new Date().toISOString(); return; }
+        if (!erzwingen && unveraendert && marke === gesehen && !this.gs.fehler) { this.team.status = "ok"; this.team.zeit = new Date().toISOString(); return; }
         const text = await ablage.lesen();
         let fern = null;
-        if (text.trim()) fern = JSON.parse(text); // unvollständig synchronisierte Datei: Fehler, nächster Versuch
+        if (text.trim()) {
+          // unvollständig synchronisierte Datei: Fehler, nächster Versuch. Bleibt es dabei, bietet das Büro das Neuschreiben an.
+          try { fern = JSON.parse(text); } catch { throw defektFehler(); }
+          if (!fern || typeof fern !== "object" || Array.isArray(fern)) throw defektFehler();
+        }
+        defektZahl = 0; defektSeit = 0; this.team.defekt = false;
         // Während des Abrufs kann weitergearbeitet worden sein: den Stand erst jetzt festhalten, damit
         // uebernehmen() keine Eingabe aus der Wartezeit überschreibt. Ab hier bis zum Übernehmen ohne Pause.
         lokal = stempeln(basis, teamStand(this.db), basis ? Date.now() : 0);
         const ziel = fern ? zusammenfuehren(lokal, fern, basis) : lokal;
-        if (fern) uebernehmen(this.db, ziel);
+        if (fern) {
+          // Ab jetzt enthält der Datenstand den Teamstand. Bis Stand und neue Basis zusammen gesichert sind, schreibt
+          // das Gerät den Datenstand nicht einzeln (sonst läge ein neuer Stand neben einer alten Basis).
+          this.gsHalten();
+          uebernehmen(this.db, ziel);
+          uebernommen = fern;
+        }
         gesehen = !fern || kanon(ziel) !== kanon(fern) ? await ablage.schreiben(JSON.stringify(ziel)) : marke;
-        basis = ziel;
-        try { localStorage.setItem(BASIS, JSON.stringify(ziel)); } catch { /* voll: Basis nur im Arbeitsspeicher */ }
+        basis = ziel; uebernommen = null;
+        // Erst wenn Datenstand und Basis auf dem Gerät liegen, gilt der Abgleich als abgeschlossen
+        if (!(await this.standSichern({ basis: JSON.stringify(ziel) }))) { Object.assign(this.team, { status: "fehler", fehler: this.gs.fehler || "Auf diesem Gerät nicht gespeichert." }); return; }
         Object.assign(this.team, { zeit: new Date().toISOString(), status: "ok", fehler: "", anmelden: false });
         this.fotosAbgleichen?.();
       } catch (e) {
+        if (uebernommen) {
+          // Die Datei ließ sich nicht schreiben, ihr Stand ist aber schon übernommen: Der gelesene Stand ist jetzt der
+          // gemeinsame Ausgangspunkt. Mit der alten Basis würden die fremden Änderungen als eigene, neue gestempelt.
+          basis = uebernommen; gesehen = null;
+          await this.standSichern({ basis: JSON.stringify(basis) });
+        } else this.gsHalten(false);
         if (e.konflikt) nochmal = true; // jemand anderes hat gerade geschrieben: neu lesen und zusammenführen
         else {
           this.team.status = "fehler";
           this.team.fehler = String(e.message || e);
+          if (e.defekt) {
+            defektZahl++; defektSeit ||= Date.now();
+            // nicht beim ersten Mal: OneDrive und Netzlaufwerke liefern kurzzeitig halbe Dateien
+            if (defektZahl >= DEFEKT_AB && Date.now() - defektSeit >= Math.max(ablage?.takt || 0, DEFEKT_DAUER)) this.team.defekt = true;
+          }
           if (e.anmelden) this.team.anmelden = true;
           if (e.name === "NotAllowedError" || e.name === "SecurityError") { this.team.verbunden = false; this.team.brauchtFreigabe = true; }
         }
       } finally { laeuft = false; }
       if (nochmal) setTimeout(() => this.abgleichen(true), 400 + Math.random() * 600);
     },
+    /**
+     * Selbstheilung: Die Teamdatei ist dauerhaft nicht lesbar (beschädigt). Das Büro schreibt sie aus dem Stand dieses
+     * Geräts neu. Nie automatisch und nie bei bloßem Netzfehler; die anderen Geräte führen ihren Stand beim nächsten
+     * Abgleich wieder dazu (je Datensatz, wie nach jeder überschriebenen Datei).
+     */
+    async teamNeuSchreiben() {
+      if (this.werkstatt() || !ablage || !this.team.defekt || laeuft) return;
+      if (!confirm(`Die Teamdatei „${this.team.name}“ ist beschädigt und lässt sich nicht lesen.\n\nSie wird jetzt aus dem Stand DIESES Geräts neu geschrieben. Was andere Geräte geändert und noch selbst gespeichert haben, kommt bei ihrem nächsten Abgleich wieder dazu. Was nur in der beschädigten Datei stand, ist verloren.\n\nTeamdatei neu schreiben?`)) return;
+      laeuft = true;
+      try {
+        // Noch einmal lesen: Ist die Datei inzwischen wieder in Ordnung, wird ganz normal abgeglichen
+        await ablage.marke();
+        const text = await ablage.lesen();
+        let heil = !text.trim();
+        if (!heil) { try { const f = JSON.parse(text); heil = !!f && typeof f === "object" && !Array.isArray(f); } catch { heil = false; } }
+        if (heil) { defektZahl = 0; defektSeit = 0; this.team.defekt = false; laeuft = false; this.melde("Die Teamdatei ist wieder lesbar. Es wird normal abgeglichen."); return this.abgleichen(true); }
+        const lokal = stempeln(basis, teamStand(this.db), Date.now());
+        gesehen = await ablage.schreiben(JSON.stringify(lokal));
+        basis = lokal; defektZahl = 0; defektSeit = 0;
+        const ok = await this.standSichern({ basis: JSON.stringify(lokal) });
+        Object.assign(this.team, { defekt: false, zeit: new Date().toISOString(), status: ok ? "ok" : "fehler", fehler: ok ? "" : this.gs.fehler });
+        this.melde("Teamdatei neu geschrieben.");
+      } catch (e) {
+        if (e.konflikt) { this.melde("Die Teamdatei wurde gerade von einem anderen Gerät geschrieben. Es wird neu abgeglichen."); setTimeout(() => this.abgleichen(true), 500); }
+        else this.melde("Die Teamdatei ließ sich nicht schreiben: " + String(e.message || e));
+      } finally { laeuft = false; }
+    },
     teamText() {
+      if (this.gs.fremd) return "In anderem Fenster geändert";
+      if (this.gs.fehler) return "Nicht gespeichert";
       if (this.srv?.aktiv) {
         if (this.team.status === "fehler") return navigator.onLine === false ? "Offline, wird nachgeholt" : "Server nicht erreichbar";
         return "Abgeglichen" + (this.team.zeit ? " " + new Date(this.team.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "");
@@ -159,6 +220,7 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
       if (this.team.brauchtFreigabe) return "Teamdatei freigeben";
       if (this.team.anmelden) return "Bei Microsoft anmelden";
       if (!this.team.verbunden) return this.gespeichert ? "Auf diesem Gerät gespeichert" : "Speichert …";
+      if (this.team.defekt) return "Teamdatei beschädigt";
       if (this.team.status === "fehler") return navigator.onLine === false ? "Offline, wird nachgeholt" : "Teamdatei nicht erreichbar";
       return "Team abgeglichen" + (this.team.zeit ? " " + new Date(this.team.zeit).toLocaleTimeString("de-DE", { hour: "2-digit", minute: "2-digit" }) : "");
     },

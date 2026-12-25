@@ -109,7 +109,7 @@
       </template>
     </nav>
     <div class="nav-fuss">
-      <button class="nav-status" @click="team.brauchtFreigabe ? teamFreigeben() : (team.anmelden ? cloudAnmelden() : (werkstatt() ? abgleichen(true) : (einstTab = 'daten', gehe('einstellungen'))))"><span class="punkt" :class="{ ok: team.verbunden ? team.status !== 'fehler' : gespeichert && !team.brauchtFreigabe && !team.anmelden }"></span><span x-text="teamText()"></span></button>
+      <button class="nav-status" @click="team.brauchtFreigabe ? teamFreigeben() : (team.anmelden ? cloudAnmelden() : (werkstatt() ? abgleichen(true) : (einstTab = 'daten', gehe('einstellungen'))))"><span class="punkt" :class="{ ok: !gs.fehler && !gs.fremd && (team.verbunden ? team.status !== 'fehler' : gespeichert && !team.brauchtFreigabe && !team.anmelden) }"></span><span x-text="teamText()"></span></button>
       <a class="nav-status uhr-chip" x-show="meineUhr()" href="#/start"><span class="punkt" :class="{ ok: meineUhr() && !meineUhr().pauseSeit }"></span><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · ' + uhrTitel(meineUhr()) : ''"></span></a>
       <button class="nav-status" @click="benutzerWahl()"><svg class="icon"><use href="#i-user"/></svg><span x-text="ich() ? ich().name + ' · ' + rolleName(ich()) : (srv.ich ? srv.ich.name : 'Benutzer wählen')"></span></button>
     </div>
@@ -178,6 +178,12 @@
       <a class="btn icon-btn ghost" href="#/suche" aria-label="Suche"><svg class="icon"><use href="#i-search"/></svg></a>
     </div>
 
+    <!-- Gerätespeicher: dauerhaft sichtbar auf jeder Seite, solange etwas nicht gespeichert ist -->
+    <div class="speicher-band stapel eng" x-show="gs.fehler || gs.fremd" x-cloak>
+      <div class="card hinweis warn" x-show="gs.fremd"><div class="card-body reihe zwischen"><span><b>In einem anderen Fenster geändert.</b> Dieses Fenster speichert nichts mehr, damit dort nichts überschrieben wird. Bitte neu laden; Eingaben der letzten Sekunden in diesem Fenster gehen dabei verloren.</span><button class="btn klein primary" @click="location.reload()">Neu laden</button></div></div>
+      <div class="card hinweis warn" x-show="gs.fehler && !gs.fremd"><div class="card-body reihe zwischen"><span><b>Nicht gespeichert.</b> <span x-text="gs.fehler"></span></span><span class="reihe"><button class="btn klein" @click="standSichern()">Erneut versuchen</button><button class="btn klein nur-buero" @click="sichern()"><svg class="icon"><use href="#i-download"/></svg>Jetzt sichern</button></span></div></div>
+    </div>
+
     <!-- ============ HEUTE ============ -->
     <template x-if="seite === 'start'">
       <section class="seite">
@@ -204,6 +210,16 @@
         </div>
         <div class="card hinweis" x-show="team.anmelden">
           <div class="card-body reihe zwischen"><span><b>Nicht mit dem Betrieb verbunden.</b> Deine Zeiten und Scans bleiben auf diesem Gerät, bis du dich bei Microsoft anmeldest. Es geht nichts verloren.</span><button class="btn klein primary" @click="cloudAnmelden()">Bei Microsoft anmelden</button></div>
+        </div>
+        <div class="card hinweis warn" x-show="team.defekt">
+          <div class="card-body reihe zwischen">
+            <span x-show="!werkstatt()"><b>Die Teamdatei ist beschädigt.</b> Sie lässt sich seit mehreren Versuchen nicht lesen, der Abgleich steht. Deine Eingaben bleiben auf diesem Gerät. Du kannst die Datei aus dem Stand dieses Geräts neu schreiben.</span>
+            <span x-show="werkstatt()"><b>Die Teamdatei ist beschädigt.</b> Der Abgleich steht, deine Eingaben bleiben auf diesem Gerät. Bitte gib im Büro Bescheid.</span>
+            <button class="btn klein" x-show="!werkstatt()" @click="teamNeuSchreiben()">Teamdatei aus diesem Gerät neu schreiben</button>
+          </div>
+        </div>
+        <div class="card hinweis" x-show="gs.hinweis">
+          <div class="card-body"><span x-text="gs.hinweis"></span></div>
         </div>
         <div class="card hinweis warn" x-show="speicherKnapp()">
           <div class="card-body reihe zwischen">
@@ -1579,8 +1595,7 @@
               </div>
             </div>
 
-            <div class="card hinweis warn" x-show="pf.speicherFehler"><div class="card-body reihe zwischen"><span><b>Nicht gespeichert.</b> <span x-text="pf.speicherFehler"></span></span><button class="btn klein" @click="sichern()"><svg class="icon"><use href="#i-download"/></svg>Jetzt sichern</button></div></div>
-            <div class="card hinweis warn" x-show="!pf.speicherFehler && speicherAnteil() >= 70"><div class="card-body reihe zwischen"><span x-text="'Der Speicher dieses Geräts ist zu ' + speicherAnteil() + ' % belegt. Alte Werbung und erledigte Mails werden auf die Kopfdaten verkürzt; bitte regelmäßig sichern.'"></span><button class="btn klein" @click="sichern()">Sichern</button></div></div>
+            <div class="card hinweis warn" x-show="!gs.fehler && speicherAnteil() >= 70"><div class="card-body reihe zwischen"><span x-text="'Der Speicher dieses Geräts ist zu ' + speicherAnteil() + ' % belegt. Alte Werbung und erledigte Mails werden auf die Kopfdaten verkürzt; bitte regelmäßig sichern.'"></span><button class="btn klein" @click="sichern()">Sichern</button></div></div>
             <div class="card hinweis warn" x-show="postStatus.fehler && !pfStand().fehler.length"><div class="card-body"><b>Outlook meldet einen Fehler</b><p x-text="postStatus.fehler"></p></div></div>
             <div class="pf-ablage" x-show="postStatus.zieht" x-transition.opacity><svg class="icon"><use href="#i-upload"/></svg><b>Loslassen zum Einlesen</b><small>PDF, Bild, XML, ZIP oder gespeicherte Mail</small></div>
 
@@ -2788,6 +2803,10 @@
               <div x-show="team.verbunden || team.brauchtFreigabe || team.anmelden" class="stapel eng">
                 <p class="dim">Datei: <b x-text="team.name"></b><span x-text="team.art === 'cloud' ? ' · über Microsoft 365' : ' · Datei auf diesem PC'"></span><span x-show="team.zeit" x-text="' · zuletzt abgeglichen ' + new Date(team.zeit).toLocaleTimeString('de-DE')"></span></p>
                 <p class="klein-text" x-show="team.status === 'fehler' && team.fehler" x-text="'Letzter Versuch: ' + team.fehler"></p>
+                <div class="stapel eng" x-show="team.defekt">
+                  <p><b>Die Teamdatei ist beschädigt</b> und lässt sich seit mehreren Versuchen nicht lesen. Solange gleicht kein Gerät ab.</p>
+                  <div class="reihe"><button class="btn" @click="teamNeuSchreiben()">Teamdatei aus diesem Gerät neu schreiben</button></div>
+                </div>
                 <div class="reihe"><button class="btn primary" x-show="team.brauchtFreigabe" @click="teamFreigeben()">Teamdatei freigeben</button><button class="btn primary" x-show="team.anmelden" @click="cloudAnmelden()">Bei Microsoft anmelden</button><button class="btn" x-show="team.verbunden" @click="abgleichen(true)">Jetzt abgleichen</button><button class="btn ghost" @click="teamTrennen()">Trennen</button></div>
               </div>
               <div x-show="!team.verbunden && !team.brauchtFreigabe && !team.anmelden" class="stapel">
@@ -2831,6 +2850,13 @@
             <div class="card-body stapel eng">
               <p>Alle Daten liegen in diesem Browser auf diesem Gerät. Mit der Sicherungsdatei schützt du sie und überträgst sie auf ein anderes Gerät.</p>
               <p class="dim" x-text="db.meta.letzteSicherung ? 'Letzte Sicherung: ' + datum(db.meta.letzteSicherung) : 'Noch keine Sicherung erstellt.'"></p>
+              <p class="klein-text" x-text="gsText()"></p>
+              <p class="klein-text" x-show="gs.hinweis" x-text="gs.hinweis"></p>
+              <div class="reihe" x-show="gs.art === 'idb' && gs.dauerhaft !== null">
+                <span class="badge" :class="gs.dauerhaft ? 'ok' : 'warn'" x-text="gs.dauerhaft ? 'Dauerhaft gespeichert' : 'Nicht dauerhaft zugesagt'"></span>
+                <span class="klein-text" x-text="gs.dauerhaft ? 'Der Browser räumt diese Daten nicht von sich aus weg.' : 'Der Browser darf die Daten bei Platzmangel oder langer Pause löschen.'"></span>
+                <button class="btn klein" x-show="!gs.dauerhaft" @click="gsDauerhaft()">Dauerhaft speichern</button>
+              </div>
               <div class="reihe">
                 <button class="btn primary" @click="sichern()"><svg class="icon"><use href="#i-download"/></svg>Sicherung herunterladen</button>
                 <label class="btn">Sicherung einspielen<input type="file" accept="application/json,.json" hidden @change="wiederherstellen($event)"></label>

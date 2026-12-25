@@ -39,19 +39,19 @@ async function anfrage(pfad, { methode = "GET", daten, roh = false, sicht = "" }
   return d;
 }
 
-export function server(SCHLUESSEL) {
-  const BASIS = SCHLUESSEL + "-server", ICH = SCHLUESSEL + "-server-ich";
-  let basis = null, laeuft = false, timer = null, nochmal = false;
-  // Datenstand und Basis gehören zusammen: erst den Datenstand (mit dem Server-Stand als Marke) sichern, dann die Basis.
-  // Klappt das erste nicht (Speicher voll) oder bricht es dazwischen ab, merkt der nächste Start die abweichende
-  // Marke und baut die Basis vom Server neu auf, statt aus fehlenden Datensätzen auf Löschen zu schließen.
-  let dbRef = null;
-  const basisSpeichern = () => {
-    if (!basis) return;
-    try {
-      if (dbRef) { dbRef.meta.serverStand = basis.stand; localStorage.setItem(SCHLUESSEL, JSON.stringify(dbRef)); }
-      localStorage.setItem(BASIS, JSON.stringify(basis));
-    } catch { /* voll: Basis nur im Arbeitsspeicher, beim nächsten Start Neuaufbau */ }
+export function server(SCHLUESSEL, startBasis = null) {
+  const ICH = SCHLUESSEL + "-server-ich";
+  let basis = null, gemerkteBasis = startBasis, laeuft = false, timer = null, nochmal = false;
+  // Datenstand und Basis gehören zusammen: Beide werden in einer Transaktion in den Gerätespeicher geschrieben
+  // (speicher.js), der Datenstand trägt dazu den Server-Stand als Marke. Weicht die Marke beim nächsten Start doch ab
+  // (kleiner Speicher ohne IndexedDB, Abbruch mitten im Abgleich), baut das Gerät die Basis vom Server neu auf,
+  // statt aus fehlenden Datensätzen auf Löschen zu schließen.
+  let app = null;
+  /** Liefert false, wenn das Gerät nicht speichern konnte: Der Abgleich gilt dann nicht als abgeschlossen. */
+  const basisSpeichern = async () => {
+    if (!basis || !app) return true;
+    app.db.meta.serverStand = basis.stand;
+    return app.standSichern({ server: JSON.stringify(basis) });
   };
 
   return {
@@ -91,9 +91,9 @@ export function server(SCHLUESSEL) {
     async serverAngemeldet(ich, offline = false) {
       this.srv.ich = ich;
       this.srv.anmelden = false;
-      dbRef = this.db;
+      app = this;
       try { localStorage.setItem(ICH, JSON.stringify(ich)); } catch { /* egal */ }
-      if (!basis) { try { basis = JSON.parse(localStorage.getItem(BASIS) || "null"); } catch { basis = null; } }
+      if (!basis) { basis = gemerkteBasis; gemerkteBasis = null; }
       if (!basis || basis.konto !== ich.benutzername || (ich.sicht && basis.sicht && basis.sicht !== ich.sicht)) {
         // Anderer Zugang oder andere Rolle auf diesem Gerät: nichts vom vorigen behalten, alles neu vom Server
         if (basis) this.serverLeeren();
@@ -131,7 +131,15 @@ export function server(SCHLUESSEL) {
       for (const l of LISTEN) s[l] = [];
       s.lagerbuch = [];
       Object.assign(this.db, s, { meta: { ...(this.db.meta || {}), serverStand: 0 } });
-      localStorage.removeItem(BASIS);
+      gemerkteBasis = null;
+      this.standSichern({ server: null }); // geleerter Stand und „keine Basis“ zusammen
+    },
+    serverLaeuft() { return laeuft; },
+    /** Ein anderes Fenster hat abgeglichen: dessen Basis gehört zum übernommenen Datenstand. */
+    serverBasisSetzen(b) {
+      if (!this.srv.aktiv || !this.srv.ich || !basis) { gemerkteBasis = b; return; }
+      if (!b || b.konto !== basis.konto || (basis.sicht && b.sicht && b.sicht !== basis.sicht)) return; // passt nicht zu dieser Anmeldung: eigene behalten
+      basis = !b.erst && (this.db.meta.serverStand ?? -1) !== b.stand ? { ...neueBasis(b.konto), sicht: b.sicht || basis.sicht, neuaufbau: true } : b;
     },
 
     async serverAnmelden() {
@@ -154,7 +162,8 @@ export function server(SCHLUESSEL) {
       localStorage.removeItem(ICH);
       this.serverLeeren();
       basis = null;
-      try { localStorage.setItem(SCHLUESSEL, JSON.stringify(this.db)); } catch { /* egal */ }
+      await this.standSichern({ server: null });
+      this.gs.aus = true; // bis zum Neuladen nichts mehr schreiben
       try { for (const n of await caches.keys()) await caches.delete(n); } catch { /* ohne Zwischenspeicher */ }
       location.reload();
     },
@@ -166,8 +175,10 @@ export function server(SCHLUESSEL) {
       this.srv.ich = null; this.srv.anmelden = true;
       await anfrage("abmelden", { methode: "POST" }).catch(() => {});
       this.serverLeeren();
-      basis = null; dbRef = null;
-      try { localStorage.removeItem(ICH); localStorage.removeItem(SCHLUESSEL + "-orte"); localStorage.setItem(SCHLUESSEL, JSON.stringify(this.db)); } catch { /* egal */ }
+      basis = null; app = null;
+      try { localStorage.removeItem(ICH); localStorage.removeItem(SCHLUESSEL + "-orte"); } catch { /* egal */ }
+      // Gerätespeicher ganz leeren: Datenstand, Basis, Reserve vom Umzug und vom letzten Schließen (auch in localStorage)
+      await this.gsLeeren();
       await this.fotosLeeren?.().catch(() => {});
       try { for (const n of await caches.keys()) await caches.delete(n); } catch { /* ohne Zwischenspeicher */ }
       const p = new URLSearchParams(location.search);
@@ -254,7 +265,8 @@ export function server(SCHLUESSEL) {
         await this.serverHolen();
         // Der Server ist die Wahrheit: was nur Verwalter ändern dürfen, gilt wieder so, wie es am Server steht
         if (!ich.verwalter && zuruecksetzen(basis, this.db).length) this.melde("Nur Verwalter können Firmendaten, Kalkulationswerte, Benutzer und Rollen ändern. Deine Änderung wurde zurückgenommen.");
-        basisSpeichern();
+        // Erst wenn Datenstand und Basis auf dem Gerät liegen, gilt der Abgleich als abgeschlossen
+        if (!(await basisSpeichern())) throw Object.assign(new Error(this.gs.fehler || "Auf diesem Gerät nicht gespeichert."), { speicher: true });
         Object.assign(this.team, { zeit: new Date().toISOString(), status: "ok", fehler: "" });
         this.serverPostVerarbeiten?.();
         this.fotosAbgleichen?.(); // Fotos und Belegdateien nachreichen (auch offline aufgenommene), fehlende erneut holen
@@ -288,7 +300,7 @@ export function server(SCHLUESSEL) {
         basis.stand = d.stand;
         if (!d.weiter) break;
       }
-      basisSpeichern();
+      await basisSpeichern();
     },
 
     // =============== Posteingang vom Server (IMAP) ===============
