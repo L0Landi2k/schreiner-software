@@ -66,6 +66,18 @@ test("Zuordnung mit Bestellung und Lieferstand im Projekt", () => {
   assert.equal(E.lieferstand(db, pA).find((x) => x.material.id === "sp-eiche").status, "geliefert");
 });
 
+test("Lieferstand: aus dem Lager genommene Ware gilt als da und zählt nicht als fehlend", () => {
+  const db = betrieb();
+  const pA = db.projekte[0];
+  for (const m of db.materialien) m.bestand = 1000;
+  assert.ok(E.lieferstand(db, pA).every((x) => x.status === "vorrätig"));
+  pA.entnahme = Object.fromEntries(R.materialBedarf(db, pA).map((b) => [b.material.id, b.ausLager]));
+  pA.entnommen = true;
+  for (const m of db.materialien) m.bestand = 0; // Lager danach leer
+  assert.ok(E.lieferstand(db, pA).every((x) => x.status === "entnommen"));
+  assert.deepEqual(E.lieferQuote(db, pA), { gesamt: 0, da: 0 });
+});
+
 test("Artikelnummer schlägt Text; Unbekanntes wird nicht geraten", () => {
   const db = betrieb();
   const g = E.lieferscheinLesen(db, "Seefelder Lieferschein LS-55012\n10 Stk  Art. 71B3550 Scharnier\n3 Stk Irgendwas völlig anderes\nBlum Legrabox pure M 500 mm   4 Set");

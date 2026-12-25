@@ -113,6 +113,31 @@ test("Materialbedarf: ganze Platten, Lagerbestand wird abgezogen", () => {
   assert.equal(b.find((x) => x.material.id === "band").bestellen, 0);
 });
 
+test("Materialbedarf: aus dem Lager Entnommenes wird nicht noch einmal bestellt", () => {
+  const db = standard();
+  const projekt = { positionen: [{ stueck: 1, zeilen: [{ typ: "material", ref: "sp-weiss", menge: 6 }, { typ: "material", ref: "band", menge: 5 }] }] };
+  const sp = R.findeMaterial(db, "sp-weiss"), band = R.findeMaterial(db, "band");
+  sp.bestand = 20; band.bestand = 3;
+  let b = R.materialBedarf(db, projekt);
+  assert.equal(b.find((x) => x.material.id === "sp-weiss").bestellen, 0);
+  assert.equal(b.find((x) => x.material.id === "band").bestellen, 2);
+  // Entnahme wie in der Oberfläche: Bestand sinkt, die Mengen stehen am Auftrag
+  projekt.entnahme = Object.fromEntries(b.map((x) => [x.material.id, x.ausLager]));
+  projekt.entnommen = true;
+  for (const x of b) x.material.bestand -= x.ausLager;
+  sp.bestand = 0; // jemand anderes hat den Rest verbraucht: Der Auftrag hat seine Platten trotzdem
+  b = R.materialBedarf(db, projekt);
+  const s2 = b.find((x) => x.material.id === "sp-weiss"), b2 = b.find((x) => x.material.id === "band");
+  assert.equal(s2.bestellen, 0);
+  assert.equal(s2.ausLager, 0);
+  nah(s2.entnommen, s2.bedarf);
+  assert.equal(b2.entnommen, 3);
+  assert.equal(b2.bestellen, 2); // nur der Rest fehlt
+  // ältere Aufträge ohne Mengen: alles gilt als entnommen
+  assert.equal(R.materialBedarf(db, { ...projekt, entnahme: undefined }).every((x) => x.bestellen === 0), true);
+  assert.equal(R.entnommenMenge({ entnommen: false, entnahme: { band: 3 } }, "band", 5), 0);
+});
+
 test("Standardwerte verweisen nur auf vorhandene Einträge", () => {
   const db = standard();
   const mat = new Set(db.materialien.map((m) => m.id));

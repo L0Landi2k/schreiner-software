@@ -622,7 +622,7 @@
             <input class="titel-eingabe" x-model="projekt.titel" placeholder="Projekttitel" aria-label="Projekttitel">
             <div class="reihe meta">
               <span class="dim" x-text="'Kommission ' + projekt.nr"></span>
-              <select class="schlicht" x-model="projekt.kundeId" aria-label="Kunde">
+              <select class="schlicht" x-model="projekt.kundeId" aria-label="Kunde" @change="anfahrtVomKunden(projekt)">
                 <option value="">Kunde wählen …</option>
                 <template x-for="k in db.kunden" :key="k.id"><option :value="k.id" :selected="k.id === projekt.kundeId" x-text="(k.name || k.firma) + (k.ort ? ', ' + k.ort : '')"></option></template>
               </select>
@@ -632,6 +632,7 @@
             </div>
           </div>
           <div class="projekt-rechts"><div class="summe-kopf nur-buero"><small>Netto</small><b x-text="euro(rech(projekt).netto)"></b></div>
+            <button class="btn klein nur-buero" x-show="projekt.status !== db.status.at(-1)" @click="projektEinplanen(projekt)" title="Leute für diesen Auftrag im Kalender einplanen"><svg class="icon"><use href="#i-calendar"/></svg>Einplanen</button>
             <button class="btn klein" x-show="meineUhr()?.projektId !== projekt.id && projekt.status !== db.status.at(-1)" @click="uhrStart(projekt.id, uhr.gruppe)"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
             <button class="btn klein primary" x-show="meineUhr()?.projektId === projekt.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button></div>
         </header>
@@ -725,11 +726,11 @@
                 <div class="card-head"><h2>Unterschriften</h2></div>
                 <div class="card-body unterschriften">
                   <div x-data="zeichnen(() => ab.kunde, 1000, 300)" class="unterschrift">
-                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
+                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><text x="500" y="150" text-anchor="middle" class="unterschrift-leer" x-show="leer() && !ab.unterschrieben">Hier unterschreiben</text><path :d="d()"/></svg>
                     <div class="reihe zwischen"><small x-text="'Kunde' + (ab.anwesend ? ': ' + ab.anwesend : '')"></small><button class="link" x-show="!ab.unterschrieben && !leer()" @click="leeren()">Neu</button></div>
                   </div>
                   <div x-data="zeichnen(() => ab.firma, 1000, 300)" class="unterschrift">
-                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
+                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><text x="500" y="150" text-anchor="middle" class="unterschrift-leer" x-show="leer() && !ab.unterschrieben">Hier unterschreiben</text><path :d="d()"/></svg>
                     <div class="reihe zwischen"><small x-text="'Für ' + db.firma.name + (ab.fuerUns ? ': ' + ab.fuerUns : '')"></small><button class="link" x-show="!ab.unterschrieben && !leer()" @click="leeren()">Neu</button></div>
                   </div>
                 </div>
@@ -970,11 +971,11 @@
             <div class="card-head"><h2>Soll und Ist</h2><button class="btn klein nur-buero" @click="stundenAlsPosition(projekt)">Gebuchte Stunden als Position abrechnen</button></div>
             <div class="card-body">
               <div class="soll-ist">
-                <div><small>Kalkuliert</small><b x-text="fmt(rech(projekt).stunden, 1) + ' Std.'"></b></div>
+                <div><small>Kalkuliert<span class="nur-breit"> mit Fahrzeit</span></small><b x-text="fmt(nachkalk(projekt).stundenSoll, 1) + ' Std.'"></b></div>
                 <div><small>Gebucht</small><b x-text="fmt(istStunden(projekt), 1) + ' Std.'"></b></div>
-                <div><small>Rest</small><b :class="{ rot: rech(projekt).stunden - istStunden(projekt) < 0 }" x-text="fmt(rech(projekt).stunden - istStunden(projekt), 1) + ' Std.'"></b></div>
+                <div><small>Rest</small><b :class="{ rot: nachkalk(projekt).stundenSoll - istStunden(projekt) < 0 }" x-text="fmt(nachkalk(projekt).stundenSoll - istStunden(projekt), 1) + ' Std.'"></b></div>
               </div>
-              <div class="fortschritt" :class="{ ueber: istStunden(projekt) > rech(projekt).stunden && rech(projekt).stunden > 0 }"><span :style="'width:' + anteil(istStunden(projekt), rech(projekt).stunden) + '%'"></span></div>
+              <div class="fortschritt" :class="{ ueber: istStunden(projekt) > nachkalk(projekt).stundenSoll && nachkalk(projekt).stundenSoll > 0 }"><span :style="'width:' + anteil(istStunden(projekt), nachkalk(projekt).stundenSoll) + '%'"></span></div>
             </div>
           </div>
           <div class="card">
@@ -1042,17 +1043,18 @@
         <!-- Rechnung -->
         <div x-show="tab === 'rechnung'" class="stapel schmal-spalte">
           <div class="card hinweis warn" x-show="!firmaVollstaendig()"><div class="card-body reihe zwischen"><span>Für Rechnungen fehlt noch die Bankverbindung (IBAN) in den Firmendaten.</span><a class="btn klein" href="#/einstellungen">Eintragen</a></div></div>
-          <div class="card">
+          <div class="card hinweis" x-show="hatSchluss(projekt)"><div class="card-body reihe zwischen"><span><b>Die Rechnung ist gestellt.</b> Ändern geht nur über Storno: Rechnung unten öffnen, „Stornieren“, danach neu stellen.</span></div></div>
+          <div class="card" x-show="!hatSchluss(projekt)">
             <div class="card-head"><h2>Rechnung stellen</h2></div>
             <div class="card-body stapel">
               <div class="felder zwei">
-                <label class="feld"><span>Leistungsdatum</span><input type="date" x-model="neueRechnung.leistungsdatum"></label>
+                <label class="feld"><span>Leistungsdatum <small class="dim" x-text="neueRechnung.leistungsdatum ? '' : (projekt.abnahme?.unterschrieben ? 'Tag der Abnahme' : 'heute')"></small></span><input type="date" :value="neueRechnung.leistungsdatum || leistungsdatumVorschlag(projekt)" @change="neueRechnung.leistungsdatum = $event.target.value"></label>
                 <div class="feld"><span>Auftragssumme netto</span><div class="festwert"><b x-text="euro(rech(projekt).netto)"></b></div></div>
               </div>
               <div class="reihe">
                 <span class="mit-einheit abschlag"><input type="number" min="1" max="100" step="any" x-model.number="neueRechnung.prozent" aria-label="Abschlag in Prozent"><em>%</em></span>
                 <button class="btn" @click="abschlagErstellen(projekt)" :disabled="hatSchluss(projekt)">Abschlagsrechnung</button>
-                <button class="btn primary" @click="schlussErstellen(projekt)" :disabled="hatSchluss(projekt)" x-text="abschlaegeVon(projekt).length ? 'Schlussrechnung' : 'Rechnung über alles'"></button>
+                <button class="btn primary" @click="schlussErstellen(projekt)" :disabled="hatSchluss(projekt)" x-text="abschlaegeVon(projekt).length ? 'Schlussrechnung stellen' : 'Rechnung über alles stellen'"></button>
               </div>
               <p class="klein-text">Eine erstellte Rechnung ist festgeschrieben und kann nur storniert werden. Für Geschäftskunden mit E-Rechnungspflicht bitte die Vorgabe des Steuerberaters beachten.</p>
             </div>
@@ -1358,6 +1360,7 @@
       <section class="seite">
         <header class="kopf">
           <div><h1>Rechnungen</h1><p class="sub">Offen: <span x-text="euro(offeneSumme())"></span>. Neue Rechnungen entstehen im Projekt unter „Rechnung“.</p></div>
+          <div class="kopf-aktion nur-buero"><button class="btn" @click="datevDialog('ausgang')" title="Buchungsstapel und Belege eines Monats für den Steuerberater"><svg class="icon"><use href="#i-download"/></svg>Für den Steuerberater</button></div>
         </header>
         <div class="card">
           <div class="liste">
@@ -2870,7 +2873,7 @@
       <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neues Material' : 'Material bearbeiten'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt felder zwei">
         <label class="feld ganz"><span>Bezeichnung</span><input x-model="dialog.daten.name" x-init="dialog.neu && $nextTick(() => $el.focus())"></label>
-        <label class="feld"><span>Art</span><select x-model="dialog.daten.art"><template x-for="a in db.materialarten" :key="a"><option :selected="a === dialog.daten.art" x-text="a"></option></template></select></label>
+        <label class="feld"><span>Art</span><select x-model="dialog.daten.art" @change="terminTitelAuto()"><template x-for="a in db.materialarten" :key="a"><option :selected="a === dialog.daten.art" x-text="a"></option></template></select></label>
         <label class="feld"><span>Einheit</span><select x-model="dialog.daten.einheit"><template x-for="e in ['m²', 'lfm', 'Stk', 'Set', 'm³', 'kg', 'l']" :key="e"><option :selected="e === dialog.daten.einheit" x-text="e"></option></template></select></label>
         <label class="feld"><span>Einkaufspreis netto</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.preis"><em x-text="'€ / ' + dialog.daten.einheit"></em></div></label>
         <label class="feld"><span>Verschnitt</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.verschnitt"><em>%</em></div></label>
@@ -2897,6 +2900,32 @@
     </div>
   </template>
 
+  <template x-if="dialog?.art === 'anfrage'">
+    <div class="dialog" role="dialog" aria-modal="true" @keydown.enter="$event.target.tagName !== 'BUTTON' && anfrageAnlegen()">
+      <div class="dialog-kopf"><div><h2>Neue Anfrage</h2><small class="dim">Zwei Angaben genügen. Alles Weitere kommt später.</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder zwei" x-data="{ get bekannt() { return anfrageKunde() }, get neu() { return !!dialog?.kundeText.trim() && !anfrageKunde() } }">
+        <label class="feld ganz"><span>Was wird gebaut?</span><input x-model="dialog.titel" placeholder="z. B. Einbauschrank Flur" x-init="$nextTick(() => $el.focus())"></label>
+        <label class="feld ganz"><span>Für wen? <small class="dim">Namen tippen: bestehende Kunden erscheinen zur Auswahl</small></span>
+          <input x-model="dialog.kundeText" list="anfrage-kunden" placeholder="Name des Kunden" autocomplete="off">
+          <datalist id="anfrage-kunden"><template x-for="k in db.kunden" :key="k.id"><option :value="kundeEtikett(k)"></option></template></datalist>
+        </label>
+        <p class="hinweis ganz" x-show="bekannt"><span x-text="'Bestehender Kunde' + (bekannt?.nr ? ' ' + bekannt.nr : '') + ([bekannt?.strasse, [bekannt?.plz, bekannt?.ort].filter(Boolean).join(' ')].filter(Boolean).length ? ': ' + [bekannt?.strasse, [bekannt?.plz, bekannt?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '')"></span></p>
+        <template x-if="neu">
+          <div class="felder zwei ganz">
+            <p class="klein-text dim ganz">Neuer Kunde. Adresse und Kontakt gleich mit aufnehmen, dann stimmen Anfahrt, Angebot und Mail von selbst (geht auch später).</p>
+            <label class="feld"><span>Anrede</span><select x-model="dialog.k.anrede"><option value="">–</option><option>Frau</option><option>Herr</option></select></label>
+            <label class="feld"><span>Telefon</span><input type="tel" x-model="dialog.k.telefon"></label>
+            <label class="feld ganz"><span>E-Mail</span><input type="email" x-model="dialog.k.email"></label>
+            <label class="feld ganz"><span>Straße und Hausnummer</span><input x-model="dialog.k.strasse"></label>
+            <label class="feld"><span>PLZ</span><input x-model="dialog.k.plz" inputmode="numeric"></label>
+            <label class="feld"><span>Ort</span><input x-model="dialog.k.ort"></label>
+          </div>
+        </template>
+      </div>
+      <div class="dialog-fuss"><span class="wachsen"></span><button class="btn primary" @click="anfrageAnlegen()">Anfrage anlegen<svg class="icon"><use href="#i-arrow"/></svg></button></div>
+    </div>
+  </template>
+
   <template x-if="dialog?.art === 'kunde'">
     <div class="dialog" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neuer Kunde' : 'Kunde ' + dialog.daten.nr"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
@@ -2909,10 +2938,10 @@
         <label class="feld"><span>Ort</span><input x-model="dialog.daten.ort"></label>
         <label class="feld"><span>Telefon</span><input x-model="dialog.daten.telefon"></label>
         <label class="feld"><span>E-Mail</span><input type="email" x-model="dialog.daten.email"></label>
-        <label class="feld ganz"><span>Briefanrede <small class="dim">leer = automatisch</small></span><input x-model="dialog.daten.briefanrede" :placeholder="anrede(null, { ...dialog.daten, briefanrede: '' })"></label>
+        <label class="feld ganz"><span>Briefanrede <small class="dim">leer = automatisch</small></span><input x-model="dialog.daten.briefanrede" :placeholder="anrede(null, { ...dialog?.daten, briefanrede: '' })"></label>
         <label class="feld ganz"><span>Notiz</span><textarea rows="2" x-model="dialog.daten.notiz"></textarea></label>
-        <div class="feld ganz" x-show="!dialog.neu && kundenProjekte(dialog.daten).length"><span>Projekte</span>
-          <div class="liste rand"><template x-for="p in kundenProjekte(dialog.daten)" :key="p.id"><a class="liste-zeile" :href="'#/projekt/' + p.id"><div><b x-text="p.titel"></b><small x-text="p.nr + ' · ' + p.status"></small></div><b class="betrag" x-text="euro0(rech(p).netto)"></b></a></template></div>
+        <div class="feld ganz" x-show="!dialog.neu && kundenProjekte(dialog?.daten || {}).length"><span>Projekte</span>
+          <div class="liste rand"><template x-for="p in kundenProjekte(dialog?.daten || {})" :key="p.id"><a class="liste-zeile" :href="'#/projekt/' + p.id"><div><b x-text="p.titel"></b><small x-text="p.nr + ' · ' + p.status"></small></div><b class="betrag" x-text="euro0(rech(p).netto)"></b></a></template></div>
         </div>
       </div>
       <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="kundeLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="kundeSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
@@ -3133,14 +3162,17 @@
     <div class="dialog" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neuer Termin' : 'Termin'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt felder zwei">
-        <label class="feld ganz"><span>Titel</span><input x-model="dialog.daten.titel" placeholder="z. B. Aufmaß Familie Beispiel" x-init="dialog.neu && $nextTick(() => $el.focus())"></label>
+        <label class="feld ganz"><span>Titel</span><input x-model="dialog.daten.titel" @input="dialog.titelVonHand = true" placeholder="z. B. Aufmaß Familie Beispiel" x-init="dialog.neu && !dialog.daten.titel && $nextTick(() => $el.focus())"></label>
         <label class="feld"><span>Datum</span><input type="date" x-model="dialog.daten.datum"></label>
         <label class="feld"><span>Uhrzeit</span><input type="time" x-model="dialog.daten.zeit"></label>
         <label class="feld"><span>Art</span><select x-model="dialog.daten.art"><template x-for="a in db.terminarten" :key="a.id"><option :selected="a.name === dialog.daten.art" x-text="a.name"></option></template></select></label>
-        <label class="feld"><span>Wer</span><select x-model="dialog.daten.person"><option value="">Ganzes Team</option><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :selected="b.name === dialog.daten.person" x-text="b.name"></option></template></select></label>
+        <label class="feld" x-show="!dialog.neu"><span>Wer</span><select x-model="dialog.daten.person"><option value="">Ganzes Team</option><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :selected="b.name === dialog.daten.person" x-text="b.name"></option></template></select></label>
+        <div class="feld ganz" x-show="dialog.neu"><span>Wer <small class="dim">mehrere antippen: jede Person bekommt den Termin</small></span>
+          <div class="chips schmal"><button type="button" class="chip" :class="{ an: !terminPersonen().length }" @click="dialog.personen = []; dialog.daten.person = ''">Ganzes Team</button><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><button type="button" class="chip" :class="{ an: terminPersonen().includes(b.name) }" @click="terminPersonUmschalten(b.name)" x-text="b.name"></button></template></div>
+        </div>
         <label class="feld"><span>Bis <small class="dim">bei mehreren Tagen</small></span><input type="date" x-model="dialog.daten.bis" :min="dialog.daten.datum"></label>
         <label class="feld"><span>Stunden je Tag</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model="dialog.daten.stunden" :placeholder="terminStunden({ art: dialog.daten.art })"><em>Std.</em></div></label>
-        <label class="feld ganz"><span>Projekt</span><select x-model="dialog.daten.projektId"><option value="">–</option><template x-for="p in db.projekte" :key="p.id"><option :value="p.id" :selected="p.id === dialog.daten.projektId" x-text="p.nr + ' ' + p.titel"></option></template></select></label>
+        <label class="feld ganz"><span>Projekt</span><select x-model="dialog.daten.projektId" @change="terminTitelAuto()"><option value="">–</option><template x-for="p in db.projekte" :key="p.id"><option :value="p.id" :selected="p.id === dialog.daten.projektId" x-text="p.nr + ' ' + p.titel"></option></template></select></label>
         <label class="feld ganz"><span>Notiz</span><input x-model="dialog.daten.notiz"></label>
       </div>
       <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="terminLoeschen(dialog.daten)">Löschen</button><button class="btn ghost" x-show="dialog.daten.projektId && dialog.daten.titel && dialog.daten.datum" @click="terminSpeichernBestaetigen()"><svg class="icon"><use href="#i-mail"/></svg>Speichern und bestätigen</button><span class="wachsen"></span><button class="btn primary" @click="terminSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
@@ -3241,10 +3273,10 @@
       <div class="dialog-inhalt stapel">
         <div class="schritte">
           <button class="wahl-karte gross" @click="angebotPerMail(p)" :disabled="pdfLaeuft"><svg class="icon"><use href="#i-mail"/></svg><div><b x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Angebot als PDF per E-Mail senden'"></b><small x-text="(kunde(p.kundeId)?.email ? 'An ' + kunde(p.kundeId).email : 'Beim Kunden ist keine E-Mail hinterlegt') + '. Danach Wiedervorlage in ' + db.werte.nachfassTage + ' Tagen.'"></small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
-          <p class="klein-text dim">Schon auf anderem Weg verschickt (Post, persönlich)? Dann unten „Gesendet“ drücken. <button class="link" @click="dialog = null; angebotZeigen(p)">Angebot ansehen</button></p>
+          <button class="wahl-karte" @click="dialog = null; angebotZeigen(p)"><svg class="icon"><use href="#i-file"/></svg><div><b>Angebot erst ansehen</b><small>Prüfen, drucken oder als PDF speichern</small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
         </div>
       </div>
-      <div class="dialog-fuss"><button class="btn ghost" x-show="p.angebotInfo?.gesendet" @click="auftragErteilt(p)">Kunde hat schon beauftragt</button><span class="wachsen"></span><button class="btn primary" @click="angebotAlsGesendet(p)"><svg class="icon"><use href="#i-check"/></svg>Gesendet</button></div>
+      <div class="dialog-fuss"><button class="btn ghost" x-show="p.angebotInfo?.gesendet" @click="auftragErteilt(p)">Kunde hat schon beauftragt</button><span class="wachsen"></span><button class="btn" @click="angebotAlsGesendet(p)" title="Per Post oder persönlich übergeben: nur als gesendet vermerken"><svg class="icon"><use href="#i-check"/></svg>Schon verschickt</button></div>
     </div>
   </template>
 
