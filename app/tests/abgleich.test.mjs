@@ -413,3 +413,39 @@ test("Checklisten-Vorschläge nach einem Update überschreiben keine angepasste 
   b.sync(datei, 300); a.sync(datei, 310);
   for (const g of [a, b]) assert.equal(g.db.checklisten.find((v) => v.id === "cl-auftrag").name, "Auftragsstart bei uns");
 });
+
+test("Dokumente am Projekt: zwei Geräte laden gleichzeitig hoch – beide bleiben; Löschen nur über den Vermerk", () => {
+  const dok = (id, x = {}) => ({ id, name: id + ".pdf", art: "plan", typ: "application/pdf", groesse: 1000, wer: "Anna", benutzerId: "b1", zeit: "2026-12-25T08:00:00Z", datei: "pdok:" + id, nurBuero: false, quelle: "upload", ...x });
+  const datei = {}, a = geraet(neu()), b = geraet(standard());
+  a.sync(datei, 100); b.sync(datei, 110);
+  const pa = () => a.db.projekte.find((p) => p.id === "p1"), pb = () => b.db.projekte.find((p) => p.id === "p1");
+  // gleichzeitig: Büro legt den Plan ab, die Werkstatt ein Foto
+  pa().dokumente = [dok("plan1")];
+  pb().dokumente = [dok("foto1", { name: "foto1.jpg", art: "foto-baustelle", typ: "image/jpeg", wer: "Tom", benutzerId: "b3" })];
+  a.sync(datei, 200); b.sync(datei, 210); a.sync(datei, 220);
+  assert.deepEqual(pa().dokumente.map((d) => d.id).sort(), ["foto1", "plan1"]);
+  assert.deepEqual(pb().dokumente.map((d) => d.id).sort(), ["foto1", "plan1"]);
+  // gleichzeitig: A benennt den Plan um, B legt noch ein Foto dazu und ändert die Art des Plans
+  pa().dokumente.find((d) => d.id === "plan1").name = "Grundriss.pdf";
+  pb().dokumente.find((d) => d.id === "plan1").art = "sonstiges";
+  pb().dokumente.push(dok("foto2"));
+  a.sync(datei, 300); b.sync(datei, 310); a.sync(datei, 320);
+  for (const p of [pa(), pb()]) {
+    assert.equal(p.dokumente.length, 3);
+    const plan = p.dokumente.find((d) => d.id === "plan1");
+    assert.equal(plan.name, "Grundriss.pdf"); assert.equal(plan.art, "sonstiges");
+  }
+  // Ein Gerät, dem ein Eintrag einfach fehlt (z. B. älterer Stand): nichts wird gelöscht
+  pb().dokumente = pb().dokumente.filter((d) => d.id !== "foto1");
+  b.sync(datei, 400); a.sync(datei, 410); b.sync(datei, 420);
+  assert.equal(pa().dokumente.length, 3); assert.equal(pb().dokumente.length, 3);
+  // Löschen mit Vermerk kommt überall an, auch wenn das andere Gerät denselben Eintrag gerade umbenennt
+  pa().dokumente = pa().dokumente.map((d) => (d.id === "foto2" ? { id: "foto2", name: d.name, geloescht: "2026-12-25T10:00:00Z", geloeschtVon: "Anna" } : d));
+  pb().dokumente.find((d) => d.id === "foto2").name = "umbenannt.pdf";
+  a.sync(datei, 500); b.sync(datei, 510); a.sync(datei, 520);
+  for (const p of [pa(), pb()]) {
+    assert.equal(p.dokumente.length, 3);
+    const weg = p.dokumente.find((d) => d.id === "foto2");
+    assert.equal(weg.geloescht, "2026-12-25T10:00:00Z"); assert.equal(weg.datei, undefined);
+  }
+});

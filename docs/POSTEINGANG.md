@@ -42,6 +42,10 @@ einordnen, ablegen, nachweisen.
   herunterladen), Rechnungsfelder zum Korrigieren (Ablagemonat änderbar → Monatsordner), Verknüpfungen
   (Kunde/Projekt/Lieferant anlegen), Einordnung ändern (*Künftig immer so* merkt den Absender), *Als bezahlt
   markieren*, *Beantwortet*, Nachweis. **Stimmt so** bestätigt die Erkennung und springt zum nächsten Eintrag.
+- **Projekt zuordnen** (unter „Verknüpft“): jede Mail von Hand einem Projekt geben, ändern oder die Zuordnung
+  aufheben (`zuordnungHand`: erneutes Einlesen überschreibt sie nicht). Zugeordnete Mails stehen in der Akte des
+  Projekts (Karte „Mails“). Am Anhang legt das Ordner-Symbol *Zum Projekt ablegen* die Datei als Dokument in die
+  Projektmappe (`docs/PROJEKTMAPPE.md`).
 - **DATEV** (Knopf über der Liste bei Rechnungsordnern): Zeitraum und Zuordnung wählen, Vorschau mit Fehlern und
   Hinweisen (anklicken springt zum Beleg), dann Buchungsstapel, Kreditoren/Debitoren und Belegpaket laden.
 - **Werkstatt-Ansicht**: nur Scannen; der Beleg geht ans Büro, Mails und Beträge sind nicht sichtbar.

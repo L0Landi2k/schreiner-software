@@ -64,8 +64,10 @@ FELDER_OHNE_PREISE = {
     # ``hinweise`` (anlegen, „gelesen“ für sich selbst, eigene aufheben) und ``verlauf`` (Einträge mit Beträgen bleiben)
     # werden eigens behandelt, siehe _hinweise_schreiben/_verlauf_schreiben. ``geaendert`` = „Zuletzt geändert“,
     # ``checklisten`` = Vermerk, welche Checklisten-Vorlage am Projekt schon angelegt wurde (app/js/hinweise.js).
+    # ``dokumente`` (Projektmappe, app/js/dokumente.js): hochladen ja, ändern und löschen nur eigene; Einträge „nur
+    # Büro“ kennt das Gerät nicht, sie bleiben am Server erhalten, siehe _dokumente_schreiben.
     "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "entnahme", "notizen", "aufmass", "abnahme",
-                 "hinweise", "geaendert", "checklisten"},
+                 "hinweise", "geaendert", "checklisten", "dokumente"},
     "materialien": {"bestand"},
     "bestellungen": {"status"},  # dazu zeilen[].geliefert, siehe unten
 }
@@ -181,7 +183,49 @@ def lesbar(sicht, liste, schluessel, daten):
         _entfernen(d, p)
     if liste == "projekte" and isinstance(d.get("verlauf"), list):
         d["verlauf"] = [v for v in d["verlauf"] if not verlauf_hat_betrag(v)]
+    if liste == "projekte" and isinstance(d.get("dokumente"), list):
+        d["dokumente"] = [x for x in d["dokumente"] if not dokument_nur_buero(x)]
     return d
+
+
+def dokument_nur_buero(d):
+    """Dokument der Projektmappe, das Rollen ohne Preise nicht sehen (Angebot, Rechnung, Vertrag …). Nur ein
+    ausdrückliches ``nurBuero: false`` gibt es frei; alles Unklare bleibt beim Büro (sicherer Ausfall)."""
+    return not isinstance(d, dict) or d.get("nurBuero") is not False
+
+
+# Was die Werkstatt an einem eigenen Dokument ändern darf (Löschen = Vermerk ``geloescht`` am Eintrag)
+DOKUMENT_AENDERBAR = ("name", "art")
+
+
+def _dokumente_schreiben(sicht, alt, neu):
+    """Dokumente am Projekt von einer Rolle ohne Preise: neue anlegen (immer unter eigenem Namen, nie „nur Büro“),
+    eigene umbenennen, umsortieren und löschen (Vermerk). Fremde und „nur Büro“-Einträge bleiben, wie sie sind –
+    das Gerät kennt die verborgenen gar nicht und darf sie darum weder löschen noch überschreiben."""
+    alt = [d for d in (alt if isinstance(alt, list) else []) if isinstance(d, dict)]
+    if not isinstance(neu, list):
+        return alt
+    eingang = {d.get("id"): d for d in neu if isinstance(d, dict) and d.get("id") is not None}
+    aus, bekannt = [], set()
+    for d in alt:
+        bekannt.add(d.get("id"))
+        n = eingang.get(d.get("id"))
+        eigen = bool(sicht.person_id) and d.get("benutzerId") == sicht.person_id
+        if n is None or not eigen or dokument_nur_buero(d) or d.get("geloescht"):
+            aus.append(d)
+            continue
+        if n.get("geloescht"):
+            aus.append({"id": d.get("id"), "name": d.get("name", ""), "art": d.get("art", ""), "nurBuero": False,
+                        "benutzerId": d.get("benutzerId"), "zeit": d.get("zeit", ""), "geloescht": n["geloescht"],
+                        "geloeschtVon": sicht.person_name or ""})
+            continue
+        aus.append({**d, **{k: n[k] for k in DOKUMENT_AENDERBAR if isinstance(n.get(k), str)}})
+    for d in neu:
+        if not isinstance(d, dict) or d.get("id") is None or d.get("id") in bekannt or d.get("geloescht"):
+            continue
+        bekannt.add(d["id"])
+        aus.append({**d, "benutzerId": sicht.person_id, "wer": sicht.person_name or d.get("wer", ""), "nurBuero": False})
+    return aus
 
 
 def verlauf_hat_betrag(v):
@@ -359,6 +403,9 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None, selbst_angelegt
             elif liste == "projekte" and k == "verlauf":
                 if "verlauf" in neu:
                     aus[k] = _verlauf_schreiben(alt.get(k), neu[k])
+            elif liste == "projekte" and k == "dokumente":
+                if "dokumente" in neu or "dokumente" in alt:
+                    aus[k] = _dokumente_schreiben(sicht, alt.get(k), neu.get(k))
             elif k in neu:
                 aus[k] = neu[k]
         if liste == "bestellungen":

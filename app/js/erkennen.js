@@ -225,7 +225,7 @@ function passt(token, wortliste, lautliste) {
  * Übergreifende Suche. Jedes Suchwort muss im Eintrag oder in seinem Umfeld (Kunde, Projekt) vorkommen.
  * Ergebnis: nach Kunden gruppierte Treffer („Ordner“), beste zuerst.
  */
-export function suchen(db, anfrage) {
+export function suchen(db, anfrage, { buero = true } = {}) {
   const tokens = woerter(anfrage);
   if (!tokens.length) return [];
   const kundeText = (k) => (k ? `${k.name} ${k.firma} ${k.nr} ${k.ort}` : "");
@@ -246,6 +246,12 @@ export function suchen(db, anfrage) {
   for (const b of db.belege || []) { const p = P(b.projektId); add("Beleg", b.id, [b.art, b.nummer].filter(Boolean).join(" "), `${b.absender} · ${b.datum}`, p?.kundeId, `${b.art} ${b.nummer} ${b.absender} ${b.datum}`, `${projektText(p)} ${kundeText(K(p?.kundeId))}`, p ? `#/projekt/${p.id}/akte` : "#/posteingang", b.datum); }
   for (const t of db.termine || []) { const p = P(t.projektId); add("Termin", t.id, t.titel, `${t.datum} · ${t.art}`, p?.kundeId, `${t.titel} ${t.art} ${t.datum} ${t.person}`, `${projektText(p)} ${kundeText(K(p?.kundeId))}`, "#/kalender", t.datum); }
   for (const a of db.aufgaben || []) { const p = P(a.projektId); add("Aufgabe", a.id, a.text, [a.erledigt ? "erledigt" : "offen", a.person || "alle", a.frist].filter(Boolean).join(" · "), p?.kundeId, `${a.text} aufgabe ${String(a.art || "mangel").toLowerCase() === "aufgabe" ? "" : "mangel"} ${a.person || ""}`, `${projektText(p)} ${kundeText(K(p?.kundeId))}`, p ? `#/projekt/${p.id}/${a.checkliste || String(a.art || "mangel").toLowerCase() === "aufgabe" ? "akte" : "abnahme"}` : "#/start", a.frist || a.erstellt || ""); }
+  // Dokumente der Projektmappe (dokumente.js): nach Name und Art; „nur Büro“ nicht in der Werkstatt-Ansicht
+  const artName = (id) => (db.regeln?.dokumente?.arten || []).find((a) => a.id === id)?.name || "";
+  for (const p of db.projekte) for (const d of Array.isArray(p.dokumente) ? p.dokumente : []) {
+    if (!d || d.geloescht || (d.nurBuero && !buero)) continue;
+    add("Dokument", d.id, d.name || "Dokument", [artName(d.art), p.nr, String(d.zeit || "").slice(0, 10)].filter(Boolean).join(" · "), p.kundeId, `${d.name || ""} ${artName(d.art)} dokument`, `${projektText(p)} ${kundeText(K(p.kundeId))} ${d.wer || ""}`, `#/projekt/${p.id}/dokumente`, String(d.zeit || "").slice(0, 10));
+  }
   for (const m of db.materialien) add("Material", m.id, m.name, `${m.art} · ${L(m.lieferant)}`, "", `${m.name} ${m.artnr} ${m.art}`, L(m.lieferant), "#/lager");
 
   const treffer = [];
@@ -259,7 +265,7 @@ export function suchen(db, anfrage) {
     }
     if (ok) treffer.push({ ...d, punkte });
   }
-  const rang = { Kunde: 0, Projekt: 1, Rechnung: 2, Bestellung: 3, Muster: 3, Lieferschein: 4, Beleg: 4, Termin: 5, Aufgabe: 5, Material: 6 };
+  const rang = { Kunde: 0, Projekt: 1, Rechnung: 2, Bestellung: 3, Muster: 3, Lieferschein: 4, Beleg: 4, Dokument: 4, Termin: 5, Aufgabe: 5, Material: 6 };
   const gruppen = new Map();
   for (const t of treffer) (gruppen.get(t.kundeId) || gruppen.set(t.kundeId, []).get(t.kundeId)).push(t);
   return [...gruppen.entries()].map(([kundeId, liste]) => {
