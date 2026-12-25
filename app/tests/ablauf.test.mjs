@@ -101,7 +101,7 @@ test("Nachtrag: Änderungen nach dem Auftrag werden eigene Positionen statt stil
   assert.equal(A.nachtragAusweisen(db, p, "2026-12-05", nid), 2);
   assert.equal(A.nachtragPruefen(db, p).differenz, 0);
   assert.equal(R.projektRechnen(db, p).netto, nachher); // Summe bleibt, aber getrennt ausgewiesen
-  assert.equal(R.positionRechnen(db, p.positionen[0]).gesamt, vorher); // ursprüngliche Position unverändert
+  assert.equal(R.projektRechnen(db, p).positionen[0].gesamt, vorher); // ursprüngliche Position im Projekt unverändert
   assert.equal(p.positionen.filter((x) => x.nachtrag).length, 2);
 });
 

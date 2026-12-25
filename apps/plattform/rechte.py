@@ -40,7 +40,10 @@ PREIS_PFADE = {
     "materialien": ["preis", "preisVerlauf", "ek", "vk"],
     "leistungen": ["material", "verschleiss", "fremd"],
     "projekte": ["rabatt", "auftragStand", "nachkalkulation", "positionen[].preisManuell", "positionen[].zeilen[].betrag",
-                 "positionen[].einzel", "positionen[].gesamt"],
+                 "positionen[].einzel", "positionen[].gesamt",
+                 # Belege festschreiben: gesendete Angebots-Fassungen (Positionen mit Preisen) und der beim
+                 # Nachtrag anerkannte Stand einer Position (enthält ihren Wert)
+                 "angebotFassungen", "positionen[].lautAuftrag"],
     "bausteine": ["zeilen[].betrag"],
     "moebeltypen": ["vorlage[].betrag"],
     "bestellungen": ["zeilen[].preis", "summe"],

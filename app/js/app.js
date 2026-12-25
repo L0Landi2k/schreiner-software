@@ -21,6 +21,7 @@ import { aufmassWerkzeug } from "./aufmass.js";
 import { stundenkonto } from "./stundenkonto.js";
 import { speicherOeffnen, geraetespeicher } from "./speicher.js";
 import { kundenupdates } from "./kundenupdates.js";
+import * as B from "./belege.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -198,6 +199,8 @@ document.addEventListener("alpine:init", () => {
     neueRechnung: { prozent: 40, leistungsdatum: "" },
     kalenderAlle: false,
     logoOk: false,
+    druckLogoOk: false,
+    nrLaeuft: "", // "rechnung" | "angebot": vor dem Vergeben der Nummer wird gerade abgeglichen
     neuePin: "",
     seiten: SEITEN,
     seite: "start",
@@ -275,6 +278,15 @@ document.addEventListener("alpine:init", () => {
         if (!quelle) return;
         const bild = new Image();
         bild.onload = () => { if (this.logoQuelle() === quelle) this.logoOk = true; };
+        bild.src = quelle;
+      });
+      // Logo der Druckansicht: bei festgehaltenen Belegen das Logo von damals (siehe druckLogo)
+      Alpine.effect(() => {
+        const quelle = this.druck ? this.druckLogo() : "";
+        this.druckLogoOk = false;
+        if (!quelle) return;
+        const bild = new Image();
+        bild.onload = () => { if (this.druck && this.druckLogo() === quelle) this.druckLogoOk = true; };
         bild.src = quelle;
       });
     },
@@ -405,7 +417,7 @@ document.addEventListener("alpine:init", () => {
     spPosition() {
       const eingabe = JSON.parse(JSON.stringify(this.sp));
       delete eingabe.anfahrt; // gehört zum Projekt, nicht zur Position
-      return { id: id(), titel: this.spTitel(), beschreibung: this.spBeschreibung(), stueck: Math.max(1, R.zahl(this.sp.stueck) || 1), preisManuell: null, eingabe, zeilen: this.spZeilen.map((z) => ({ id: id(), ...z })) };
+      return { id: id(), titel: this.spTitel(), beschreibung: this.spBeschreibung(), stueck: R.stueckZahl(this.sp.stueck), preisManuell: null, eingabe, zeilen: this.spZeilen.map((z) => ({ id: id(), ...z })) };
     },
     spUebernehmen() {
       // Doppelklick: Der zweite Klick käme nach dem Zurücksetzen und würde ein zweites Projekt anlegen
@@ -459,7 +471,11 @@ document.addEventListener("alpine:init", () => {
       this.gehe("projekt", p.id, "aufmass");
     },
     projektLoeschen(p) {
-      if (!confirm(`Projekt ${p.nr} „${p.titel}“ wirklich löschen?`)) return;
+      // Rechnungen (auch stornierte) müssen ihr Projekt behalten: nicht löschen, sondern abschließen
+      const re = this.db.rechnungen.filter((r) => r.projektId === p.id);
+      if (re.length) { this.melde(`Zu diesem Projekt gibt es ${re.length === 1 ? "eine Rechnung" : re.length + " Rechnungen"} (${re.map((r) => r.nr).slice(0, 3).join(", ")}${re.length > 3 ? " …" : ""}). Es kann nicht gelöscht werden, nur abgeschlossen.`); this.dialog = { art: "hinweis", titel: "Projekt bleibt erhalten", text: `Zu Projekt ${p.nr} „${p.titel}“ gibt es ${re.length === 1 ? "eine Rechnung" : re.length + " Rechnungen"} (${re.map((r) => r.nr).join(", ")}). Rechnungen müssen aufbewahrt werden und brauchen ihr Projekt. Du kannst das Projekt abschließen; löschen geht nicht.` }; return; }
+      const zeiten = this.db.zeiten.filter((z) => z.projektId === p.id).length;
+      if (!confirm(`Projekt ${p.nr} „${p.titel}“ wirklich löschen?${zeiten ? `\n\nDie ${zeiten} gebuchten Zeiten dieses Projekts werden mit gelöscht.` : ""}`)) return;
       this.db.projekte = this.db.projekte.filter((x) => x.id !== p.id);
       this.db.zeiten = this.db.zeiten.filter((z) => z.projektId !== p.id);
       this.gehe("projekte");
@@ -502,7 +518,72 @@ document.addEventListener("alpine:init", () => {
       if (!p.betreff) p.betreff = p.titel;
       if (p.status === this.db.status[0]) this.statusSetzen(p, this.db.status[1] || p.status);
     },
-    angebotZeigen(p) { this.angebotErstellen(p); this.druck = { art: "angebot", id: p.id }; },
+    /** Angebotsnummer vergeben, falls noch keine da ist (vorher abgleichen). Liefert das frische Projekt oder null. */
+    async angebotBereit(p) {
+      if (!p.angebotNr) {
+        if (this.nrLaeuft) return null;
+        const id0 = p.id;
+        if (!(await this.nummerVorbereiten("angebot"))) return null;
+        p = this.db.projekte.find((x) => x.id === id0);
+        if (!p) return null;
+      }
+      const neu = !p.angebotNr, pid = p.id;
+      this.angebotErstellen(p);
+      if (neu) { await this.nummerMelden("angebot"); p = this.db.projekte.find((x) => x.id === pid) || null; }
+      return p;
+    },
+    async angebotZeigen(p) { p = await this.angebotBereit(p); if (p) this.druck = { art: "angebot", id: p.id }; },
+    // ----- Festgehaltene Fassungen des Angebots (belege.js) -----
+    angebotJetzt(p, nachtrag = false) { return B.angebotFassung(this.db, p, this.kunde(p.kundeId), { heute: heute(), nachtrag }); },
+    angebotLetzte(p) { return B.letzteFassung(p); },
+    angebotAbweichung(p) { const f = B.letzteFassung(p); return f ? B.angebotAbweichung(f, this.angebotJetzt(p)) : { abweichend: false, betrag: 0 }; },
+    fassungZeigen(p, f = B.letzteFassung(p)) { if (f) this.druck = { art: "angebot", id: p.id, fassung: f.id }; },
+    /** Was die Druckansicht als Angebot zeigt: die gewählte festgehaltene Fassung oder den Stand von jetzt. */
+    druckAngebot() {
+      const p = this.druckProjekt;
+      if (!p) return null;
+      const f = this.druck.fassung && (p.angebotFassungen || []).find((x) => x.id === this.druck.fassung);
+      return f || this.angebotJetzt(p, !!this.druck.nachtrag);
+    },
+    /** Firma des Belegs in der Druckansicht: bei Rechnungen und gesendeten Angeboten der Stand von damals. */
+    druckFirma() {
+      const r = this.druckRechnung();
+      if (r) return B.rechnungSicht(this.db, r).firma;
+      const p = this.druck?.fassung ? this.druckProjekt : null;
+      const f = p && (p.angebotFassungen || []).find((x) => x.id === this.druck.fassung);
+      return f?.firma || B.firmaStand(this.db.firma);
+    },
+    druckFirmaZeilen() { return B.firmaZeilen(this.druckFirma()); },
+    druckLogo() { return B.logoZuStand(this.druckFirma(), this.db.firma); },
+    druckRechnungSicht() { const r = this.druckRechnung(); return r ? B.rechnungSicht(this.db, r) : null; },
+    // ----- Eingaben begrenzen -----
+    stueckSetzen(pos, el) {
+      const n = R.stueckZahl(el.value);
+      if (String(n) !== String(el.value).trim()) this.melde("Stückzahl: nur ganze Stück ab 1.");
+      pos.stueck = n; el.value = n;
+    },
+    /** Menge oder Stunden einer Zeile: nie negativ. */
+    mengeSetzen(z, feld, el) {
+      let n = R.zahl(el.value);
+      if (n < 0) { n = 0; this.melde(feld === "stunden" ? "Stunden können nicht negativ sein." : "Die Menge kann nicht negativ sein."); }
+      z[feld] = n; el.value = n;
+    },
+    preisHandSetzen(pos, el) {
+      if (String(el.value).trim() === "") { pos.preisManuell = null; return; }
+      const n = Math.round((R.zahl(el.value) + Number.EPSILON) * 100) / 100;
+      if (n !== R.zahl(el.value)) this.melde("Preis von Hand auf ganze Cent gerundet.");
+      pos.preisManuell = n; el.value = n;
+    },
+    /** Hinweis in der Kalkulation, wenn der Preis einer Position seit dem Auftrag feststeht. */
+    festText(pos, p) {
+      const x = this.posRech(pos, p);
+      if (!x.fest) return "";
+      let t = "Preis laut Auftrag vom " + this.datum(p.auftragStand?.datum);
+      if (pos.lautAuftrag) return t + ". Was danach geändert wurde, steht im Nachtrag oder wird nicht berechnet.";
+      if (x.mengeDelta) return t + `; ${Math.abs(x.mengeDelta)} Stück ${x.mengeDelta > 0 ? "mehr" : "weniger"} zum beauftragten Stückpreis.`;
+      if (Math.abs(x.heuteGesamt - x.gesamt) >= 0.01) t += `; mit heutigen Werten wären es ${this.euro(x.heuteGesamt)}`;
+      return t + ".";
+    },
     gueltigBis(p) { const d = new Date(p.angebotDatum || heute()); d.setDate(d.getDate() + R.zahl(this.db.werte.angebotGueltigTage)); return this.datum(d); },
     text(schluessel) {
       return (this.db.texte[schluessel] || "").replaceAll("{zahlungsziel}", this.db.werte.zahlungszielTage).replaceAll("{gueltig}", this.db.werte.angebotGueltigTage).replaceAll("{faellig}", this.datum(this.druckRechnung()?.faelligAm));
@@ -674,6 +755,7 @@ document.addEventListener("alpine:init", () => {
     zeitBuchen(p) {
       const z = this.neueZeit;
       if (!R.zahl(z.stunden)) return this.melde("Bitte Stunden eintragen.");
+      if (R.zahl(z.stunden) < 0) return this.melde("Stunden können nicht negativ sein. Eine falsche Buchung bitte löschen.");
       this.db.zeiten.unshift({ id: id(), projektId: p.id, datum: z.datum || heute(), person: z.person || this.ich()?.name || "", stunden: R.zahl(z.stunden), taetigkeit: z.taetigkeit || z.gruppe, gruppe: z.gruppe });
       this.neueZeit = { datum: z.datum, person: z.person, stunden: "", taetigkeit: "", gruppe: z.gruppe };
     },
