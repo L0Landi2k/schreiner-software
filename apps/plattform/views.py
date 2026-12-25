@@ -688,3 +688,12 @@ def ki(request):
         abgleich.ki_buchen(b, lage["monat"], ki_kosten(daten["usage"], preis), benutzer=request.user, geraet=_geraet(request))
     antwort = HttpResponse(r.content, status=r.status_code, content_type=r.headers.get("content-type", "application/json"))
     return antwort
+
+
+@require_http_methods(["POST"])
+@api()
+def kundenseite_foto(request):
+    """Foto eines gesendeten Kunden-Updates für die Projektseite des Kunden (siehe kundenseite.py)."""
+    from .kundenseite import foto_hochladen
+
+    return foto_hochladen(request, _json(request))

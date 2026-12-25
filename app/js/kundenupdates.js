@@ -154,6 +154,25 @@ export function kundenupdates() {
       const u = this.db.kundenupdates.find((x) => x.id === id);
       if (!u) return;
       Object.assign(u, { status: "gesendet", gesendet: { am: new Date().toISOString(), wie, von: this.ich()?.name || "" } });
+      if (this.srv?.aktiv && (u.fotos || []).length) this.kuFotosHoch(id);
+    },
+    /** Server-Betrieb: Fotos für die Projektseite des Kunden hochladen (erst abgleichen, damit der Server das Update kennt). */
+    async kuFotosHoch(id) {
+      try {
+        await this.serverAbgleich();
+        const fotos = [...(this.db.kundenupdates.find((x) => x.id === id)?.fotos || [])];
+        for (const [nr, f] of fotos.entries()) {
+          const blob = await this.fotoBlob(f).catch(() => null);
+          if (!blob) continue;
+          const b = new Uint8Array(await blob.arrayBuffer());
+          let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000));
+          // Läuft gerade schon ein Abgleich, kennt der Server das Update evtl. noch nicht (409): kurz warten, nochmal
+          for (let versuch = 0; ; versuch++) {
+            try { await this.serverKundenFoto({ updateId: id, nr, inhalt: btoa(s) }); break; }
+            catch (e) { if (e.status !== 409 || versuch >= 3) throw e; await new Promise((ok) => setTimeout(ok, 3000)); await this.serverAbgleich(); }
+          }
+        }
+      } catch (e) { this.melde("Die Fotos für die Projektseite des Kunden sind noch nicht am Server: " + (e.message || e)); }
     },
     /** Nicht senden: Meldung bleibt als „nicht gesendet“ stehen, damit derselbe Vorschlag nicht wiederkommt. */
     kuVerwerfen(id, projektId = "", etappeId = "") {
