@@ -458,7 +458,8 @@ export function standard() {
     termine: [],
     kundenupdates: [], // Meldungen an Kunden zum Baufortschritt { id, projektId, etappe, text, fotos, status, gesendet }
     pinHash: "",
-    lagerbuch: [],
+    lagerbuch: [], // { id, datum, materialId, name, menge, einheit, art, grund, projektId, wer, bestand } – ohne Preise
+    inventuren: [], // { id, start, status: laeuft|abgeschlossen, gezaehlt: { materialId: { menge, buch, wer, zeit } }, ergebnis }
     zeiten: [],
     ki: { schluessel: "", modell: "claude-sonnet-5-5", stil: "Du schreibst kurze, sachliche Leistungsbeschreibungen für Angebote einer Schreinerei. Zwei bis vier Sätze, Kunden werden gesiezt, keine Werbesprache, keine Preise.",
       budgetMonat: 150, // € je Monat für KI im Posteingang

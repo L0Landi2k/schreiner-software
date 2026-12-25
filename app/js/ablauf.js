@@ -1,7 +1,8 @@
 // Ablauf eines Auftrags: nächster Schritt, Aufgaben für heute, Angebotsstatus mit Wiedervorlage,
 // Nachträge nach Auftragserteilung, Bestellvorschlag über alle Aufträge, Bausteine, Skizzen und Import.
 // Reine Funktionen, ohne Oberfläche (Tests in app/tests/ablauf.test.mjs).
-import { zahl, projektRechnen, positionRechnen, positionPruef, stueckZahl, findeMaterial, plattenFlaeche, moebelZeilen, entnommenMenge } from "./rechnen.js";
+import { zahl, projektRechnen, positionRechnen, positionPruef, stueckZahl, findeMaterial, plattenFlaeche, moebelZeilen, entnommenMenge, lagerZuteilung, reserviertMenge } from "./rechnen.js";
+import { mindestFehl } from "./lager.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const isoTag = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
@@ -216,51 +217,38 @@ export function offenerBedarf(db, p) {
   return [...bruttoBedarf(db, p).entries()].map(([id, menge]) => ({ material: findeMaterial(db, id), menge: r2(Math.max(0, menge - (bestellt.get(id) || 0) - entnommenMenge(p, id, menge))) })).filter((x) => x.menge > 0.001);
 }
 /**
- * Ware, die für einen laufenden Auftrag bestellt und schon geliefert wurde, liegt im Lagerbestand,
- * gehört aber diesem Auftrag, bis sie entnommen ist. Sie darf nicht für andere Aufträge verplant werden.
+ * Für beauftragte Aufträge reservierter Lagerbestand: Map materialId → Menge. Reserviert ist, was ein Auftrag noch
+ * nicht entnommen hat und was im Lager für ihn liegt (eigene Lieferung oder aus dem freien Bestand zugeteilt).
+ * Diese Ware darf nicht für andere Aufträge verplant werden. Rechnung: lagerZuteilung in rechnen.js.
  */
-export function reservierterBestand(db) {
-  const m = new Map(), ende = db.status.length - 1;
-  for (const p of db.projekte || []) {
-    if (p.entnommen || phase(db, p) >= ende) continue;
-    const da = new Map();
-    for (const b of db.bestellungen || []) {
-      if (b.art !== "Bestellung" || b.projektId !== p.id) continue;
-      for (const z of b.zeilen) { const n = b.status === "geliefert" ? Math.max(zahl(z.geliefert), zahl(z.menge)) : zahl(z.geliefert); if (n > 0) da.set(z.materialId, (da.get(z.materialId) || 0) + n); }
-    }
-    if (!da.size) continue;
-    const bedarf = bruttoBedarf(db, p); // mehr als der Auftrag braucht (z. B. Rest einer Platte) ist frei
-    for (const [id, n] of da) { const r = Math.min(n, bedarf.get(id) || 0); if (r > 0) m.set(id, (m.get(id) || 0) + r); }
-  }
+export function reservierterBestand(db, zuteilung = lagerZuteilung(db)) {
+  const m = new Map();
+  for (const id of zuteilung.reserviert.keys()) m.set(id, reserviertMenge(zuteilung, id));
   return m;
 }
 /**
- * Bestellvorschlag: Bedarf aller Aufträge in Phase Auftrag/Fertigung, die noch nichts bestellt haben,
- * abzüglich Lagerbestand, plus Nachbestellung für Lagermaterial unter Mindestbestand. Gruppiert je Lieferant.
+ * Bestellvorschlag über alle Aufträge in Phase Auftrag/Fertigung: was ihnen fehlt, nachdem der frei verfügbare
+ * Bestand und offene Bestellungen verteilt sind, plus Nachbestellung für Lagermaterial, dessen frei verfügbarer
+ * Bestand samt Unterwegs-Ware unter dem Mindestbestand liegt. Gruppiert je Lieferant.
  */
-export function bestellvorschlag(db) {
-  const reserviert = reservierterBestand(db);
-  const bedarf = new Map(); // materialId → { material, menge, projekte: [{id, nr, menge}] }
+export function bestellvorschlag(db, zuteilung = lagerZuteilung(db)) {
+  const bedarf = new Map(); // materialId → { menge, projekte: [{id, nr, menge}] }
   for (const p of db.projekte || []) {
     const ph = phase(db, p);
     if (ph < 2 || ph > 3) continue;
-    for (const x of offenerBedarf(db, p)) {
-      const e = bedarf.get(x.material.id) || { material: x.material, menge: 0, projekte: [] };
-      e.menge += x.menge; e.projekte.push({ id: p.id, nr: p.nr, titel: p.titel, menge: r2(x.menge) });
-      bedarf.set(x.material.id, e);
+    for (const [mid, z] of zuteilung.je.get(p.id) || []) {
+      if (z.fehlt <= 0.001) continue;
+      const e = bedarf.get(mid) || bedarf.set(mid, { menge: 0, projekte: [] }).get(mid);
+      e.menge += z.fehlt; e.projekte.push({ id: p.id, nr: p.nr, titel: p.titel, menge: r2(z.fehlt) });
     }
   }
   const zeilen = [];
-  const offenBestellt = new Map(); // bereits bestellte, noch nicht gelieferte Lagermengen ohne Projekt
-  for (const b of db.bestellungen || []) if (!b.projektId && b.art === "Bestellung" && b.status !== "geliefert") for (const z of b.zeilen) offenBestellt.set(z.materialId, (offenBestellt.get(z.materialId) || 0) + zahl(z.menge) - zahl(z.geliefert));
   for (const m of db.materialien || []) {
     const e = bedarf.get(m.id);
-    const projektMenge = e ? e.menge : 0;
-    const bestand = Math.max(0, zahl(m.bestand) - (reserviert.get(m.id) || 0)) + (offenBestellt.get(m.id) || 0);
-    let fehl = projektMenge - bestand;
+    let fehl = e ? e.menge : 0;
     let grund = e ? "Aufträge" : "";
-    const mindest = zahl(m.mindest);
-    if (mindest > 0 && bestand - projektMenge < mindest) { fehl = mindest * (zahl(db.werte.nachbestellFaktor) || 2) - (bestand - projektMenge); grund = e ? "Aufträge und Mindestbestand" : "Mindestbestand"; }
+    const lager = mindestFehl(db, m, zuteilung); // frei verfügbar + fürs Lager unterwegs unter Mindestbestand
+    if (lager > 0) { fehl += lager; grund = e ? "Aufträge und Mindestbestand" : "Mindestbestand"; }
     if (fehl <= 0.001) continue;
     const pf = plattenFlaeche(m);
     let menge, platten = null;

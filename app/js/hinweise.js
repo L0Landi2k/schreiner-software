@@ -113,6 +113,8 @@ export function checklistenStand(aufgaben, projektId) {
 export function abschlussOffen(k) {
   const out = [];
   for (const b of k.bestellungen || []) if (b.art === "Bestellung" && b.status !== "geliefert") out.push({ art: "bestellung", text: `Bestellung ${b.nr} ist noch nicht vollständig geliefert` });
+  // Für den Auftrag im Lager, aber nie ausgebucht: Nach dem Abschluss gälte die Ware wieder als frei
+  if ((k.lager || []).length) out.push({ art: "lager", text: `Material noch nicht aus dem Lager gebucht: ${k.lager.slice(0, 3).map((x) => x.material?.name || x.name).join(", ")}${k.lager.length > 3 ? ` und ${k.lager.length - 3} weitere` : ""}` });
   for (const a of k.aufgaben || []) if (!a.erledigt) out.push({ art: istMangel(a) ? "mangel" : "aufgabe", text: `${istMangel(a) ? "Mangel" : "Aufgabe"} offen: ${a.text}` });
   for (const r of k.rechnungen || []) if (!r.storniert && r.art !== "Stornorechnung" && !r.bezahltAm) out.push({ art: "rechnung", text: `${r.art || "Rechnung"} ${r.nr} ist noch nicht bezahlt` });
   return out;

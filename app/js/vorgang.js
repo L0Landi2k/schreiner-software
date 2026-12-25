@@ -8,6 +8,7 @@ import * as S from "./stunden.js";
 import { tabelleLesen } from "./tabelle.js";
 import { blattVon, blattLeer } from "./blatt.js";
 import { doppelteNummern } from "./abgleich.js";
+import * as L from "./lager.js";
 
 const heute = () => A.isoTag(new Date());
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -46,7 +47,7 @@ export function vorgang() {
     /** Materialien dieses Auftrags, die weder bestellt noch am Lager sind (dieselbe Rechnung wie die Tabelle im Reiter Material). */
     zuBestellen(p) { return this.lieferstand(p).filter((x) => x.status === "offen").length; },
     /** Materialien, die im Lager liegen und für den Auftrag noch nicht ausgebucht sind. */
-    imLagerFuer(p) { return this.bedarf(p).filter((b) => b.ausLager > 0 && b.entnommen < b.bedarf - 0.005).length; },
+    imLagerFuer(p) { return this.bedarf(p).filter((b) => Math.min(b.ausLager, b.bestand) > 0 && b.entnommen < b.bedarf - 0.005).length; },
     aufgabenVon(p) { return this.db.aufgaben.filter((a) => a.projektId === p.id); },
     ablaufKontext(p) {
       return { heute: heute(), bestellungen: this.projektBestellungen(p), rechnungen: this.rechnungenVon(p).filter((r) => !r.storniert && r.art !== "Stornorechnung"), lieferQuote: A.phase(this.db, p) === 3 ? this.lieferQuote(p) : null, aufgaben: this.maengelVon(p), zuBestellen: A.phase(this.db, p) === 2 ? this.zuBestellen(p) : 0, imLager: A.phase(this.db, p) === 2 ? this.imLagerFuer(p) : 0 };
@@ -513,8 +514,26 @@ export function vorgang() {
       this.db.termine.push({ id: id(), datum: A.plusTage(h, 1), zeit: "", titel: "Fertigung Teeküche", art: "Fertigung", person: this.db.benutzer[3]?.name || "", bis: A.plusTage(h, 3), stunden: "", projektId: p5.id, notiz: "" });
       for (const m of this.db.materialien) if (m.lager) { m.bestand = m.einheit === "m²" ? 12 : 40; m.mindest = m.einheit === "m²" ? 6 : 20; }
       this.db.materialien.find((m) => m.id === "band").bestand = 8;
-      // gelieferte Ware der laufenden Aufträge liegt im Lager (reserviert, bis sie entnommen wird)
-      for (const [mid, menge] of A.reservierterBestand(this.db)) { const m = this.material(mid); if (m) m.bestand = Math.round((R.zahl(m.bestand) + menge) * 100) / 100; }
+      // Dazu liegt im Lager, was die laufenden Aufträge für sich festhalten (reserviert, bis es entnommen wird):
+      // bei Lagerware ihr ganzer offener Bedarf, sonst die schon gelieferte Bestellung.
+      const grund = new Map(this.db.materialien.map((m) => [m.id, R.zahl(m.bestand)]));
+      for (const m of this.db.materialien) m.bestand = 1e9;
+      const voll = R.lagerZuteilung(this.db);
+      for (const m of this.db.materialien) {
+        let fest = 0;
+        for (const zeilen of voll.je.values()) { const z = zeilen.get(m.id); if (z) fest += z.eigenLager + (m.lager ? z.lager : 0); }
+        m.bestand = Math.round((grund.get(m.id) + fest) * 100) / 100;
+      }
+      // Beispiel fürs Lagerbuch und die Inventur: eine abgeschlossene Inventur mit zwei Differenzen
+      const band = this.db.materialien.find((m) => m.id === "band"), kante = this.db.materialien.find((m) => m.id === "kante-weiss");
+      if (band && kante) {
+        const inv = L.inventurNeu({ id: id(), zeit: A.plusTage(h, -20) + "T07:30:00.000Z", wer: this.db.benutzer[0]?.name || "" });
+        band.bestand += 2; kante.bestand -= 5;
+        L.inventurZaehlen(inv, band, band.bestand - 2, { wer: this.db.benutzer[2]?.name || "", zeit: A.plusTage(h, -20) + "T08:10:00.000Z" });
+        L.inventurZaehlen(inv, kante, kante.bestand + 5, { wer: this.db.benutzer[2]?.name || "", zeit: A.plusTage(h, -20) + "T08:20:00.000Z" });
+        L.inventurAbschliessen(this.db, inv, { wer: this.db.benutzer[0]?.name || "", zeit: A.plusTage(h, -20) + "T09:00:00.000Z" });
+        this.db.inventuren.push(inv);
+      }
       this.demoStunden();
       this.db.meta.demo = true;
       this.db.meta.eingerichtet = true;

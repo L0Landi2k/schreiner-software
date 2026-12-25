@@ -24,6 +24,7 @@ export function post(SCHLUESSEL) {
     lieferText(s) {
       const e = s.material.einheit;
       if (s.status === "teilweise") return `${this.fmt(s.geliefert)} von ${this.fmt(s.bestellt || s.bedarf)} ${e} da`;
+      if (s.status === "offen" && (s.bestellt > 0 || s.entnommen > 0 || s.ausLager > 0)) return `${s.platten ? s.platten + (s.platten === 1 ? " Platte" : " Platten") : this.fmt(s.bestellen) + " " + e} fehlt noch`;
       return { geliefert: "geliefert", bestellt: "bestellt, noch nicht da", offen: "noch nicht bestellt", "vorrätig": "im Lager", entnommen: "aus Lager genommen" }[s.status];
     },
     lieferKlasse(s) { return { geliefert: "ok", teilweise: "warn", bestellt: "b-bestellt", offen: "", "vorrätig": "ok", entnommen: "ok" }[s.status]; },
@@ -49,12 +50,23 @@ export function post(SCHLUESSEL) {
       const l = { id: id(), nummer: gelesen.nummer, datum: gelesen.datum || heute(), lieferantId: gelesen.lieferantId, quelle: hinweis.quelle || "Datei", datei: hinweis.datei || "", betreff: hinweis.betreff || "", mailId: hinweis.mailId || "", eingang: new Date().toISOString(), status: "offen", zeilen: E.zuordnen(this.db, gelesen).map((z) => ({ id: id(), ...z })) };
       this.db.lieferscheine.unshift(l);
       const neu = this.db.lieferscheine[0];
-      if (neu.zeilen.every((z) => z.sicher)) this.lieferscheinBuchen(neu, true);
+      // Ohne Nummer: Derselbe Lieferant, derselbe Tag, dieselben Positionen ist sehr wahrscheinlich derselbe
+      // Lieferschein (Mail und Foto). Dann nicht von selbst buchen, sondern im Büro nachfragen.
+      const gleich = E.lieferscheinDoppelt(this.db, neu);
+      if (gleich) { neu.doppeltVon = gleich.id; this.melde(`Dieser Lieferschein sieht aus wie einer vom ${this.datum(gleich.datum)}, der schon erfasst ist. Bitte prüfen.`); }
+      else if (neu.zeilen.every((z) => z.sicher)) this.lieferscheinBuchen(neu, true);
       return neu;
     },
     /** Lieferschein buchen: Bestellzeilen als geliefert vermerken, Ware ins Lager, Verlauf im Projekt. */
     lieferscheinBuchen(l, still = false) {
       if (l.status === "zugeordnet") return;
+      // Doppelt? Erst nach Rückfrage buchen (von selbst nie), sonst steht die Ware zweimal im Bestand.
+      const schon = l.doppeltOk ? null : E.lieferscheinDoppelt(this.db, l, { nurGebucht: true });
+      if (schon) {
+        if (still) { l.doppeltVon = schon.id; return; }
+        if (!confirm(`Ein Lieferschein von ${this.lieferantName(schon.lieferantId)} vom ${this.datum(schon.datum)} mit denselben Positionen ist schon gebucht. Trotzdem noch einmal buchen?`)) return;
+        l.doppeltOk = true;
+      }
       const name = `Lieferschein ${l.nummer || this.datum(l.datum)}`;
       const beruehrt = new Set();
       for (const z of l.zeilen) {
@@ -75,7 +87,7 @@ export function post(SCHLUESSEL) {
           if (b.zeilen.every((y) => R.zahl(y.geliefert) >= R.zahl(y.menge) - 0.005)) { if (b.status !== "geliefert") { b.status = "geliefert"; const p = this.bestProjekt(b); if (p) this.verlauf(p, `Bestellung ${b.nr} vollständig geliefert`); } }
           else if (b.status === "offen") b.status = "bestellt";
         }
-        this.buchen(m, R.zahl(z.menge), name);
+        this.buchen(m, R.zahl(z.menge), name, { art: "zugang", projekt: this.db.projekte.find((x) => x.id === z.projektId) || null });
         if (z.projektId) beruehrt.add(z.projektId);
       }
       l.status = "zugeordnet";
@@ -90,7 +102,7 @@ export function post(SCHLUESSEL) {
         if (!m || !R.zahl(z.menge)) continue;
         const b = this.db.bestellungen.find((x) => x.id === z.bestellungId), bz = b?.zeilen.find((x) => x.id === z.zeileId);
         if (bz) { bz.geliefert = Math.max(0, Math.round((R.zahl(bz.geliefert) - R.zahl(z.menge)) * 100) / 100); if (b.status === "geliefert") b.status = "bestellt"; }
-        this.buchen(m, -R.zahl(z.menge), `Korrektur Lieferschein ${l.nummer}`);
+        this.buchen(m, -R.zahl(z.menge), `Korrektur Lieferschein ${l.nummer || this.datum(l.datum)}`, { art: "korrektur" });
       }
       l.status = "offen";
     },

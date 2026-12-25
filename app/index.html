@@ -62,6 +62,7 @@
   <symbol id="i-inbox" viewBox="0 0 24 24"><path d="M22 12h-6l-2 3h-4l-2-3H2"/><path d="M5.5 5.100 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.500-6.900A2 2 0 0 0 16.800 4H7.200a2 2 0 0 0-1.700 1.100z"/></symbol>
   <symbol id="i-tag" viewBox="0 0 24 24"><path d="M12.600 2.600A2 2 0 0 0 11.200 2H4a2 2 0 0 0-2 2v7.200a2 2 0 0 0 .6 1.400l8.700 8.700a2.400 2.400 0 0 0 3.400 0l6.600-6.600a2.400 2.400 0 0 0 0-3.400z"/><circle cx="7.500" cy="7.500" r=".5" fill="currentColor"/></symbol>
   <symbol id="i-upload" viewBox="0 0 24 24"><path d="M12 3v12"/><path d="m17 8-5-5-5 5"/><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/></symbol>
+  <symbol id="i-scan" viewBox="0 0 24 24"><path d="M3 7V5a2 2 0 0 1 2-2h2"/><path d="M17 3h2a2 2 0 0 1 2 2v2"/><path d="M21 17v2a2 2 0 0 1-2 2h-2"/><path d="M7 21H5a2 2 0 0 1-2-2v-2"/><path d="M7 12h10"/></symbol>
   <symbol id="i-camera" viewBox="0 0 24 24"><path d="M14.500 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3z"/><circle cx="12" cy="13" r="3"/></symbol>
   <symbol id="i-stift" viewBox="0 0 24 24"><path d="M21.174 6.812a1 1 0 0 0-3.986-3.987L3.842 16.174a2 2 0 0 0-.5.83l-1.321 4.352a.5.5 0 0 0 .623.622l4.353-1.32a2 2 0 0 0 .83-.497z"/><path d="m15 5 4 4"/></symbol>
   <symbol id="i-ecke" viewBox="0 0 24 24"><path d="M4 20V4h16"/><path d="M4 12h4M12 4v4"/></symbol>
@@ -397,7 +398,7 @@
                     <div class="card-body reihe" >
                       <button class="btn primary" x-show="meineUhr()?.projektId !== x.p.id" @click="uhrStart(x.p.id, x.montage ? 'Montage' : 'Werkstatt')"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
                       <button class="btn primary" x-show="meineUhr()?.projektId === x.p.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button>
-                      <a class="btn" :href="'#/projekt/' + x.p.id + '/material'"><svg class="icon"><use href="#i-package"/></svg>Material</a>
+                      <button class="btn" @click="lgEntnahmeOeffnen(x.p)"><svg class="icon"><use href="#i-package"/></svg>Material entnehmen</button>
                       <a class="btn" x-show="x.montage" :href="'#/projekt/' + x.p.id + '/abnahme'"><svg class="icon"><use href="#i-check"/></svg>Abnahme</a>
                       <button class="btn" @click="dokUnterlagen(x.p)"><svg class="icon"><use href="#i-folder"/></svg>Unterlagen<i class="dok-zahl" x-show="dokAlle(x.p).length" x-text="dokAlle(x.p).length"></i></button>
                       <label class="btn" :class="{ laedt: dokLaeuft }" title="Foto zum Auftrag ablegen"><svg class="icon"><use href="#i-camera"/></svg>Foto<input type="file" accept="image/*" capture="environment" hidden @change="dokHochladen(x.p, $event)"></label>
@@ -1056,18 +1057,23 @@
             <div class="card-head"><h2>Materialbedarf</h2>
               <div class="reihe">
                 <button class="btn klein" @click="musterOeffnen()"><svg class="icon"><use href="#i-swatch"/></svg>Muster anfragen</button>
-                <button class="btn klein" @click="entnehmen(projekt)" :disabled="projekt.entnommen" x-text="projekt.entnommen ? 'Aus Lager entnommen' : 'Aus Lager entnehmen'"></button>
+                <button class="btn klein" @click="lgEntnahmeOeffnen(projekt)"><svg class="icon"><use href="#i-package"/></svg>Material entnehmen</button>
                 <button class="btn klein primary" @click="bestellungenAusBedarf(projekt)"><svg class="icon"><use href="#i-truck"/></svg>Bestellungen anlegen</button>
               </div>
             </div>
             <div class="tabelle-rahmen">
               <table class="tabelle">
-                <thead><tr><th>Material</th><th class="nur-breit">Lieferant</th><th class="r">Bedarf<span class="nur-breit"> inkl. Verschnitt</span></th><th class="r nur-breit">Im Lager</th><th class="r nur-breit">Zu bestellen</th><th class="r">Lieferung</th></tr></thead>
+                <thead><tr><th>Material</th><th class="nur-breit">Lieferant</th><th class="r">Bedarf<span class="nur-breit"> inkl. Verschnitt</span></th><th class="r">Entnommen</th><th class="r nur-breit" title="Liegt für diesen Auftrag im Lager">Im Lager</th><th class="r nur-breit">Zu bestellen</th><th class="r">Lieferung</th></tr></thead>
                 <tbody>
                   <template x-for="b in lieferstand(projekt)" :key="b.material.id">
-                    <tr><td><b x-text="b.material.name"></b></td><td class="nur-breit" x-text="lieferantName(b.material.lieferant)"></td><td class="r" x-text="fmt(b.bedarf) + ' ' + b.material.einheit"></td><td class="r nur-breit" x-text="fmt(b.bestand) + ' ' + b.material.einheit"></td>
+                    <tr><td><b x-text="b.material.name"></b></td><td class="nur-breit" x-text="lieferantName(b.material.lieferant)"></td><td class="r" x-text="fmt(b.bedarf) + ' ' + b.material.einheit"></td>
+                      <td class="r"><span x-show="b.entnommen > 0" x-text="fmt(b.entnommen) + ' ' + b.material.einheit"></span><span class="dim" x-show="!(b.entnommen > 0)">–</span></td>
+                      <td class="r nur-breit"><span x-text="fmt(b.ausLager) + ' ' + b.material.einheit"></span><small class="dim" x-show="b.bestand > b.ausLager" x-text="'Bestand ' + fmt(b.bestand)"></small></td>
                       <td class="r nur-breit"><span x-show="b.bestellen > 0" x-text="b.platten ? b.platten + (b.platten === 1 ? ' Platte' : ' Platten') : fmt(b.bestellen) + ' ' + b.material.einheit"></span><span class="dim" x-show="b.bestellen <= 0">–</span></td>
                       <td class="r"><span class="badge" :class="lieferKlasse(b)" x-text="lieferText(b)"></span></td></tr>
+                  </template>
+                  <template x-for="z in lgZusatzVon(projekt)" :key="'z' + z.material.id">
+                    <tr><td><b x-text="z.material.name"></b><small>zusätzlich entnommen, nicht in der Kalkulation</small></td><td class="nur-breit" x-text="lieferantName(z.material.lieferant)"></td><td class="r dim">–</td><td class="r" x-text="fmt(z.entnommen) + ' ' + z.material.einheit"></td><td class="r nur-breit dim">–</td><td class="r nur-breit dim">–</td><td class="r"><span class="badge">Zusatz</span></td></tr>
                   </template>
                 </tbody>
               </table>
@@ -1130,7 +1136,7 @@
           <div class="card hinweis" x-show="projekt.nachkalkulation"><div class="card-body">Beim Abschluss am <b x-text="datum(projekt.nachkalkulation?.datum)"></b> festgehalten: <b x-text="fmt(projekt.nachkalkulation?.stundenIst, 1) + ' von ' + fmt(projekt.nachkalkulation?.stundenSoll, 1) + ' Std.'"></b>, Ergebnis <b x-text="euro(projekt.nachkalkulation?.ergebnis)"></b>. Unten steht der aktuelle Stand.</div></div>
           <div class="kennzahlen">
             <div><small>Stunden Soll / Ist</small><b x-text="fmt(n.stundenSoll, 1) + ' / ' + fmt(n.stundenIst, 1)"></b><small :class="n.stundenDiff > 0 ? 'rot' : 'ok-text'" x-text="(n.stundenDiff > 0 ? '+' : '') + fmt(n.stundenDiff, 1) + ' Std.'"></small></div>
-            <div><small>Material Einkauf Soll / Ist</small><b x-text="euro0(n.materialSoll) + ' / ' + euro0(n.materialIst)"></b><small x-text="n.materialErfasst ? 'aus Lieferungen und Belegen' : 'noch keine Lieferung erfasst, Soll angesetzt'"></small></div>
+            <div><small>Material Einkauf Soll / Ist</small><b x-text="euro0(n.materialSoll) + ' / ' + euro0(n.materialIst)"></b><small x-text="n.materialErfasst ? 'aus Lagerentnahmen, Lieferungen und Belegen' : 'noch nichts entnommen oder geliefert, Soll angesetzt'"></small></div>
             <div><small>Ergebnis geplant / tatsächlich</small><b x-text="euro0(n.geplant) + ' / ' + euro0(n.ergebnis)"></b><small :class="n.abweichung < 0 ? 'rot' : 'ok-text'" x-text="(n.abweichung > 0 ? '+' : '') + euro0(n.abweichung)"></small></div>
           </div>
           <div class="card">
@@ -1144,6 +1150,19 @@
               </table>
               <div class="leer" x-show="!n.zeilen.length">Noch keine Stunden kalkuliert oder gebucht.</div>
             </div>
+          </div>
+          <div class="card" x-data="{ get mat() { return projekt?.nachkalkulation?.material || n.material || [] } }">
+            <div class="card-head"><h2>Material Soll / Ist</h2><small class="dim" x-text="projekt.nachkalkulation?.material ? 'Stand beim Abschluss' : 'aus Lagerentnahmen und Lieferungen, zum Einkaufspreis'"></small></div>
+            <div class="tabelle-rahmen">
+              <table class="tabelle">
+                <thead><tr><th>Material</th><th class="r">Kalkuliert</th><th class="r">Verbraucht</th><th class="r nur-breit">Soll</th><th class="r nur-breit">Ist</th><th class="r">Abweichung</th></tr></thead>
+                <tbody>
+                  <template x-for="z in mat" :key="z.id"><tr><td><b x-text="z.name"></b><small x-text="z.zusatz ? 'nicht kalkuliert' : (z.quelle === 'lieferung' ? 'aus der Lieferung, nicht aus dem Lager gebucht' : (z.quelle ? '' : 'noch nichts gebucht'))"></small></td><td class="r" x-text="z.soll ? fmt(z.soll) + ' ' + z.einheit : '–'"></td><td class="r" x-text="z.quelle ? fmt(z.ist) + ' ' + z.einheit : '–'"></td><td class="r nur-breit betrag" x-text="euro(z.sollWert)"></td><td class="r nur-breit betrag" x-text="z.quelle ? euro(z.istWert) : '–'"></td><td class="r"><span class="badge betrag" x-show="z.quelle" :class="z.istWert - z.sollWert > 0.005 ? 'warn' : 'ok'" x-text="(z.istWert - z.sollWert > 0 ? '+' : '') + euro(z.istWert - z.sollWert)"></span></td></tr></template>
+                </tbody>
+              </table>
+              <div class="leer" x-show="!mat.length">Kein Material kalkuliert oder gebucht.</div>
+            </div>
+            <div class="card-body" x-show="n.materialSonst > 0 || n.belege > 0"><small class="klein-text">Dazu im Ist: <span x-show="n.materialSonst > 0">Verbrauchsmaterial der Leistungen und freie Kostenzeilen wie kalkuliert (<span x-text="euro(n.materialSonst)"></span>)</span><span x-show="n.materialSonst > 0 && n.belege > 0">, </span><span x-show="n.belege > 0">Belege (<span x-text="euro(n.belege)"></span>)</span>.</small></div>
           </div>
           <div class="spalten">
             <div class="card">
@@ -1341,12 +1360,21 @@
     <template x-if="seite === 'lager'">
       <section class="seite">
         <header class="kopf">
-          <div><h1>Material &amp; Lager</h1><p class="sub">Preise, Verschnitt und Bestand an einer Stelle. <span class="nur-buero">Lagerwert <span x-text="euro0(lagerwert())"></span>.</span></p></div>
+          <div><h1>Material &amp; Lager</h1><p class="sub">Bestand, was für Aufträge reserviert ist und was frei verfügbar bleibt. <span class="nur-buero">Lagerwert <span x-text="euro0(lagerwert())"></span>.</span></p></div>
           <div class="kopf-aktion">
+            <button class="btn" @click="lgScanStart(lg.ansicht === 'inventur' && lgInv() ? 'inventur' : 'lager')"><svg class="icon"><use href="#i-scan"/></svg>Scannen</button>
             <button class="btn" x-show="knappe().length" @click="nachbestellen()"><svg class="icon"><use href="#i-truck"/></svg>Nachbestellen (<span x-text="knappe().length"></span>)</button>
             <button class="btn primary nur-buero" @click="matNeu()"><svg class="icon"><use href="#i-plus"/></svg>Material</button>
           </div>
         </header>
+        <div class="tabs">
+          <button class="tab" :class="{ an: lg.ansicht === 'material' }" @click="lg.ansicht = 'material'">Bestand</button>
+          <button class="tab" :class="{ an: lg.ansicht === 'buch' }" @click="lg.ansicht = 'buch'">Bewegungen</button>
+          <button class="tab" :class="{ an: lg.ansicht === 'inventur' }" @click="lg.ansicht = 'inventur'">Inventur<i class="tab-zahl warn" x-show="lgInv()" x-text="lgInvStand().gezaehlt + '/' + lgInvStand().gesamt"></i></button>
+        </div>
+
+        <!-- Bestand -->
+        <div class="stapel" x-show="lg.ansicht === 'material'">
         <div class="werkzeug">
           <div class="suchfeld"><svg class="icon"><use href="#i-search"/></svg><input type="search" placeholder="Material, Artikelnummer oder Lieferant suchen" x-model="suche.lager"></div>
           <div class="chips schmal">
@@ -1358,19 +1386,18 @@
         <div class="card">
           <div class="tabelle-rahmen">
             <table class="tabelle klickbar">
-              <thead><tr><th>Material</th><th class="nur-breit">Lieferant</th><th class="r nur-buero">Einkauf</th><th class="r nur-breit">Verschnitt</th><th class="r">Bestand</th><th class="r buchen-spalte">Buchen</th></tr></thead>
+              <thead><tr><th>Material</th><th class="nur-breit">Lieferant</th><th class="r nur-buero">Einkauf</th><th class="r">Bestand</th><th class="r nur-breit">Reserviert</th><th class="r">Frei</th><th class="r nur-breit">Unterwegs</th><th class="r buchen-spalte"><span class="nur-breit">Lager</span></th></tr></thead>
               <tbody>
                 <template x-for="m in lagerGefiltert()" :key="m.id">
-                  <tr @click="werkstatt() || matBearbeiten(m)">
-                    <td><b x-text="m.name"></b><small x-text="m.art + (m.artnr ? ' · ' + m.artnr : '')"></small></td>
+                  <tr @click="werkstatt() ? lgMaterialOeffnen(m) : matBearbeiten(m)" x-data="{ get l() { return lgLage(m) } }">
+                    <td><b x-text="m.name"></b><small x-text="m.art + (m.artnr ? ' · ' + m.artnr : '')"></small><small class="lg-pruefen" x-show="m.bestandPruefen"><svg class="icon"><use href="#i-alert"/></svg>Bestand prüfen</small></td>
                     <td class="nur-breit" x-text="lieferantName(m.lieferant)"></td>
                     <td class="r nur-buero" x-text="euro(m.preis) + ' / ' + m.einheit"></td>
-                    <td class="r nur-breit" x-text="fmt(m.verschnitt) + ' %'"></td>
-                    <td class="r"><span class="badge" :class="knapp(m) ? 'warn' : (m.bestand > 0 ? 'ok' : '')" x-text="fmt(m.bestand) + ' ' + m.einheit"></span></td>
-                    <td class="r buchen-spalte" @click.stop>
-                      <button class="btn icon-btn klein" @click="buchen(m, -1, 'Entnahme')" aria-label="1 entnehmen"><svg class="icon"><use href="#i-minus"/></svg></button>
-                      <button class="btn icon-btn klein" @click="buchen(m, 1, 'Zugang')" aria-label="1 zubuchen"><svg class="icon"><use href="#i-plus"/></svg></button>
-                    </td>
+                    <td class="r" x-text="fmt(l.bestand) + ' ' + m.einheit"></td>
+                    <td class="r nur-breit"><span x-show="l.reserviert > 0" x-text="fmt(l.reserviert)" :title="l.projekte.map(p => p.nr + ' ' + p.titel + ': ' + fmt(p.menge) + ' ' + m.einheit).join('\n')"></span><span class="dim" x-show="!(l.reserviert > 0)">–</span></td>
+                    <td class="r"><span class="badge" :class="l.knapp ? 'warn' : (l.frei > 0 ? 'ok' : '')" x-text="fmt(l.frei) + ' ' + m.einheit"></span></td>
+                    <td class="r nur-breit"><span x-show="l.unterwegs > 0" x-text="fmt(l.unterwegs)"></span><span class="dim" x-show="!(l.unterwegs > 0)">–</span></td>
+                    <td class="r buchen-spalte" @click.stop><button class="btn tonal klein" @click="lgMaterialOeffnen(m)" :aria-label="'Lager: ' + m.name"><svg class="icon"><use href="#i-package"/></svg><span class="nur-breit">Bewegungen</span></button></td>
                   </tr>
                 </template>
               </tbody>
@@ -1382,6 +1409,74 @@
           <button class="btn klein ghost" @click="materialCsv()"><svg class="icon"><use href="#i-download"/></svg>Materialliste als CSV</button>
           <label class="btn klein ghost"><svg class="icon"><use href="#i-upload"/></svg>Materialliste aus Excel/CSV<input type="file" accept=".xlsx,.csv,text/csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet" hidden @change="materialImport($event)"></label>
           <button class="btn klein ghost" @click="preiseOeffnen()"><svg class="icon"><use href="#i-truck"/></svg>Preise der Lieferanten<span class="badge warn" x-show="preiseFaellig().length" x-text="preiseFaellig().length + ' fällig'"></span></button>
+          <button class="btn klein ghost" @click="lgEtiketten(lagerGefiltert())"><svg class="icon"><use href="#i-printer"/></svg>Etiketten drucken (<span x-text="lagerGefiltert().length"></span>)</button>
+        </div>
+        </div>
+
+        <!-- Bewegungen (Lagerbuch) -->
+        <div class="stapel" x-show="lg.ansicht === 'buch'">
+          <div class="werkzeug lg-filter">
+            <label class="feld"><span>Von</span><input type="date" x-model="lg.filter.von"></label>
+            <label class="feld"><span>Bis</span><input type="date" x-model="lg.filter.bis"></label>
+            <label class="feld"><span>Art</span><select x-model="lg.filter.art"><option value="">Alle</option><template x-for="a in lgArten()" :key="a[0]"><option :value="a[0]" x-text="a[1]"></option></template></select></label>
+            <label class="feld"><span>Projekt</span><select x-model="lg.filter.projektId"><option value="">Alle</option><template x-for="p in lgBuchProjekte()" :key="p.id"><option :value="p.id" x-text="p.nr + ' ' + p.titel"></option></template></select></label>
+          </div>
+          <div class="card">
+            <div class="tabelle-rahmen">
+              <table class="tabelle lg-buch">
+                <thead><tr><th>Wann</th><th>Material</th><th>Art</th><th class="r">Menge</th><th class="r nur-breit">Bestand danach</th><th class="nur-breit">Projekt / Beleg</th><th class="nur-breit">Wer</th></tr></thead>
+                <tbody>
+                  <template x-for="(e, i) in lgBuch()" :key="(e.id || '') + e.datum + e.materialId + i">
+                    <tr><td x-text="lgZeit(e)"></td><td><b x-text="e.name"></b><small class="nur-schmal" x-text="lgBezug(e)"></small></td><td><span class="badge" :class="lgArtKlasse(e.art)" x-text="lgArtName(e.art)"></span></td>
+                      <td class="r" x-text="(e.menge > 0 ? '+' : '') + fmt(e.menge) + ' ' + (e.einheit || '')"></td><td class="r nur-breit" x-text="e.bestand === undefined ? '–' : fmt(e.bestand)"></td><td class="nur-breit" x-text="lgBezug(e)"></td><td class="nur-breit" x-text="e.wer || ''"></td></tr>
+                  </template>
+                </tbody>
+              </table>
+              <div class="leer" x-show="!lgBuch().length">Keine Bewegungen in dieser Auswahl.</div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Inventur -->
+        <div class="stapel" x-show="lg.ansicht === 'inventur'">
+          <template x-if="!lgInv()">
+            <div class="card leer-karte"><b>Keine Inventur offen.</b><span>Bei der Inventur zählt ihr das Lager durch, auch mit mehreren Handys gleichzeitig. Die Differenzen werden beim Abschluss gebucht.</span>
+              <div class="reihe"><button class="btn primary" x-show="!werkstatt()" @click="lgInvStart()">Inventur starten</button></div></div>
+          </template>
+          <template x-if="lgInv()">
+            <div class="stapel">
+              <div class="card">
+                <div class="card-body lg-inv-kopf">
+                  <div><b x-text="lgInvStand().gezaehlt + ' von ' + lgInvStand().gesamt + ' gezählt'"></b><small class="dim" x-text="'gestartet am ' + datum(lgInv().start) + (lgInv().von ? ' von ' + lgInv().von : '')"></small></div>
+                  <div class="reihe"><button class="btn primary" x-show="!werkstatt()" @click="lgInvPruefen()">Abschließen</button></div>
+                </div>
+                <div class="fortschritt"><span :style="'width:' + anteil(lgInvStand().gezaehlt, lgInvStand().gesamt) + '%'"></span></div>
+              </div>
+              <template x-for="g in lgInvGruppen()" :key="g.art">
+                <div class="card">
+                  <div class="card-head"><h2 x-text="g.art"></h2><span class="badge" :class="g.zeilen.every(z => z.gezaehlt) ? 'ok' : ''" x-text="g.zeilen.filter(z => z.gezaehlt).length + ' von ' + g.zeilen.length"></span></div>
+                  <div class="liste">
+                    <template x-for="z in g.zeilen" :key="z.id">
+                      <div class="lg-zeile" :class="{ fertig: z.gezaehlt }" :data-inv="z.id">
+                        <div class="lg-zeile-text"><b x-text="z.name"></b><small x-text="z.gezaehlt ? 'gezählt' + (z.wer ? ' von ' + z.wer : '') : 'noch nicht gezählt'"></small></div>
+                        <div class="lg-menge">
+                          <button class="btn icon-btn" @click="lgInvSchritt(z, -1)" aria-label="weniger"><svg class="icon"><use href="#i-minus"/></svg></button>
+                          <div class="mit-einheit"><input type="number" inputmode="decimal" step="any" min="0" :value="z.gezaehlt ? z.menge : ''" :placeholder="fmt(z.buch)" @change="lgInvSetzen(z, $event.target.value)" :aria-label="'Gezählt: ' + z.name"><em x-text="z.einheit"></em></div>
+                          <button class="btn icon-btn" @click="lgInvSchritt(z, 1)" aria-label="mehr"><svg class="icon"><use href="#i-plus"/></svg></button>
+                          <button class="btn icon-btn tonal" x-show="!z.gezaehlt" @click="lgInvWieBestand(z)" title="Stimmt mit dem Bestand überein" aria-label="stimmt"><svg class="icon"><use href="#i-check"/></svg></button>
+                        </div>
+                      </div>
+                    </template>
+                  </div>
+                </div>
+              </template>
+              <div class="reihe" x-show="!werkstatt()"><button class="btn klein ghost gefahr" @click="lgInvVerwerfen()">Inventur verwerfen</button></div>
+            </div>
+          </template>
+          <div class="card" x-show="lgInvAlt().length">
+            <div class="card-head"><h2>Frühere Inventuren</h2></div>
+            <div class="liste"><template x-for="inv in lgInvAlt()" :key="inv.id"><button class="liste-zeile" @click="lgInvZeigen(inv)"><div><b x-text="'Inventur vom ' + datum(inv.ende || inv.start)"></b><small x-text="lgInvSumme(inv).gezaehlt + ' gezählt, ' + lgInvSumme(inv).differenzen + (lgInvSumme(inv).differenzen === 1 ? ' Differenz' : ' Differenzen') + (inv.abschlussVon ? ' · ' + inv.abschlussVon : '')"></small></div><b class="betrag" x-text="euro(lgInvSumme(inv).saldo)"></b></button></template></div>
+          </div>
         </div>
       </section>
     </template>
@@ -3116,6 +3211,25 @@
   </nav>
 </div>
 
+<!-- ============ SCANNEN (Lager) ============ -->
+<template x-if="lgScan">
+  <div class="lg-scan" role="dialog" aria-modal="true" aria-label="Scannen" @keydown.escape.window="lgScanStop()">
+    <div class="lg-scan-karte">
+      <div class="dialog-kopf"><div><h2>Scannen</h2><small class="dim" x-text="lgScan?.ziel === 'inventur' ? 'Etikett oder Strichcode scannen, dann zählen' : 'Etikett oder Strichcode des Materials'"></small></div><button class="btn icon-btn ghost" @click="lgScanStop()" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="lg-scan-bild" x-show="lgKameraKann()"><video playsinline muted></video><i></i></div>
+      <div class="dialog-inhalt">
+        <p class="klein-text" x-show="!lgKameraKann()">Dieser Browser kann Codes nicht mit der Kamera lesen. Tippe die Artikelnummer, die EAN oder den Code vom Etikett ein.</p>
+        <form class="lg-scan-eingabe" @submit.prevent="lgScanSuchen()">
+          <input :value="lgScan?.code" @input="lgScan && (lgScan.code = $event.target.value)" placeholder="Artikelnummer, EAN oder Etikett" aria-label="Artikelnummer, EAN oder Etikett" autocomplete="off" autocapitalize="off">
+          <button class="btn primary" type="submit">Suchen</button>
+        </form>
+        <p class="hinweis-zeile" x-show="lgScan?.fehler"><svg class="icon"><use href="#i-alert"/></svg><span x-text="lgScan?.fehler"></span></p>
+        <div class="liste" x-show="lgScan?.treffer.length"><template x-for="m in (lgScan?.treffer || [])" :key="m.id"><button class="liste-zeile kompakt" @click="lgScanGefunden(m)"><div><b x-text="m.name"></b><small x-text="[lieferantName(m.lieferant), m.artnr].filter(Boolean).join(' · ')"></small></div></button></template></div>
+      </div>
+    </div>
+  </div>
+</template>
+
 <!-- ============ DIALOGE ============ -->
 <div class="dialog-hg" x-show="dialog" x-cloak @click.self="dialogSchliessen()" @keydown.escape.window="dialogSchliessen()">
   <template x-if="dialog?.art === 'preisimport' && preisImport">
@@ -3191,7 +3305,8 @@
         <label class="feld" x-show="dialog.daten.art === 'Platte'"><span>Passende Kante</span><select x-model="dialog.daten.kante"><option value="">Standardkante</option><template x-for="k in db.materialien.filter(m => m.art === 'Kante')" :key="k.id"><option :value="k.id" :selected="k.id === dialog.daten.kante" x-text="k.name"></option></template></select></label>
         <label class="feld" x-show="dialog.daten.einheit === 'm²'"><span>Plattenlänge</span><div class="mit-einheit"><input type="number" step="10" min="0" x-model.number="dialog.daten.formatL"><em>mm</em></div></label>
         <label class="feld" x-show="dialog.daten.einheit === 'm²'"><span>Plattenbreite</span><div class="mit-einheit"><input type="number" step="10" min="0" x-model.number="dialog.daten.formatB"><em>mm</em></div></label>
-        <label class="feld"><span>Bestand</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.bestand"><em x-text="dialog.daten.einheit"></em></div></label>
+        <label class="feld" x-show="dialog.neu"><span>Anfangsbestand</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.bestand"><em x-text="dialog.daten.einheit"></em></div></label>
+        <div class="feld" x-show="!dialog.neu"><span>Bestand</span><div class="reihe"><b x-text="fmt(dialog.daten.bestand) + ' ' + dialog.daten.einheit"></b><button type="button" class="btn klein tonal" @click="lgMaterialOeffnen(dialog.daten)">Bewegungen, Korrektur</button></div></div>
         <label class="feld"><span>Mindestbestand</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.mindest"><em x-text="dialog.daten.einheit"></em></div></label>
         <div class="feld ganz preis-info"><span>Preis in der Kalkulation</span><b x-text="euro(mPreis(dialog.daten)) + ' / ' + dialog.daten.einheit"></b><small>Einkauf + Verschnitt + Materialzuschlag</small></div>
         <div class="feld ganz nur-buero" x-show="dialog.daten.preisStand || (dialog.daten.preisVerlauf || []).length"><span>Einkaufspreis-Verlauf</span>
@@ -3389,6 +3504,7 @@
           <label class="feld"><span>Nummer</span><input x-model="l.nummer"></label>
           <label class="feld"><span>Datum</span><input type="date" x-model="l.datum"></label>
         </div>
+        <p class="hinweis-zeile" x-show="!fest && l.doppeltVon && db.lieferscheine.some(x => x.id === l.doppeltVon)"><svg class="icon"><use href="#i-alert"/></svg><span>Derselbe Lieferant, derselbe Tag, dieselben Positionen: Dieser Lieferschein ist wahrscheinlich schon erfasst. Vor dem Buchen wird nachgefragt; ist er doppelt, bitte löschen.</span></p>
         <p class="klein-text" x-show="!fest">Bitte Material und Auftrag je Zeile prüfen. Zeilen ohne Auftrag gehen ins Lager.</p>
         <div class="ls-zeilen">
           <template x-for="z in l.zeilen" :key="z.id">
@@ -3919,6 +4035,133 @@
     </div>
   </template>
 
+  <template x-if="dialog?.art === 'lgEntnahme' && lgProjekt(dialog.projektId)">
+    <div class="dialog lg-dialog" role="dialog" aria-modal="true" x-data="{ get p() { return lgProjekt(dialog?.projektId) || {} } }">
+      <div class="dialog-kopf"><div><h2 x-text="dialog.modus === 'rueckgabe' ? 'Material zurückgeben' : 'Material entnehmen'"></h2><small class="dim" x-text="p.nr + ' · ' + p.titel"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <div class="segment"><button type="button" :class="{ an: dialog.modus === 'entnahme' }" @click="dialog.modus = 'entnahme'; dialog.mengen = {}; dialog.warnung = null">Entnehmen</button><button type="button" :class="{ an: dialog.modus === 'rueckgabe' }" @click="dialog.modus = 'rueckgabe'; dialog.mengen = {}; dialog.warnung = null">Zurück ins Lager</button></div>
+        <div class="liste lg-liste">
+          <template x-for="z in lgZeilen()" :key="z.material.id">
+            <div class="lg-zeile" :class="{ fertig: dialog.modus === 'entnahme' && !z.zusatz && z.rest <= 0 }" :data-lg="z.material.id">
+              <div class="lg-zeile-text"><b x-text="z.material.name"></b><small x-text="lgZeileText(z)"></small></div>
+              <div class="lg-menge">
+                <button class="btn icon-btn" @click="lgSchritt(z, -1)" aria-label="weniger"><svg class="icon"><use href="#i-minus"/></svg></button>
+                <div class="mit-einheit"><input type="number" inputmode="decimal" step="any" min="0" :value="lgMenge(z) || ''" placeholder="0" @change="lgMengeSetzen(z, $event.target.value)" :aria-label="'Menge: ' + z.material.name"><em x-text="z.material.einheit"></em></div>
+                <button class="btn icon-btn" @click="lgSchritt(z, 1)" aria-label="mehr"><svg class="icon"><use href="#i-plus"/></svg></button>
+                <button class="btn tonal klein lg-rest" x-show="dialog.modus === 'rueckgabe' ? z.entnommen > 0 : z.rest > 0" @click="lgRestSetzen(z)" x-text="dialog.modus === 'rueckgabe' ? 'alles' : 'Rest ' + fmt(z.rest)"></button>
+              </div>
+            </div>
+          </template>
+          <div class="leer" x-show="!lgZeilen().length" x-text="dialog.modus === 'rueckgabe' ? 'Für diesen Auftrag ist noch nichts entnommen.' : 'Die Kalkulation enthält kein Material. Zusätzliches Material findest du über die Suche.'"></div>
+        </div>
+        <div class="lg-zusatz" x-show="dialog.modus === 'entnahme'">
+          <div class="suchfeld"><svg class="icon"><use href="#i-search"/></svg><input type="search" placeholder="Weiteres Material, z. B. Schrauben" x-model="dialog.suche" aria-label="Weiteres Material suchen"></div>
+          <button class="btn" @click="lgScanStart('entnahme')"><svg class="icon"><use href="#i-scan"/></svg>Scannen</button>
+        </div>
+        <div class="liste" x-show="lgZusatzTreffer().length"><template x-for="m in lgZusatzTreffer()" :key="m.id"><button class="liste-zeile kompakt" @click="lgZusatzHinzu(m)"><div><b x-text="m.name"></b><small x-text="[m.art, m.artnr, 'Lager ' + fmt(m.bestand) + ' ' + m.einheit].filter(Boolean).join(' · ')"></small></div><svg class="icon"><use href="#i-plus"/></svg></button></template></div>
+        <label class="feld" x-show="dialog.modus === 'rueckgabe'"><span>Grund der Rückgabe</span><input x-model="dialog.grund" placeholder="z. B. Rest übrig, falsche Farbe"></label>
+        <div class="hinweis-zeile" x-show="dialog.warnung">
+          <svg class="icon"><use href="#i-alert"/></svg>
+          <div><b>Der Bestand reicht laut Lager nicht.</b><template x-for="w in (dialog.warnung || [])" :key="w.name"><span class="block" x-text="w.name + ': ' + w.text"></span></template><span class="block">Liegt das Material wirklich da, stimmt der Bestand nicht. Beim Buchen wird das Material mit „Bestand prüfen“ vermerkt.</span></div>
+        </div>
+      </div>
+      <div class="dialog-fuss">
+        <button class="btn" x-show="dialog.modus === 'entnahme' && !dialog.warnung && lgRestZahl() && !lgGewaehlt().length" @click="lgAllesRestliche()">Alles Restliche entnehmen</button>
+        <span class="wachsen"></span>
+        <button class="btn" x-show="dialog.warnung" @click="dialog.warnung = null">Zurück</button>
+        <button class="btn primary" x-show="dialog.warnung" @click="lgBuchenKlick(true)">Trotzdem buchen</button>
+        <button class="btn primary" x-show="!dialog.warnung" :disabled="!lgGewaehlt().length" @click="lgBuchenKlick()" x-text="(dialog.modus === 'rueckgabe' ? 'Zurückbuchen' : 'Entnehmen') + (lgGewaehlt().length ? ' (' + lgGewaehlt().length + ')' : '')"></button>
+      </div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'lgSchnell' && lgSchnellMaterial()">
+    <div class="dialog schmal lg-dialog" role="dialog" aria-modal="true" x-data="{ get m() { return lgSchnellMaterial() || {} } }">
+      <div class="dialog-kopf"><div><h2 x-text="m.name"></h2><small class="dim" x-text="'Lager ' + fmt(m.bestand) + ' ' + m.einheit + ' · frei ' + fmt(lgLage(m).frei)"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <div class="lg-menge gross">
+          <button class="btn icon-btn" @click="dialog.menge = Math.max(0, (Number(dialog.menge) || 0) - 1); dialog.warnung = false" aria-label="weniger"><svg class="icon"><use href="#i-minus"/></svg></button>
+          <div class="mit-einheit gross"><input type="number" inputmode="decimal" step="any" min="0" x-model="dialog.menge" @input="dialog.warnung = false" aria-label="Menge"><em x-text="m.einheit"></em></div>
+          <button class="btn icon-btn" @click="dialog.menge = (Number(dialog.menge) || 0) + 1; dialog.warnung = false" aria-label="mehr"><svg class="icon"><use href="#i-plus"/></svg></button>
+        </div>
+        <label class="feld"><span>Für welchen Auftrag?</span><select x-model="dialog.projektId"><option value="">Bitte wählen</option><template x-for="p in lgProjekte()" :key="p.id"><option :value="p.id" :selected="p.id === dialog.projektId" x-text="p.nr + ' ' + p.titel"></option></template></select></label>
+        <p class="hinweis-zeile" x-show="dialog.warnung"><svg class="icon"><use href="#i-alert"/></svg><span>Der Bestand reicht laut Lager nicht. Beim Buchen wird das Material mit „Bestand prüfen“ vermerkt.</span></p>
+      </div>
+      <div class="dialog-fuss"><button class="btn" @click="dialog = null; lgScanStart('lager')"><svg class="icon"><use href="#i-scan"/></svg>Nächstes</button><span class="wachsen"></span><button class="btn primary" @click="lgSchnellBuchen(dialog.warnung)" x-text="dialog.warnung ? 'Trotzdem buchen' : 'Entnehmen'"></button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'lgMaterial' && lgMaterial()">
+    <div class="dialog breit" role="dialog" aria-modal="true" x-data="{ get m() { return lgMaterial() || {} }, get l() { return lgMaterial() ? lgLage(lgMaterial()) : { projekte: [] } } }">
+      <div class="dialog-kopf"><div><h2 x-text="m.name"></h2><small class="dim" x-text="[m.art, m.artnr, lieferantName(m.lieferant)].filter(Boolean).join(' · ')"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <div class="hinweis-zeile" x-show="m.bestandPruefen"><svg class="icon"><use href="#i-alert"/></svg><div><b>Bestand prüfen</b><span class="block" x-text="m.bestandPruefen?.text || ''"></span><span class="block dim" x-show="!werkstatt()">Nachzählen und den Bestand korrigieren oder bestätigen.</span></div></div>
+        <div class="lg-lage">
+          <div><small>Bestand</small><b x-text="fmt(l.bestand) + ' ' + m.einheit"></b></div>
+          <div><small>Reserviert</small><b x-text="fmt(l.reserviert)"></b></div>
+          <div><small>Frei verfügbar</small><b :class="{ rot: l.knapp }" x-text="fmt(l.frei)"></b><small x-show="l.mindest > 0" x-text="'Mindestbestand ' + fmt(l.mindest)"></small></div>
+          <div><small>Bestellt, unterwegs</small><b x-text="fmt(l.unterwegs)"></b></div>
+        </div>
+        <div x-show="l.projekte.length"><small class="dim">Reserviert für</small>
+          <div class="tagliste"><template x-for="p in l.projekte" :key="p.id"><a class="tag auto" :href="'#/projekt/' + p.id + '/material'"><span class="tag-link" x-text="p.nr + ' ' + p.titel + ': ' + fmt(p.menge) + ' ' + m.einheit"></span></a></template></div>
+        </div>
+        <template x-if="dialog?.korr">
+        <div class="lg-korr">
+          <label class="feld"><span>Richtiger Bestand</span><div class="mit-einheit"><input type="number" inputmode="decimal" step="any" min="0" :value="dialog.korr?.neu" @input="dialog.korr && (dialog.korr.neu = $event.target.value)" aria-label="Richtiger Bestand"><em x-text="m.einheit"></em></div></label>
+          <label class="feld wachsen"><span>Grund</span><input :value="dialog.korr?.grund" @input="dialog.korr && (dialog.korr.grund = $event.target.value)" placeholder="z. B. nachgezählt, Bruch, Verschnitt" aria-label="Grund der Korrektur"></label>
+          <button class="btn primary" @click="lgKorrigieren()">Korrektur buchen</button>
+        </div>
+        </template>
+        <div class="tabelle-rahmen">
+          <table class="tabelle lg-buch">
+            <thead><tr><th>Wann</th><th>Art</th><th class="r">Menge</th><th class="r">Bestand danach</th><th class="nur-breit">Projekt / Beleg</th><th class="nur-breit">Wer</th></tr></thead>
+            <tbody><template x-for="(e, i) in lgBewegungen(m.id)" :key="(e.id || '') + e.datum + i">
+              <tr><td x-text="lgZeit(e)"></td><td><span class="badge" :class="lgArtKlasse(e.art)" x-text="lgArtName(e.art)"></span><small class="nur-schmal" x-text="lgBezug(e)"></small></td><td class="r" x-text="(e.menge > 0 ? '+' : '') + fmt(e.menge)"></td><td class="r" x-text="e.bestand === undefined ? '–' : fmt(e.bestand)"></td><td class="nur-breit" x-text="lgBezug(e)"></td><td class="nur-breit" x-text="e.wer || ''"></td></tr>
+            </template></tbody>
+          </table>
+          <div class="leer" x-show="!lgBewegungen(m.id).length">Noch keine Bewegungen gebucht.</div>
+        </div>
+      </div>
+      <div class="dialog-fuss">
+        <button class="btn" x-show="!werkstatt() && !dialog?.korr" @click="lgKorrekturStart()">Bestand korrigieren</button>
+        <button class="btn" @click="lgEtiketten([m])"><svg class="icon"><use href="#i-printer"/></svg>Etikett</button>
+        <span class="wachsen"></span><button class="btn primary" @click="dialog = null">Fertig</button>
+      </div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'lgInventur' && lgInvDialog()">
+    <div class="dialog breit" role="dialog" aria-modal="true" x-data="{ get inv() { return lgInvDialog() || {} }, get s() { return lgInvSumme(lgInvDialog()) } }">
+      <div class="dialog-kopf"><div><h2 x-text="inv.status === 'laeuft' ? 'Inventur abschließen' : 'Inventur vom ' + datum(inv.ende || inv.start)"></h2><small class="dim" x-text="s.gezaehlt + ' gezählt, ' + s.differenzen + (s.differenzen === 1 ? ' Differenz' : ' Differenzen')"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <p class="hinweis-zeile neutral" x-show="inv.status === 'laeuft' && lgInvStand().gezaehlt < lgInvStand().gesamt" x-text="(lgInvStand().gesamt - lgInvStand().gezaehlt) + ' Materialien sind noch nicht gezählt. Ihr Bestand bleibt, wie er ist.'"></p>
+        <p class="hinweis-zeile neutral" x-show="inv.status !== 'laeuft' && inv.offen" x-text="inv.offen + ' Materialien wurden nicht gezählt.'"></p>
+        <div class="tabelle-rahmen">
+          <table class="tabelle">
+            <thead><tr><th>Material</th><th class="r">Bestand</th><th class="r">Gezählt</th><th class="r">Differenz</th><th class="r nur-buero">Wert</th></tr></thead>
+            <tbody><template x-for="z in lgInvDiff(lgInvDialog())" :key="z.id">
+              <tr><td><b x-text="z.name"></b><small x-text="z.wer ? 'gezählt von ' + z.wer : ''"></small></td><td class="r" x-text="fmt(z.buch) + ' ' + (z.einheit || '')"></td><td class="r" x-text="fmt(z.menge)"></td><td class="r"><span class="badge" :class="z.diff < 0 ? 'warn' : 'ok'" x-text="(z.diff > 0 ? '+' : '') + fmt(z.diff)"></span></td><td class="r nur-buero betrag" x-text="euro(z.diff * lgInvPreis(lgInvDialog(), z))"></td></tr>
+            </template></tbody>
+          </table>
+          <div class="leer" x-show="!lgInvDiff(lgInvDialog()).length">Keine Differenzen: Der gezählte Bestand stimmt.</div>
+        </div>
+        <div class="nk-rechnung nur-buero" x-show="s.differenzen">
+          <div><span>Mehr als gebucht</span><b x-text="euro(s.mehr)"></b></div>
+          <div><span>Weniger als gebucht</span><b x-text="euro(s.weniger)"></b></div>
+          <div class="summe"><span>Wert der Differenzen (Einkauf)</span><b x-text="euro(s.saldo)"></b></div>
+        </div>
+      </div>
+      <div class="dialog-fuss">
+        <button class="btn" x-show="inv.status !== 'laeuft'" @click="lgInvDruck(lgInvDialog())"><svg class="icon"><use href="#i-printer"/></svg>Protokoll drucken</button>
+        <button class="btn" x-show="inv.status !== 'laeuft'" @click="lgInvCsv(lgInvDialog())"><svg class="icon"><use href="#i-download"/></svg>CSV</button>
+        <span class="wachsen"></span>
+        <button class="btn" x-show="inv.status === 'laeuft'" @click="dialog = null">Weiter zählen</button>
+        <button class="btn primary" x-show="inv.status === 'laeuft' && !werkstatt()" @click="lgInvAbschliessen()" x-text="s.differenzen ? 'Differenzen buchen und abschließen' : 'Abschließen'"></button>
+        <button class="btn primary" x-show="inv.status !== 'laeuft'" @click="dialog = null">Fertig</button>
+      </div>
+    </div>
+  </template>
+
   <template x-if="dialog?.art === 'mangel'">
     <div class="dialog schmal" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><h2>Mangel erfassen</h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
@@ -4085,11 +4328,36 @@
   <div class="druck-leiste">
     <button class="btn" @click="druck = null"><svg class="icon"><use href="#i-back"/></svg>Zurück</button>
     <span class="wachsen"></span>
-    <button class="btn" @click="drucken()"><svg class="icon"><use href="#i-printer"/></svg>Drucken</button>
-    <button class="btn" :class="{ laedt: pdfLaeuft }" @click="pdfHerunterladen()" :disabled="pdfLaeuft || aufmassBildFehlt()"><svg class="icon"><use href="#i-download"/></svg>PDF</button>
-    <button class="btn primary" :class="{ laedt: pdfLaeuft }" @click="versandStart()" :disabled="pdfLaeuft || aufmassBildFehlt()" x-show="!werkstatt() || druckAbnahme() || druckAufmass()"><svg class="icon"><use href="#i-mail"/></svg><span x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Per E-Mail senden'"></span></button>
+    <button class="btn" x-show="!lgDruck()" @click="drucken()"><svg class="icon"><use href="#i-printer"/></svg>Drucken</button>
+    <button class="btn primary" x-show="lgDruck()" @click="drucken()"><svg class="icon"><use href="#i-printer"/></svg>Drucken</button>
+    <button class="btn" x-show="!lgDruck()" :class="{ laedt: pdfLaeuft }" @click="pdfHerunterladen()" :disabled="pdfLaeuft || aufmassBildFehlt()"><svg class="icon"><use href="#i-download"/></svg>PDF</button>
+    <button class="btn primary" :class="{ laedt: pdfLaeuft }" @click="versandStart()" :disabled="pdfLaeuft || aufmassBildFehlt()" x-show="!lgDruck() && (!werkstatt() || druckAbnahme() || druckAufmass())"><svg class="icon"><use href="#i-mail"/></svg><span x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Per E-Mail senden'"></span></button>
   </div>
-  <template x-if="druck">
+  <template x-if="druck?.art === 'etiketten'">
+    <article class="papier etiketten">
+      <template x-for="m in druckEtiketten()" :key="m.id">
+        <div class="etikett"><svg :view-box.camel="'0 0 ' + lgQr(m).groesse + ' ' + lgQr(m).groesse" shape-rendering="crispEdges" aria-hidden="true"><path :d="lgQr(m).d"/></svg><div><b x-text="m.name"></b><span x-text="[m.art, m.artnr ? 'Art.-Nr. ' + m.artnr : ''].filter(Boolean).join(' · ')"></span><span x-text="'Einheit ' + m.einheit"></span></div></div>
+      </template>
+    </article>
+  </template>
+  <template x-if="druckInventur()">
+    <article class="papier" x-data="{ get inv() { return druckInventur() || {} }, get s() { return lgInvSumme(druckInventur()) } }">
+      <header class="brief-kopf"><div class="brief-logo"><b x-text="druckFirmaZeilen().name"></b></div></header>
+      <h1 x-text="'Inventurprotokoll vom ' + datum(inv.ende || inv.start)"></h1>
+      <dl class="brief-daten protokoll">
+        <div><dt>Begonnen</dt><dd x-text="datum(inv.start) + (inv.von ? ', ' + inv.von : '')"></dd></div>
+        <div><dt>Abgeschlossen</dt><dd x-text="datum(inv.ende) + (inv.abschlussVon ? ', ' + inv.abschlussVon : '')"></dd></div>
+        <div><dt>Gezählt</dt><dd x-text="s.gezaehlt + ' Materialien, ' + s.differenzen + (s.differenzen === 1 ? ' Differenz' : ' Differenzen') + (inv.offen ? ', ' + inv.offen + ' nicht gezählt' : '')"></dd></div>
+      </dl>
+      <table class="brief-tabelle">
+        <thead><tr><th>Material</th><th class="r">Buchbestand</th><th class="r">Gezählt</th><th class="r">Differenz</th><th class="r nur-buero">Wert der Differenz</th></tr></thead>
+        <tbody><template x-for="z in lgInvZeilen(druckInventur())" :key="z.id"><tr><td x-text="z.name"></td><td class="r" x-text="fmt(z.buch) + ' ' + (z.einheit || '')"></td><td class="r" x-text="fmt(z.menge)"></td><td class="r" x-text="z.diff ? (z.diff > 0 ? '+' : '') + fmt(z.diff) : '–'"></td><td class="r nur-buero" x-text="z.diff ? euro(z.diff * z.preis) : ''"></td></tr></template></tbody>
+      </table>
+      <dl class="brief-summe nur-buero"><div class="gesamt"><dt>Wert der Differenzen (Einkauf)</dt><dd x-text="euro(s.saldo)"></dd></div></dl>
+      <div class="druck-unterschriften"><div><svg viewBox="0 0 1000 300"></svg><span>Gezählt</span></div><div><svg viewBox="0 0 1000 300"></svg><span>Geprüft</span></div></div>
+    </article>
+  </template>
+  <template x-if="druck && !lgDruck()">
     <article class="papier">
       <header class="brief-kopf">
         <div class="brief-logo"><img :src="druckLogo()" alt="" x-show="druckLogoOk"><b x-show="!druckLogoOk" x-text="druckFirmaZeilen().name"></b></div>

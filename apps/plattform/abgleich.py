@@ -5,7 +5,7 @@ import time
 from django.db import transaction
 
 from . import rechte
-from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER, VEREINIGEN, dokumente_mischen, gleich, kanon, mischen_datensatz, vereinigung
+from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER, VEREINIGEN, dokumente_mischen, gleich, kanon, lager_mischen, mischen_datensatz, vereinigung
 from .models import Betrieb, Datensatz, Protokoll
 
 SEITE = 2000
@@ -23,6 +23,10 @@ SAAT_ZEIT = 1
 
 def jetzt_ms():
     return int(time.time() * 1000)
+
+
+def _iso(ms):
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.gmtime(ms / 1000)) + ".000Z"
 
 
 def liste_sichtbar(sicht, liste):
@@ -167,7 +171,11 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
                 if liste != NUMMER:
                     basis = _basis(betrieb, liste, schluessel, basis_v)
                     b = rechte.lesbar(sicht, liste, schluessel, basis) if basis is not None else None
-                    neu = mischen_datensatz(b, neu, rechte.lesbar(sicht, liste, schluessel, alt), zeit >= obj.geaendert_zeit)
+                    eingehend, am_server = neu, rechte.lesbar(sicht, liste, schluessel, alt)
+                    neu = mischen_datensatz(b, eingehend, am_server, zeit >= obj.geaendert_zeit)
+                    # Lager: Zwei Geräte haben gleichzeitig gebucht → Bestand und Entnahmen als Summe beider Änderungen
+                    if b is not None and liste in ("materialien", "projekte"):
+                        neu = lager_mischen(liste, b, eingehend, am_server, neu, _iso(zeit))
             elif obj and obj.version != basis_v and neu is None and alt is not None:
                 # Gelöscht auf einem Gerät, das den neuesten Stand nicht kannte: Änderung bleibt
                 ergebnisse.append(antwort("verworfen", "Inzwischen geändert, nicht gelöscht"))

@@ -228,7 +228,9 @@ test("Bestellvorschlag: gelieferte Ware eines laufenden Auftrags wird nicht für
   assert.ok(v.every((z) => z.projekte.every((x) => x.id === p2.id)));
   assert.ok(v.some((z) => z.material.id === "sp-weiss"));
   // nach der Entnahme für p1 ist nichts mehr reserviert (und der Bestand ausgebucht)
+  assert.ok(A.reservierterBestand(db).get("sp-weiss") > 0);
   p1.entnommen = true;
+  for (const z of zeilen) db.materialien.find((m) => m.id === z.materialId).bestand = 0;
   assert.equal(A.reservierterBestand(db).size, 0);
 });
 
