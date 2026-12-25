@@ -2,6 +2,7 @@
 // Verlauf mit Änderungsprotokoll. Reine Funktionen ohne Oberfläche (Tests: app/tests/hinweise.test.mjs).
 // Oberfläche dazu: app/js/akte.js.
 
+import * as AR from "./arten.js";
 const zahl = (x) => (Number.isFinite(Number(x)) ? Number(x) : 0);
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 const plusTage = (tag, n) => { const d = new Date(tag + "T12:00"); d.setDate(d.getDate() + n); return iso(d); };
@@ -19,10 +20,9 @@ export const hinweisDarfAufheben = (h, benutzerId, buero) => !!buero || (!!benut
 /** Wichtige Hinweise anderer in laufenden Projekten, die diese Person noch nicht bestätigt hat: [{ p, h }], neueste zuerst. */
 export function ungeleseneHinweise(db, benutzerId) {
   if (!benutzerId) return [];
-  const ende = (db.status || []).at(-1);
   const out = [];
   for (const p of db.projekte || []) {
-    if (p.status === ende) continue;
+    if (AR.istAbgeschlossen(db, p)) continue;
     for (const h of wichtigeHinweise(p)) if (h.benutzerId !== benutzerId && !hinweisGelesen(h, benutzerId)) out.push({ p, h });
   }
   return out.sort((a, b) => nachZeit(a.h, b.h));
@@ -82,9 +82,9 @@ export function aufgabeUnter(a, { projekt = "", heute, datum = (x) => x, mitPers
 }
 
 // ---------- Checklisten ----------
-/** Vorlagen, die beim Wechsel in diesen Status fällig werden und am Projekt noch nie angelegt wurden. */
+/** Vorlagen, die beim Wechsel in diesen Status fällig werden, für die Projektart gelten und am Projekt noch nie angelegt wurden. */
 export function checklistenFaellig(db, p, status) {
-  return (db.checklisten || []).filter((v) => v.ausloeser && v.ausloeser === status && !(p.checklisten || {})[v.id] && (v.punkte || []).some((x) => (x.text || "").trim()));
+  return (db.checklisten || []).filter((v) => v.ausloeser && v.ausloeser === status && AR.checklisteGilt(db, p, v.id) && !(p.checklisten || {})[v.id] && (v.punkte || []).some((x) => (x.text || "").trim()));
 }
 /**
  * Aufgaben aus einer Vorlage. Die IDs ergeben sich aus Projekt, Vorlage und Punkt: Legen zwei Geräte dieselbe
@@ -143,7 +143,7 @@ export function projektBild(p, { preise = null, kunde = "" } = {}) {
   return {
     id: p.id, kundeId: p.kundeId || "", kunde, montageTermin: p.montageTermin || "", notizen: p.notizen || "",
     geaendert: p.geaendert?.zeit || "",
-    positionen: (p.positionen || []).map((x, i) => ({ id: x.id, titel: (x.titel || "").trim() || "Position " + (i + 1), stueck: zahl(x.stueck) || 1, preis: preise && preise[x.id] !== undefined ? zahl(preise[x.id]) : null })),
+    positionen: (p.positionen || []).filter((x) => x.art !== "abschnitt").map((x, i) => ({ id: x.id, titel: (x.titel || "").trim() || "Position " + (i + 1), stueck: zahl(x.stueck) || 1, preis: preise && preise[x.id] !== undefined ? zahl(preise[x.id]) : null })),
   };
 }
 const VIELE = 3; // ab so vielen gleichartigen Änderungen ein zusammengefasster Eintrag

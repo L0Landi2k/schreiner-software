@@ -7,7 +7,7 @@ import { bezahltAmVon } from "./zahlungen.js";
 // Fehlt ein Datensatz in der Datei ohne Löschvermerk, wird er beim nächsten Abgleich wieder ergänzt.
 // Reine Funktionen, ohne Oberfläche.
 
-export const LISTEN = ["kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer", "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben", "preisquellen", "preisabrufe", "ordner", "feierabende", "stundenabschluesse", "kundenupdates", "checklisten", "inventuren", "abwesenheiten"];
+export const LISTEN = ["kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer", "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben", "preisquellen", "preisabrufe", "ordner", "feierabende", "stundenabschluesse", "kundenupdates", "checklisten", "inventuren", "abwesenheiten", "wartungen"];
 // Einstellungsobjekte, feldweise abgeglichen. Posteingang: postRegeln, datev, kiVerbrauch (Monat → { eur, aufrufe },
 // sinkt nie), postStand (schreibt nur der Server). „ki“ gleicht nur der Server-Betrieb ab (ohne Schlüssel).
 export const OBJEKTE = ["firma", "werte", "texte", "regeln", "outlook", "postRegeln", "datev", "kiVerbrauch", "postStand"];

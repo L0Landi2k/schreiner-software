@@ -6,6 +6,7 @@ import { textbausteineErgaenzen, textbausteineNachreichen, anredeText } from "./
 import { postfach } from "./postfach.js";
 import * as EG from "./eingang.js";
 import * as R from "./rechnen.js";
+import * as AR from "./arten.js";
 import { erweiterung } from "./erweitert.js";
 import { post } from "./post.js";
 import { team } from "./team.js";
@@ -29,6 +30,9 @@ import { lagerseite } from "./lagerseite.js";
 import { zahlungsseite } from "./zahlungsseite.js";
 import { bezahltNachziehen } from "./zahlungen.js";
 import { urlaubsseite } from "./urlaubsseite.js";
+import { angebotseite } from "./angebotseite.js";
+import { artenseite } from "./artenseite.js";
+import { auswertungsseite } from "./auswertungsseite.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -48,6 +52,7 @@ function ergaenzen(d) {
   d.regeln.kundenUpdates = { ...s.regeln.kundenUpdates, ...(d.regeln.kundenUpdates || {}) };
   d.regeln.urlaub = { ...s.regeln.urlaub, ...(d.regeln.urlaub || {}) };
   d.regeln.dokumente = { ...s.regeln.dokumente, ...(d.regeln.dokumente || {}) };
+  d.regeln.kleinauftrag = { ...s.regeln.kleinauftrag, ...(d.regeln.kleinauftrag || {}) };
   for (const k of ["zahlung", "mahnung", "erechnung"]) d.regeln[k] = { ...s.regeln[k], ...(d.regeln[k] || {}) };
   textbausteineNachreichen(d); // z. B. Baufortschritt und Fertig-Meldung (12/2026)
   // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
@@ -157,6 +162,7 @@ const SEITEN = [
   { id: "stunden", name: "Stundenkonto", icon: "clock", gruppe: "Büro", zeiten: true },
   { id: "urlaub", name: "Urlaub", icon: "sonne", gruppe: "Büro", zeiten: true },
   { id: "rechnungen", name: "Rechnungen", icon: "receipt", gruppe: "Büro", buero: true },
+  { id: "auswertung", name: "Auswertung", icon: "chart", gruppe: "Büro", buero: true },
   { id: "kunden", name: "Kunden", icon: "users", gruppe: "Büro" },
   { id: "werte", name: "Kalkulationswerte", icon: "sliders", gruppe: "Stammdaten", buero: true },
   { id: "einstellungen", name: "Einstellungen", icon: "settings", gruppe: "Stammdaten", buero: true },
@@ -198,6 +204,9 @@ document.addEventListener("alpine:init", () => {
     ...lagerseite(),
     ...zahlungsseite(),
     ...urlaubsseite(),
+    ...angebotseite(),
+    ...artenseite(),
+    ...auswertungsseite(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -334,7 +343,7 @@ document.addEventListener("alpine:init", () => {
         if (this.kundeId !== a) this.kundeFilter = "";
         this.seite = "kunde"; this.kundeId = a;
       } else if (seite === "suche") this.seite = "suche";
-      else if (SEITEN.some((s) => s.id === seite && frei(s))) { this.seite = seite; if (seite === "rechnungen") this.zl.ansicht = ["offen", "buch"].includes(a) ? a : "alle"; }
+      else if (SEITEN.some((s) => s.id === seite && frei(s))) { this.seite = seite; if (seite === "rechnungen") this.zl.ansicht = ["offen", "buch"].includes(a) ? a : "alle"; if (seite === "auswertung") this.auswStart(); }
       else this.seite = "start";
       this.menuOffen = false;
       this.dialog = null;
@@ -363,7 +372,8 @@ document.addEventListener("alpine:init", () => {
     leistung(lid) { return R.findeLeistung(this.db, lid); },
     lieferant(lid) { return this.db.lieferanten.find((l) => l.id === lid) || null; },
     lieferantName(lid) { return this.lieferant(lid)?.name || "ohne Lieferant"; },
-    kunde(kid) { return this.db.kunden.find((k) => k.id === kid) || null; },
+    // Nach dem Zusammenführen zweier Kunden zeigen alte Verweise (z. B. an Rechnungen) auf den verbleibenden Kunden
+    kunde(kid) { return !kid ? null : this.db.kunden.find((k) => k.id === kid) || this.db.kunden.find((k) => (k.zusammengefuehrt || []).includes(kid)) || null; },
     kundeName(kid) { const k = this.kunde(kid); return k ? k.name || k.firma : "Kein Kunde"; },
     get projekt() { return this.db.projekte.find((p) => p.id === this.projektId) || null; },
     materialNachArt() {
@@ -470,12 +480,12 @@ document.addEventListener("alpine:init", () => {
 
     // ---------- Projekte ----------
     projektAnlegen(titel = "") {
-      const p = { id: id(), nr: this.nummer("projekt"), titel, kundeId: "", status: this.db.status[0], erstellt: heute(), rabatt: 0, positionen: [], notizen: "", montageTermin: "", angebotNr: "", angebotDatum: "", betreff: "", entnommen: false, tags: [], anfahrt: this.anfahrtNeu(), verlauf: [{ zeit: new Date().toISOString(), text: "Projekt angelegt" }] };
+      const p = { id: id(), nr: this.nummer("projekt"), titel, kundeId: "", status: AR.statusName(this.db, "anfrage"), erstellt: heute(), rabatt: 0, positionen: [], notizen: "", montageTermin: "", angebotNr: "", angebotDatum: "", betreff: "", entnommen: false, tags: [], anfahrt: this.anfahrtNeu(), verlauf: [{ zeit: new Date().toISOString(), text: "Projekt angelegt" }] };
       this.db.projekte.unshift(p);
       return this.db.projekte[0];
     },
     /** Neue Anfrage: ein Fenster für „Was?“ und „Für wen?“, danach steht das Projekt mit Kunde und Titel. */
-    projektNeu(kunde = null) { this.dialog = { art: "anfrage", titel: "", kundeText: kunde ? this.kundeEtikett(kunde) : "", k: { anrede: "", telefon: "", email: "", strasse: "", plz: "", ort: "" } }; },
+    projektNeu(kunde = null) { this.dialog = { art: "anfrage", artId: "auftrag", alsAuftrag: true, klein: { stunden: "", material: "", festpreis: "" }, titel: "", kundeText: kunde ? this.kundeEtikett(kunde) : "", k: { anrede: "", telefon: "", email: "", strasse: "", plz: "", ort: "" } }; },
     kundeEtikett(k) { return (k.name || k.firma || "") + (k.ort ? ", " + k.ort : ""); },
     /** Der bestehende Kunde zum eingetippten Text: genau die Auswahl aus der Liste oder ein eindeutiger Name. */
     anfrageKunde() {
@@ -496,8 +506,9 @@ document.addEventListener("alpine:init", () => {
       }
       const p = this.projektAnlegen(titel);
       if (k) { p.kundeId = k.id; this.anfahrtVomKunden(p); }
+      const kurz = this.anfrageKleinFertig(p, d); // Projektart; Kleinauftrag: die eine Zeile, auf Wunsch gleich als Auftrag
       this.dialog = null;
-      this.gehe("projekt", p.id, "aufmass");
+      this.gehe("projekt", p.id, kurz ? "" : "aufmass");
     },
     projektLoeschen(p) {
       if (!this.darfLoeschen()) return this.melde("Projekte löscht das Büro.");
@@ -546,7 +557,7 @@ document.addEventListener("alpine:init", () => {
     angebotErstellen(p) {
       if (!p.angebotNr) { p.angebotNr = this.nummer("angebot"); p.angebotDatum = heute(); this.verlauf(p, `Angebot ${p.angebotNr} erstellt`); }
       if (!p.betreff) p.betreff = p.titel;
-      if (p.status === this.db.status[0]) this.statusSetzen(p, this.db.status[1] || p.status);
+      if (AR.inPhase(this.db, p, "anfrage") && AR.phasenVon(this.db, p).includes("angebot")) this.statusSetzen(p, AR.statusName(this.db, "angebot"));
     },
     /** Angebotsnummer vergeben, falls noch keine da ist (vorher abgleichen). Liefert das frische Projekt oder null. */
     async angebotBereit(p) {
@@ -797,7 +808,7 @@ document.addEventListener("alpine:init", () => {
 
     // ---------- Start ----------
     termine() {
-      return this.db.projekte.filter((p) => p.montageTermin && p.status !== this.db.status.at(-1)).sort((a, b) => a.montageTermin.localeCompare(b.montageTermin)).slice(0, 5);
+      return this.db.projekte.filter((p) => p.montageTermin && !AR.istAbgeschlossen(this.db, p)).sort((a, b) => a.montageTermin.localeCompare(b.montageTermin)).slice(0, 5);
     },
     sicherungFaellig() {
       if (this.team.verbunden) return false;
@@ -960,7 +971,7 @@ document.addEventListener("alpine:init", () => {
         const p = this.projektAnlegen(titel);
         p.kundeId = kunde.id; p.montageTermin = termin; p.anfahrt.adresse = this.kundeAdresse(p);
         for (const e of eingaben) { this.spNeu(); this.spTyp(e.typId); Object.assign(this.sp, e, { auto: false }); p.positionen.push(this.spPosition()); }
-        if (status !== this.db.status[0]) this.angebotErstellen(p);
+        if (status !== AR.statusName(this.db, "anfrage")) this.angebotErstellen(p);
         this.statusSetzen(p, status);
         return p;
       };

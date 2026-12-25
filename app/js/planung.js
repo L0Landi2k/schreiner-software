@@ -1,9 +1,10 @@
 // Planung: Benutzer und Rollen, Stempeluhr, Wochenplanung (Kapazität) und Nachkalkulation.
 // Reine Funktionen, ohne Oberfläche.
-import { zahl, stueckZahl, freieMenge, zeileRechnen, projektRechnen, anfahrtRechnen, findeMaterial, findeLeistung } from "./rechnen.js";
+import { zahl, stueckZahl, freieMenge, zeileRechnen, projektRechnen, anfahrtRechnen, findeMaterial, findeLeistung, zaehlPositionen } from "./rechnen.js";
 import { materialSollIst } from "./lager.js";
 import * as S from "./stunden.js";
 import * as U from "./urlaub.js";
+import * as AR from "./arten.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -112,8 +113,8 @@ export const darfLoeschen = (rolle) => kennzeichen(rolle).loeschen;
  */
 export function statusErlaubt(db, rolle, von, nach) {
   if (von === nach || darfLoeschen(rolle)) return true;
-  const i = db.status.indexOf(von), j = db.status.indexOf(nach);
-  return i >= 2 && j > i && j < db.status.length - 1;
+  const a = AR.statusKey(db, von), b = AR.statusKey(db, nach);
+  return AR.PHASEN.indexOf(a) >= AR.PHASEN.indexOf("auftrag") && AR.statusVor(db, von, nach) && b !== "abgeschlossen";
 }
 /** Projekte des eigenen Tagesplans für Rollen „nur Zeiten“: Aufträge mit eigenem Termin heute oder morgen und der, auf den die eigene Uhr läuft. */
 export function eigeneProjektIds(db, benutzer, heute) {
@@ -136,7 +137,7 @@ export function nachkalkulation(db, p) {
   const g = (name) => gruppen.get(name) || gruppen.set(name, { gruppe: name, soll: 0, ist: 0 }).get(name);
   for (const name of db.leistungsgruppen || []) g(name);
   let materialSoll = 0, sonstMaterial = 0, fremd = 0, lohnSoll = 0;
-  for (const pos of p.positionen || []) {
+  for (const pos of zaehlPositionen(p)) {
     const n = stueckZahl(pos.stueck);
     for (const z of pos.zeilen || []) {
       const r = zeileRechnen(db, z);
@@ -171,7 +172,9 @@ export function nachkalkulation(db, p) {
   const erfasst = lager.erfasst, materialIst = lager.istWert + sonstMaterial;
   let belege = 0;
   for (const b of db.belege || []) if (b.projektId === p.id && b.zaehlt) belege += zahl(b.betrag);
-  const netto = projektRechnen(db, p).netto;
+  // Nach Aufwand abgerechnet (Kleinauftrag ohne kalkulierte Position): Der Erlös ist, was berechnet wurde
+  const berechnet = () => (db.rechnungen || []).reduce((n, r) => n + (r.projektId === p.id ? zahl(r.restNetto ?? r.netto) : 0), 0);
+  const netto = projektRechnen(db, p).netto || berechnet();
   const zeilen = [...gruppen.values()].filter((x) => x.soll > 0.004 || x.ist > 0.004).map((x) => ({ gruppe: x.gruppe, soll: r2(x.soll), ist: r2(x.ist), diff: r2(x.ist - x.soll) }));
   const stundenSoll = r2(zeilen.reduce((s, x) => s + x.soll, 0)), stundenIst = r2(zeilen.reduce((s, x) => s + x.ist, 0));
   const matIst = (erfasst ? materialIst : materialSoll) + belege;

@@ -51,8 +51,6 @@ async function neueSeite(name, opt = {}) {
     if (m.type() !== "error") return;
     const url = m.location()?.url || "";
     if (/Failed to load resource/.test(m.text()) && /\/api\/v1\/ich$/.test(url)) return;
-    // Altfehler, schon vor dieser Stufe: Schließt das Termin-Fenster im Kalender, rechnet Alpine dessen Felder noch einmal
-    if (/Cannot read properties of null \(reading '(neu|daten)'\)/.test(m.text()) && /dialog\.(neu|daten)/.test(m.text())) return;
     konsole.push(`[${name}] ${m.text()} ${url}`);
   });
   page.on("pageerror", (e) => konsole.push(`[${name}] ${e.message}`));

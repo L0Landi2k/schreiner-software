@@ -4,8 +4,9 @@
 // Daten: db.kundenupdates (je Meldung ein Datensatz), Etappen und Regeln in db.regeln.kundenUpdates,
 // am Projekt nur der Schalter p.kundenInfo = { an, token }.
 import { feiertage } from "./stunden.js";
+import * as AR from "./arten.js";
 
-/** Startwerte (in Einstellungen › Kunden-Updates änderbar). `bei` = Projektstatus (Index), ab dem die Etappe von selbst vorgeschlagen wird. */
+/** Startwerte (in Einstellungen › Kunden-Updates änderbar). `bei` = Phase (Schlüssel aus arten.js; ältere Daten: Stelle 0 … 5), ab der die Etappe von selbst vorgeschlagen wird. */
 export function kundenUpdatesStandard() {
   return {
     aktiv: true,
@@ -14,11 +15,11 @@ export function kundenUpdatesStandard() {
     terminVorlaufTage: 5, // frühester Montagetermin, den die Fertig-Meldung vorschlägt (Werktage ab heute)
     terminAnzahl: 3,
     etappen: [
-      { id: "start", name: "Fertigung beginnt", foto: false, bei: 3, text: "gute Nachrichten: Die Fertigung für „{betreff}“ hat begonnen. Das Material ist da, und wir legen in unserer Werkstatt los." },
+      { id: "start", name: "Fertigung beginnt", foto: false, bei: "fertigung", text: "gute Nachrichten: Die Fertigung für „{betreff}“ hat begonnen. Das Material ist da, und wir legen in unserer Werkstatt los." },
       { id: "zuschnitt", name: "Zuschnitt", foto: true, text: "ein kurzer Blick in unsere Werkstatt: Die Teile für „{betreff}“ werden gerade zugeschnitten." },
       { id: "zusammenbau", name: "Verleimen und Zusammenbau", foto: true, text: "Ihr Auftrag „{betreff}“ nimmt Form an: Gerade wird verleimt und zusammengebaut." },
       { id: "oberflaeche", name: "Oberfläche", foto: true, text: "fast geschafft: Bei „{betreff}“ ist jetzt die Oberfläche dran." },
-      { id: "fertig", name: "Fertig", foto: true, bei: 4, fertig: true, text: "Ihr Auftrag „{betreff}“ ist in unserer Werkstatt fertig geworden." },
+      { id: "fertig", name: "Fertig", foto: true, bei: "montage", fertig: true, text: "Ihr Auftrag „{betreff}“ ist in unserer Werkstatt fertig geworden." },
     ],
   };
 }
@@ -82,7 +83,7 @@ function statusSeit(p, name) {
 export function faellig(db, jetzt) {
   const e = einstellung(db);
   if (!e.aktiv) return [];
-  const st = db.status || [], aus = [];
+  const aus = [];
   const projekte = new Map((db.projekte || []).map((p) => [p.id, p]));
   for (const u of db.kundenupdates || []) {
     const p = projekte.get(u?.projektId);
@@ -92,16 +93,15 @@ export function faellig(db, jetzt) {
   const grenze = new Date(new Date(jetzt).getTime() - (Number(e.vorschlagTage) || 14) * 864e5).toISOString();
   for (const p of db.projekte || []) {
     if (!projektAn(db, p) || !p.kundeId) continue;
-    const ph = Math.max(0, st.indexOf(p.status));
-    if (ph >= st.length - 1) continue;
+    if (AR.istAbgeschlossen(db, p)) continue;
     const fertig = erledigt(db, p.id);
     const idx = e.etappen.map((x) => x.id);
     const spaeteste = Math.max(-1, ...[...fertig].map((id) => idx.indexOf(id)));
     // die höchste erreichte Etappe zählt (Fertigung und Montage am selben Tag: nur „fertig“ vorschlagen)
-    const kandidaten = e.etappen.filter((x, i) => Number.isInteger(x.bei) && x.bei <= ph && i > spaeteste && !fertig.has(x.id));
+    const kandidaten = e.etappen.filter((x, i) => AR.phaseAusAlt(x.bei) && AR.abPhase(db, p, AR.phaseAusAlt(x.bei)) && i > spaeteste && !fertig.has(x.id));
     const x = kandidaten.at(-1);
     if (!x) continue;
-    const seit = statusSeit(p, st[x.bei]);
+    const seit = statusSeit(p, AR.statusName(db, AR.phaseAusAlt(x.bei)));
     if (!seit || seit < grenze) continue; // Status nicht (mehr) frisch: kein nachträglicher Schwall
     aus.push({ art: "etappe", p, etappe: x, am: seit });
   }
