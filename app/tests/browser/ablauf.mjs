@@ -156,7 +156,12 @@ try {
   pruefe((await schritt(page)) === "Auftrag abschließen", "Nach der Rechnung: abschließen, keine zweite Rechnung");
   pruefe(!(await page.getByRole("button", { name: "Rechnung über alles stellen" }).isVisible()), "Formular für eine zweite Rechnung ist weg");
   await klick(page, "Abschließen");
-  pruefe(await app(page, "return a.projekt.status === a.db.status.at(-1)"), "Auftrag abgeschlossen");
+  // Die Rechnung ist noch nicht bezahlt und die Checklisten sind nicht abgehakt: Die Plattform fragt nach, statt still abzuschließen
+  const offen = await app(page, "return a.dialog?.art === 'abschluss' ? a.dialog.offen.map(o => o.art) : null");
+  pruefe(!!offen && offen.includes("rechnung") && offen.includes("aufgabe") && !offen.includes("bestellung"), "Abschluss fragt nach: Rechnung unbezahlt, Checklisten offen – " + JSON.stringify(offen));
+  pruefe(await app(page, "return a.projekt.status !== a.db.status.at(-1)"), "Bis zur Antwort bleibt der Auftrag offen");
+  await klick(page, "Trotzdem abschließen");
+  pruefe(await app(page, "return !a.dialog && a.projekt.status === a.db.status.at(-1)"), "Auftrag abgeschlossen");
   console.log(`   ${klicks} Klicks von der Anfrage bis zum Abschluss`);
   pruefe(klicks <= 40, "Ablauf bleibt kurz (höchstens 40 Klicks)");
 

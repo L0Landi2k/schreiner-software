@@ -362,3 +362,54 @@ test("Doppelte Nummern: zwei Geräte ohne Verbindung, nach dem Abgleich entschei
   a.sync(datei, 3000); b.sync(datei, 3100);
   assert.equal(kanon(datei.inhalt), ruhe, "danach schreibt niemand mehr");
 });
+
+test("Hinweise am Projekt: zwei Geräte legen je einen an und bestätigen gleichzeitig „gelesen“ – alles bleibt", () => {
+  const datei = {}, a = geraet(neu()), b = geraet(standard()), c = geraet(standard());
+  a.sync(datei, 100); b.sync(datei, 110); c.sync(datei, 120);
+  const P = (g) => g.db.projekte.find((p) => p.id === "p1");
+  // Projekt kennt noch keine Hinweise: beide Geräte legen gleichzeitig einen an
+  P(a).hinweise = [{ id: "h1", text: "Fronten gelb statt grün", wer: "Andreas", benutzerId: "b1", zeit: "2026-12-25T09:00:00Z", wichtig: true, gelesen: {} }];
+  P(b).hinweise = [{ id: "h2", text: "Schlüssel beim Nachbarn", wer: "Max", benutzerId: "b2", zeit: "2026-12-25T09:05:00Z", wichtig: false, gelesen: {} }];
+  a.sync(datei, 200); b.sync(datei, 210); a.sync(datei, 220); c.sync(datei, 230);
+  for (const g of [a, b, c]) assert.deepEqual(P(g).hinweise.map((h) => h.id).sort(), ["h1", "h2"]);
+  // zwei Handys bestätigen denselben Hinweis gleichzeitig, das Büro hebt währenddessen den anderen auf
+  const H = (g, id) => P(g).hinweise.find((h) => h.id === id);
+  H(b, "h1").gelesen = { ...H(b, "h1").gelesen, b2: "2026-12-25T10:00:00Z" };
+  H(c, "h1").gelesen = { ...H(c, "h1").gelesen, b3: "2026-12-25T10:00:30Z" };
+  H(a, "h2").aufgehoben = { zeit: "2026-12-25T10:01:00Z", wer: "Andreas" };
+  b.sync(datei, 300); c.sync(datei, 310); a.sync(datei, 320); b.sync(datei, 330); c.sync(datei, 340);
+  for (const g of [a, b, c]) {
+    assert.deepEqual(Object.keys(H(g, "h1").gelesen).sort(), ["b2", "b3"]);
+    assert.equal(H(g, "h2").aufgehoben.wer, "Andreas");
+    assert.equal(P(g).hinweise.length, 2);
+  }
+  // danach ist Ruhe: niemand schreibt mehr
+  const vorher = kanon(datei.inhalt);
+  a.sync(datei, 400); b.sync(datei, 410); c.sync(datei, 420);
+  assert.equal(kanon(datei.inhalt), vorher);
+});
+
+test("Checkliste auf zwei Geräten gleichzeitig angelegt: jede Aufgabe gibt es einmal; Vorlagen werden abgeglichen", () => {
+  const datei = {}, a = geraet(neu()), b = geraet(standard());
+  a.sync(datei, 100); b.sync(datei, 110);
+  const punkt = (g, erledigt) => { g.db.aufgaben.push({ id: "cl-p1-cl-auftrag-material", projektId: "p1", art: "aufgabe", text: "Material bestellt", checkliste: "cl-auftrag", erledigt }); g.db.projekte.find((p) => p.id === "p1").checklisten = { "cl-auftrag": "x" }; };
+  punkt(a, false); punkt(b, false);
+  a.db.checklisten.find((v) => v.id === "cl-montage").name = "Montage richten";
+  a.sync(datei, 200); b.sync(datei, 210); a.sync(datei, 220);
+  for (const g of [a, b]) {
+    assert.equal(g.db.aufgaben.filter((x) => x.id === "cl-p1-cl-auftrag-material").length, 1);
+    assert.equal(g.db.checklisten.find((v) => v.id === "cl-montage").name, "Montage richten");
+  }
+});
+
+test("Checklisten-Vorschläge nach einem Update überschreiben keine angepasste Vorlage", () => {
+  const datei = {}, a = geraet(neu()), b = geraet(neu());
+  delete a.db.checklisten; delete b.db.checklisten; // Stand vor dem Update
+  a.sync(datei, 100); b.sync(datei, 110);
+  for (const x of [a.basis, b.basis, datei.inhalt]) delete x.checklisten; // der alte Programmstand kannte die Liste nicht
+  a.db.checklisten = standard().checklisten; a.db.checklisten[0].name = "Auftragsstart bei uns";
+  a.sync(datei, 200);
+  b.db.checklisten = standard().checklisten; // Gerät b bekommt das Update später, mit unveränderten Vorschlägen
+  b.sync(datei, 300); a.sync(datei, 310);
+  for (const g of [a, b]) assert.equal(g.db.checklisten.find((v) => v.id === "cl-auftrag").name, "Auftragsstart bei uns");
+});

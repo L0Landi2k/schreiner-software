@@ -247,7 +247,7 @@ export function post(SCHLUESSEL) {
     sucheErgebnis() { return E.suchen(this.db, this.sucheText); },
     sucheStart() { if (this.seite !== "suche") this.gehe("suche"); },
     sucheBeispiel(k) { const p = this.db.projekte.find((x) => x.kundeId); const kd = p && this.kunde(p.kundeId); const n = kd ? (kd.name || kd.firma).split(" ").pop() : "Meier"; return [n, `${n} ${new Date().getFullYear()}`, p ? `${p.titel.split(" ")[0]} ${n}` : "Küche Meier"][k]; },
-    typKlasse(typ) { return { Kunde: "users", Projekt: "folder", Rechnung: "receipt", Bestellung: "truck", Muster: "swatch", Lieferschein: "inbox", Beleg: "file", Termin: "calendar", Material: "package" }[typ] || "file"; },
+    typKlasse(typ) { return { Kunde: "users", Projekt: "folder", Rechnung: "receipt", Bestellung: "truck", Muster: "swatch", Lieferschein: "inbox", Beleg: "file", Termin: "calendar", Material: "package", Aufgabe: "check" }[typ] || "file"; },
     autoTags(p) { return E.autoTags(this.db, p); },
     tagNeu(p) {
       const t = this.neuerTag.trim().replace(/^#/, "");

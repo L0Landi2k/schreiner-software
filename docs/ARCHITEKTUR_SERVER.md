@@ -53,8 +53,11 @@ Rollen kommen aus `db.rollen` (in der App pflegbar, nur Verwalter dürfen sie ä
   nicht an. Speichert so ein Gerät einen Datensatz, ergänzt der Server die verborgenen Felder aus dem gespeicherten Stand.
 - `kalender: "eigene"`: Termine nur der eigenen Person, Zeiten und Stempeluhren nur die eigenen. Termine ohne Person
   sind Betriebstermine (Betriebsurlaub, Versammlung): Alle sehen sie, ändern nur Rollen mit „alle Termine“.
-- Ohne Preisrecht außerdem: Aufgaben löschen nur, wer sie angelegt hat (laut Protokoll); Lieferscheine löscht nur das
-  Büro. Von den Kollegen in `benutzer` kommen `kontoStart`/`kontoAb` nicht an, `wochenstunden` nur mit „alle Termine“
+- Ohne Preisrecht außerdem: Aufgaben anlegen darf jeder; ändern und erledigen nur zugewiesene, solche „für alle“ und
+  selbst angelegte (`vonId` setzt der Server), löschen nur selbst angelegte (laut Protokoll); Lieferscheine löscht nur das
+  Büro. Am Projekt: Hinweise (`hinweise[]`, „Aktueller Stand“) anlegen, bei fremden nur das eigene `gelesen` setzen, eigene
+  aufheben – nie löschen. Verlaufseinträge mit Beträgen (`nurBuero` oder Eurozeichen) kommen nicht an und bleiben beim
+  Zurückschreiben erhalten. Checklisten-Vorlagen (`checklisten`) lesen alle, ändern nur Verwalter. Von den Kollegen in `benutzer` kommen `kontoStart`/`kontoAb` nicht an, `wochenstunden` nur mit „alle Termine“
   (der Wochenplan rechnet daraus die Auslastung).
 - Verwalter (am Mitglied, nicht in den Daten): Benutzer, Rollen, Firmendaten, Kalkulationswerte, Postfächer, Schlüssel.
   Die Web-App sperrt diese Felder für alle anderen (`srvNurLesen()`), und der Abgleich setzt abweichende Werte eines

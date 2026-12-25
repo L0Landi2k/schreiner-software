@@ -21,6 +21,7 @@ import { aufmassWerkzeug } from "./aufmass.js";
 import { stundenkonto } from "./stundenkonto.js";
 import { speicherOeffnen, geraetespeicher } from "./speicher.js";
 import { kundenupdates } from "./kundenupdates.js";
+import { akte } from "./akte.js";
 import * as B from "./belege.js";
 
 const PARAM = new URLSearchParams(location.search);
@@ -181,6 +182,7 @@ document.addEventListener("alpine:init", () => {
     ...aufmassWerkzeug(),
     ...stundenkonto(),
     ...kundenupdates(),
+    ...akte(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -259,6 +261,7 @@ document.addEventListener("alpine:init", () => {
         this.gsGeaendert(text); // entprellt in den Gerätespeicher, danach Teamabgleich anstoßen (speicher.js)
       });
       window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));
+      this.protokollStart(); // Änderungen an Positionen, Kunde und Montagetermin zusammengefasst in den Verlauf (akte.js)
       this.neueRechnung.prozent = this.db.werte.abschlagProzent;
       this.fotosUmziehen();
       // Vom Plattform-Server ausgeliefert: Anmeldung und Abgleich über den Server, sonst Teamdatei wie bisher
