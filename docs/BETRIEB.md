@@ -46,7 +46,10 @@ Pflicht, sobald die Plattform aus dem Internet erreichbar ist:
 - Sperre nach 5 Fehlversuchen je Zugang (15 Minuten) und 30 je Gerät
 - Sicherheitsupdates automatisch (`unattended-upgrades`), Plattform-Updates monatlich
 - Sicherung außer Haus (siehe unten)
-- Die alte Server-Oberfläche (`/start/`, `/system/`) ist abgeschaltet, sobald `DOMAIN` gesetzt ist (`ALT_OBERFLAECHE=0`); erreichbar sind nur die Web-App und `/api/v1/`
+- Die alte Server-Oberfläche (`/start/`, `/login/`, `/system/`) ist immer abgeschaltet, auch ohne `DOMAIN`; erreichbar
+  sind nur die Web-App und `/api/v1/`. Ihre Anmeldung nimmt dieselben Zugänge nur mit Passwort an, ohne zweiten Faktor
+  und ohne Sperre. Einschalten nur ausdrücklich mit `ALT_OBERFLAECHE=1` in `.env` (z. B. kurz für `/system/`), nie auf
+  einem Server, der von außen erreichbar ist
 - Der Web-Dienst lauscht nur auf `127.0.0.1` (`PORT_BIND`). Für einen Test im Büro-Netz ohne Caddy kurzzeitig `PORT_BIND=0.0.0.0` setzen und danach zurück
 
 ## Installation
@@ -113,6 +116,8 @@ Danach `docker compose up -d`. Auf der Anmeldeseite erscheinen die Knöpfe autom
 ## Sicherung
 
 Jede Nacht um `SICHERUNG_UHRZEIT` (Standard 02:30) nach `SICHERUNG_ORDNER`, `SICHERUNG_TAGE` Tage lang.
+Gesichert werden die Datenbank und der Ordner `daten/dateien`: Dort liegen die Mail-Anhänge und alles, was die Geräte
+hochladen (Fotos aus Aufmaß, Abnahme und Mängeln, Belegdateien).
 Sofort sichern: `docker compose exec backup /bin/sh /backup.sh jetzt`.
 
 **Außer Haus sichern ist Pflicht** (Brand, Diebstahl, Verschlüsselungstrojaner; GoBD: Rechnungen 10 Jahre):
@@ -127,6 +132,15 @@ docker compose exec -T db pg_restore -U schreiner -d schreiner --clean --if-exis
 tar -xzf sicherung/dateien_JJJJ-MM-TT_HHMM.tar.gz -C daten/
 docker compose start web worker
 ```
+
+## Zugang sperren
+
+Einstellungen › Zugänge › „Sperren“: Der Zugang kann sich nicht mehr anmelden, alle seine Geräte sind abgemeldet. Sobald
+ein Gerät dieses Zugangs wieder Verbindung zum Server hat (App offen, spätestens beim nächsten Abgleich), löscht es
+seinen Datenstand, seine Fotos und Belegdateien selbst und zeigt „Dieser Zugang wurde gesperrt“. Grenzen: Ein Gerät,
+das nie mehr online geht, behält seine Kopie; ebenso ein Gerät, dessen Anmeldung schon vorher abgelaufen war (30 Tage)
+oder das abgemeldet wurde – der Server gibt die Auskunft „gesperrt“ nur der Sitzung einer echten früheren Anmeldung.
+„Alle Geräte abmelden“ und ein neues Passwort löschen nichts.
 
 ## Updates
 

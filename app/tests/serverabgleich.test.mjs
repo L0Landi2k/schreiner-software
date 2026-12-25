@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { standard } from "../js/standard.js";
-import { zerlegen, neueBasis, aenderungenFinden, uebernehmenVomServer, lesen, k } from "../js/serverabgleich.js";
+import { zerlegen, neueBasis, aenderungenFinden, uebernehmenVomServer, lesen, k, zuruecksetzen, nurVerwalter } from "../js/serverabgleich.js";
 
 const db0 = () => { const d = standard(); d.projekte = [{ id: "p1", titel: "Küche", status: "Anfrage", verlauf: [] }]; d.lagerbuch = [{ datum: "2026-12-01", materialId: "sp-weiss", menge: 2 }]; d.pinHash = "x"; return d; };
 /** Server im Kleinen: nimmt alles an, vergibt Versionen. */
@@ -112,4 +112,95 @@ test("Posteingang: ki am Server ohne Schlüssel, Posteingang-Einstellungen feldw
   assert.equal(db.ki.budgetMonat, 99);
   assert.equal(db.ki.schluessel, "sk-ant-geheim");
   assert.equal(lesen(db, "_einstellung", "ki.schluessel"), undefined);
+});
+
+/** Gerät mit dem Stand des Servers: Basis = alles, was der Server geliefert hat. */
+function abgeglichen(db) {
+  const b = neueBasis("meister");
+  const { a, erg } = server(b, db);
+  uebernehmenVomServer(b, db, JSON.parse(JSON.stringify(erg)), new Map(a.map((x) => [k(x.l, x.s), x.d]))); // wie übers Netz
+  return b;
+}
+
+test("ohne Verwalter-Recht: geänderte Kalkulationswerte, Benutzer und Rollen gehen auf den Server-Stand zurück", () => {
+  const db = db0(), b = abgeglichen(db);
+  const rollen = db.rollen.length, benutzer = db.benutzer.length;
+  db.werte.stundensatz = 95;                       // Einstellung geändert
+  db.firma.name = "Meine eigene Firma";
+  db.rollen[db.rollen.length - 1].preise = true;   // Rolle geändert
+  db.rollen.push({ id: "neu", name: "Erfunden", preise: true, kalender: "alle" }); // am Gerät angelegt
+  const weg = db.benutzer.pop();                   // am Gerät gelöscht
+  db.projekte[0].status = "Auftrag";               // darf das Büro: bleibt
+  db.texte.gruss = "Servus";                       // darf das Büro: bleibt
+  const zurueck = zuruecksetzen(b, db);
+  assert.equal(db.werte.stundensatz, 80);
+  assert.equal(db.firma.name, standard().firma.name);
+  assert.equal(db.rollen.length, rollen);
+  assert.ok(!db.rollen.some((r) => r.id === "neu"));
+  assert.equal(db.rollen.at(-1).preise, standard().rollen.at(-1).preise);
+  assert.equal(db.benutzer.length, benutzer);
+  assert.ok(db.benutzer.some((x) => x.id === weg.id));
+  assert.equal(db.projekte[0].status, "Auftrag");
+  assert.equal(db.texte.gruss, "Servus");
+  assert.deepEqual(zurueck.map((x) => x.s).sort(), ["firma.name", "neu", db.rollen.at(-1).id, weg.id, "werte.stundensatz"].sort());
+  // danach ist nichts mehr offen, was nicht geschickt werden dürfte, und ein zweiter Lauf ändert nichts
+  const offen = aenderungenFinden(b, db).filter((x) => nurVerwalter(x.l, x.s));
+  assert.deepEqual(offen, []);
+  assert.deepEqual(zuruecksetzen(b, db), []);
+});
+
+test("zurücksetzen lässt stehen, was der Server nicht kennt oder nicht zeigt, und Unterfelder eines neuen Programmstands", () => {
+  const db = db0(), b = abgeglichen(db);
+  // Werkstatt: Kalkulationswerte kommen gar nicht an (Basis kennt sie nicht) → Startwert des Geräts bleibt
+  delete b.d[k("_einstellung", "werte.stundensatz")];
+  db.werte.stundensatz = 77;
+  // Neuer Programmstand: neues Unterfeld und ganz neue Einstellung, die der Server noch nicht hat
+  db.regeln.skizze.ganzNeu = 5;
+  db.regeln.nochNieGesehen = { a: 1 };
+  // Verstellt wurde aber ein vorhandenes Unterfeld
+  const alt = db.regeln.skizze.winkelToleranz;
+  db.regeln.skizze.winkelToleranz = alt + 3;
+  // vom Gerät errechnet
+  db.firma.lage = { adresse: "Werkstattweg 1", lat: 48, lon: 11 };
+  const zurueck = zuruecksetzen(b, db);
+  assert.equal(db.werte.stundensatz, 77);
+  assert.equal(db.regeln.skizze.ganzNeu, 5);
+  assert.deepEqual(db.regeln.nochNieGesehen, { a: 1 });
+  assert.equal(db.regeln.skizze.winkelToleranz, alt);
+  assert.equal(db.firma.lage.lat, 48);
+  assert.deepEqual(zurueck, [{ l: "_einstellung", s: "regeln.skizze" }]);
+  // Liste mit Einträgen ohne id: nichts anfassen
+  db.rollen.push({ name: "ohne id" });
+  assert.deepEqual(zuruecksetzen(b, db), []);
+});
+
+test("vom Server übernommene Einstellung teilt kein Objekt mit der Basis: spätere Eingabe wird erkannt", () => {
+  const db = db0(), b = abgeglichen(db);
+  const neu = { ...db.regeln.skizze, winkelToleranz: 11 };
+  uebernehmenVomServer(b, db, [{ l: "_einstellung", s: "regeln.skizze", v: 999, d: { w: neu }, status: "ok" }]);
+  assert.equal(db.regeln.skizze.winkelToleranz, 11);
+  db.regeln.skizze.winkelToleranz = 12;
+  assert.equal(b.d[k("_einstellung", "regeln.skizze")].w.winkelToleranz, 11);
+  assert.deepEqual(aenderungenFinden(b, db).map((x) => x.s), ["regeln.skizze"]);
+});
+
+test("geleertes Gerät (erste Anmeldung): Einstellungen des Servers gelten, Startwerte überschreiben nichts", () => {
+  // Server: der Betrieb rechnet mit 92 € und heißt anders als die Startwerte
+  const srv = db0(); srv.werte.stundensatz = 92; srv.firma.name = "Schreinerei Beispiel"; srv.regeln.skizze.winkelToleranz = 3;
+  const vomServer = [...zerlegen(srv)].map(([key, d], i) => { const [l, s] = key.split("\u0001"); return { l, s, v: i + 1, d: JSON.parse(JSON.stringify(d)), status: "ok" }; });
+  // Gerät nach serverLeeren: Listen leer, Einstellungen auf Startwerten
+  const geraet = () => { const d = standard(); for (const [n, v] of Object.entries(d)) if (Array.isArray(v) && v.some((x) => x && x.id != null)) d[n] = []; return d; };
+  const db = geraet(), b = neueBasis("chef");
+  uebernehmenVomServer(b, db, vomServer, new Map(), "leer");
+  assert.equal(db.werte.stundensatz, 92);
+  assert.equal(db.firma.name, "Schreinerei Beispiel");
+  assert.equal(db.regeln.skizze.winkelToleranz, 3);
+  assert.equal(db.projekte.length, 1);
+  // nichts davon geht als „Änderung“ zurück an den Server (auch nicht vom Verwalter-Gerät)
+  assert.deepEqual(aenderungenFinden(b, db).filter((x) => x.l === "_einstellung" && /^(werte|firma|regeln)\./.test(x.s)), []);
+  assert.deepEqual(zuruecksetzen(b, db), []);
+  // Ohne den Hinweis „leer“ (laufender Betrieb) bleibt eine abweichende lokale Fassung stehen: sie gilt als eigene Änderung
+  const db2 = geraet(), b2 = neueBasis("chef");
+  uebernehmenVomServer(b2, db2, vomServer);
+  assert.equal(db2.werte.stundensatz, 80);
 });

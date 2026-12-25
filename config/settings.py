@@ -138,8 +138,10 @@ DEFAULT_AUTO_FIELD = "django.db.models.BigAutoField"
 # Web-App (Ordner app/) wird vom Server unter / ausgeliefert; die bisherige Server-Oberfläche bleibt unter /start/.
 WHITENOISE_ROOT = BASE_DIR / "app"
 WHITENOISE_INDEX_FILE = True
-# Frühere Server-Oberfläche (/start/, /system/ …): aus, sobald die Plattform eine öffentliche Adresse hat
-ALT_OBERFLAECHE = env_bool("ALT_OBERFLAECHE", not DOMAIN)
+# Frühere Server-Oberfläche (/start/, /login/, /system/ …): aus. Sie nimmt dieselben Zugänge nur mit Passwort an,
+# ohne zweiten Faktor und ohne Sperre nach Fehlversuchen. Nur mit ausdrücklichem ALT_OBERFLAECHE=1 erreichbar
+# (z. B. kurz für die Systemverwaltung unter /system/ im Büronetz).
+ALT_OBERFLAECHE = env_bool("ALT_OBERFLAECHE", False)
 # Schlüssel für verschlüsselte Zugangsdaten (Postfächer, Preis-Links). Leer = aus DJANGO_SECRET_KEY abgeleitet.
 PLATTFORM_SCHLUESSEL = env("PLATTFORM_SCHLUESSEL", "")
 SESSION_COOKIE_HTTPONLY = True
