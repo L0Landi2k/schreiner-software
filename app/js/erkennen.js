@@ -236,7 +236,7 @@ export function suchen(db, anfrage) {
   const docs = [];
   const add = (typ, id, titel, unter, kundeId, haupt, umfeld, link, datum = "") => docs.push({ typ, id, titel, unter, kundeId: kundeId || "", haupt, umfeld, link, datum });
   for (const k of db.kunden) add("Kunde", k.id, k.name || k.firma, [k.nr, k.firma && k.name ? k.firma : "", [k.plz, k.ort].filter(Boolean).join(" ")].filter(Boolean).join(" · "), k.id, `${kundeText(k)} ${k.email} ${k.telefon} ${k.strasse}`, k.notiz || "", `#/kunde/${k.id}`);
-  for (const p of db.projekte) add("Projekt", p.id, p.titel || "Ohne Titel", `${p.nr} · ${p.status}`, p.kundeId, projektText(p) + " " + p.status, `${kundeText(K(p.kundeId))} ${(p.positionen || []).map((x) => x.titel).join(" ")} ${p.notizen || ""} ${p.angebotNr || ""} ${p.montageTermin || ""}`, `#/projekt/${p.id}/akte`, p.erstellt);
+  for (const p of db.projekte) add("Projekt", p.id, p.titel || "Ohne Titel", `${p.nr} · ${p.status}`, p.kundeId, projektText(p) + " " + p.status, `${kundeText(K(p.kundeId))} ${(p.positionen || []).map((x) => x.titel).join(" ")} ${p.notizen || ""} ${(p.hinweise || []).map((h) => h.text).join(" ")} ${p.angebotNr || ""} ${p.montageTermin || ""}`, `#/projekt/${p.id}/akte`, p.erstellt);
   for (const r of db.rechnungen || []) add("Rechnung", r.id, `${r.art} ${r.nr}`, `${r.datum.slice(0, 4)} · ${r.betreff}`, r.kunde?.id || P(r.projektId)?.kundeId, `${r.nr} ${r.art} ${r.datum}`, `${kundeText(r.kunde)} ${r.betreff} ${projektText(P(r.projektId))}`, `#/projekt/${r.projektId}/rechnung`, r.datum);
   for (const b of db.bestellungen) { const p = P(b.projektId); add(b.art, b.id, `${b.art} ${b.nr}`, `${L(b.lieferantId)} · ${b.status}`, p?.kundeId, `${b.nr} ${b.art} ${L(b.lieferantId)} ${b.datum}`, `${b.zeilen.map((z) => z.name + " " + z.artnr).join(" ")} ${projektText(p)} ${kundeText(K(p?.kundeId))}`, p ? `#/projekt/${p.id}/material` : "#/bestellungen", b.datum); }
   for (const l of db.lieferscheine || []) {
@@ -245,6 +245,7 @@ export function suchen(db, anfrage) {
   }
   for (const b of db.belege || []) { const p = P(b.projektId); add("Beleg", b.id, [b.art, b.nummer].filter(Boolean).join(" "), `${b.absender} · ${b.datum}`, p?.kundeId, `${b.art} ${b.nummer} ${b.absender} ${b.datum}`, `${projektText(p)} ${kundeText(K(p?.kundeId))}`, p ? `#/projekt/${p.id}/akte` : "#/posteingang", b.datum); }
   for (const t of db.termine || []) { const p = P(t.projektId); add("Termin", t.id, t.titel, `${t.datum} · ${t.art}`, p?.kundeId, `${t.titel} ${t.art} ${t.datum} ${t.person}`, `${projektText(p)} ${kundeText(K(p?.kundeId))}`, "#/kalender", t.datum); }
+  for (const a of db.aufgaben || []) { const p = P(a.projektId); add("Aufgabe", a.id, a.text, [a.erledigt ? "erledigt" : "offen", a.person || "alle", a.frist].filter(Boolean).join(" · "), p?.kundeId, `${a.text} aufgabe ${String(a.art || "mangel").toLowerCase() === "aufgabe" ? "" : "mangel"} ${a.person || ""}`, `${projektText(p)} ${kundeText(K(p?.kundeId))}`, p ? `#/projekt/${p.id}/${a.checkliste || String(a.art || "mangel").toLowerCase() === "aufgabe" ? "akte" : "abnahme"}` : "#/start", a.frist || a.erstellt || ""); }
   for (const m of db.materialien) add("Material", m.id, m.name, `${m.art} · ${L(m.lieferant)}`, "", `${m.name} ${m.artnr} ${m.art}`, L(m.lieferant), "#/lager");
 
   const treffer = [];
@@ -258,7 +259,7 @@ export function suchen(db, anfrage) {
     }
     if (ok) treffer.push({ ...d, punkte });
   }
-  const rang = { Kunde: 0, Projekt: 1, Rechnung: 2, Bestellung: 3, Muster: 3, Lieferschein: 4, Beleg: 4, Termin: 5, Material: 6 };
+  const rang = { Kunde: 0, Projekt: 1, Rechnung: 2, Bestellung: 3, Muster: 3, Lieferschein: 4, Beleg: 4, Termin: 5, Aufgabe: 5, Material: 6 };
   const gruppen = new Map();
   for (const t of treffer) (gruppen.get(t.kundeId) || gruppen.set(t.kundeId, []).get(t.kundeId)).push(t);
   return [...gruppen.entries()].map(([kundeId, liste]) => {

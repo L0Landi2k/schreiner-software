@@ -1772,3 +1772,55 @@ body:has(.dialog-hg > .dialog) .toast { bottom: auto; top: 18px; }
 .ku-karte .card-head > div { min-width: 0; }
 .ku-karte .card-head .schalter { flex: none; min-height: 24px; }
 .ku-galerie { justify-self: center; display: inline-flex; align-items: center; gap: 6px; cursor: pointer; }
+
+/* ---------- Aktueller Stand (Hinweise), Aufgaben, Checklisten ---------- */
+/* Das Band trägt den Warn-Ton: Es soll auffallen, ist aber keine Hauptaktion (keine Tinte). */
+.stand { display: grid; gap: 6px; margin: 4px 0 14px; }
+.card .stand { margin: 0; padding: 12px 14px 4px; }
+.stand-band { display: flex; align-items: center; gap: 14px; padding: 14px 16px; border-radius: var(--r); background: var(--warn-soft); border: 1px solid var(--warn); box-shadow: inset 4px 0 0 var(--warn); }
+.stand-band > .icon { flex: none; width: 24px; height: 24px; color: var(--warn); }
+.stand-band.weiter { padding: 10px 16px; box-shadow: none; border-color: transparent; }
+.stand-band.weiter .stand-text b { font-size: 15px; }
+.stand-band.weiter .stand-text small { display: none; }
+.stand-text { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.stand-text small { font-size: 11.5px; font-weight: 650; letter-spacing: .07em; text-transform: uppercase; color: var(--warn); }
+.stand-text b { font-size: 18px; font-weight: 680; line-height: 1.3; overflow-wrap: anywhere; white-space: pre-line; }
+.stand-text span { font-size: 13.5px; color: var(--ink-2); }
+.stand-text .stand-wer { font-size: 12.5px; color: var(--muted); }
+.stand-knoepfe { display: flex; align-items: center; gap: 8px; flex: none; }
+.stand-ok { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 600; color: var(--ok); }
+.stand-ok .icon { width: 15px; height: 15px; stroke-width: 3; }
+.stand-mehr { justify-self: start; padding: 2px 4px; font-size: 13.5px; }
+.stand-todo .post-zeichen { flex: none; }
+.hinweis-knopf { border-color: var(--warn); color: var(--warn); }
+.hinweis-knopf:hover { background: var(--warn-soft); }
+.zuletzt { display: block; margin-top: 4px; font-size: 12.5px; }
+.hinweis-eintrag { align-items: flex-start; }
+.hinweis-eintrag b { white-space: pre-line; overflow-wrap: anywhere; }
+.hinweis-eintrag > div { display: grid; gap: 2px; }
+.hinweis-marke { flex: none; width: 10px; height: 10px; margin-top: 6px; border-radius: 50%; background: var(--line-strong); }
+.hinweis-marke.wichtig { background: var(--warn); }
+.todo.ueberfaellig .todo-text b, .todo.ueberfaellig .todo-text small { color: var(--bad); }
+.todo.ueberfaellig .haken { border-color: var(--bad); }
+.todo.kompakt { padding: 8px 0; border-bottom: 0; gap: 12px; }
+.todo.kompakt:hover { background: none; }
+.aufgaben-karte .card-head { flex-wrap: wrap; gap: 10px; }
+.erledigt-klappe { border-top: 1px solid var(--line); }
+.erledigt-klappe summary { padding: 12px 20px; font-size: 13.5px; font-weight: 600; color: var(--muted); cursor: pointer; }
+.checklisten { display: grid; gap: 4px; padding: 6px 20px 10px; border-bottom: 1px solid var(--line); }
+.card.tagesplan .checklisten { border-top: 1px solid var(--line); border-bottom: 0; }
+.checkliste { display: grid; padding: 8px 0; }
+.checkliste + .checkliste { border-top: 1px solid var(--line); }
+.checkliste-kopf { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding-bottom: 2px; }
+.checkliste-kopf b { font-weight: 640; }
+.checkliste-vorlage input.wachsen { flex: 1; min-width: 0; }
+.verlauf-filter { padding-bottom: 0; }
+.abschluss-liste { margin: 0; padding-left: 20px; display: grid; gap: 6px; }
+@media (max-width: 860px) {
+  .stand-band { flex-wrap: wrap; gap: 10px 12px; padding: 12px 14px; }
+  .stand-band .stand-text { flex: 1 1 calc(100% - 40px); }
+  .stand-knoepfe { width: 100%; }
+  .stand-knoepfe .btn { flex: 1; justify-content: center; height: 42px; }
+  .stand-text b { font-size: 17px; }
+}
+@media print { .stand, .hinweis-knopf { display: none !important; } }

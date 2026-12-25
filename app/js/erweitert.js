@@ -351,16 +351,35 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
     firmaVollstaendig() { return !B.firmaFehlt(this.db.firma).length; },
 
     // =============== Verlauf, Aufwand ===============
-    verlauf(p, text) { (p.verlauf ||= []).unshift({ zeit: new Date().toISOString(), text, wer: this.ich?.()?.name || "" }); if (p.verlauf.length > 200) p.verlauf.length = 200; },
-    statusSetzen(p, s) {
-      if (p.status === s) return;
+    /**
+     * Eintrag in den Projektverlauf. extra.art = hinweis/aenderung/beleg/zeit (Filter im Reiter Akte, sonst aus dem
+     * Text gelesen), extra.nurBuero = Eintrag nennt Beträge: Werkstatt-Ansicht und Server (rechte.py) lassen ihn weg.
+     * Jeder Eintrag ist eine fachliche Änderung und setzt „Zuletzt geändert“.
+     */
+    verlauf(p, text, extra = {}) {
+      const e = { zeit: new Date().toISOString(), text, wer: this.ich?.()?.name || "" };
+      if (extra.art) e.art = extra.art;
+      if (extra.nurBuero) e.nurBuero = true;
+      (p.verlauf ||= []).unshift(e);
+      if (p.verlauf.length > 200) p.verlauf.length = 200;
+      p.geaendert = { zeit: e.zeit, wer: e.wer };
+    },
+    /** Liefert false, wenn vor dem Abschluss erst gefragt wird (offene Bestellung, Aufgabe oder Rechnung). */
+    statusSetzen(p, s, { bestaetigt = false } = {}) {
+      if (p.status === s) return true;
+      if (s === this.db.status.at(-1) && !bestaetigt) {
+        const offen = this.abschlussOffen(p);
+        if (offen.length) { this.dialog = { art: "abschluss", projektId: p.id, titel: p.titel, status: s, offen }; return false; }
+      }
       p.status = s;
       this.verlauf(p, `Status: ${s}`);
+      this.checklistenAusloesen(p, s);
       // beim Auftrag festhalten, was beauftragt wurde: spätere Änderungen werden Nachträge
       if (this.db.status.indexOf(s) >= 2 && !p.auftragStand && (p.positionen || []).length) auftragFesthalten(this.db, p, heute());
       // zurück vor den Auftrag (z. B. versehentlich weitergeschaltet): wieder frei kalkulieren, solange kein Nachtrag ausgewiesen ist
       if (this.db.status.indexOf(s) < 2 && p.auftragStand && !(p.positionen || []).some((x) => x.nachtrag)) delete p.auftragStand;
       if (s === this.db.status.at(-1)) this.auftragAbschliessen(p);
+      return true;
     },
     stundenAlsPosition(p) {
       const std = this.istStunden(p);
