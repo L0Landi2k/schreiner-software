@@ -1451,7 +1451,9 @@ export function mailVerarbeiten(db, mail, gelesen = {}, opt = {}) {
   const echteGruende = gruende.filter((g) => !g.startsWith(SCHWELLE_GRUND));
   Object.assign(m, {
     klasse: k.klasse, sicherheit: k.sicherheit, stufe: "regel", grund: k.grund, pruefGruende: echteGruende.length ? echteGruende.concat(gruende.filter((g) => g.startsWith(SCHWELLE_GRUND))) : gruende,
-    prio: k.prio, lieferantId: k.lieferantId, kundeId: k.kundeId, projektId: k.projektId, belegIds: uniq([...(m.belegIds || []), ...belegIds]),
+    prio: k.prio, lieferantId: k.lieferantId,
+    // von Hand zugeordnet (dokumente.js, mailZuordnen): erneutes Einlesen überschreibt Kunde und Projekt nicht
+    kundeId: m.zuordnungHand ? m.kundeId || "" : k.kundeId, projektId: m.zuordnungHand ? m.projektId || "" : k.projektId, belegIds: uniq([...(m.belegIds || []), ...belegIds]),
     lieferscheinId: m.lieferscheinId || "", antwort: antwortFuer(R, k.klasse, k.auto, m.antwort, k.keineAntwort), erledigt: !!m.erledigt,
   });
   if (k.auto) m.auto = k.auto;

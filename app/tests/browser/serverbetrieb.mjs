@@ -7,6 +7,7 @@
 //   chef = Verwalter (Person b1), meister = Büro ohne Verwalter-Recht (b2), werk und werk2 = Werkstatt (b3, b4)
 // Der Lauf verändert die Daten (Aufgaben, Fotos, Termin, werk2 wird gesperrt): danach die Datenbank neu aufsetzen.
 // 1. Foto: Werkstatt (Handy) erfasst einen Mangel mit Foto → erscheint im Büro; ebenso ein offline aufgenommenes.
+// 1b. Projektmappe: Plan für alle, Angebot nur fürs Büro (auch nicht per direkter Adresse), Foto der Werkstatt.
 // 2. Büro ohne Verwalter-Recht: Kalkulationswerte gesperrt, verstellter Stundensatz geht auf den Server-Stand zurück.
 // 3. Termin ohne Person erreicht die Werkstatt; fremde Kontostände nicht.
 // 4. Abgelaufene Sitzung behält die Daten am Gerät, ein gesperrter Zugang leert es.
@@ -129,6 +130,44 @@ try {
   pruefe((await app(werk.page, "return a.fotosOffen()")) === 0, "wieder online: Foto nachgereicht");
   const da2 = await fotoDa(chef, "Probe: offline fotografiert");
   pruefe(da2.startsWith("bild"), "offline aufgenommenes Foto erscheint im Büro: " + da2);
+
+  // ---------- 1b. Projektmappe: Dokumente am Projekt ----------
+  console.log("1b. Projektmappe: Plan für alle, Angebot nur fürs Büro");
+  const pdf = (text, fuell = 0) => "%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\n% " + text + "\n" + "%".repeat(fuell) + "\ntrailer<<>>\n%%EOF\n";
+  const ablegen = (g, name, inhalt, art) => app(g.page, "return a.dokDateienAblegen(a.db.projekte[0].id, [new File([arg[1]], arg[0], { type: 'application/pdf' })], { art: arg[2] });", [name, inhalt, art]);
+  const dokus = (g) => app(g.page, "return JSON.parse(JSON.stringify((a.db.projekte[0].dokumente || []).filter((d) => !d.geloescht)));");
+  const hochgeladen = async (g) => { await abgleich(g); for (let i = 0; i < 30 && (await app(g.page, "return a.fotosOffen()")) > 0; i++) { await g.page.waitForTimeout(300); await app(g.page, "return a.fotosHochladen()"); } await abgleich(g); };
+  // Verwalter stellt ein: ab 1 KB bleibt eine Datei nach dem Hochladen nicht auf dem Gerät
+  await app(chef.page, "a.db.regeln.dokumente.geraetMb = 0.001;");
+  pruefe((await ablegen(chef, "Probe Grundriss.pdf", pdf("Grundriss", 4000), "plan")) === 1 && (await ablegen(chef, "Probe Angebot.pdf", pdf("Angebot mit Preisen"), "angebot")) === 1, "Büro legt Plan und Angebot am Projekt ab");
+  await hochgeladen(chef);
+  const imBuero = await dokus(chef);
+  const planDok = imBuero.find((d) => d.name === "Probe Grundriss.pdf"), anDok = imBuero.find((d) => d.name === "Probe Angebot.pdf");
+  pruefe(planDok?.nurBuero === false && anDok?.nurBuero === true, "Plan für alle, Angebot nur Büro");
+  const amGeraet = await chef.page.evaluate((id) => new Promise((ok) => { const a = indexedDB.open("schreiner-fotos", 1); a.onsuccess = () => { const q = a.result.transaction("fotos").objectStore("fotos").get(id); q.onsuccess = () => ok({ hoch: !!q.result?.hoch, blob: !!q.result?.blob, ausgelagert: !!q.result?.ausgelagert }); }; a.onerror = () => ok(null); }), planDok.datei.slice(5));
+  pruefe(amGeraet?.hoch && !amGeraet.blob && amGeraet.ausgelagert, "große Datei liegt nach dem Hochladen nicht mehr auf dem Gerät – " + JSON.stringify(amGeraet));
+  pruefe((await app(chef.page, "return a.pdokBlob(arg).then((b) => b ? b.size : 0)", planDok.datei)) > 4000, "… und wird beim Öffnen vom Server geholt");
+  await abgleich(werk);
+  const inWerkstatt = await dokus(werk);
+  pruefe(inWerkstatt.some((d) => d.id === planDok.id) && !inWerkstatt.some((d) => d.id === anDok.id) && !JSON.stringify(inWerkstatt).includes("Probe Angebot"), "Werkstatt bekommt den Plan, das Angebot kommt bei ihr nicht an");
+  pruefe((await app(werk.page, "return a.pdokBlob(arg).then((b) => b ? b.size : 0)", planDok.datei)) > 4000, "Werkstatt holt den Plan vom Server");
+  const direkt = (g, ref) => g.page.evaluate((id) => fetch("api/v1/ablage/pdok/" + id, { credentials: "same-origin" }).then((r) => r.status), ref.slice(5));
+  pruefe((await direkt(werk, anDok.datei)) === 404 && (await direkt(chef, anDok.datei)) === 200, "Angebot-Datei mit bekannter Kennung: Werkstatt 404, Büro 200");
+  // Werkstatt legt ein Foto ab und schreibt das Projekt zurück: das Angebot bleibt am Server erhalten
+  const b64 = (await jpeg(werk.page, "#7a5c3a")).toString("base64");
+  pruefe((await app(werk.page, "return a.dokDateienAblegen(a.db.projekte[0].id, [new File([Uint8Array.from(atob(arg), (c) => c.charCodeAt(0))], 'baustelle.jpg', { type: 'image/jpeg' })]);", b64)) === 1, "Werkstatt legt ein Foto am Projekt ab");
+  await hochgeladen(werk);
+  await abgleich(chef);
+  const danach = await dokus(chef);
+  const fotoDok = danach.find((d) => d.name === "baustelle.jpg");
+  pruefe(danach.length === imBuero.length + 1 && danach.some((d) => d.id === anDok.id && d.nurBuero === true) && fotoDok?.nurBuero === false && fotoDok.benutzerId === "b3", "Büro sieht das Foto der Werkstatt; das Angebot ist noch da");
+  pruefe((await app(chef.page, "return a.pdokBlob(arg, 'jpg').then((b) => b ? b.size : 0)", fotoDok.datei)) > 500, "Foto der Werkstatt ist im Büro zu öffnen");
+  // Büro stellt den Plan auf „nur Büro“: verschwindet bei der Werkstatt und ist dort nicht mehr zu holen
+  await app(chef.page, "a.db.projekte[0].dokumente.find((d) => d.id === arg).nurBuero = true;", planDok.id);
+  await abgleich(chef); await abgleich(werk);
+  pruefe(!(await dokus(werk)).some((d) => d.id === planDok.id) && (await direkt(werk, planDok.datei)) === 404, "Plan auf „nur Büro“ gestellt: bei der Werkstatt weg, Datei 404");
+  await app(chef.page, "a.db.regeln.dokumente.geraetMb = 2;");
+  await abgleich(chef);
 
   // ---------- 2. Büro ohne Verwalter-Recht ----------
   console.log("2. Büro ohne Verwalter-Recht: Kalkulationswerte");

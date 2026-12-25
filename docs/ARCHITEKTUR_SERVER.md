@@ -91,6 +91,12 @@ Im Datenstand steht nur der Verweis (`foto:<id>`, `dok:d<sha256, 40 Zeichen>`), 
   Bei `dok` muss die Kennung zum Inhalt passen. Was unter einer Kennung liegt, wird nie überschrieben.
 - `GET` derselben Adresse: Fotos für alle Mitglieder des Betriebs, Belegdateien nur mit Preisrecht (wie Mail-Anhänge,
   `Datei.nur_preise`). Abgeben darf eine Belegdatei jeder (Quittung aus der Werkstatt).
+- Dokumente der Projektmappe (`/ablage/pdok/<id>`, Verweis `pdok:<id>`, siehe `docs/PROJEKTMAPPE.md`): PDF und Bilder,
+  größte Datei aus `regeln.dokumente.maxMb` (höchstens 45 MB). Abgeben darf jeder. Lesen richtet sich nach dem Eintrag in
+  `projekt.dokumente`: Rollen ohne Preise bekommen die Datei nur, wenn ein Projekt sie mit `nurBuero: false` führt und
+  kein Eintrag sie als „nur Büro“ kennzeichnet (`views.projektdokument_lesbar`) – eine geratene Kennung hilft nicht.
+  Im Datenstand filtert `rechte.lesbar` die „nur Büro“-Einträge heraus; `rechte._dokumente_schreiben` erhält sie beim
+  Zurückschreiben und lässt die Werkstatt nur eigene Einträge ändern oder (mit Vermerk) löschen.
 - Die Web-App (`app/js/fotos.js`) lädt nach jedem Abgleich hoch, was noch nicht am Server liegt (auch offline
   Aufgenommenes), und holt beim Anzeigen, was dem Gerät fehlt.
 

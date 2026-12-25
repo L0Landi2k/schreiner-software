@@ -5,6 +5,7 @@
 /** Anlässe in fester Reihenfolge; „allgemein“ passt immer. */
 import { arbeitszeitStandard, checklistenStandard } from "./standard.js";
 import { kundenUpdatesStandard } from "./kundeninfo.js";
+import { dokumenteStandard } from "./dokumente.js";
 
 export const ANLAESSE = [
   { id: "angebot", name: "Angebot senden" },
@@ -362,5 +363,6 @@ export function istStandardSaat(liste, schluessel, wert, texte = {}) {
   // Regelarbeitszeit kam per Update dazu: unveränderte Startwerte überschreiben keine im Büro gepflegten Zeiten
   if (liste === "regeln" && schluessel === "arbeitszeit") return JSON.stringify(wert) === JSON.stringify(arbeitszeitStandard());
   if (liste === "regeln" && schluessel === "kundenUpdates") return JSON.stringify(wert) === JSON.stringify(kundenUpdatesStandard());
+  if (liste === "regeln" && schluessel === "dokumente") return JSON.stringify(wert) === JSON.stringify(dokumenteStandard());
   return false;
 }

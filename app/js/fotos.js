@@ -5,13 +5,20 @@
 // Im Datenstand steht nur ein Verweis „foto:<id>“. Ältere Fotos als data:-Adresse werden beim Start umgezogen.
 // Belegdateien aus dem Posteingang (PDF, XML, Bild) liegen genauso im Gerätespeicher und im Ordner „Belege“;
 // Verweis „dok:d<sha256 gekürzt>“ – gleicher Inhalt ergibt auf jedem Gerät dieselbe Kennung.
+// Dokumente der Projektmappe (dokumente.js: Pläne, Fotos, abgelegte Belege) liegen im Ordner „Dokumente“ bzw. am
+// Server unter „pdok“; Verweis „pdok:<id>“. Große Dateien bleiben nicht auf dem Gerät, sobald sie im Team liegen
+// (db.regeln.dokumente.geraetMb): Sie werden beim Öffnen geholt.
 // Nur Methoden, keine Getter.
 
 export const FOTO = "foto:";
 export const DOK = "dok:";
+export const PDOK = "pdok:";
 const endungVon = (name, typ) => (String(name || "").toLowerCase().match(/\.([a-z0-9]{2,5})$/)?.[1]) || ({ "application/pdf": "pdf", "image/jpeg": "jpg", "image/png": "png", "application/xml": "xml", "text/xml": "xml" }[String(typ || "").split(";")[0]] || "bin");
 /** Pfad einer Datei im Team-Ordner (neben der Teamdatei). */
-const teamPfad = (id, r) => (r?.dok ? `Belege/${id}.${r.endung || "bin"}` : `Fotos/${id}.jpg`);
+const teamPfad = (id, r) => (r?.pdok ? `Dokumente/${id}.${r.endung || "bin"}` : r?.dok ? `Belege/${id}.${r.endung || "bin"}` : `Fotos/${id}.jpg`);
+const teamOrdner = (r) => (r?.pdok ? "Dokumente" : r?.dok ? "Belege" : "Fotos");
+const serverArt = (r) => (r?.pdok ? "pdok" : r?.dok ? "dok" : "foto");
+const artWort = (r) => (r?.pdok ? "Ein Dokument" : r?.dok ? "Eine Belegdatei" : "Ein Foto");
 const LEER = "data:image/gif;base64,R0lGODlhAQABAAAAACH5BAEKAAEALAAAAAABAAEAAAICTAEAOw==";
 const FEHLT = "data:image/svg+xml," + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 120"><rect width="160" height="120" fill="#eee"/><text x="80" y="58" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#888">Foto noch nicht</text><text x="80" y="74" font-family="sans-serif" font-size="11" text-anchor="middle" fill="#888">auf diesem Gerät</text></svg>');
 const fid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
@@ -53,6 +60,7 @@ function speicher(profil) {
     setzen: (id, v) => schritt("readwrite", (s) => s.put(v, id)),
     schluessel: () => schritt("readonly", (s) => s.getAllKeys()),
     leeren: () => schritt("readwrite", (s) => s.clear()),
+    weg: (id) => schritt("readwrite", (s) => s.delete(id)),
   };
 }
 
@@ -90,10 +98,10 @@ export function fotos(PROFIL) {
     /** Anzeige-Adresse eines Fotos; lädt bei Bedarf nach (Gerät, dann Microsoft 365). */
     fotoSrc(ref) {
       if (!ref) return "";
-      if (!ref.startsWith(FOTO)) return ref;
+      if (!ref.startsWith(FOTO) && !ref.startsWith(PDOK)) return ref;
       const u = this.fotoUrls[ref];
       if (u) return u === "fehlt" ? FEHLT : u;
-      this.fotoLaden(ref);
+      if (ref.startsWith(PDOK)) this.pdokBildLaden(ref); else this.fotoLaden(ref);
       return LEER;
     },
     async fotoBlob(ref) {
@@ -137,7 +145,7 @@ export function fotos(PROFIL) {
       return `drives/${c.drive}/items/${c.ordner}`;
     },
     async fotoAusTeam(id, pfad = `Fotos/${id}.jpg`) {
-      if (this.srv?.aktiv) return this.srv.ich ? this.serverAblageHolen(pfad.startsWith("Belege/") ? "dok" : "foto", id).catch(() => null) : null;
+      if (this.srv?.aktiv) return this.srv.ich ? this.serverAblageHolen(pfad.startsWith("Dokumente/") ? "pdok" : pfad.startsWith("Belege/") ? "dok" : "foto", id).catch(() => null) : null;
       const ordner = await this.fotoOrdner().catch(() => null);
       if (!ordner) return null;
       try {
@@ -174,6 +182,55 @@ export function fotos(PROFIL) {
       }
       return null;
     },
+    // ---------- Dokumente der Projektmappe ----------
+    /** Ob eine Datei nach dem Hochladen vom Gerät genommen wird (nur wenn sie im Team bzw. am Server wieder zu holen ist). */
+    pdokZuGross(blob) {
+      const mb = Number(this.db.regeln.dokumente?.geraetMb);
+      return mb > 0 && (blob?.size || 0) > mb * 1024 * 1024 && !!(this.srv?.aktiv || this.geraet.cloud);
+    },
+    /** Datei ablegen: Bilder verkleinert (wie Fotos), alles andere im Original. Liefert { ref, typ, groesse }. */
+    async pdokAblegen(quelle, { name = "", typ = "", bild = false } = {}) {
+      const blob = bild ? await verkleinern(quelle) : quelle instanceof Blob ? quelle : new Blob([quelle], { type: typ || "application/octet-stream" });
+      if (!blob) throw new Error("Bild nicht lesbar");
+      const t = bild ? "image/jpeg" : typ || blob.type || "";
+      const id = fid();
+      await ablage.setzen(id, { blob, hoch: false, pdok: true, name, typ: t, endung: bild ? "jpg" : endungVon(name, t) });
+      navigator.storage?.persist?.().catch(() => {});
+      if (bild) this.fotoUrls[PDOK + id] = URL.createObjectURL(blob);
+      this.fotosHochladen();
+      return { ref: PDOK + id, typ: t, groesse: blob.size };
+    },
+    /** Datei als Blob: Gerät, sonst aus dem Team-Ordner „Dokumente“ bzw. vom Server. Große Dateien werden dabei
+     *  nicht wieder auf dem Gerät abgelegt. null = nicht erreichbar (oder für diese Rolle nicht freigegeben). */
+    async pdokBlob(ref, endung = "") {
+      if (!ref?.startsWith(PDOK)) return null;
+      const id = ref.slice(PDOK.length);
+      const r = await ablage.holen(id).catch(() => null);
+      if (r?.blob) return r.blob;
+      const e = endung || r?.endung || "pdf";
+      const blob = await this.fotoAusTeam(id, `Dokumente/${id}.${e}`);
+      if (blob && !this.pdokZuGross(blob)) await ablage.setzen(id, { ...(r || {}), blob, hoch: true, pdok: true, endung: e }).catch(() => {});
+      return blob;
+    },
+    async pdokBildLaden(ref) {
+      if (laedt.has(ref)) return;
+      laedt.add(ref);
+      try { const blob = await this.pdokBlob(ref, "jpg"); this.fotoUrls[ref] = blob ? URL.createObjectURL(blob) : "fehlt"; }
+      catch { this.fotoUrls[ref] = "fehlt"; }
+    },
+    /** Datei vom Gerät nehmen (Dokument gelöscht). Im Team bzw. am Server bleibt sie liegen. */
+    async pdokEntfernen(ref) {
+      if (!ref?.startsWith(PDOK)) return;
+      const u = this.fotoUrls[ref];
+      if (String(u).startsWith("blob:")) URL.revokeObjectURL(u);
+      delete this.fotoUrls[ref]; laedt.delete(ref);
+      await ablage.weg(ref.slice(PDOK.length)).catch(() => {});
+    },
+    /** Nach dem Hochladen vermerken; große Dokumente nicht dauerhaft auf dem Gerät halten. */
+    async hochVermerken(id, r) {
+      if (r.pdok && this.pdokZuGross(r.blob)) { const { blob, ...rest } = r; await ablage.setzen(id, { ...rest, hoch: true, ausgelagert: true }); }
+      else await ablage.setzen(id, { ...r, hoch: true });
+    },
     /** Server-Betrieb: alles, was noch nicht am Server liegt, hochladen. Bricht beim ersten Netzfehler ab; der
      *  nächste Abgleich macht weiter. Was der Server endgültig ablehnt, wird nicht wieder versucht. */
     async fotosZumServer() {
@@ -181,12 +238,12 @@ export function fotos(PROFIL) {
         const r = await ablage.holen(id);
         if (!r?.blob || r.hoch || r.abgelehnt) continue;
         try {
-          if (!(await this.serverAblageHoch(r.dok ? "dok" : "foto", id, r.blob))) return;
-          await ablage.setzen(id, { ...r, hoch: true });
+          if (!(await this.serverAblageHoch(serverArt(r), id, r.blob))) return;
+          await this.hochVermerken(id, r);
         } catch (e) {
           if (!e.endgueltig) return;
           await ablage.setzen(id, { ...r, abgelehnt: String(e.message || e) });
-          this.melde?.(`${r.dok ? "Eine Belegdatei" : "Ein Foto"} wurde vom Server nicht angenommen: ${e.message}`);
+          this.melde?.(`${artWort(r)} wurde vom Server nicht angenommen: ${e.message}`);
         }
       }
     },
@@ -205,15 +262,15 @@ export function fotos(PROFIL) {
         if (!ordner) return;
         for (const id of await ablage.schluessel()) {
           const r = await ablage.holen(id);
-          if (!r || r.hoch) continue;
-          const hoch = () => this.graph(`${ordner}:/${teamPfad(id, r)}:/content`, { method: "PUT", body: r.blob, headers: { "content-type": r.dok ? r.typ || "application/octet-stream" : "image/jpeg" } });
+          if (!r?.blob || r.hoch) continue;
+          const hoch = () => this.graph(`${ordner}:/${teamPfad(id, r)}:/content`, { method: "PUT", body: r.blob, headers: { "content-type": r.dok || r.pdok ? r.typ || "application/octet-stream" : "image/jpeg" } });
           try { await hoch(); }
           catch (e) {
             if (e.status !== 404 && e.status !== 409) throw e;
-            await this.graph(`${ordner}/children`, { method: "POST", body: JSON.stringify({ name: r.dok ? "Belege" : "Fotos", folder: {}, "@microsoft.graph.conflictBehavior": "fail" }) }).catch(() => {});
+            await this.graph(`${ordner}/children`, { method: "POST", body: JSON.stringify({ name: teamOrdner(r), folder: {}, "@microsoft.graph.conflictBehavior": "fail" }) }).catch(() => {});
             await hoch();
           }
-          await ablage.setzen(id, { ...r, hoch: true });
+          await this.hochVermerken(id, r);
         }
       } catch { /* nächster Abgleich versucht es wieder */ }
       finally { hochLaeuft = false; }
@@ -251,7 +308,7 @@ export function fotos(PROFIL) {
     /** Wie viele Fotos dieses Geräts noch nicht in Microsoft 365 bzw. am Server liegen. */
     async fotosOffen() {
       let n = 0;
-      for (const id of await ablage.schluessel()) if (!(await ablage.holen(id))?.hoch) n++;
+      for (const id of await ablage.schluessel()) { const r = await ablage.holen(id); if (r?.blob && !r.hoch) n++; }
       return n;
     },
     /** Für die Sicherungsdatei: alle verwendeten Fotos als data:-Adressen. */
@@ -272,12 +329,19 @@ export function fotos(PROFIL) {
         const blob = await this.dokBlob(b.dok).catch(() => null);
         if (blob) out[b.dok] = { url: await alsDataUrl(blob), name: b.datei?.name || "", typ: b.datei?.typ || blob.type || "" };
       }
+      // Dokumente der Projektmappe: nur, was auf diesem Gerät liegt (ausgelagerte große Dateien bleiben im Team/am Server)
+      for (const p of db.projekte || []) for (const d of Array.isArray(p.dokumente) ? p.dokumente : []) {
+        if (!d?.datei?.startsWith?.(PDOK) || d.geloescht || out[d.datei]) continue;
+        const blob = (await ablage.holen(d.datei.slice(PDOK.length)).catch(() => null))?.blob;
+        if (blob) out[d.datei] = { url: await alsDataUrl(blob), name: d.name || "", typ: d.typ || blob.type || "" };
+      }
       return out;
     },
     async doksAusSicherung(map) {
       for (const [ref, x] of Object.entries(map || {})) {
-        if (!ref.startsWith(DOK)) continue;
-        try { const blob = await blobAus(x.url); await ablage.setzen(ref.slice(DOK.length), { blob, hoch: false, dok: true, name: x.name, typ: x.typ, endung: endungVon(x.name, x.typ) }); } catch { /* übergehen */ }
+        const pdok = ref.startsWith(PDOK);
+        if (!ref.startsWith(DOK) && !pdok) continue;
+        try { const blob = await blobAus(x.url); await ablage.setzen(ref.slice((pdok ? PDOK : DOK).length), { blob, hoch: false, [pdok ? "pdok" : "dok"]: true, name: x.name, typ: x.typ, endung: endungVon(x.name, x.typ) }); } catch { /* übergehen */ }
       }
       this.fotosHochladen();
     },

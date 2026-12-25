@@ -22,6 +22,7 @@ import { stundenkonto } from "./stundenkonto.js";
 import { speicherOeffnen, geraetespeicher } from "./speicher.js";
 import { kundenupdates } from "./kundenupdates.js";
 import { akte } from "./akte.js";
+import { mappe } from "./mappe.js";
 import * as B from "./belege.js";
 
 const PARAM = new URLSearchParams(location.search);
@@ -40,6 +41,7 @@ function ergaenzen(d) {
   d.regeln.skizze = { ...s.regeln.skizze, ...(d.regeln.skizze || {}) };
   d.regeln.arbeitszeit = { ...s.regeln.arbeitszeit, ...(d.regeln.arbeitszeit || {}) };
   d.regeln.kundenUpdates = { ...s.regeln.kundenUpdates, ...(d.regeln.kundenUpdates || {}) };
+  d.regeln.dokumente = { ...s.regeln.dokumente, ...(d.regeln.dokumente || {}) };
   textbausteineNachreichen(d); // z. B. Baufortschritt und Fertig-Meldung (12/2026)
   // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
   for (const l of d.lieferanten || []) {
@@ -183,6 +185,7 @@ document.addEventListener("alpine:init", () => {
     ...stundenkonto(),
     ...kundenupdates(),
     ...akte(),
+    ...mappe(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -304,6 +307,13 @@ document.addEventListener("alpine:init", () => {
         // ohne Angabe öffnet der Reiter, in dem der nächste Schritt liegt
         this.tab = b || this.schritt(this.db.projekte.find((p) => p.id === a)).tab || (w ? "material" : "kalkulation");
         if (w && ["kalkulation", "angebot", "rechnung", "nachkalkulation"].includes(this.tab)) this.tab = "material";
+        // Am Handy passt die Reiterleiste nicht ganz aufs Display: den offenen Reiter in Sicht schieben (nur waagrecht)
+        this.$nextTick(() => {
+          const t = document.querySelector(".seite > .tabs .tab.an"), leiste = t?.parentElement;
+          if (!leiste || leiste.scrollWidth <= leiste.clientWidth) return;
+          const r = t.getBoundingClientRect(), l = leiste.getBoundingClientRect();
+          leiste.scrollLeft += r.left - l.left - (l.width - r.width) / 2;
+        });
       } else if (seite === "kunde" && this.db.kunden.some((k) => k.id === a)) {
         if (this.kundeId !== a) this.kundeFilter = "";
         this.seite = "kunde"; this.kundeId = a;
