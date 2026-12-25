@@ -114,12 +114,12 @@ export function lieferstand(db, projekt) {
   return materialBedarf(db, projekt).map((b) => {
     const gel = r2(g.get(b.material.id) || 0), best = r2(bestellt.get(b.material.id) || 0);
     const ziel = best > 0 ? Math.min(best, b.bedarf) : b.bedarf;
-    const status = gel >= ziel - 0.005 && gel > 0 ? "geliefert" : gel > 0 ? "teilweise" : best > 0 ? "bestellt" : b.bestellen <= 0 ? "vorrätig" : "offen";
+    const status = gel >= ziel - 0.005 && gel > 0 ? "geliefert" : gel > 0 ? "teilweise" : best > 0 ? "bestellt" : b.bestellen > 0 ? "offen" : b.entnommen >= b.bedarf - 0.005 ? "entnommen" : "vorrätig";
     return { ...b, bestellt: best, geliefert: gel, status };
   });
 }
 export function lieferQuote(db, projekt) {
-  const s = lieferstand(db, projekt).filter((x) => x.status !== "vorrätig");
+  const s = lieferstand(db, projekt).filter((x) => x.status !== "vorrätig" && x.status !== "entnommen");
   return { gesamt: s.length, da: s.filter((x) => x.status === "geliefert").length };
 }
 
