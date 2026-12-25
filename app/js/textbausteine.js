@@ -4,6 +4,7 @@
 
 /** Anlässe in fester Reihenfolge; „allgemein“ passt immer. */
 import { arbeitszeitStandard, checklistenStandard, urlaubStandard } from "./standard.js";
+import { projektartenStandard } from "./arten.js";
 import { kundenUpdatesStandard } from "./kundeninfo.js";
 import { dokumenteStandard } from "./dokumente.js";
 import { zahlungStandard, mahnungStandard, erechnungStandard } from "./zahlungen.js";
@@ -378,6 +379,7 @@ export function istStandardSaat(liste, schluessel, wert, texte = {}) {
   if (liste === "regeln" && schluessel === "arbeitszeit") return JSON.stringify(wert) === JSON.stringify(arbeitszeitStandard());
   if (liste === "regeln" && schluessel === "urlaub") return JSON.stringify(wert) === JSON.stringify(urlaubStandard());
   if (liste === "regeln" && schluessel === "kundenUpdates") return JSON.stringify(wert) === JSON.stringify(kundenUpdatesStandard());
+  if (liste === "regeln" && schluessel === "projektarten") return JSON.stringify(wert) === JSON.stringify(projektartenStandard());
   if (liste === "regeln" && schluessel === "dokumente") return JSON.stringify(wert) === JSON.stringify(dokumenteStandard());
   // Zahlungen, Mahnstufen, E-Rechnung kamen per Update dazu
   if (liste === "regeln" && schluessel === "zahlung") return JSON.stringify(wert) === JSON.stringify(zahlungStandard());

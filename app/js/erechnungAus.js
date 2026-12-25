@@ -79,7 +79,7 @@ function rechnen(r) {
     // Preis darf nicht negativ sein (BR-27): das Vorzeichen trägt die Menge. Passt Menge × Preis nicht zum Betrag, gilt der Betrag.
     if (Math.abs(Math.round(menge * preis * 100) - Math.abs(gesamtC)) > 1) preis = Math.abs(gesamtC) / 100 / menge;
     if (gesamtC < 0) menge = -menge;
-    return { nr: String(i + 1), titel: sauber(p.titel) || "Position " + (i + 1), text: sauber(p.beschreibung), menge, preis, gesamtC, satz };
+    return { nr: String(i + 1), titel: sauber(p.titel) || "Position " + (i + 1), text: sauber(p.beschreibung), menge, preis, gesamtC, satz, einheit: /^std/i.test(sauber(p.einheit)) ? "HUR" : "C62" }; // Stunden (Rechnung nach Aufwand) als HUR, sonst Stück
   });
   const abzuege = (r.abzuege || []).map((a) => ({ nr: sauber(a.nr), datum: sauber(a.datum), c: cent(a.netto) * vz, satz: stdSatz }));
   const gruppen = new Map();
@@ -158,7 +158,7 @@ export function ciiXml(r, opt = {}) {
 <ram:AssociatedDocumentLineDocument><ram:LineID>${z.nr}</ram:LineID></ram:AssociatedDocumentLineDocument>
 <ram:SpecifiedTradeProduct>${txt("ram:Name", z.titel.slice(0, 300))}${txt("ram:Description", z.text)}</ram:SpecifiedTradeProduct>
 <ram:SpecifiedLineTradeAgreement><ram:NetPriceProductTradePrice><ram:ChargeAmount>${dez(z.preis)}</ram:ChargeAmount></ram:NetPriceProductTradePrice></ram:SpecifiedLineTradeAgreement>
-<ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="C62">${dez(z.menge)}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>
+<ram:SpecifiedLineTradeDelivery><ram:BilledQuantity unitCode="${z.einheit}">${dez(z.menge)}</ram:BilledQuantity></ram:SpecifiedLineTradeDelivery>
 <ram:SpecifiedLineTradeSettlement><ram:ApplicableTradeTax>${steuerZeile(z.satz)}</ram:ApplicableTradeTax><ram:SpecifiedTradeSettlementLineMonetarySummation><ram:LineTotalAmount>${b2(z.gesamtC)}</ram:LineTotalAmount></ram:SpecifiedTradeSettlementLineMonetarySummation></ram:SpecifiedLineTradeSettlement>
 </ram:IncludedSupplyChainTradeLineItem>`).join("\n");
 

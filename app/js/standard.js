@@ -5,6 +5,7 @@
 // Kalkulationswerte: branchenübliche Richtwerte, ausgerichtet am Stundensatz von 80 €.
 
 import { textbausteineStandard, SIGNATUR_STANDARD } from "./textbausteine.js";
+import { projektartenStandard } from "./arten.js";
 import { kundenUpdatesStandard } from "./kundeninfo.js";
 import { dokumenteStandard } from "./dokumente.js";
 import { zahlungStandard, mahnungStandard, erechnungStandard } from "./zahlungen.js";
@@ -293,6 +294,11 @@ export function standard() {
       angebotSchluss: "Alle Möbel werden in unserer Werkstatt in Haar nach Maß gefertigt. Wir freuen uns auf Ihren Auftrag und stehen für Rückfragen jederzeit gerne zur Verfügung.",
       zahlung: "Zahlbar innerhalb von {zahlungsziel} Tagen nach Rechnungsstellung ohne Abzug. Bei Aufträgen über 5.000 € netto erbitten wir 40 % Anzahlung bei Auftragserteilung.",
       hinweis: "Die Ware bleibt bis zur vollständigen Bezahlung unser Eigentum. Dieses Angebot ist {gueltig} Tage gültig.",
+      // Vor- und Nachtexte, die im Reiter „Angebot“ für ein einzelnes Angebot gewählt werden können (art: vor | nach)
+      angebotBausteine: [
+        { id: "ab-termin", art: "vor", name: "Nach dem Termin vor Ort", text: "vielen Dank für das freundliche Gespräch bei Ihnen vor Ort. Wie besprochen bieten wir Ihnen die folgenden Leistungen an:" },
+        { id: "ab-wahl", art: "nach", name: "Mit Alternativen und Optionen", text: "Alternativ- und Bedarfspositionen sind in der Angebotssumme nicht enthalten. Sagen Sie uns einfach, welche Ausführung Sie wünschen, wir bestätigen Ihnen dann den Auftrag mit der passenden Summe." },
+      ],
       bestellung: "Guten Tag,\n\nbitte liefern Sie uns folgende Artikel:",
       muster: "Guten Tag,\n\nbitte senden Sie uns Muster zu folgenden Artikeln:",
       rechnungEinleitung: "für unsere Leistungen berechnen wir Ihnen:",
@@ -439,6 +445,10 @@ export function standard() {
       schubkastenHoehe: 200,
       oberflaecheSeiten: 2,
       fahrtenJeAuftrag: 1, // Fahrten im Schnellpreis (z. B. eine Montagefahrt)
+      // Projektarten (Einstellungen › Projektarten): Ablauf, Reiter und Checklisten je Art, siehe arten.js
+      projektarten: projektartenStandard(),
+      wartungVorlaufTage: 30, // so viele Tage vor dem Termin schlägt „Heute“ die nächste Wartung vor
+      kleinauftrag: { rundungMinuten: 15 }, // Arbeitszeit auf der Rechnung nach Aufwand: aufrunden auf … Minuten (0 = genau)
       // Fahrtarten in der Detailkalkulation: Vorschlag für Personen und Fahrzeuge je Fahrt
       fahrtarten: [
         { id: "aufmass", name: "Aufmaß", personen: 1, fahrzeuge: 1 },
@@ -499,6 +509,7 @@ export function standard() {
     datev: datevStandard(), // Einstellungen für den DATEV-Export (mit dem Steuerberater abstimmen)
     outlook: { clientId: "", tenantId: "", postfach: "", kategorien: false, teamLink: "", anmeldung: false, senden: false, entwuerfe: false },
     termine: [],
+    wartungen: [], // Wartungsverträge { id, kundeId, objekt, intervallMonate, preis, letzte, naechste, notiz, aktiv }
     kundenupdates: [], // Meldungen an Kunden zum Baufortschritt { id, projektId, etappe, text, fotos, status, gesendet }
     pinHash: "",
     lagerbuch: [], // { id, datum, materialId, name, menge, einheit, art, grund, projektId, wer, bestand } – ohne Preise

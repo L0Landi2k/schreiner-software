@@ -3,6 +3,8 @@
 // (Sätze, Zuschläge, Leistungen, Materialpreise) abgeleitet. Hier steht keine einzige Zahl,
 // die ein Betrieb pflegen müsste – die Startwerte liegen in standard.js und sind in der App änderbar.
 
+import { laeuft } from "./arten.js";
+
 export const zahl = (v) => {
   if (typeof v === "string") {
     v = v.replace(/[\s€%]/g, "");
@@ -18,6 +20,17 @@ const pct = (v) => zahl(v) / 100;
 export const stueckZahl = (v) => Math.max(1, Math.round(zahl(v)) || 1);
 /** Menge einer Kalkulationszeile: nie negativ. */
 const mengeVon = (v) => Math.max(0, zahl(v));
+
+/** Titel/Abschnitt in der Positionsliste („Küche“, „Garderobe“): gliedert nur, keine Leistung, kein Preis. */
+export const istAbschnitt = (pos) => pos?.art === "abschnitt";
+/**
+ * Zählt die Position mit (Summe, Anfahrt, Material, Stunden, Rechnung)? Nicht: Abschnitte, Alternativ- und
+ * Bedarfspositionen (`wahl` = "alternativ" | "optional") und Positionen, die eine gewählte Alternative ersetzt hat
+ * (`wahl` = "entfallen"). Sie stehen im Angebot, aber außerhalb jeder Rechnung.
+ */
+export const zaehlt = (pos) => !!pos && !istAbschnitt(pos) && !pos.wahl;
+/** Die Positionen eines Projekts, die mitzählen. */
+export const zaehlPositionen = (projekt) => (projekt?.positionen || []).filter(zaehlt);
 
 export function findeMaterial(db, id) {
   return db.materialien.find((m) => m.id === id) || null;
@@ -140,7 +153,7 @@ export function positionPruef(pos) {
  */
 export function projektRechnen(db, projekt) {
   const anfahrt = anfahrtRechnen(db, projekt.anfahrt);
-  const roh = (projekt.positionen || []).map((p) => ({ p, r: positionRechnen(db, p) }));
+  const roh = zaehlPositionen(projekt).map((p) => ({ p, r: positionRechnen(db, p) }));
   const st = projekt.auftragStand || null;
   const fest = st ? st.umlage || {} : null, laut = st?.fest || null;
   const umlage = new Map();
@@ -178,16 +191,48 @@ export function projektRechnen(db, projekt) {
     return { ...x, fest: true, einzel: r2(gesamt / mit.stueck), gesamt, ohneUmlage: zahl(f.ohne), umlageBetrag: festUmlage, mengeDelta: mit.stueck - fStueck };
   });
   const summe = positionen.reduce((s, p) => s + p.gesamt, 0);
-  const rabatt = r2(summe * Math.min(1, Math.max(0, pct(projekt.rabatt))));
+  // Der Nachlass steht seit dem Auftrag fest (auftragStand.rabatt); Aufträge von davor nehmen den laufenden Wert
+  const rabattFest = !!st && st.rabatt !== undefined && st.rabatt !== null;
+  const rabattProzent = Math.min(100, Math.max(0, zahl(rabattFest ? st.rabatt : projekt.rabatt)));
+  const rabatt = r2(summe * pct(rabattProzent));
+  const { alle, abschnitte } = gliederung(db, projekt, positionen);
   const netto = r2(summe - rabatt);
   const mwst = r2(netto * pct(db.werte.mwst));
   const k = (f) => positionen.reduce((s, p) => s + p[f] * p.stueck, 0);
   // „verteilt“ ist, was nach der Preisrundung wirklich in den Positionspreisen steckt (nicht der gerechnete Anteil)
   const verteilt = r2(positionen.reduce((s, p) => s + p.umlageBetrag, 0));
   return {
-    positionen, summe: r2(summe), rabatt, netto, mwst, brutto: r2(netto + mwst), stunden: k("stunden"), material: k("material"), lohn: k("lohn"), fremd: k("fremd"), selbstkosten: k("selbstkosten"),
+    positionen, alle, abschnitte, summe: r2(summe), rabatt, rabattProzent, rabattFest, netto, mwst, brutto: r2(netto + mwst), stunden: k("stunden"), material: k("material"), lohn: k("lohn"), fremd: k("fremd"), selbstkosten: k("selbstkosten"),
     anfahrt: { ...anfahrt, verteilt, festgeschrieben: !!fest, nichtVerteilt: !fest && anfahrt.preis > 0 && umlage.size === 0 && positionen.length > 0 },
   };
+}
+
+/**
+ * Gliederung und Positionsnummern. Ohne Abschnitte: 1, 2, 3 … Mit Abschnitten zählen Abschnitte und Positionen davor
+ * auf der ersten Ebene, Positionen im Abschnitt darunter (1.1, 1.2 …). `alle` = jede Zeile in der Reihenfolge des
+ * Projekts: { typ: "abschnitt", id, nr, titel, summe } oder { typ: "position", nr, kenn, zuNr, …Rechenwerte }.
+ * `kenn` = "" (zählt), "alternativ", "optional" oder "entfallen"; solche Positionen sind ohne Anfahrt gerechnet und
+ * stehen in keiner Summe. Jede zählende Position in `gerechnet` bekommt ihre Nummer (`nr`).
+ */
+function gliederung(db, projekt, gerechnet) {
+  const je = new Map(gerechnet.map((x) => [x.position.id, x]));
+  const alle = [], abschnitte = [];
+  let oben = 0, unter = 0, abschnitt = null;
+  for (const p of projekt.positionen || []) {
+    if (istAbschnitt(p)) {
+      abschnitt = { typ: "abschnitt", id: p.id, nr: String(++oben), titel: p.titel || "", summe: 0 };
+      unter = 0;
+      alle.push(abschnitt); abschnitte.push(abschnitt);
+      continue;
+    }
+    const nr = abschnitt ? `${abschnitt.nr}.${++unter}` : String(++oben);
+    const x = je.get(p.id);
+    if (x) { x.nr = nr; if (abschnitt) abschnitt.summe = r2(abschnitt.summe + x.gesamt); alle.push({ typ: "position", kenn: "", zuNr: "", ...x }); }
+    else { const r = positionRechnen(db, p); alle.push({ typ: "position", nr, kenn: p.wahl || "", zuId: p.alternativZu || "", zuNr: "", position: p, ...r, menge: r.stueck }); }
+  }
+  const nrVon = new Map(alle.filter((z) => z.typ === "position").map((z) => [z.position.id, z.nr]));
+  for (const z of alle) if (z.zuId) z.zuNr = nrVon.get(z.zuId) || "";
+  return { alle, abschnitte };
 }
 
 // ---------- An- und Abfahrt ----------
@@ -374,7 +419,7 @@ export function entnommenMenge(projekt, materialId, bedarf) {
 /** Kalkulierter Materialbedarf eines Projekts: Map materialId → { netto, brutto } (brutto = mit Verschnitt). */
 export function bedarfMengen(db, projekt) {
   const map = new Map();
-  for (const pos of projekt?.positionen || []) {
+  for (const pos of zaehlPositionen(projekt)) {
     const stueck = stueckZahl(pos.stueck);
     for (const z of pos.zeilen || []) {
       if (z.typ !== "material") continue;
@@ -389,8 +434,7 @@ export function bedarfMengen(db, projekt) {
 }
 /** Beauftragt und noch nicht abgeschlossen: Der Auftrag hält Lagerware für sich fest. */
 export function reserviertLager(db, projekt) {
-  const i = (db.status || []).indexOf(projekt?.status);
-  return i >= 2 && i < (db.status || []).length - 1;
+  return !!projekt && laeuft(db, projekt);
 }
 const klein = (x) => (x < 0.005 ? 0 : x);
 /**

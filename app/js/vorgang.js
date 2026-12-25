@@ -4,6 +4,7 @@
 // Nur Methoden (keine Getter). Rechenlogik in ablauf.js.
 import * as R from "./rechnen.js";
 import * as A from "./ablauf.js";
+import * as AR from "./arten.js";
 import * as S from "./stunden.js";
 import { demoBenutzer } from "./standard.js";
 import { tabelleLesen } from "./tabelle.js";
@@ -51,7 +52,7 @@ export function vorgang() {
     imLagerFuer(p) { return this.bedarf(p).filter((b) => Math.min(b.ausLager, b.bestand) > 0 && b.entnommen < b.bedarf - 0.005).length; },
     aufgabenVon(p) { return this.db.aufgaben.filter((a) => a.projektId === p.id); },
     ablaufKontext(p) {
-      return { heute: heute(), bestellungen: this.projektBestellungen(p), rechnungen: this.rechnungenVon(p).filter((r) => !r.storniert && r.art !== "Stornorechnung"), lieferQuote: A.phase(this.db, p) === 3 ? this.lieferQuote(p) : null, aufgaben: this.maengelVon(p), zuBestellen: A.phase(this.db, p) === 2 ? this.zuBestellen(p) : 0, imLager: A.phase(this.db, p) === 2 ? this.imLagerFuer(p) : 0 };
+      return { heute: heute(), bestellungen: this.projektBestellungen(p), rechnungen: this.rechnungenVon(p).filter((r) => !r.storniert && r.art !== "Stornorechnung"), lieferQuote: A.phase(this.db, p) === "fertigung" ? this.lieferQuote(p) : null, aufgaben: this.maengelVon(p), zuBestellen: A.phase(this.db, p) === "auftrag" ? this.zuBestellen(p) : 0, imLager: A.phase(this.db, p) === "auftrag" ? this.imLagerFuer(p) : 0 };
     },
     schritt(p) { return A.naechsterSchritt(this.db, p, this.ablaufKontext(p)); },
     /** Schritte, die Preise oder Büroarbeit betreffen, sieht die Werkstatt nicht. */
@@ -70,6 +71,8 @@ export function vorgang() {
         case "entnehmen": this.entnehmen(p, true); return this.gehe("projekt", p.id, "material");
         case "aufmassNeu": this.gehe("projekt", p.id, "aufmass"); return this.aufmassNeu(p);
         case "bestellungSenden": { const b = this.projektBestellungen(p).find((x) => x.art === "Bestellung" && x.status === "offen"); return b ? this.bestOeffnen(b) : null; }
+        case "erledigt": return this.kaErledigtDialog(p);
+        case "rechnungKurz": return this.kaRechnungDialog(p);
         case "status": return this.statusSetzen(p, s.status) ? this.melde(`${p.titel}: ${s.status}`) : null;
         case "termin": this.terminNeu(p); Object.assign(this.dialog.daten, { art: "Montage", titel: "Montage: " + p.titel, projektId: p.id }); this.dialog.montage = true; return;
         default: return this.gehe("projekt", p.id, s.tab);
@@ -79,11 +82,11 @@ export function vorgang() {
     schrittKnopfZeigen(s) { return !(s.aktion === "tab" && this.seite === "projekt" && this.tab === s.tab); },
     schrittKnopf(s) {
       if (s.aktion === "tab") return ({ aufmass: "Aufmaß erfassen", abnahme: "Zur Abnahme", rechnung: "Rechnung stellen", material: "Zum Material", angebot: "Zum Angebot", nachkalkulation: "Ansehen" })[s.tab] || "Öffnen";
-      return ({ aufmassKalk: "Kalkulieren", angebotSenden: "Angebot senden", nachfassen: "Nachfassen", beauftragt: "Antwort eintragen", bestellen: "Bestellungen anlegen", entnehmen: "Aus dem Lager ausbuchen", aufmassNeu: "Aufmaß erfassen", bestellungSenden: "Bestellung öffnen", termin: "Termin eintragen", status: s.status === this.db.status.at(-1) ? "Abschließen" : "Weiter: " + s.status })[s.aktion] || "Öffnen";
+      return ({ aufmassKalk: "Kalkulieren", angebotSenden: "Angebot senden", nachfassen: "Nachfassen", beauftragt: "Antwort eintragen", bestellen: "Bestellungen anlegen", entnehmen: "Aus dem Lager ausbuchen", aufmassNeu: "Aufmaß erfassen", bestellungSenden: "Bestellung öffnen", termin: "Termin eintragen", status: AR.statusKey(this.db, s.status) === "abgeschlossen" ? "Abschließen" : "Weiter: " + s.status, erledigt: "Erledigt melden", rechnungKurz: "Rechnung vorbereiten" })[s.aktion] || "Öffnen";
     },
 
     // ---------- Heute ----------
-    laufendeProjekte() { return this.db.projekte.filter((p) => A.phase(this.db, p) < this.db.status.length - 1); },
+    laufendeProjekte() { return this.db.projekte.filter((p) => !AR.istAbgeschlossen(this.db, p)); },
     heuteListe() {
       const liste = [];
       for (const p of this.laufendeProjekte()) {
@@ -105,8 +108,9 @@ export function vorgang() {
     tagesplanProjekte() {
       const h = heute(), ich = this.ich()?.name;
       const meineTermine = new Set(this.termineSichtbar().filter((t) => t.projektId && t.datum <= A.plusTage(h, 1) && (t.bis || t.datum) >= h && (!t.person || t.person === ich)).map((t) => t.projektId));
-      return this.db.projekte.filter((p) => { const ph = A.phase(this.db, p); return ph === 3 || ph === 4 || meineTermine.has(p.id) || (ph === 2 && p.montageTermin); })
-        .map((p) => ({ p, montage: A.phase(this.db, p) === 4 || (p.montageTermin && p.montageTermin <= A.plusTage(h, 1)), termin: meineTermine.has(p.id) }))
+      // Kleinaufträge und Wartungen stehen ab dem Auftrag im Tagesplan: Dort meldet die Werkstatt sie erledigt
+      return this.db.projekte.filter((p) => { const ph = A.phase(this.db, p); return ph === "fertigung" || ph === "montage" || meineTermine.has(p.id) || (ph === "auftrag" && (p.montageTermin || AR.istKurz(this.db, p))); })
+        .map((p) => ({ p, montage: A.phase(this.db, p) === "montage" || (p.montageTermin && p.montageTermin <= A.plusTage(h, 1)), termin: meineTermine.has(p.id) }))
         .sort((a, b) => Number(b.termin) - Number(a.termin) || Number(b.montage) - Number(a.montage) || (a.p.montageTermin || "9").localeCompare(b.p.montageTermin || "9"));
     },
     masse(pos) {
@@ -140,7 +144,7 @@ export function vorgang() {
      */
     angebotAlsGesendet(p, wie = "", stand = null) {
       A.angebotGesendet(this.db, p, heute());
-      if (A.phase(this.db, p) < 1) this.statusSetzen(p, this.db.status[1]);
+      if (A.phase(this.db, p) === "anfrage") this.statusSetzen(p, AR.statusName(this.db, "angebot"));
       const f = { ...(stand && stand.art === "Angebot" && stand.nr === p.angebotNr ? JSON.parse(JSON.stringify(stand)) : this.angebotJetzt(p)), id: id(), gesendet: heute(), wie: wie || "" };
       (p.angebotFassungen ||= []).push(f);
       const n = p.angebotFassungen.length;
@@ -157,9 +161,11 @@ export function vorgang() {
       this.dialog = null;
     },
     /** Kunde hat beauftragt. `bestaetigen`: gleich danach die fertige Auftragsbestätigung als Mail öffnen. */
-    auftragErteilt(p, bestaetigen = false) {
+    auftragErteilt(p, bestaetigen = false, gewaehlt = false) {
+      // Alternativ- und Bedarfspositionen: erst wählen, was beauftragt ist (agWahlBestaetigen ruft wieder hierher)
+      if (!gewaehlt && !p.auftragStand && this.agWahlOffen(p).length) return this.agWahlDialog(p, AR.statusName(this.db, "auftrag"), { auftrag: true, bestaetigen });
       p.angebotInfo = { ...(p.angebotInfo || {}), ergebnis: "angenommen", angenommen: heute() };
-      if (A.phase(this.db, p) < 2) this.statusSetzen(p, this.db.status[2]);
+      if (!AR.abPhase(this.db, p, "auftrag")) this.statusSetzen(p, AR.statusName(this.db, "auftrag"), { bestaetigt: gewaehlt });
       this.dialog = null;
       this.melde("Auftrag erteilt. Der nächste Schritt steht oben im Projekt.");
       this.gehe("projekt", p.id, "material");
@@ -221,6 +227,7 @@ export function vorgang() {
     bausteinEinfuegen(p, b, stueck = 1) {
       const pos = this.posHinzu(p, A.positionAusBaustein(this.db, b, id));
       pos.stueck = R.stueckZahl(stueck);
+      this.agBausteinGenutzt(b);
       this.melde(`„${b.name}“ eingefügt${pos.nachtrag ? " (als Nachtrag)" : ""}.`);
     },
     alsBaustein(pos) {
@@ -351,7 +358,7 @@ export function vorgang() {
      */
     abnahmeVon(p) {
       if (p.abnahme) return p.abnahme;
-      if (!this.abnahmeEntwurf[p.id]) this.abnahmeEntwurf[p.id] = { datum: heute(), ort: "", anwesend: this.kundeName(p.kundeId) !== "Kein Kunde" ? this.kundeName(p.kundeId) : "", fuerUns: this.ich()?.name || "", ergebnis: this.maengelVon(p).length ? "mit" : "ohne", bemerkung: "", fotos: [], kunde: { striche: [] }, firma: { striche: [] }, unterschrieben: false };
+      if (!this.abnahmeEntwurf[p.id]) this.abnahmeEntwurf[p.id] = { datum: heute(), ort: this.baustelleHat(p) ? this.baustelleText(p) : "", anwesend: this.kundeName(p.kundeId) !== "Kein Kunde" ? this.kundeName(p.kundeId) : "", fuerUns: this.ich()?.name || "", ergebnis: this.maengelVon(p).length ? "mit" : "ohne", bemerkung: "", fotos: [], kunde: { striche: [] }, firma: { striche: [] }, unterschrieben: false };
       return this.abnahmeEntwurf[p.id];
     },
     abnahmeHalten(p) {
@@ -496,14 +503,14 @@ export function vorgang() {
       for (const bid of ["b-us-auszug", "b-us-auszug", "b-us-tuer", "b-haenge", "b-haenge", "b-verpacken"]) { const b = this.db.bausteine.find((x) => x.id === bid); if (b) this.posHinzu(p5, A.positionAusBaustein(this.db, b, id)); }
       p5.anfahrt = { ...this.anfahrtNeu(this.kundeAdresse(p5)), km: 9.8, minuten: "", quelle: "hand", ziel: "", stand: h };
       this.angebotErstellen(p5); p5.angebotInfo = { gesendet: A.plusTage(h, -30), ergebnis: "angenommen" };
-      this.statusSetzen(p5, this.db.status[2]);
+      this.statusSetzen(p5, AR.statusName(this.db, "auftrag"));
       for (const g of A.bestellvorschlag(this.db).filter((g) => g.zeilen.some((z) => z.projekte.some((x) => x.id === p5.id)))) {
         const gg = { ...g, zeilen: g.zeilen.filter((z) => z.projekte.some((x) => x.id === p5.id)).map((z) => ({ ...z, projekte: z.projekte.filter((x) => x.id === p5.id) })) };
         this.vorschlagBestellen(gg, false);
       }
       this.db.bestellungen = this.db.bestellungen.filter((b) => b.projektId); // Lager-Nachbestellung bleibt im Vorschlag
       this.projektBestellungen(p5).forEach((b, i) => { b.status = i === 0 ? "geliefert" : "bestellt"; if (i === 0) b.zeilen.forEach((z) => (z.geliefert = z.menge)); });
-      this.statusSetzen(p5, this.db.status[3]);
+      this.statusSetzen(p5, AR.statusName(this.db, "fertigung"));
       p5.montageTermin = A.plusTage(h, 6);
       // Einbauschrank: Ware komplett geliefert, Montage heute, Abnahme offen, ein Mangel
       for (const g of A.bestellvorschlag(this.db)) {
@@ -511,7 +518,7 @@ export function vorgang() {
         if (zeilen.length) { const b = this.bestellungAnlegen(g.lieferantId, zeilen, "Bestellung", p1); b.status = "geliefert"; b.zeilen.forEach((z) => (z.geliefert = z.menge)); }
       }
       p1.montageTermin = h;
-      this.statusSetzen(p1, this.db.status[4]);
+      this.statusSetzen(p1, AR.statusName(this.db, "montage"));
       this.db.aufgaben.push({ id: id(), projektId: p1.id, art: "Mangel", text: "Tür rechts oben nachstellen, Spaltmaß ungleich", person: this.db.benutzer[2]?.name || "", frist: A.plusTage(h, 2), foto: "", erledigt: false, erstellt: h });
       this.db.termine.push({ id: id(), datum: h, zeit: "08:00", titel: "Aufmaß Familie Beispiel", art: "Aufmaß", person: this.ich()?.name || "", bis: "", stunden: "", projektId: p4.id, notiz: "" });
       this.db.termine.push({ id: id(), datum: A.plusTage(h, 1), zeit: "", titel: "Fertigung Teeküche", art: "Fertigung", person: this.db.benutzer[3]?.name || "", bis: A.plusTage(h, 3), stunden: "", projektId: p5.id, notiz: "" });
@@ -537,6 +544,17 @@ export function vorgang() {
         L.inventurAbschliessen(this.db, inv, { wer: this.db.benutzer[0]?.name || "", zeit: A.plusTage(h, -20) + "T09:00:00.000Z" });
         this.db.inventuren.push(inv);
       }
+      // Kleinauftrag: gestern erledigt gemeldet, die Rechnung nach Aufwand steht als nächster Schritt bereit
+      const p6 = this.projektAnlegen("Schranktür richten");
+      p6.kundeId = k3.id; p6.art = "klein"; p6.erstellt = A.plusTage(h, -2);
+      p6.anfahrt = { ...this.anfahrtNeu(this.kundeAdresse(p6)), km: 6.5, minuten: "", quelle: "hand", ziel: "", stand: h };
+      p6.angebotInfo = { ergebnis: "angenommen", angenommen: A.plusTage(h, -2) };
+      const monteur = this.db.benutzer[2];
+      this.db.zeiten.push({ id: id(), projektId: p6.id, datum: A.plusTage(h, -1), person: monteur?.name || "", benutzerId: monteur?.id || "", stunden: 1.25, taetigkeit: "Arbeit", gruppe: "Montage" });
+      p6.erledigt = { datum: A.plusTage(h, -1), wer: monteur?.name || "", notiz: "Bänder nachgestellt, Schließblech versetzt.", foto: "", unterschrift: null };
+      p6.status = AR.statusName(this.db, "erledigt");
+      // Wartungsvertrag: nächste Wartung in knapp drei Wochen, steht auf „Heute“ als Vorschlag
+      this.db.wartungen.push({ id: "w" + id(), kundeId: k2.id, objekt: "Eingangstür und Fenster Praxis", intervallMonate: "", preis: 180, beginn: A.plusTage(h, -700), letzte: A.plusTage(h, -345), naechste: A.plusTage(h, 20), notiz: "Beschläge ölen, Dichtungen prüfen", aktiv: true });
       this.demoStunden();
       this.db.meta.demo = true;
       this.db.meta.eingerichtet = true;
