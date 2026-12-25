@@ -2,7 +2,7 @@
 // und werden über „Einstellungen → Daten“ als Datei gesichert oder auf ein anderes Gerät übertragen.
 import { standard, postRegelnStandard, lieferantZusatz } from "./standard.js";
 import { datevStandard } from "./datev.js";
-import { textbausteineErgaenzen, anredeText } from "./textbausteine.js";
+import { textbausteineErgaenzen, textbausteineNachreichen, anredeText } from "./textbausteine.js";
 import { postfach } from "./postfach.js";
 import * as EG from "./eingang.js";
 import * as R from "./rechnen.js";
@@ -19,6 +19,7 @@ import { server } from "./server.js";
 import { anfahrt } from "./anfahrt.js";
 import { aufmassWerkzeug } from "./aufmass.js";
 import { stundenkonto } from "./stundenkonto.js";
+import { kundenupdates } from "./kundenupdates.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -35,6 +36,8 @@ function ergaenzen(d) {
   for (const k of TEIL_OBJEKTE) d[k] = { ...s[k], ...d[k] };
   d.regeln.skizze = { ...s.regeln.skizze, ...(d.regeln.skizze || {}) };
   d.regeln.arbeitszeit = { ...s.regeln.arbeitszeit, ...(d.regeln.arbeitszeit || {}) };
+  d.regeln.kundenUpdates = { ...s.regeln.kundenUpdates, ...(d.regeln.kundenUpdates || {}) };
+  textbausteineNachreichen(d); // z. B. Baufortschritt und Fertig-Meldung (12/2026)
   // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
   for (const l of d.lieferanten || []) {
     const st = s.lieferanten.find((x) => x.id === l.id);
@@ -143,6 +146,7 @@ document.addEventListener("alpine:init", () => {
     ...anfahrt(SCHLUESSEL),
     ...aufmassWerkzeug(),
     ...stundenkonto(),
+    ...kundenupdates(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },

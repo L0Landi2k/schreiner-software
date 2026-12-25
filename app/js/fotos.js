@@ -21,7 +21,7 @@ async function inhaltId(text) {
   } catch { return fid(); }
 }
 
-/** Alle Fotoverweise und alten data:-Fotos in Projekten und Aufgaben finden. Reine Funktion. */
+/** Alle Fotoverweise und alten data:-Fotos in Projekten, Aufgaben und Kunden-Updates finden. Reine Funktion. */
 export function fotoStellen(db) {
   const stellen = [];
   const lauf = (x) => {
@@ -33,7 +33,7 @@ export function fotoStellen(db) {
       else if (v && typeof v === "object") lauf(v);
     }
   };
-  lauf(db.projekte); lauf(db.aufgaben);
+  lauf(db.projekte); lauf(db.aufgaben); lauf(db.kundenupdates);
   return stellen;
 }
 
