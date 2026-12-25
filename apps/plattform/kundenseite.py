@@ -2,28 +2,21 @@
 
 Der Link enthält die Kennung ``projekt.kundenInfo.token`` (128 Bit, in der Web-App erzeugt, app/js/kundeninfo.js).
 Gezeigt werden nur Kunden-Updates mit Status „gesendet“ (vom Büro freigegeben) und nur deren Text, Etappe, Datum
-und Fotos; keine Preise, keine Adressen, keine anderen Projekte. Fotos lädt das Büro beim Senden hoch
-(``POST /api/v1/kundenseite/foto``); gespeichert als ``Datei`` mit Namen ``kundenupdate:<update-id>:<nr>``.
+und Fotos; keine Preise, keine Adressen des Kunden, keine anderen Projekte. Die Fotos laden die Geräte ohnehin zum
+Server (``Datei.kennung = "foto:<id>"``, siehe ``views.ablage``); ausgeliefert wird hier nur ein Foto, das an einem
+gesendeten Update dieses Projekts hängt.
 """
-import base64
-import binascii
-import hashlib
 import re
 
-from django.core.files.base import ContentFile
-from django.http import FileResponse, Http404, HttpResponse, JsonResponse
+from django.http import FileResponse, Http404, HttpResponse
 from django.template import engines
 from django.views.decorators.http import require_GET
 
 from .models import Datei, Datensatz
 
 TOKEN = re.compile(r"^[0-9a-f]{32,64}$")
-FOTO_MAX = 6 * 1024 * 1024
 FOTO_JE_UPDATE = 10
-
-
-def dateiname(update_id, nr):
-    return f"kundenupdate:{update_id}:{int(nr)}"
+BILD_TYPEN = {"image/jpeg", "image/png", "image/webp", "image/gif"}
 
 
 def _projekt(token):
@@ -32,6 +25,9 @@ def _projekt(token):
     d = Datensatz.objects.filter(liste="projekte", geloescht=False, daten__kundenInfo__token=token).select_related("betrieb").first()
     if not d or not d.betrieb.aktiv or not isinstance(d.daten, dict) or (d.daten.get("kundenInfo") or {}).get("an") is False:
         raise Http404
+    regel = _einstellung(d.betrieb, "regeln.kundenUpdates", {})
+    if isinstance(regel, dict) and regel.get("aktiv") is False:
+        raise Http404  # Betrieb hat Kunden-Updates abgeschaltet
     return d
 
 
@@ -73,15 +69,28 @@ article { background: var(--card); border: 1px solid var(--line); border-radius:
 article .text { padding: 16px 18px 18px; } article h2 { margin: 0 0 2px; font-size: 18px; } article time { color: var(--muted); font-size: 13.5px; }
 article p { margin: 10px 0 0; white-space: pre-line; } .bilder { display: grid; gap: 2px; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); }
 .bilder img { width: 100%; display: block; aspect-ratio: 4 / 3; object-fit: cover; background: var(--line); }
-.leer { color: var(--muted); text-align: center; padding: 40px 0; } footer { color: var(--muted); font-size: 13.5px; text-align: center; margin-top: 30px; }
+.leer { color: var(--muted); text-align: center; padding: 40px 0; } footer { color: var(--muted); font-size: 13.5px; text-align: center; margin-top: 30px; line-height: 1.7; }
+footer a { color: var(--oak); } footer small { font-size: 12px; }
 </style></head><body><main>
 <header><small>{{ firma }}</small><h1>{{ titel }}</h1><p>So weit sind wir mit Ihrem Auftrag. Neue Bilder kommen hier dazu, sobald es weitergeht.</p></header>
 {% if etappen %}<ol class="etappen">{% for e in etappen %}<li{% if e.an %} class="an"{% endif %}>{{ e.name }}</li>{% endfor %}</ol>{% endif %}
 {% for u in updates %}<article>{% if u.bilder %}<div class="bilder">{% for b in u.bilder %}<img src="{{ b }}" alt="{{ u.etappe }}" loading="lazy">{% endfor %}</div>{% endif %}
 <div class="text"><h2>{{ u.etappe }}</h2><time datetime="{{ u.am }}">{{ u.datum }}</time>{% if u.text %}<p>{{ u.text }}</p>{% endif %}</div></article>
 {% empty %}<p class="leer">Noch keine Neuigkeiten. Wir melden uns, sobald es losgeht.</p>{% endfor %}
-<footer>{{ firma }}{% if telefon %} · {{ telefon }}{% endif %}</footer>
+<footer><b>{{ firma }}</b>{% if anschrift %}<br>{{ anschrift }}{% endif %}{% if telefon or email %}<br>{{ telefon }}{% if telefon and email %} · {% endif %}{{ email }}{% endif %}
+{% if web %}<br><a href="{{ web }}" rel="noopener">Website, Impressum und Datenschutz</a>{% endif %}
+<br><small>Diese Seite ist nur über den Link aus unserer Mail erreichbar und wird nicht in Suchmaschinen aufgenommen.</small></footer>
 </main></body></html>""")
+
+
+def _fotos(u):
+    return [f for f in (u.get("fotos") or [])[:FOTO_JE_UPDATE] if isinstance(f, str) and f.startswith("foto:")]
+
+
+def _gross(text):
+    """Etappentexte beginnen nach der Anrede der Mail klein („ein kurzer Blick …“); auf der Seite groß."""
+    t = text.strip()
+    return t[:1].upper() + t[1:] if t else t
 
 
 def _datum(iso):
@@ -103,20 +112,25 @@ def seite(request, token):
     p = _projekt(token)
     namen = {**STANDARD_ETAPPEN, **_etappen(p.betrieb)}
     updates = _updates(p)
-    dateien = set(Datei.objects.filter(betrieb=p.betrieb, name__startswith="kundenupdate:").values_list("name", flat=True))
+    refs = [f for u in updates for f in _fotos(u)]
+    da = set(Datei.objects.filter(betrieb=p.betrieb, kennung__in=refs, typ__in=BILD_TYPEN).values_list("kennung", flat=True)) if refs else set()
     liste = []
     for u in updates:
         uid = str(u.get("id") or "")
-        n = len(u.get("fotos") or [])
-        bilder = [f"{token}/foto/{uid}/{i}" for i in range(min(n, FOTO_JE_UPDATE)) if dateiname(uid, i) in dateien]
+        bilder = [f"{token}/foto/{uid}/{i}" for i, f in enumerate(_fotos(u)) if f in da]
         am = (u.get("gesendet") or {}).get("am") or u.get("am") or ""
-        liste.append({"etappe": namen.get(u.get("etappe"), u.get("etappe") or ""), "text": u.get("text") or "", "am": am, "datum": _datum(am), "bilder": bilder})
+        name = u.get("etappeName") or namen.get(u.get("etappe")) or "Neues aus der Werkstatt"
+        liste.append({"etappe": name, "text": _gross(u.get("text") or ""), "am": am, "datum": _datum(am), "bilder": bilder})
     # Leiste der Etappen: erreicht = bis zur spätesten gesendeten
     reihe = list((_etappen(p.betrieb) or STANDARD_ETAPPEN).items())
     gesendet = {u.get("etappe") for u in updates}
     letzte = max([i for i, (k, _) in enumerate(reihe) if k in gesendet], default=-1)
     etappen = [{"name": n, "an": i <= letzte} for i, (_, n) in enumerate(reihe)]
-    html = SEITE.render({"firma": _einstellung(p.betrieb, "firma.name", p.betrieb.name), "telefon": _einstellung(p.betrieb, "firma.telefon"),
+    e = lambda k: str(_einstellung(p.betrieb, "firma." + k) or "").strip()
+    web = e("web")
+    html = SEITE.render({"firma": e("name") or p.betrieb.name, "telefon": e("telefon"), "email": e("email"),
+                         "anschrift": ", ".join(x for x in [e("strasse"), " ".join(x for x in [e("plz"), e("ort")] if x)] if x),
+                         "web": web if web.startswith("http") else ("https://" + web if web else ""),
                          "titel": p.daten.get("titel") or "Ihr Auftrag", "updates": liste, "etappen": etappen if updates else []})
     return _sicher(HttpResponse(html))
 
@@ -124,40 +138,13 @@ def seite(request, token):
 @require_GET
 def foto(request, token, update_id, nr):
     p = _projekt(token)
-    if not any(str(u.get("id")) == update_id for u in _updates(p)):
+    u = next((x for x in _updates(p) if str(x.get("id")) == update_id), None)
+    fotos = _fotos(u) if u else []
+    if not 0 <= nr < len(fotos):
         raise Http404
-    d = Datei.objects.filter(betrieb=p.betrieb, name=dateiname(update_id, nr)).first()
+    d = Datei.objects.filter(betrieb=p.betrieb, kennung=fotos[nr], typ__in=BILD_TYPEN).first()
     if not d:
         raise Http404
-    a = FileResponse(d.inhalt.open("rb"), content_type="image/jpeg")
+    a = FileResponse(d.inhalt.open("rb"), content_type=d.typ)
     a["Cross-Origin-Resource-Policy"] = "same-origin"
     return _sicher(a)
-
-
-def foto_hochladen(request, daten):
-    """Foto eines Kunden-Updates ablegen (nur Rollen mit Preisrecht, d. h. das Büro). daten: {updateId, nr, inhalt (Base64 JPEG)}."""
-    from .views import fehler
-
-    if not request.sicht.voll:
-        return fehler("Fotos für die Kundenseite lädt das Büro hoch", 403)
-    uid, nr = str(daten.get("updateId") or ""), daten.get("nr")
-    if not isinstance(nr, int) or not 0 <= nr < FOTO_JE_UPDATE or not re.match(r"^[A-Za-z0-9_-]{1,60}$", uid):
-        return fehler("Ungültige Angaben")
-    if not Datensatz.objects.filter(betrieb=request.mitglied.betrieb, liste="kundenupdates", schluessel=uid, geloescht=False).exists():
-        return fehler("Dieses Kunden-Update kennt der Server noch nicht. Bitte zuerst abgleichen.", 409)
-    try:
-        roh = base64.b64decode(str(daten.get("inhalt") or ""), validate=True)
-    except (binascii.Error, ValueError):
-        return fehler("Foto nicht lesbar")
-    if not roh.startswith(b"\xff\xd8\xff") or len(roh) > FOTO_MAX:
-        return fehler("Nur JPEG-Fotos bis 6 MB")
-    name = dateiname(uid, nr)
-    alt = Datei.objects.filter(betrieb=request.mitglied.betrieb, name=name).first()
-    sha = hashlib.sha256(roh).hexdigest()
-    if alt and alt.sha == sha:
-        return JsonResponse({"ok": True, "id": alt.pk})
-    if alt:
-        alt.delete()
-    d = Datei(betrieb=request.mitglied.betrieb, name=name, typ="image/jpeg", groesse=len(roh), sha=sha, nur_preise=False)
-    d.inhalt.save(f"{uid}-{nr}.jpg", ContentFile(roh), save=True)
-    return JsonResponse({"ok": True, "id": d.pk})

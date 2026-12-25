@@ -35,12 +35,14 @@ Die Mail-Texte selbst sind Textbausteine (Platzhalter `{fortschritt}`, `{etappe}
 Läuft die Plattform am eigenen Server, steht in jeder Mail ein Link `https://<adresse>/fortschritt/<kennung>`.
 Die Seite zeigt ohne Anmeldung alle freigegebenen Updates des Projekts mit Fotos, Datum und Etappen-Leiste,
 keine Preise, keine Adresse. Die Kennung (128 Bit) entsteht beim ersten Senden; wird das Projekt ausgeschaltet,
-ist die Seite weg. Fotos lädt das Büro-Gerät nach dem Senden hoch (`POST /api/v1/kundenseite/foto`, nur mit
-Preisrecht). Ohne Server (GitHub Pages) gibt es Mail mit Foto, aber keine Seite.
+ist die Seite weg, ebenso wenn der Betrieb die Funktion abschaltet. Die Fotos liegen ohnehin am Server (jedes Gerät
+lädt seine Fotos hoch, `Datei.kennung = "foto:<id>"`); die Seite liefert nur Fotos aus, die an einem gesendeten
+Update dieses Projekts hängen. Im Fuß stehen Firmenanschrift, Telefon, E-Mail und der Link zur Website
+(Impressum, Datenschutz). Ohne Server (GitHub Pages) gibt es Mail mit Foto, aber keine Seite.
 
 ## Rechte und Daten
 
-- `db.kundenupdates`: `{ id, projektId, etappe, text, fotos: ["foto:…"], von, benutzerId, am, status, gesendet }`,
+- `db.kundenupdates`: `{ id, projektId, etappe, etappeName, text, notiz, fotos: ["foto:…"], von, benutzerId, am, status, gesendet }`,
   Status `vorschlag` → `gesendet` oder `verworfen`. Abgleich über Teamdatei und Server wie andere Listen.
 - Werkstatt (ohne Preisrecht) legt am Server nur eigene Vorschläge an, ändert oder zieht sie zurück; senden und
   freigeben nur mit Preisrecht (`apps/plattform/rechte.py`).
@@ -52,7 +54,8 @@ Preisrecht). Ohne Server (GitHub Pages) gibt es Mail mit Foto, aber keine Seite.
 ## Grenzen
 
 - Echte Push-Nachrichten aufs Handy gibt es nicht; die Mail kommt auf dem Handy des Kunden als Benachrichtigung an.
-- Fotos von Werkstatt-Handys erreichen das Büro über die Teamdatei in Microsoft 365 (Ordner „Fotos“). Ohne
-  Microsoft 365 und ohne Server bleibt das Foto auf dem Handy; dann sendet die Werkstatt-Person nicht selbst,
-  sondern das Büro macht das Foto oder bekommt es auf anderem Weg.
+- Fotos von Werkstatt-Handys erreichen das Büro über den eigenen Server oder die Teamdatei in Microsoft 365
+  (Ordner „Fotos“). Ohne beides bleibt das Foto auf dem Handy. Ist ein Foto beim Senden noch nicht angekommen,
+  fragt die Plattform nach, statt still ohne Bild zu senden.
+- Der Link zur Projektseite läuft nicht von selbst ab; Abschalten am Projekt nimmt die Seite sofort weg.
 - Terminbuchung durch den Kunden selbst ist noch nicht gebaut (Vorschläge stehen nur im Text).

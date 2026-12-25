@@ -1,5 +1,7 @@
 // Fotos (Aufmaß, Abnahme, Mängel) liegen nicht im Datenstand, sondern im Gerätespeicher (IndexedDB)
 // und – mit Teamdatei über Microsoft 365 – als Datei im Ordner „Fotos“ neben der Teamdatei.
+// Im Server-Betrieb (app/js/server.js) liegen sie stattdessen am Plattform-Server (api/v1/ablage/foto|dok/<id>):
+// jedes Gerät lädt hoch, was es aufgenommen hat (auch später, wenn es offline war), und holt, was ihm fehlt.
 // Im Datenstand steht nur ein Verweis „foto:<id>“. Ältere Fotos als data:-Adresse werden beim Start umgezogen.
 // Belegdateien aus dem Posteingang (PDF, XML, Bild) liegen genauso im Gerätespeicher und im Ordner „Belege“;
 // Verweis „dok:d<sha256 gekürzt>“ – gleicher Inhalt ergibt auf jedem Gerät dieselbe Kennung.
@@ -50,6 +52,7 @@ function speicher(profil) {
     holen: (id) => schritt("readonly", (s) => s.get(id)),
     setzen: (id, v) => schritt("readwrite", (s) => s.put(v, id)),
     schluessel: () => schritt("readonly", (s) => s.getAllKeys()),
+    leeren: () => schritt("readwrite", (s) => s.clear()),
   };
 }
 
@@ -134,6 +137,7 @@ export function fotos(PROFIL) {
       return `drives/${c.drive}/items/${c.ordner}`;
     },
     async fotoAusTeam(id, pfad = `Fotos/${id}.jpg`) {
+      if (this.srv?.aktiv) return this.srv.ich ? this.serverAblageHolen(pfad.startsWith("Belege/") ? "dok" : "foto", id).catch(() => null) : null;
       const ordner = await this.fotoOrdner().catch(() => null);
       if (!ordner) return null;
       try {
@@ -166,11 +170,35 @@ export function fotos(PROFIL) {
       for (const e of uniqEndungen(endung)) {
         const blob = await this.fotoAusTeam(id, `Belege/${id}.${e}`);
         if (blob) { await ablage.setzen(id, { blob, hoch: true, dok: true, endung: e }).catch(() => {}); return blob; }
+        if (this.srv?.aktiv) break; // am Server zählt nur die Kennung, nicht die Endung
       }
       return null;
     },
+    /** Server-Betrieb: alles, was noch nicht am Server liegt, hochladen. Bricht beim ersten Netzfehler ab; der
+     *  nächste Abgleich macht weiter. Was der Server endgültig ablehnt, wird nicht wieder versucht. */
+    async fotosZumServer() {
+      for (const id of await ablage.schluessel()) {
+        const r = await ablage.holen(id);
+        if (!r?.blob || r.hoch || r.abgelehnt) continue;
+        try {
+          if (!(await this.serverAblageHoch(r.dok ? "dok" : "foto", id, r.blob))) return;
+          await ablage.setzen(id, { ...r, hoch: true });
+        } catch (e) {
+          if (!e.endgueltig) return;
+          await ablage.setzen(id, { ...r, abgelehnt: String(e.message || e) });
+          this.melde?.(`${r.dok ? "Eine Belegdatei" : "Ein Foto"} wurde vom Server nicht angenommen: ${e.message}`);
+        }
+      }
+    },
     async fotosHochladen() {
-      if (hochLaeuft || !this.geraet.cloud || !this.msToken?.("datei")) return;
+      if (hochLaeuft) return;
+      if (this.srv?.aktiv) {
+        if (!this.srv.ich || this.serverSperre?.()) return;
+        hochLaeuft = true;
+        try { await this.fotosZumServer(); } catch { /* nächster Abgleich versucht es wieder */ } finally { hochLaeuft = false; }
+        return;
+      }
+      if (!this.geraet.cloud || !this.msToken?.("datei")) return;
       hochLaeuft = true;
       try {
         const ordner = await this.fotoOrdner();
@@ -213,7 +241,14 @@ export function fotos(PROFIL) {
       } finally { umzugLaeuft = false; }
       if (n) this.fotosHochladen();
     },
-    /** Wie viele Fotos dieses Geräts noch nicht in Microsoft 365 liegen. */
+    /** Gerätespeicher der Fotos und Belegdateien leeren (Zugang am Server gesperrt). */
+    async fotosLeeren() {
+      for (const u of Object.values(this.fotoUrls)) if (String(u).startsWith("blob:")) URL.revokeObjectURL(u);
+      this.fotoUrls = {};
+      laedt.clear();
+      await ablage.leeren();
+    },
+    /** Wie viele Fotos dieses Geräts noch nicht in Microsoft 365 bzw. am Server liegen. */
     async fotosOffen() {
       let n = 0;
       for (const id of await ablage.schluessel()) if (!(await ablage.holen(id))?.hoch) n++;

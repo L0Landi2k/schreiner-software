@@ -126,3 +126,12 @@ test("Standardwerte verweisen nur auf vorhandene Einträge", () => {
   for (const t of db.moebeltypen) for (const v of t.vorlage || []) assert.ok((v.typ === "material" ? mat : lst).has(v.ref), `${t.name}: ${v.ref}`);
   assert.equal(new Set(db.materialien.map((m) => m.id)).size, db.materialien.length);
 });
+
+test("zahl liest deutsche Schreibweise mit Tausenderpunkt, Währung und Leerzeichen", async () => {
+  const { zahl } = await import("../js/rechnen.js");
+  assert.equal(zahl("1.234,56"), 1234.56);
+  assert.equal(zahl("12 €"), 12);
+  assert.equal(zahl("12,5"), 12.5);
+  assert.equal(zahl("1.5"), 1.5);
+  assert.equal(zahl("abc"), 0);
+});

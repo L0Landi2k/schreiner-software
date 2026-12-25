@@ -58,6 +58,9 @@ test("Heute: Vorschlag aus der Werkstatt erscheint, gesendete und verworfene nic
   db.kundenupdates.push(K.meldungNeu({ id: "u3", projektId: "weg", etappeId: "zuschnitt", jetzt: JETZT })); // Projekt gelöscht
   const f = K.faellig(db, JETZT);
   assert.deepEqual(f.map((x) => [x.art, x.u?.id]), [["vorschlag", "u1"]]);
+  // Kunde will keine Updates (mehr): wartendes Foto wird nicht angeboten
+  db.projekte[0].kundenInfo = { an: false };
+  assert.deepEqual(K.faellig(db, JETZT), []);
 });
 
 test("Heute: Status „Fertigung“ schlägt „Fertigung beginnt“ vor, „Montage“ die Fertig-Meldung, aber nur frisch", () => {
@@ -103,6 +106,8 @@ test("Terminvorschläge: Werktage nach Vorlauf, ohne Wochenende, Feiertage und T
   assert.deepEqual(K.terminVorschlaege(db, HEUTE), ["2027-01-19", "2027-01-22", "2027-01-25"]);
   // Feiertag: Heilige Drei Könige (Mi 06.01.2027)
   assert.deepEqual(K.terminVorschlaege(db, "2026-12-30", { vorlauf: 1, anzahl: 3 }), ["2027-01-04", "2027-01-05", "2027-01-07"]);
+  db.regeln.kundenUpdates.terminAnzahl = 0; // bewusst keine Vorschläge
+  assert.deepEqual(K.terminVorschlaege(db, HEUTE), []);
 });
 
 test("Termintext: vereinbarte Montage nennen, sonst freie Tage zur Auswahl", () => {
@@ -163,4 +168,7 @@ test("Hilfen: Dateiname, Link, Kennung", () => {
   assert.match(t, /^[0-9a-f]{32}$/);
   assert.notEqual(t, K.neuesToken());
   assert.equal(K.datumLang("2027-01-19"), "Dienstag, 19. Januar");
+  const m = K.meldungNeu({ id: "u", projektId: "p", etappeId: "zuschnitt", etappeName: "Zuschnitt", notiz: " Eiche ", jetzt: JETZT });
+  assert.equal(m.etappeName, "Zuschnitt");
+  assert.equal(m.notiz, "Eiche");
 });
