@@ -1715,3 +1715,10 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 /* Meldungen stehen über einem offenen Fenster, nicht auf dessen Knöpfen */
 body:has(.dialog-hg > .dialog) .toast { bottom: auto; top: 18px; }
 .zeichenflaeche .unterschrift-leer { fill: var(--faint); stroke: none; font-size: 44px; font-weight: 500; pointer-events: none; }
+/* Finger statt Maus: kleine Text-Knöpfe bekommen eine größere Tippfläche, ohne dass sich das Bild ändert */
+@media (pointer: coarse) {
+  .link, .zurueck, .haken, .tag-text, a.link { position: relative; }
+  .link::after, .zurueck::after, .haken::after, .tag-text::after { content: ""; position: absolute; inset: -11px -6px; }
+  select.schlicht { min-height: 40px; }
+}
+.kopf-knoepfe { justify-content: flex-end; flex-wrap: wrap; }
