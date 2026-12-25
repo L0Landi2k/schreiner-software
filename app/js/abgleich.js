@@ -6,7 +6,7 @@ import { istStandardSaat } from "./textbausteine.js";
 // Fehlt ein Datensatz in der Datei ohne Löschvermerk, wird er beim nächsten Abgleich wieder ergänzt.
 // Reine Funktionen, ohne Oberfläche.
 
-export const LISTEN = ["kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer", "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben", "preisquellen", "preisabrufe", "ordner", "feierabende", "stundenabschluesse", "kundenupdates", "checklisten"];
+export const LISTEN = ["kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer", "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben", "preisquellen", "preisabrufe", "ordner", "feierabende", "stundenabschluesse", "kundenupdates", "checklisten", "inventuren"];
 // Einstellungsobjekte, feldweise abgeglichen. Posteingang: postRegeln, datev, kiVerbrauch (Monat → { eur, aufrufe },
 // sinkt nie), postStand (schreibt nur der Server). „ki“ gleicht nur der Server-Betrieb ab (ohne Schlüssel).
 export const OBJEKTE = ["firma", "werte", "texte", "regeln", "outlook", "postRegeln", "datev", "kiVerbrauch", "postStand"];
@@ -105,6 +105,33 @@ export function dokumenteMischen(b, l, f, lGewinnt) {
   for (const y of liste(f)) if (!da.has(y.id)) { da.add(y.id); out.push(y); }
   return out;
 }
+const istZahl = (v) => v !== null && v !== "" && Number.isFinite(Number(v));
+const r3 = (n) => Math.round(n * 1000) / 1000;
+/**
+ * Mengen im Lager zusammenführen, wenn zwei Geräte gleichzeitig gebucht haben (wie lager_mischen in mischen.py).
+ * Material: Bestand = Basis + beide Änderungen; ginge er unter 0, bleibt er bei 0 mit Vermerk „Bestand prüfen“.
+ * Projekt: `entnahme` je Material = Basis + beide Änderungen (nicht „neuester gewinnt“), `entnommen` fällt nie zurück.
+ * b = gemeinsamer Stand, x/y = beide Seiten, m = feldweise zusammengeführter Datensatz (wird verändert).
+ */
+export function lagerMischen(liste, b, x, y, m, zeit = 0) {
+  if (liste === "materialien" && [b, x, y].every((s) => istZahl(s?.bestand)) && Number(x.bestand) !== Number(b.bestand) && Number(y.bestand) !== Number(b.bestand)) {
+    const summe = r3(Number(x.bestand) + Number(y.bestand) - Number(b.bestand));
+    m.bestand = Math.max(0, summe);
+    if (summe < -0.0005) m.bestandPruefen = { zeit: zeit ? new Date(zeit).toISOString() : "", wer: "", text: `Zwei Geräte haben gleichzeitig gebucht: ${String(-summe).replace(".", ",")} mehr entnommen, als im Bestand war` };
+  }
+  if (liste === "projekte" && (istObj(x?.entnahme) || istObj(y?.entnahme))) {
+    const xe = istObj(x.entnahme) ? x.entnahme : {}, ye = istObj(y.entnahme) ? y.entnahme : {}, be = istObj(b?.entnahme) ? b.entnahme : b && !b.entnommen ? {} : null; // Basis ohne Entnahme = bisher 0
+    const aus = {};
+    for (const id of new Set([...Object.keys(xe), ...Object.keys(ye)])) {
+      const xv = Number(xe[id]) || 0, yv = Number(ye[id]) || 0;
+      // ohne gemeinsamen Stand der Mengen (älterer Auftrag, beide Geräte haben ihn umgestellt): nichts doppelt zählen
+      aus[id] = be ? Math.max(0, r3(xv + yv - (Number(be[id]) || 0))) : Math.max(xv, yv);
+    }
+    m.entnahme = aus;
+    if (x.entnommen || y.entnommen) m.entnommen = true;
+  }
+  return m;
+}
 const mitIds = (a) => Array.isArray(a) && a.length > 0 && a.every((x) => istObj(x) && x.id != null);
 const nurTexte = (a) => Array.isArray(a) && a.every((x) => typeof x === "string") && new Set(a).size === a.length;
 
@@ -187,9 +214,8 @@ export function zusammenfuehren(lokal, fern, basis = null) {
       if (y && b && kern(x) !== kern(y) && kern(x) !== kern(b) && kern(y) !== kern(b) && yg >= (b._g || 0) && k !== "rechnungen") {
         const m = mischen(b, x, y, sieger === x);
         // Das Ergebnis ist ein neuer Stand und muss neuer sein als beide Seiten, sonst verwirft ihn das andere Gerät wieder
-        // Lagerbestand: beide Buchungen zählen (Stand beim letzten Abgleich plus beide Änderungen), statt dass eine verloren geht
-        if (k === "materialien" && [b, x, y].every((s) => Number.isFinite(Number(s.bestand))) && Number(x.bestand) !== Number(b.bestand) && Number(y.bestand) !== Number(b.bestand))
-          m.bestand = Math.max(0, Math.round((Number(x.bestand) + Number(y.bestand) - Number(b.bestand)) * 1000) / 1000);
+        // Lagerbestand und Entnahmen je Auftrag: beide Buchungen zählen (Stand beim letzten Abgleich plus beide Änderungen)
+        lagerMischen(k, b, x, y, m, Math.max(xg, yg));
         sieger = kanon(m) === kern(y) ? y : { ...m, _g: Math.max(xg, yg) + 1 };
       }
       // Rechnungen sind festgeschrieben; nur „storniert“ und „bezahlt am“ ändern sich. Ein Storno fällt nie zurück,
@@ -229,7 +255,7 @@ export function zusammenfuehren(lokal, fern, basis = null) {
   out.nummern = {};
   for (const k of new Set([...Object.keys(lokal.nummern || {}), ...Object.keys(fern.nummern || {})])) out.nummern[k] = Math.max(Number(lokal.nummern?.[k]) || 0, Number(fern.nummern?.[k]) || 0);
   const buch = new Map();
-  for (const e of [...(fern.lagerbuch || []), ...(lokal.lagerbuch || [])]) buch.set(`${e.datum}|${e.materialId}|${e.menge}`, e);
+  for (const e of [...(fern.lagerbuch || []), ...(lokal.lagerbuch || [])]) buch.set(e.id || `${e.datum}|${e.materialId}|${e.menge}`, e); // mit id: zwei gleiche Buchungen im selben Augenblick bleiben beide
   out.lagerbuch = [...buch.values()].sort((a, b) => String(b.datum).localeCompare(String(a.datum))).slice(0, 500);
   nummernBereinigen(out);
   return out;

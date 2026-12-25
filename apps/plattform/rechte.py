@@ -18,7 +18,7 @@ from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER
 SICHTBAR_OHNE_PREISE = {
     "kunden", "projekte", "bestellungen", "lieferscheine", "termine", "zeiten", "benutzer", "rollen", "terminarten",
     "uhren", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben",
-    "feierabende", "stundenabschluesse", "kundenupdates", "checklisten",
+    "feierabende", "stundenabschluesse", "kundenupdates", "checklisten", "inventuren",
     EINSTELLUNG, NUMMER, LAGERBUCH,
 }
 # Mail-Klassen, die Rollen ohne Preise nie bekommen (zweite Sperre, falls „post“ für sie einmal sichtbar wird)
@@ -49,6 +49,8 @@ PREIS_PFADE = {
     "bestellungen": ["zeilen[].preis", "summe"],
     "belege": ["betrag", "netto", "mwst", "brutto"],
     "lieferscheine": ["zeilen[].preis"],
+    # Inventur (app/js/lager.js): Das festgehaltene Ergebnis trägt den Einkaufspreis des Tages für den Wert der Differenz
+    "inventuren": ["ergebnis[].preis"],
 }
 # Was Rollen ohne Preise schreiben dürfen
 EIGENE_LISTEN = {"zeiten", "uhren", "termine"}  # nur eigene Einträge, ganz
@@ -68,7 +70,10 @@ FELDER_OHNE_PREISE = {
     # Büro“ kennt das Gerät nicht, sie bleiben am Server erhalten, siehe _dokumente_schreiben.
     "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "entnahme", "notizen", "aufmass", "abnahme",
                  "hinweise", "geaendert", "checklisten", "dokumente"},
-    "materialien": {"bestand"},
+    # Bestand ändert die Werkstatt nur über Entnahme, Rückgabe und Lieferschein (die Web-App bucht jede Änderung ins
+    # Lagerbuch; Korrektur von Hand und Inventur-Abschluss bietet sie nur dem Büro an). ``bestandPruefen`` = Vermerk,
+    # wenn mehr entnommen wurde, als im Bestand war.
+    "materialien": {"bestand", "bestandPruefen"},
     "bestellungen": {"status"},  # dazu zeilen[].geliefert, siehe unten
 }
 # Überstundenkonto (app/js/stunden.js): ohne Preisrecht nur das eigene Konto sehen und den eigenen Tag eintragen,
@@ -368,6 +373,8 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None, selbst_angelegt
         return neu
     if liste == "kundenupdates" and not sicht.voll:
         return _kundenupdate_schreiben(sicht, alt, neu)
+    if liste == "inventuren" and not sicht.voll:
+        return _inventur_schreiben(sicht, alt, neu)
     if sicht.preise:
         return neu
     # Ab hier: Rollen ohne Preise
@@ -429,6 +436,29 @@ def _kundenupdate_schreiben(sicht, alt, neu):
     if neu.get("status") != "vorschlag":
         raise Abgelehnt("Kunden-Updates gibt das Büro frei")
     return {**neu, "benutzerId": sicht.person_id, "von": sicht.person_name or neu.get("von", "")}
+
+
+def _inventur_schreiben(sicht, alt, neu):
+    """Inventur (app/js/lager.js) ohne Preisrecht: in einer laufenden Inventur zählen (``gezaehlt`` je Material, immer
+    unter eigenem Namen), sonst nichts – nicht starten, nicht abschließen, nicht löschen, kein Ergebnis schreiben."""
+    if alt is None or neu is None:
+        raise Abgelehnt("Inventur startet und löscht das Büro")
+    if alt.get("status") != "laeuft":
+        raise Abgelehnt("Diese Inventur ist abgeschlossen")
+    bisher = alt.get("gezaehlt") if isinstance(alt.get("gezaehlt"), dict) else {}
+    eingang = neu.get("gezaehlt") if isinstance(neu.get("gezaehlt"), dict) else None
+    if eingang is None:
+        return alt
+    gezaehlt = {}
+    for k, v in eingang.items():
+        if not isinstance(v, dict):
+            continue
+        if k in bisher and _gleich(bisher[k], v):
+            gezaehlt[k] = bisher[k]
+        else:
+            gezaehlt[k] = {"menge": v.get("menge"), "buch": v.get("buch"), "wer": sicht.person_name or v.get("wer", ""),
+                           "zeit": v.get("zeit", "")}
+    return {**alt, "gezaehlt": gezaehlt}
 
 
 def _stunden_schreiben(sicht, liste, schluessel, alt, neu, gesperrt):

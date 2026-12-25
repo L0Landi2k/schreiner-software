@@ -114,13 +114,37 @@ export function lieferstand(db, projekt) {
   return materialBedarf(db, projekt).map((b) => {
     const gel = r2(g.get(b.material.id) || 0), best = r2(bestellt.get(b.material.id) || 0);
     const ziel = best > 0 ? Math.min(best, b.bedarf) : b.bedarf;
-    const status = gel >= ziel - 0.005 && gel > 0 ? "geliefert" : gel > 0 ? "teilweise" : best > 0 ? "bestellt" : b.bestellen > 0 ? "offen" : b.entnommen >= b.bedarf - 0.005 ? "entnommen" : "vorrätig";
+    // „offen“ = es fehlt noch etwas, das weder im Lager liegt noch bestellt ist (auch wenn ein Teil schon bestellt wurde)
+    const status = b.bestellen > 0 ? "offen" : gel >= ziel - 0.005 && gel > 0 ? "geliefert" : gel > 0 ? "teilweise" : best > 0 || b.unterwegs > 0.005 ? "bestellt" : b.entnommen >= b.bedarf - 0.005 ? "entnommen" : "vorrätig";
     return { ...b, bestellt: best, geliefert: gel, status };
   });
 }
 export function lieferQuote(db, projekt) {
   const s = lieferstand(db, projekt).filter((x) => x.status !== "vorrätig" && x.status !== "entnommen");
   return { gesamt: s.length, da: s.filter((x) => x.status === "geliefert").length };
+}
+
+/**
+ * Fingerabdruck eines Lieferscheins ohne Nummer: Lieferant, Datum und Positionen (Material und Menge, sortiert).
+ * Zwei Lieferscheine mit demselben Abdruck sind sehr wahrscheinlich derselbe (Mail und Foto, zweimal eingelesen).
+ */
+export function lieferscheinAbdruck(l) {
+  const zeilen = (l.zeilen || []).filter((z) => z.materialId && zahl(z.menge)).map((z) => `${z.materialId}:${r2(z.menge)}`).sort();
+  return zeilen.length ? [l.lieferantId || "", String(l.datum || "").slice(0, 10), ...zeilen].join("|") : "";
+}
+/**
+ * Ist dieser Lieferschein schon da? Mit Nummer: gleiche Nummer beim selben Lieferanten. Ohne Nummer (oder wenn die
+ * Nummer nur auf einem der beiden steht): gleicher Fingerabdruck. Liefert den vorhandenen Lieferschein oder null.
+ * `nurGebucht`: nur schon gebuchte zählen (vor dem Buchen gefragt).
+ */
+export function lieferscheinDoppelt(db, l, { nurGebucht = false } = {}) {
+  const abdruck = lieferscheinAbdruck(l);
+  for (const x of db.lieferscheine || []) {
+    if (x === l || (l.id && x.id === l.id) || (nurGebucht && x.status !== "zugeordnet")) continue;
+    if (l.nummer && x.nummer) { if (x.nummer === l.nummer && (x.lieferantId || "") === (l.lieferantId || "")) return x; continue; }
+    if (abdruck && lieferscheinAbdruck(x) === abdruck) return x;
+  }
+  return null;
 }
 
 /** Artikelzeilen eines gelesenen Lieferscheins Bestellungen und Projekten zuordnen. */

@@ -24,6 +24,8 @@ import { kundenupdates } from "./kundenupdates.js";
 import { akte } from "./akte.js";
 import { mappe } from "./mappe.js";
 import * as B from "./belege.js";
+import * as L from "./lager.js";
+import { lagerseite } from "./lagerseite.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -186,6 +188,7 @@ document.addEventListener("alpine:init", () => {
     ...kundenupdates(),
     ...akte(),
     ...mappe(),
+    ...lagerseite(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -613,15 +616,16 @@ document.addEventListener("alpine:init", () => {
       const q = this.suche.lager.trim().toLowerCase();
       return this.db.materialien.filter((m) => (!this.filter.art || m.art === this.filter.art) && (!this.filter.nurKnapp || this.knapp(m)) && (!q || [m.name, m.artnr, this.lieferantName(m.lieferant)].join(" ").toLowerCase().includes(q)));
     },
-    knapp(m) { return R.zahl(m.mindest) > 0 && R.zahl(m.bestand) < R.zahl(m.mindest); },
+    /** Unter Mindestbestand: frei verfügbar (Bestand − reserviert) samt offener Lagerbestellung reicht nicht. */
+    knapp(m) { return this.lgLage(m).knapp; },
     knappe() { return this.db.materialien.filter((m) => this.knapp(m)); },
     lagerwert() { return this.db.materialien.reduce((s, m) => s + R.zahl(m.bestand) * R.zahl(m.preis), 0); },
-    buchen(m, menge, grund) {
-      menge = R.zahl(menge);
-      if (!menge) return;
-      m.bestand = Math.max(0, Math.round((R.zahl(m.bestand) + menge) * 100) / 100);
-      this.db.lagerbuch.unshift({ datum: new Date().toISOString(), materialId: m.id, name: m.name, menge, einheit: m.einheit, grund });
+    /** Bestand ändern, immer mit Eintrag im Lagerbuch (wer, wann, wofür, Bestand danach). extra = { art, projekt }. */
+    buchen(m, menge, grund, extra = {}) {
+      const ich = this.ich?.();
+      const e = L.lagerBuchen(this.db, m, menge, { grund, wer: ich?.name || "", benutzerId: ich?.id || "", id: "lb" + id(), ...extra });
       if (!this.srv?.aktiv && this.db.lagerbuch.length > 500) this.db.lagerbuch.length = 500; // Server-Betrieb: Server hält alles
+      return e;
     },
     matNeu() {
       const m = { id: id(), name: "", art: this.filter.art || this.db.materialarten[0], einheit: "Stk", preis: 0, verschnitt: 0, lieferant: "", artnr: "", formatL: 0, formatB: 0, bestand: 0, mindest: 0, lager: false };
@@ -631,7 +635,13 @@ document.addEventListener("alpine:init", () => {
     matSpeichern() {
       const d = this.dialog;
       if (!d.daten.name.trim()) return this.melde("Bitte eine Bezeichnung eintragen.");
-      if (d.neu) this.db.materialien.push(d.daten);
+      if (d.neu) {
+        // Anfangsbestand als Buchung, damit das Lagerbuch von Anfang an stimmt
+        const start = R.zahl(d.daten.bestand);
+        d.daten.bestand = 0;
+        this.db.materialien.push(d.daten);
+        if (start > 0) this.buchen(this.db.materialien.at(-1), start, "Anfangsbestand", { art: "korrektur" });
+      }
       else this.preisVonHand(d.daten, d.preisVorher);
       this.dialog = null;
     },
@@ -640,18 +650,16 @@ document.addEventListener("alpine:init", () => {
       this.db.materialien = this.db.materialien.filter((x) => x.id !== m.id);
       this.dialog = null;
     },
-    /** Lagerware für den Auftrag ausbuchen. Die Mengen stehen danach am Auftrag (`entnahme`), damit sie nicht noch einmal bestellt werden. */
+    /**
+     * „Alles entnehmen“ in einem Schritt: was für den Auftrag im Lager liegt, ausbuchen. Die Mengen stehen danach am
+     * Auftrag (`entnahme`), damit sie nicht noch einmal bestellt werden. Einzelne Mengen, Zusatz-Material und
+     * Rückgaben: Fenster „Material entnehmen“ (lagerseite.js).
+     */
     entnehmen(p, ohneFrage = false) {
-      const liste = this.bedarf(p).filter((b) => b.ausLager > 0);
+      const liste = L.entnahmeZeilen(this.db, p).filter((z) => z.bereit > 0);
       if (!liste.length) return this.melde("Für dieses Projekt liegt nichts im Lager.");
       if (!ohneFrage && !confirm(`${liste.length} ${liste.length === 1 ? "Material" : "Materialien"} für Projekt ${p.nr} aus dem Lager ausbuchen?`)) return;
-      // ältere Aufträge kennen nur „entnommen“: dort galt der ganze Bedarf als entnommen
-      const entnahme = p.entnommen && !p.entnahme ? Object.fromEntries(this.bedarf(p).map((b) => [b.material.id, b.bedarf])) : { ...(p.entnahme || {}) };
-      for (const b of liste) { this.buchen(b.material, -b.ausLager, `Entnahme Projekt ${p.nr}`); entnahme[b.material.id] = Math.round(((entnahme[b.material.id] || 0) + b.ausLager) * 100) / 100; }
-      p.entnahme = entnahme;
-      p.entnommen = true;
-      this.verlauf(p, `${liste.length} ${liste.length === 1 ? "Material" : "Materialien"} aus dem Lager entnommen`);
-      this.melde(`${liste.length} ${liste.length === 1 ? "Material" : "Materialien"} aus dem Lager ausgebucht.`);
+      this.lgEntnahmeBuchen(p, liste.map((z) => ({ material: z.material, menge: z.bereit })));
     },
 
     // ---------- Bestellungen ----------
@@ -676,12 +684,8 @@ document.addEventListener("alpine:init", () => {
     },
     nachbestellen() {
       const gruppen = {};
-      for (const m of this.knappe()) {
-        let menge = R.zahl(m.mindest) * (R.zahl(this.db.werte.nachbestellFaktor) || 2) - R.zahl(m.bestand), platten = null;
-        const pf = R.plattenFlaeche(m);
-        if (pf > 0) { platten = Math.max(1, Math.ceil(menge / pf)); menge = Math.round(platten * pf * 100) / 100; }
-        (gruppen[m.lieferant || ""] ||= []).push(this.bestellZeile(m, menge, platten));
-      }
+      // auffüllen, was frei verfügbar und fürs Lager unterwegs ist (nicht doppelt nachbestellen)
+      for (const m of this.knappe()) { const n = this.lgLage(m).nachbestellen; (gruppen[m.lieferant || ""] ||= []).push(this.bestellZeile(m, n.menge, n.platten)); }
       const n = Object.keys(gruppen).length;
       if (!n) return this.melde("Kein Material unter Mindestbestand.");
       for (const [lid, zeilen] of Object.entries(gruppen)) this.bestellungAnlegen(lid, zeilen);
@@ -697,7 +701,7 @@ document.addEventListener("alpine:init", () => {
         b.status = "geliefert";
         if (b.art === "Bestellung") {
           // nur buchen, was nicht schon über einen Lieferschein eingegangen ist
-          for (const z of b.zeilen) { const m = this.material(z.materialId); const rest = Math.max(0, R.zahl(z.menge) - R.zahl(z.geliefert)); if (m) this.buchen(m, rest, `Lieferung ${b.nr}`); z.geliefert = R.zahl(z.menge); }
+          for (const z of b.zeilen) { const m = this.material(z.materialId); const rest = Math.max(0, R.zahl(z.menge) - R.zahl(z.geliefert)); if (m) this.buchen(m, rest, `Lieferung ${b.nr}`, { art: "zugang", projekt: this.bestProjekt(b) }); z.geliefert = R.zahl(z.menge); }
           this.melde("Lieferung ins Lager gebucht.");
         }
         const p = this.bestProjekt(b);
@@ -838,7 +842,8 @@ document.addEventListener("alpine:init", () => {
           neu++;
         } else geaendert++;
         m.preis = R.zahl(r[iPreis]);
-        for (const [feld, sp] of [["verschnitt", "verschnitt"], ["bestand", "bestand"], ["mindest", "mindestbestand"]]) if (hole(r, sp) !== "") m[feld] = R.zahl(hole(r, sp));
+        for (const [feld, sp] of [["verschnitt", "verschnitt"], ["mindest", "mindestbestand"]]) if (hole(r, sp) !== "") m[feld] = R.zahl(hole(r, sp));
+        if (hole(r, "bestand") !== "") this.buchen(m, R.zahl(hole(r, "bestand")) - R.zahl(m.bestand), "Korrektur: Materialliste eingelesen", { art: "korrektur" });
         const lief = this.db.lieferanten.find((l) => l.name.toLowerCase() === hole(r, "lieferant").toLowerCase());
         if (lief) m.lieferant = lief.id;
         if (artnr) m.artnr = artnr;

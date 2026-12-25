@@ -362,7 +362,6 @@ export function moebelZeilen(db, eingabe) {
   return zeilen;
 }
 
-/** Materialbedarf eines Projekts: je Material summiert, mit Verschnitt, Platten auf ganze Stück. */
 /**
  * Aus dem Lager für diesen Auftrag entnommene Menge eines Materials. `projekt.entnahme` hält die Mengen je Material;
  * ältere Aufträge kennen nur `entnommen: true`, dort gilt der ganze Bedarf als entnommen.
@@ -372,35 +371,114 @@ export function entnommenMenge(projekt, materialId, bedarf) {
   if (!projekt.entnahme) return zahl(bedarf);
   return zahl(projekt.entnahme[materialId]);
 }
-export function materialBedarf(db, projekt) {
+/** Kalkulierter Materialbedarf eines Projekts: Map materialId → { netto, brutto } (brutto = mit Verschnitt). */
+export function bedarfMengen(db, projekt) {
   const map = new Map();
-  for (const pos of projekt.positionen || []) {
+  for (const pos of projekt?.positionen || []) {
     const stueck = stueckZahl(pos.stueck);
     for (const z of pos.zeilen || []) {
       if (z.typ !== "material") continue;
       const m = findeMaterial(db, z.ref);
       if (!m) continue;
-      map.set(m.id, (map.get(m.id) || 0) + mengeVon(z.menge) * stueck);
+      const e = map.get(m.id) || map.set(m.id, { netto: 0, brutto: 0 }).get(m.id);
+      const n = mengeVon(z.menge) * stueck;
+      e.netto += n; e.brutto += n * (1 + pct(m.verschnitt));
     }
   }
-  return [...map.entries()].map(([id, netto]) => {
+  return map;
+}
+/** Beauftragt und noch nicht abgeschlossen: Der Auftrag hält Lagerware für sich fest. */
+export function reserviertLager(db, projekt) {
+  const i = (db.status || []).indexOf(projekt?.status);
+  return i >= 2 && i < (db.status || []).length - 1;
+}
+const klein = (x) => (x < 0.005 ? 0 : x);
+/**
+ * Lagerware auf die beauftragten Aufträge verteilen, damit zwei Aufträge nicht dieselbe Platte verplanen.
+ * Je Auftrag und Material: `offen` (Bedarf minus schon Entnommenes), `eigen` (für diesen Auftrag bestellt und
+ * geliefert; `eigenLager` = was davon im Bestand liegt), `unterwegs` (für ihn bestellt, noch nicht da), `lager` (aus dem freien Bestand zugeteilt),
+ * `kommt` (deckt eine offene Lagerbestellung), `fehlt` (muss noch bestellt werden). Der freie Bestand geht der Reihe
+ * nach an die Aufträge: zuerst, wer früher beauftragt wurde. Reserviert = eigenLager + lager.
+ * `projekt` (optional): dieses Objekt zählt anstelle des gleichnamigen in `db.projekte` (Kopien, Entwürfe).
+ * Liefert { je: Map(projektId → Map(materialId → …)), reserviert: Map(materialId → [{ projektId, menge }]),
+ * unterwegs: Map(materialId → Menge aller offenen Bestellungen), lagerKommt: Map(materialId → offene Lagerbestellung,
+ * die kein Auftrag braucht), lieferung(projektId, materialId) }.
+ */
+export function lagerZuteilung(db, projekt = null) {
+  const lief = new Map(), lagerKommt = new Map(), unterwegs = new Map();
+  const hol = (pid, mid) => { const k = pid + "\u0001" + mid; return lief.get(k) || lief.set(k, { bestellt: 0, geliefert: 0, unterwegs: 0 }).get(k); };
+  const plus = (map, k, n) => map.set(k, (map.get(k) || 0) + n);
+  for (const b of db.bestellungen || []) {
+    if (b.art !== "Bestellung") continue;
+    for (const z of b.zeilen || []) {
+      const menge = zahl(z.menge), da = b.status === "geliefert" ? Math.max(zahl(z.geliefert), menge) : zahl(z.geliefert);
+      const weg = Math.max(0, menge - da);
+      if (b.projektId) { const e = hol(b.projektId, z.materialId); e.bestellt += menge; e.geliefert += da; e.unterwegs += weg; }
+      else if (weg > 0) plus(lagerKommt, z.materialId, weg);
+      if (weg > 0) plus(unterwegs, z.materialId, weg);
+    }
+  }
+  for (const l of db.lieferscheine || []) if (l.status === "zugeordnet") for (const z of l.zeilen || []) if (z.projektId && !z.zeileId) hol(z.projektId, z.materialId).geliefert += zahl(z.menge);
+  const lieferung = (pid, mid) => lief.get(pid + "\u0001" + mid) || { bestellt: 0, geliefert: 0, unterwegs: 0 };
+  const alle = (db.projekte || []).map((p) => (projekt && p.id === projekt.id ? projekt : p)).filter((p) => reserviertLager(db, p));
+  const rang = (p) => String(p.angebotInfo?.angenommen || p.erstellt || "") + "\u0001" + String(p.nr || "") + "\u0001" + String(p.id);
+  alle.sort((a, b) => (rang(a) < rang(b) ? -1 : rang(a) > rang(b) ? 1 : 0));
+  const pool = new Map((db.materialien || []).map((m) => [m.id, Math.max(0, zahl(m.bestand))]));
+  const je = new Map(), reserviert = new Map();
+  for (const p of alle) {
+    const zeilen = new Map();
+    for (const [mid, b] of bedarfMengen(db, p)) {
+      const entnommen = Math.min(b.brutto, entnommenMenge(p, mid, b.brutto));
+      const offen = klein(b.brutto - entnommen), l = lieferung(p.id, mid);
+      // Für den Auftrag Geliefertes gilt als da (nie noch einmal bestellen), auch wenn der Bestand es nicht mehr
+      // hergibt; reserviert und entnehmbar ist davon nur, was wirklich im Lager liegt (`eigenLager`).
+      const eigen = Math.min(offen, l.geliefert), eigenLager = Math.min(eigen, pool.get(mid) || 0);
+      pool.set(mid, (pool.get(mid) || 0) - eigenLager);
+      const weg = Math.min(klein(offen - eigen), l.unterwegs);
+      zeilen.set(mid, { bedarf: b.brutto, netto: b.netto, entnommen, offen, eigen, eigenLager, unterwegs: weg, lager: 0, kommt: 0, fehlt: klein(offen - eigen - weg), bestellt: l.bestellt, geliefert: l.geliefert });
+    }
+    je.set(p.id, zeilen);
+  }
+  for (const p of alle) for (const [mid, z] of je.get(p.id)) {
+    z.lager = Math.min(z.fehlt, pool.get(mid) || 0);
+    pool.set(mid, (pool.get(mid) || 0) - z.lager);
+    z.fehlt = klein(z.fehlt - z.lager);
+    z.kommt = Math.min(z.fehlt, lagerKommt.get(mid) || 0);
+    if (z.kommt > 0) lagerKommt.set(mid, lagerKommt.get(mid) - z.kommt);
+    z.fehlt = klein(z.fehlt - z.kommt);
+    if (z.eigenLager + z.lager > 0.005) (reserviert.get(mid) || reserviert.set(mid, []).get(mid)).push({ projektId: p.id, menge: r2(z.eigenLager + z.lager) });
+  }
+  return { je, reserviert, unterwegs, lagerKommt, lieferung };
+}
+/** Für alle Aufträge zusammen reservierte Menge eines Materials. */
+export const reserviertMenge = (zuteilung, materialId) => r2((zuteilung.reserviert.get(materialId) || []).reduce((s, x) => s + x.menge, 0));
+
+/**
+ * Materialbedarf eines Projekts: je Material summiert, mit Verschnitt, Platten auf ganze Stück.
+ * `ausLager` = liegt für diesen Auftrag im Lager (reserviert, sobald beauftragt; davor der freie Bestand),
+ * `bestellen` = fehlt noch: weder entnommen noch im Lager noch bestellt (siehe lagerZuteilung).
+ */
+export function materialBedarf(db, projekt, zuteilung = lagerZuteilung(db, projekt)) {
+  const fest = zuteilung.je.get(projekt.id);
+  return [...bedarfMengen(db, projekt).entries()].map(([id, b]) => {
     const m = findeMaterial(db, id);
-    const brutto = netto * (1 + pct(m.verschnitt));
-    const pf = plattenFlaeche(m);
-    const bestand = zahl(m.bestand);
+    const brutto = b.brutto, pf = plattenFlaeche(m), bestand = zahl(m.bestand);
+    let z = fest?.get(id);
+    if (!z) {
+      // noch nicht beauftragt (oder abgeschlossen): Es gilt, was die laufenden Aufträge übrig lassen
+      const entnommen = Math.min(brutto, entnommenMenge(projekt, id, brutto)), offen = klein(brutto - entnommen);
+      const l = zuteilung.lieferung(projekt.id, id), weg = Math.min(offen, l.unterwegs);
+      const frei = Math.max(0, bestand - reserviertMenge(zuteilung, id));
+      const lager = Math.min(klein(offen - weg), frei);
+      z = { entnommen, offen, eigen: 0, eigenLager: 0, lager, unterwegs: weg, kommt: 0, fehlt: klein(offen - weg - lager) };
+    }
     // Was für diesen Auftrag schon aus dem Lager gebucht ist, fehlt im Bestand, ist aber da: nicht noch einmal bestellen.
-    const entnommen = r2(Math.min(brutto, entnommenMenge(projekt, id, brutto)));
-    const rest = brutto - entnommen < 0.005 ? 0 : brutto - entnommen; // Rundungsreste zählen nicht als Bedarf
     let bestellen, platten = null;
     if (pf > 0) {
-      const fehl = Math.max(0, rest - bestand);
-      platten = Math.ceil(fehl / pf - 1e-9) + 0;
+      platten = Math.ceil(z.fehlt / pf - 1e-9) + 0;
       bestellen = r2(platten * pf);
-    } else {
-      const fehl = Math.max(0, rest - bestand);
-      bestellen = m.einheit === "Stk" || m.einheit === "Set" ? Math.ceil(fehl - 1e-9) + 0 : Math.ceil(fehl * 10 - 1e-9) / 10 + 0;
-    }
-    return { material: m, netto: r2(netto), bedarf: r2(brutto), bestand, entnommen, ausLager: r2(Math.min(bestand, rest)), bestellen, platten, wert: r2(bestellen * zahl(m.preis)) };
+    } else bestellen = m.einheit === "Stk" || m.einheit === "Set" ? Math.ceil(z.fehlt - 1e-9) + 0 : Math.ceil(z.fehlt * 10 - 1e-9) / 10 + 0;
+    return { material: m, netto: r2(b.netto), bedarf: r2(brutto), bestand, entnommen: r2(z.entnommen), ausLager: r2(z.eigenLager + z.lager), unterwegs: r2(z.unterwegs + z.kommt), bestellen, platten, wert: r2(bestellen * zahl(m.preis)) };
   }).sort((a, b) => a.material.name.localeCompare(b.material.name, "de"));
 }
 

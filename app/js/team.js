@@ -143,7 +143,7 @@ export function team() {
     auftragAbschliessen(p) {
       for (const u of this.db.uhren.filter((x) => x.projektId === p.id)) this.uhrStop(u, true);
       const n = this.nachkalk(p);
-      p.nachkalkulation = { datum: new Date().toISOString(), stundenSoll: n.stundenSoll, stundenIst: n.stundenIst, materialSoll: n.materialSoll, materialIst: n.materialIst, netto: n.netto, geplant: n.geplant, ergebnis: n.ergebnis, abweichung: n.abweichung };
+      p.nachkalkulation = { datum: new Date().toISOString(), stundenSoll: n.stundenSoll, stundenIst: n.stundenIst, materialSoll: n.materialSoll, materialIst: n.materialIst, netto: n.netto, geplant: n.geplant, ergebnis: n.ergebnis, abweichung: n.abweichung, material: JSON.parse(JSON.stringify(n.material)) };
       this.verlauf(p, `Nachkalkulation festgehalten: ${this.fmt(n.stundenIst, 1)} von ${this.fmt(n.stundenSoll, 1)} Std.`);
       if (!this.werkstatt()) this.melde("Auftrag abgeschlossen. Die Nachkalkulation steht im Projekt.");
     },
