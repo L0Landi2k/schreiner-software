@@ -6,10 +6,10 @@ import { standard, checklistenStandard } from "../js/standard.js";
 import { fotoStellen } from "../js/fotos.js";
 import { suchen } from "../js/erkennen.js";
 
-const hinweis = (id, zeit, extra = {}) => ({ id, text: "Text " + id, wer: "Andreas", benutzerId: "b1", zeit, wichtig: true, gelesen: {}, ...extra });
+const hinweis = (id, zeit, extra = {}) => ({ id, text: "Text " + id, wer: "Michael", benutzerId: "b1", zeit, wichtig: true, gelesen: {}, ...extra });
 
 test("wichtigster Hinweis: der neueste wichtige, nicht aufgehobene steht oben", () => {
-  const p = { hinweise: [hinweis("a", "2026-12-01T08:00:00Z"), hinweis("b", "2026-12-03T08:00:00Z", { wichtig: false }), hinweis("c", "2026-12-02T08:00:00Z"), hinweis("d", "2026-12-04T08:00:00Z", { aufgehoben: { zeit: "2026-12-05T08:00:00Z", wer: "Andreas" } })] };
+  const p = { hinweise: [hinweis("a", "2026-12-01T08:00:00Z"), hinweis("b", "2026-12-03T08:00:00Z", { wichtig: false }), hinweis("c", "2026-12-02T08:00:00Z"), hinweis("d", "2026-12-04T08:00:00Z", { aufgehoben: { zeit: "2026-12-05T08:00:00Z", wer: "Michael" } })] };
   assert.deepEqual(H.wichtigeHinweise(p).map((h) => h.id), ["c", "a"]);
   assert.deepEqual(H.hinweiseVon(p).map((h) => h.id), ["d", "b", "c", "a"]);
   assert.deepEqual(H.wichtigeHinweise({}), []);
@@ -46,7 +46,7 @@ test("wann: heute, gestern, Datum", () => {
 test("zuletzt geändert: gepflegtes Feld, sonst Verlauf oder Hinweis", () => {
   assert.equal(H.zuletztGeaendert({}), null);
   assert.deepEqual(H.zuletztGeaendert({ verlauf: [{ zeit: "2026-12-02T08:00:00Z", text: "x", wer: "Max" }] }), { zeit: "2026-12-02T08:00:00Z", wer: "Max" });
-  assert.deepEqual(H.zuletztGeaendert({ geaendert: { zeit: "2026-12-03T08:00:00Z", wer: "Andreas" }, verlauf: [{ zeit: "2026-12-02T08:00:00Z", text: "x", wer: "Max" }] }), { zeit: "2026-12-03T08:00:00Z", wer: "Andreas" });
+  assert.deepEqual(H.zuletztGeaendert({ geaendert: { zeit: "2026-12-03T08:00:00Z", wer: "Michael" }, verlauf: [{ zeit: "2026-12-02T08:00:00Z", text: "x", wer: "Max" }] }), { zeit: "2026-12-03T08:00:00Z", wer: "Michael" });
 });
 
 test("Aufgaben: alte Einträge sind Mängel", () => {
@@ -71,9 +71,9 @@ test("Sicht auf Aufgaben: eigene und für alle, Büro alle; überfällige oben; 
   const max = H.aufgabenSicht(a, { name: "Max", heute, tage: 14 });
   assert.deepEqual(max.offen.map((x) => x.id), ["4", "8", "1", "3"]);
   assert.deepEqual(max.erledigt.map((x) => x.id), ["5"]);
-  const buero = H.aufgabenSicht(a, { name: "Andreas", alle: true, heute, tage: 14 });
+  const buero = H.aufgabenSicht(a, { name: "Michael", alle: true, heute, tage: 14 });
   assert.deepEqual(buero.offen.map((x) => x.id), ["2", "4", "8", "1", "3"]);
-  assert.deepEqual(H.aufgabenSicht(a, { name: "Andreas", heute, tage: 14 }).offen.map((x) => x.id), ["8", "3"]);
+  assert.deepEqual(H.aufgabenSicht(a, { name: "Michael", heute, tage: 14 }).offen.map((x) => x.id), ["8", "3"]);
   assert.equal(H.aufgabenSicht(a, { name: "", heute, tage: 14 }).offen.length, 5); // niemand gewählt: alles
   assert.equal(H.ueberfaellig(a[3], heute), true);
   assert.equal(H.ueberfaellig(a[0], heute), false);
@@ -108,7 +108,7 @@ test("Checkliste → Aufgaben: einmal je Projekt und Vorlage, feste IDs", () => 
   const p = { id: "p1", status: "Angebot" };
   const faellig = H.checklistenFaellig(db, p, "Auftrag");
   assert.deepEqual(faellig.map((v) => v.id), ["cl-auftrag"]);
-  const aufgaben = H.checklisteAufgaben(faellig[0], p, { heute: "2026-12-25", von: "Andreas", vonId: "b1" });
+  const aufgaben = H.checklisteAufgaben(faellig[0], p, { heute: "2026-12-25", von: "Michael", vonId: "b1" });
   assert.equal(aufgaben.length, 3);
   assert.deepEqual(aufgaben.map((a) => a.id), ["cl-p1-cl-auftrag-material", "cl-p1-cl-auftrag-zeichnung", "cl-p1-cl-auftrag-liefertermine"]);
   assert.ok(aufgaben.every((a) => a.art === "aufgabe" && a.projektId === "p1" && a.checkliste === "cl-auftrag" && !a.erledigt && a.person === ""));

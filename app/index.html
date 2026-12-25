@@ -83,6 +83,7 @@
   <symbol id="i-stop" viewBox="0 0 24 24"><rect width="14" height="14" x="5" y="5" rx="2"/></symbol>
   <symbol id="i-user" viewBox="0 0 24 24"><path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></symbol>
   <symbol id="i-back" viewBox="0 0 24 24"><path d="m12 19-7-7 7-7"/><path d="M19 12H5"/></symbol>
+  <symbol id="i-sonne" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></symbol>
 </svg>
 
 <div class="shell" x-show="!druck">
@@ -92,7 +93,7 @@
       <span class="nav-zeichen"><svg class="icon"><use href="#i-home"/></svg></span>
       <span><b x-text="db.firma.name.replace(/ GmbH.*$/, '') || 'Schreiner-Plattform'"></b><small>Schreiner-Plattform</small></span>
     </a>
-    <label class="nav-suche"><svg class="icon"><use href="#i-search"/></svg><input type="search" placeholder="Alles durchsuchen" x-model="sucheText" @input="sucheStart()" @keydown.enter="sucheStart()" aria-label="Alles durchsuchen"></label>
+    <label class="nav-suche" x-show="!nurZeiten()"><svg class="icon"><use href="#i-search"/></svg><input type="search" placeholder="Alles durchsuchen" x-model="sucheText" @input="sucheStart()" @keydown.enter="sucheStart()" aria-label="Alles durchsuchen"></label>
     <nav>
       <template x-for="s in navSeiten('')" :key="s.id">
         <a class="nav-link" :class="{ an: aktiv(s) }" :href="'#/' + s.id">
@@ -116,6 +117,23 @@
     </div>
   </aside>
   <div class="nav-schleier" x-show="menuOffen" @click="menuOffen = false"></div>
+
+  <!-- ============ SICHERER GERÄTESTART: erst wählen, wer hier arbeitet ============ -->
+  <template x-if="personWahlZeigen()">
+    <div class="anmeldung personwahl" role="dialog" aria-modal="true" aria-label="Wer arbeitet an diesem Gerät?">
+      <div class="anmeldung-karte">
+        <div class="anmeldung-marke"><img :src="logoQuelle()" alt="" x-show="logoOk"><b x-show="!logoOk" x-text="db.firma.name || 'Schreiner-Plattform'"></b></div>
+        <h1>Wer arbeitet an diesem Gerät?</h1>
+        <p class="sub">Tippe auf deinen Namen. Das Gerät merkt ihn sich, du wählst nur einmal.</p>
+        <div class="liste personwahl-liste">
+          <template x-for="b in db.benutzer.filter(b => b.name && b.name.trim())" :key="b.id">
+            <button class="liste-zeile" @click="benutzerSetzen(b)"><div><b x-text="b.name"></b><small x-text="rolleName(b)"></small></div><div class="rechts"><span class="badge" x-show="rolle(b)?.preise && db.pinHash">mit PIN</span><svg class="icon dim"><use href="#i-chevron"/></svg></div></button>
+          </template>
+        </div>
+        <p class="klein-text">Bis dahin zeigt dieses Gerät keine Preise. <span x-show="team.anmelden"><button class="link" @click="cloudAnmelden()">Bei Microsoft anmelden</button></span></p>
+      </div>
+    </div>
+  </template>
 
   <!-- ============ SERVER: ANMELDUNG, PASSWORT, ZWEITER FAKTOR ============ -->
   <template x-if="serverSperre()">
@@ -274,7 +292,7 @@
             <!-- Büro: was heute zu tun ist -->
             <template x-if="!zeigeTagesplan()">
               <div class="card">
-                <div class="card-head"><h2>Zu tun</h2><span class="badge" :class="heuteListe().length + hinweiseOffen().length + preiseFaellig().length + kuFaellig().length ? 'warn' : 'ok'" x-text="heuteListe().length + hinweiseOffen().length + preiseFaellig().length + kuFaellig().length ? (heuteListe().length + hinweiseOffen().length + preiseFaellig().length + kuFaellig().length) + ' offen' : 'alles erledigt'"></span></div>
+                <div class="card-head"><h2>Zu tun</h2><span class="badge" :class="heuteListe().length + hinweiseOffen().length + preiseFaellig().length + kuFaellig().length + uaZuTun().length ? 'warn' : 'ok'" x-text="heuteListe().length + hinweiseOffen().length + preiseFaellig().length + kuFaellig().length + uaZuTun().length ? (heuteListe().length + hinweiseOffen().length + preiseFaellig().length + kuFaellig().length + uaZuTun().length) + ' offen' : 'alles erledigt'"></span></div>
                 <div class="liste">
                   <template x-for="x in hinweiseOffen()" :key="'h' + x.h.id">
                     <div class="todo stand-todo">
@@ -282,6 +300,13 @@
                       <a class="todo-text" :href="'#/projekt/' + x.p.id + '/akte'"><b x-text="x.h.text"></b><small x-text="x.p.titel + ' · ' + hinweisWann(x.h)"></small></a>
                       <img class="mini-foto" x-show="x.h.foto" :src="fotoSrc(x.h.foto)" alt="" @click="fotoZeigen(x.h.foto)">
                       <button class="btn klein tonal" @click="hinweisLesen(x.p, x.h)">Gelesen</button>
+                    </div>
+                  </template>
+                  <template x-for="x in uaZuTun()" :key="'ua' + x.a.id">
+                    <div class="todo ua-todo">
+                      <span class="post-zeichen"><svg class="icon"><use href="#i-sonne"/></svg></span>
+                      <button class="todo-text" @click="uaOeffnen(x.a)"><b x-text="x.titel"></b><small x-text="x.unter"></small></button>
+                      <span class="zl-knopfreihe"><button class="btn klein" @click="uaOeffnen(x.a); dialog.ablehnen = true">Ablehnen</button><button class="btn klein tonal" @click="uaGenehmigen(x.a)" x-text="x.krank ? 'Bestätigen' : 'Genehmigen'"></button></span>
                     </div>
                   </template>
                   <template x-for="x in heuteListe()" :key="x.p.id">
@@ -310,7 +335,7 @@
                       <button class="btn klein tonal" @click="x.u ? kuPruefen(x.u.id) : kuPruefen('', x.p.id, x.etappe.id)">Ansehen und senden</button>
                     </div>
                   </template>
-                  <div class="leer" x-show="!heuteListe().length && !hinweiseOffen().length && !ueberfaellige().length && !preiseFaellig().length && !kuFaellig().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
+                  <div class="leer" x-show="!heuteListe().length && !hinweiseOffen().length && !ueberfaellige().length && !preiseFaellig().length && !kuFaellig().length && !uaZuTun().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
                 </div>
               </div>
             </template>
@@ -341,8 +366,55 @@
               </div>
             </template>
 
+            <!-- Wer genehmigt, aber im Tagesplan arbeitet: Anträge auch hier -->
+            <template x-if="zeigeTagesplan() && uaZuTun().length">
+              <div class="card">
+                <div class="card-head"><h2>Urlaub und Krankmeldungen</h2><span class="badge warn" x-text="uaZuTun().length + ' offen'"></span></div>
+                <div class="liste">
+                  <template x-for="x in uaZuTun()" :key="'ua' + x.a.id">
+                    <div class="todo ua-todo">
+                      <span class="post-zeichen"><svg class="icon"><use href="#i-sonne"/></svg></span>
+                      <button class="todo-text" @click="uaOeffnen(x.a)"><b x-text="x.titel"></b><small x-text="x.unter"></small></button>
+                      <span class="zl-knopfreihe"><button class="btn klein" @click="uaOeffnen(x.a); dialog.ablehnen = true">Ablehnen</button><button class="btn klein tonal" @click="uaGenehmigen(x.a)" x-text="x.krank ? 'Bestätigen' : 'Genehmigen'"></button></span>
+                    </div>
+                  </template>
+                </div>
+              </div>
+            </template>
+
+            <!-- Rolle „nur Zeiten“: nur die Aufträge des eigenen Tagesplans, ohne Inhalt und ohne Preise -->
+            <template x-if="nurZeiten()">
+              <div class="stapel">
+                <template x-for="p in nzProjekte()" :key="p.id">
+                  <div class="card tagesplan nz-auftrag">
+                    <div class="card-head"><div><h2 x-text="p.titel"></h2><small class="dim" x-text="['Kommission ' + p.nr, nzAdresse(p)].filter(Boolean).join(' · ')"></small></div><span class="badge" :class="'s-' + db.status.indexOf(p.status)" x-text="p.status"></span></div>
+                    <div class="stand" x-show="hinweisBand(p).length">
+                      <template x-for="(h, i) in hinweisBand(p)" :key="h.id">
+                        <div class="stand-band" :class="{ weiter: i > 0 }">
+                          <svg class="icon"><use href="#i-alert"/></svg>
+                          <div class="stand-text"><small>Aktueller Stand</small><b x-text="h.text"></b><span x-text="hinweisWann(h)"></span></div>
+                          <img class="mini-foto" x-show="h.foto" :src="fotoSrc(h.foto)" alt="" @click="fotoZeigen(h.foto)">
+                          <div class="stand-knoepfe">
+                            <button class="btn klein" x-show="!hinweisVonMir(h) && !hinweisGelesen(h)" @click="hinweisLesen(p, h)"><svg class="icon"><use href="#i-check"/></svg>Gelesen</button>
+                            <span class="stand-ok" x-show="hinweisGelesen(h)"><svg class="icon"><use href="#i-check"/></svg>gelesen</span>
+                          </div>
+                        </div>
+                      </template>
+                    </div>
+                    <div class="card-body reihe">
+                      <button class="btn primary" x-show="meineUhr()?.projektId !== p.id" @click="uhrStart(p.id, '')"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
+                      <button class="btn primary" x-show="meineUhr()?.projektId === p.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button>
+                      <button class="btn" @click="dokUnterlagen(p)"><svg class="icon"><use href="#i-folder"/></svg>Unterlagen<i class="dok-zahl" x-show="dokAlle(p).length" x-text="dokAlle(p).length"></i></button>
+                      <button class="btn" @click="hinweisNeu(p)"><svg class="icon"><use href="#i-alert"/></svg>Hinweis</button>
+                    </div>
+                  </div>
+                </template>
+                <div class="card leer-karte" x-show="!nzProjekte().length"><b>Heute ist für dich nichts eingeplant.</b><span>Hier erscheinen die Aufträge, für die du heute oder morgen einen Termin hast.</span></div>
+              </div>
+            </template>
+
             <!-- Werkstatt und Montage: Tagesplan ohne Preise -->
-            <template x-if="zeigeTagesplan()">
+            <template x-if="zeigeTagesplan() && !nurZeiten()">
               <div class="stapel">
                 <div class="card" x-show="hinweiseOffen(tagesplanProjekte()).length">
                   <div class="card-head"><h2>Wichtige Hinweise</h2><span class="badge warn" x-text="hinweiseOffen(tagesplanProjekte()).length"></span></div>
@@ -466,10 +538,32 @@
                   <template x-if="meinFeierabend()">
                     <button class="konto-zeile" @click="feierabendOeffnen()"><span><b>Heute</b><small x-text="feierabendKurz(meinFeierabend())"></small></span><b class="konto-diff" :class="{ plus: stDiff(meinFeierabend()) > 0, minus: stDiff(meinFeierabend()) < 0 }" x-text="stText(stDiff(meinFeierabend()))"></b></button>
                   </template>
-                  <template x-if="!meinFeierabend()">
+                  <template x-if="!meinFeierabend() && uaHeuteAbwesend()">
+                    <div class="konto-zeile fest"><span><b>Heute</b><small x-text="uaHeuteAbwesend().text + ', zählt von selbst'"></small></span></div>
+                  </template>
+                  <template x-if="!meinFeierabend() && !uaHeuteAbwesend()">
                     <button class="btn tonal breit-btn" @click="feierabendOeffnen()"><svg class="icon"><use href="#i-clock"/></svg>Feierabend eintragen</button>
                   </template>
                   <small class="dim" x-text="new Date().toLocaleDateString('de-DE', { month: 'long' }) + ' bisher ' + stText(meinMonatSumme()) + ' Std.'"></small>
+                </div>
+              </div>
+            </div>
+
+            <!-- Urlaub: Rest, Antrag in zwei Tipps, Stand der eigenen Anträge -->
+            <div class="card ua-karte" x-show="ich()">
+              <div class="card-body">
+                <a class="konto-kopf" href="#/urlaub">
+                  <div><small x-text="'Mein Urlaub ' + stHeute().slice(0, 4)"></small><b class="konto-saldo" x-text="uaTage(uaMeinRest()) + ' übrig'"></b></div>
+                  <svg class="icon"><use href="#i-chevron"/></svg>
+                </a>
+                <div class="konto-heute">
+                  <template x-for="a in uaMeine()" :key="a.id">
+                    <button class="konto-zeile ua-zeile" @click="uaOeffnen(a)"><span><b x-text="uaArtName(a) + ' · ' + uaZeitraum(a)"></b><small x-text="[uaTage(uaTageVon(a)), a.status === 'abgelehnt' && a.grund ? 'Grund: ' + a.grund : '', a.status === 'genehmigt' && a.entschiedenVon ? 'von ' + a.entschiedenVon : ''].filter(Boolean).join(' · ')"></small></span><span class="badge" :class="uaStatusKlasse(a)" x-text="uaStatus(a)"></span></button>
+                  </template>
+                  <div class="ua-knoepfe">
+                    <button class="btn tonal" @click="uaNeu()"><svg class="icon"><use href="#i-sonne"/></svg>Urlaub beantragen</button>
+                    <button class="btn" x-show="!uaHeuteGemeldet() && !uaHeuteAbwesend()" @click="uaKrankMelden()">Bin heute krank</button>
+                  </div>
                 </div>
               </div>
             </div>
@@ -494,7 +588,7 @@
                   </div>
                 </div>
               </template>
-              <div class="liste" x-show="teamUhren().length">
+              <div class="liste" x-show="teamUhren().length && !nurZeiten()">
                 <template x-for="u in teamUhren()" :key="u.id"><div class="liste-zeile kompakt"><span class="punkt" :class="{ ok: !u.pauseSeit }"></span><div><b x-text="u.person + ' · ' + uhrTitel(u)"></b><small x-text="(u.gruppe || 'Arbeit') + (u.pauseSeit ? ' · Pause' : '')"></small></div><span class="dim zahl" x-text="uhrText(u)"></span></div></template>
               </div>
             </div>
@@ -743,7 +837,7 @@
 
         <div class="phasen">
           <template x-for="(s, i) in db.status" :key="s">
-            <button class="phase" :class="{ an: projekt.status === s, fertig: db.status.indexOf(projekt.status) > i }" @click="statusSetzen(projekt, s)"><i x-text="i + 1"></i><span x-text="s"></span></button>
+            <button class="phase" :class="{ an: projekt.status === s, fertig: db.status.indexOf(projekt.status) > i }" :disabled="!statusErlaubt(projekt, s)" :title="statusErlaubt(projekt, s) ? '' : 'Diesen Schritt setzt das Büro'" @click="statusWaehlen(projekt, s)"><i x-text="i + 1"></i><span x-text="s"></span></button>
           </template>
         </div>
 
@@ -1308,7 +1402,7 @@
                 <label class="feld ganz"><span>Notizen</span><textarea rows="8" x-model="projekt.notizen" placeholder="Absprachen, Aufmaß, Besonderheiten …"></textarea></label>
               </div>
             </div>
-            <div class="nur-buero"><button class="btn ghost gefahr" @click="projektLoeschen(projekt)"><svg class="icon"><use href="#i-trash"/></svg>Projekt löschen</button></div>
+            <div class="nur-buero" x-show="darfLoeschen()"><button class="btn ghost gefahr" @click="projektLoeschen(projekt)"><svg class="icon"><use href="#i-trash"/></svg>Projekt löschen</button></div>
           </div>
           <div class="stapel">
           <div class="card ku-karte" x-show="kuAktiv()">
@@ -1550,15 +1644,16 @@
           <div class="card wochenplan-rahmen">
             <div class="wochenplan" :style="'--tage:' + wochenplan().tage.length">
               <div class="wp-kopf"></div>
-              <template x-for="d in wochenplan().tage" :key="d"><div class="wp-kopf" :class="{ heute: istHeute(d) }" x-text="tagKurz(d)"></div></template>
+              <template x-for="(d, i) in wochenplan().tage" :key="d"><div class="wp-kopf" :class="{ heute: istHeute(d), feiertag: wochenplan().feiertage[i] }"><span x-text="tagKurz(d)"></span><small class="wp-feiertag" x-show="wochenplan().feiertage[i]" x-text="wochenplan().feiertage[i]"></small></div></template>
               <template x-for="z in wochenplan().zeilen" :key="z.name">
                 <div class="wp-zeile">
                   <div class="wp-person">
                     <b x-text="z.name"></b>
-                    <template x-if="z.benutzer"><div><div class="fortschritt" :class="auslastungKlasse(z)"><span :style="'width:' + Math.min(100, z.prozent) + '%'"></span></div><small x-text="fmt(z.geplant) + ' von ' + fmt(z.kapazitaet) + ' Std. · ' + (z.frei >= 0 ? fmt(z.frei) + ' frei' : fmt(-z.frei) + ' zu viel')"></small></div></template>
+                    <template x-if="z.benutzer"><div><div class="fortschritt" :class="auslastungKlasse(z)"><span :style="'width:' + Math.min(100, z.prozent) + '%'"></span></div><small x-text="fmt(z.geplant) + ' von ' + fmt(z.kapazitaet) + ' Std. · ' + (z.frei >= 0 ? fmt(z.frei) + ' frei' : fmt(-z.frei) + ' zu viel')" :title="z.kapazitaet < z.kapazitaetVoll ? 'Sonst ' + fmt(z.kapazitaetVoll) + ' Std.: Feiertage und Abwesenheiten sind abgezogen' : ''"></small></div></template>
                   </div>
                   <template x-for="c in z.zellen" :key="c.datum">
-                    <div class="wp-zelle" :class="{ heute: istHeute(c.datum) }">
+                    <div class="wp-zelle" :class="{ heute: istHeute(c.datum), feiertag: c.feiertag, abwesend: c.abwesend?.status === 'genehmigt' && !c.abwesend.halb }">
+                      <template x-if="c.abwesend"><button class="wp-abw" :class="{ beantragt: c.abwesend.status === 'beantragt', krank: c.abwesend.krank }" @click="uaPlanTippen(z, { datum: c.datum, a: c.abwesend })"><b x-text="c.abwesend.text.charAt(0).toUpperCase() + c.abwesend.text.slice(1)"></b><small x-text="[c.abwesend.halb ? 'halber Tag' : '', c.abwesend.status === 'beantragt' ? 'beantragt' : ''].filter(Boolean).join(' · ')"></small></button></template>
                       <template x-for="t in c.termine" :key="t.id"><button class="wp-termin" :class="'art-' + t.art.toLowerCase().replace(/[^a-z]/g, '')" @click="terminBearbeiten(t)"><b x-text="t.titel"></b><small x-text="[t.zeit ? t.zeit + ' Uhr' : '', terminStunden(t) ? fmt(terminStunden(t)) + ' Std.' : ''].filter(Boolean).join(' · ')"></small></button></template>
                       <button class="wp-plus" @click="terminFuer(c.datum, z.benutzer?.name)" :aria-label="'Termin am ' + tagKurz(c.datum) + ' für ' + z.name">+</button>
                     </div>
@@ -1567,7 +1662,7 @@
               </template>
             </div>
           </div>
-          <small class="klein-text">Die Auslastung rechnet mit den Stunden je Termin und den Wochenstunden der Person. Beides lässt sich unter Einstellungen, Team anpassen.</small>
+          <small class="klein-text">Die Auslastung rechnet mit den Stunden je Termin und den Wochenstunden der Person. Feiertage, Betriebsurlaub und genehmigte Abwesenheiten sind abgezogen; beantragte sind gestrichelt und zählen noch nicht. <a href="#/urlaub">Wer fehlt wann</a></small>
         </div>
 
         <div x-show="kalenderAnsicht === 'liste'" class="stapel schmal-spalte">
@@ -1583,6 +1678,120 @@
             </div>
           </template>
           <div class="card leer-karte" x-show="!kalenderTage().length"><b>Keine Termine</b><span>Montagetermine trägst du im Projekt unter „Akte“ ein, alles andere hier über „Termin“.</span><button class="link" @click="terminNeu()">Termin eintragen</button></div>
+        </div>
+      </section>
+    </template>
+
+    <!-- ============ URLAUB UND ABWESENHEITEN ============ -->
+    <template x-if="seite === 'urlaub'">
+      <section class="seite">
+        <header class="kopf">
+          <div><h1>Urlaub</h1><p class="sub" x-text="uaDarf() ? 'Urlaubskonten, Anträge und wer wann fehlt.' : 'Dein Urlaubskonto, deine Anträge und wer wann fehlt.'"></p></div>
+          <div class="kopf-aktion">
+            <button class="btn" x-show="uaDarf()" @click="uaKrankEintragen()">Krank eintragen</button>
+            <button class="btn" x-show="!uaDarf() && ich() && !uaHeuteGemeldet() && !uaHeuteAbwesend()" @click="uaKrankMelden()">Bin heute krank</button>
+            <button class="btn primary" @click="uaEintragen()"><svg class="icon"><use href="#i-plus"/></svg><span x-text="uaDarf() ? 'Abwesenheit eintragen' : 'Urlaub beantragen'"></span></button>
+          </div>
+        </header>
+
+        <div class="card leer-karte" x-show="!ich() && !uaDarf()"><b>Wer arbeitet an diesem Gerät?</b><span>Bitte zuerst deinen Namen wählen, dann erscheint dein Urlaubskonto.</span><button class="link" @click="benutzerWahl()">Namen wählen</button></div>
+
+        <template x-if="uaDarf() && uaZuTun().length">
+          <div class="card ua-offen">
+            <div class="card-head"><h2>Zu entscheiden</h2><span class="badge warn" x-text="uaZuTun().length + ' offen'"></span></div>
+            <div class="liste">
+              <template x-for="x in uaZuTun()" :key="'ua' + x.a.id">
+                <div class="todo ua-todo">
+                  <span class="post-zeichen"><svg class="icon"><use href="#i-sonne"/></svg></span>
+                  <button class="todo-text" @click="uaOeffnen(x.a)"><b x-text="x.titel"></b><small x-text="x.unter"></small></button>
+                  <span class="zl-knopfreihe"><button class="btn klein" @click="uaOeffnen(x.a); dialog.ablehnen = true">Ablehnen</button><button class="btn klein tonal" @click="uaGenehmigen(x.a)" x-text="x.krank ? 'Bestätigen' : 'Genehmigen'"></button></span>
+                </div>
+              </template>
+            </div>
+          </div>
+        </template>
+
+        <div class="reihe zwischen ua-leiste">
+          <div class="monat-wahl jahr-wahl">
+            <button class="btn icon-btn ghost" @click="uaJahrWechseln(-1)" aria-label="Jahr davor"><svg class="icon dreh-180"><use href="#i-chevron"/></svg></button>
+            <b x-text="uaJahr()"></b>
+            <button class="btn icon-btn ghost" @click="uaJahrWechseln(1)" aria-label="Jahr danach"><svg class="icon"><use href="#i-chevron"/></svg></button>
+          </div>
+          <button class="btn" x-show="uaDarf() && ua.personId" @click="ua.personId = ''"><svg class="icon"><use href="#i-back"/></svg>Alle Personen</button>
+        </div>
+
+        <!-- Büro: alle Konten -->
+        <template x-if="uaDarf() && !ua.personId">
+          <div class="card">
+            <div class="card-head"><h2 x-text="'Urlaubskonten ' + uaJahr()"></h2><a class="link" @click.prevent="einstTab = 'team'; gehe('einstellungen')" href="#/einstellungen">Ansprüche pflegen</a></div>
+            <div class="tabelle-rahmen">
+              <table class="tabelle ua-team klickbar">
+                <thead><tr><th>Person</th><th class="r">Anspruch</th><th class="r">Übertrag</th><th class="r">Genommen</th><th class="r">Geplant</th><th class="r">Beantragt</th><th class="r">Rest</th></tr></thead>
+                <tbody>
+                  <template x-for="k in uaTeam()" :key="k.benutzer.id">
+                    <tr @click="ua.personId = k.benutzer.id">
+                      <td><b x-text="k.benutzer.name"></b><small class="dim" x-show="k.verfaelltNoch" x-text="' · ' + uaTage(k.verfaelltNoch) + ' verfallen nach dem ' + datum(k.verfall)"></small></td>
+                      <td class="r zahl" x-text="uaZahl(k.anspruch)"></td><td class="r zahl" x-text="k.uebertrag ? uaZahl(k.uebertrag) + (k.verfallen ? ' (−' + uaZahl(k.verfallen) + ')' : '') : '–'"></td>
+                      <td class="r zahl" x-text="uaZahl(k.genommen)"></td><td class="r zahl" x-text="uaZahl(k.geplant)"></td><td class="r zahl" x-text="k.beantragt ? uaZahl(k.beantragt) : '–'"></td>
+                      <td class="r zahl"><b :class="{ 'ua-minus': k.restFrei < 0 }" x-text="uaZahl(k.restFrei)"></b></td>
+                    </tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="leer" x-show="!uaTeam().length">Noch keine Personen angelegt. Das Team pflegst du unter Einstellungen, Team.</div>
+          </div>
+        </template>
+
+        <!-- Ein Konto: das eigene oder die im Büro gewählte Person -->
+        <template x-if="uaListePerson() && (!uaDarf() || ua.personId)">
+          <div class="stapel" x-data="{ get k() { return uaKonto(uaListePerson()) } }">
+            <h2 class="ua-wer" x-show="uaDarf()" x-text="uaListePerson().name"></h2>
+            <div class="konto-kacheln vier">
+              <div class="kachel"><span>Noch frei</span><b :class="{ 'ua-minus': k.restFrei < 0 }" x-text="uaTage(k.restFrei)"></b><small x-text="'Anspruch ' + uaZahl(k.anspruch) + (k.uebertrag ? ' + Übertrag ' + uaZahl(k.uebertrag) : '') + (k.verfallen ? ', verfallen ' + uaZahl(k.verfallen) : '')"></small></div>
+              <div class="kachel"><span>Genommen</span><b x-text="uaTage(k.genommen)"></b><small x-text="k.alt ? 'davon ' + uaZahl(k.alt) + ' aus alten Feierabend-Einträgen' : 'bis heute'"></small></div>
+              <div class="kachel"><span>Geplant</span><b x-text="uaTage(k.geplant)"></b><small>genehmigt, noch vor dir</small></div>
+              <div class="kachel"><span>Beantragt</span><b x-text="uaTage(k.beantragt)"></b><small>wartet auf das Büro</small></div>
+            </div>
+            <p class="hinweis-zeile neutral" x-show="k.verfaelltNoch"><span x-text="uaTage(k.verfaelltNoch) + ' aus dem Vorjahr verfallen, wenn sie nicht bis ' + datum(k.verfall) + ' genommen sind.'"></span></p>
+            <div class="card">
+              <div class="card-head"><h2 x-text="'Abwesenheiten ' + uaJahr()"></h2></div>
+              <div class="liste">
+                <template x-for="a in uaListe()" :key="a.id">
+                  <button class="liste-zeile" @click="uaOeffnen(a)"><div><b x-text="uaArtName(a) + ' · ' + uaZeitraum(a)"></b><small x-text="[uaTage(uaTageVon(a)), a.notiz, a.status === 'abgelehnt' && a.grund ? 'Grund: ' + a.grund : ''].filter(Boolean).join(' · ')"></small></div><div class="rechts"><span class="badge" :class="uaStatusKlasse(a)" x-text="uaStatus(a)"></span></div></button>
+                </template>
+                <div class="leer" x-show="!uaListe().length">In diesem Jahr ist noch nichts eingetragen.</div>
+              </div>
+            </div>
+          </div>
+        </template>
+
+        <!-- Wer fehlt wann -->
+        <div class="card ua-plan-karte" x-data="{ get pl() { return uaPlan() } }">
+          <div class="card-head"><h2>Wer fehlt wann</h2>
+            <div class="monat-wahl">
+              <button class="btn icon-btn ghost" @click="uaMonatWechseln(-1)" aria-label="Monat davor"><svg class="icon dreh-180"><use href="#i-chevron"/></svg></button>
+              <b x-text="uaMonatName()"></b>
+              <button class="btn icon-btn ghost" @click="uaMonatWechseln(1)" aria-label="Monat danach"><svg class="icon"><use href="#i-chevron"/></svg></button>
+            </div>
+          </div>
+          <div class="ua-plan-rahmen">
+            <table class="ua-plan">
+              <thead><tr><th class="ua-name"></th><template x-for="t in pl.tage" :key="t.datum"><th :class="{ we: !t.arbeit, feiertag: t.frei, heute: t.heute, unter: t.unter }" :title="t.frei || (t.unter ? 'unter der Mindestbesetzung' : '')"><small x-text="t.kurz"></small><b x-text="t.tag"></b></th></template></tr></thead>
+              <tbody>
+                <template x-for="z in pl.zeilen" :key="z.benutzer.id">
+                  <tr><th class="ua-name" x-text="z.benutzer.name"></th><template x-for="c in z.zellen" :key="c.datum"><td :class="uaZelleKlasse(c)" :title="uaZelleTitel(z, c)" @click="uaPlanTippen(z, c)"><i></i></td></template></tr>
+                </template>
+              </tbody>
+            </table>
+          </div>
+          <div class="card-body ua-legende">
+            <span><i class="weg"></i><span x-text="uaDarf() ? 'Urlaub und andere Abwesenheit' : 'abwesend'"></span></span>
+            <span x-show="uaDarf()"><i class="weg krank"></i>krank</span>
+            <span><i class="beantragt"></i>beantragt</span>
+            <span><i class="feiertag"></i>Feiertag, Betriebsurlaub</span>
+            <span x-show="pl.unter.length"><i class="unter"></i><span x-text="'unter ' + uaRegeln().mindestbesetzung + ' Personen'"></span></span>
+          </div>
         </div>
       </section>
     </template>
@@ -2454,6 +2663,10 @@
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]; if (t[0] === 'zugaenge') verwLaden(); if (t[0] === 'protokoll') verwProtokoll()" x-text="t[1]"></button>
           </template>
         </div>
+        <div class="card hinweis warn pin-band" x-show="pinFehlt()">
+          <div class="card-body reihe zwischen"><span><b>Noch keine Büro-PIN gesetzt.</b> Ohne PIN kann an jedem Gerät jede Person eine Rolle mit Preisen wählen. Die PIN ist ein Sichtschutz, keine Sicherheit – echte Zugriffskontrolle gibt es nur mit Server.</span>
+            <span class="reihe"><input class="pin-feld" type="password" inputmode="numeric" autocomplete="off" x-model="neuePin" placeholder="PIN festlegen" aria-label="Büro-PIN festlegen"><button class="btn klein primary" :disabled="!neuePin" @click="pinSetzen()">PIN speichern</button></span></div>
+        </div>
         <p class="hinweis-zeile neutral" x-show="srvNurLesen() && ['firma', 'team', 'outlook', 'datev', 'ki', 'zahlungen'].includes(einstTab)"><b>Zum Teil nur zum Ansehen.</b><span x-text="{ zahlungen: 'Nur Verwalter können Zahlungsarten, Mahnstufen und den Standard für E-Rechnungen ändern.', firma: 'Nur Verwalter können die Firmendaten ändern.', team: 'Nur Verwalter können Benutzer, Rollen und die Arbeitszeit ändern.', outlook: 'Nur Verwalter können die Kennungen und Schalter für Microsoft 365 ändern. Anmelden kannst du dich selbst.', datev: 'Nur Verwalter können die DATEV-Angaben ändern.', ki: 'Nur Verwalter können die KI-Einstellungen ändern.' }[einstTab]"></span></p>
 
         <div x-show="einstTab === 'firma'" class="stapel schmal-spalte" :inert="srvNurLesen()">
@@ -2844,21 +3057,68 @@
               <pre class="laser-log" x-show="laser.log.length" x-text="laserLogText()"></pre>
             </div>
           </div>
+          <div class="card ua-einst" :inert="srvNurLesen()">
+            <div class="card-head"><h2>Urlaub und Abwesenheiten</h2>
+              <div class="monat-wahl jahr-wahl">
+                <button class="btn icon-btn ghost" @click="uaJahrWechseln(-1)" aria-label="Jahr davor"><svg class="icon dreh-180"><use href="#i-chevron"/></svg></button>
+                <b x-text="uaJahr()"></b>
+                <button class="btn icon-btn ghost" @click="uaJahrWechseln(1)" aria-label="Jahr danach"><svg class="icon"><use href="#i-chevron"/></svg></button>
+              </div>
+            </div>
+            <div class="card-body felder drei">
+              <label class="feld"><span>Urlaubstage im Jahr</span><div class="mit-einheit"><input type="number" step="0.5" min="0" x-model.number="db.regeln.urlaub.anspruch" aria-label="Urlaubstage im Jahr"><em>Tage</em></div></label>
+              <label class="feld"><span>Übertrag verfällt nach dem</span><input :value="uaVerfallText()" @change="uaVerfallSetzen($event.target.value); $event.target.value = uaVerfallText()" placeholder="verfällt nicht" aria-label="Übertrag verfällt nach dem"></label>
+              <label class="feld"><span>Mindestbesetzung <small class="dim">0 = aus</small></span><div class="mit-einheit"><input type="number" step="1" min="0" x-model.number="db.regeln.urlaub.mindestbesetzung" aria-label="Mindestbesetzung"><em>Pers.</em></div></label>
+            </div>
+            <div class="card-body"><small class="klein-text dim">Gilt für alle ohne eigenen Wert. Gezählt werden nur die Arbeitstage der Person; Wochenenden, Feiertage und Betriebsurlaub kosten keinen Urlaubstag. Die Mindestbesetzung ist nur ein Hinweis beim Antrag und im Urlaubsplan, sie verbietet nichts.</small></div>
+            <div class="tabelle-rahmen rand-oben">
+              <table class="tabelle eingabe ua-personen">
+                <thead><tr><th>Person</th><th class="r">Urlaubstage</th><th class="r" x-text="'Übertrag aus ' + (Number(uaJahr()) - 1)"></th><th x-text="'Verfällt ' + uaJahr() + ' nach dem'"></th><th>Arbeitstage</th><th>Eintritt</th><th>Austritt</th></tr></thead>
+                <tbody>
+                  <template x-for="b in db.benutzer" :key="b.id">
+                    <tr><td x-text="b.name || 'ohne Namen'"></td>
+                      <td class="r"><div class="mit-einheit schmal-ein pause-ein"><input type="number" step="0.5" min="0" :value="b.urlaub?.anspruch ?? ''" @change="uaAnspruchSetzen(b, $event.target.valueAsNumber)" :placeholder="db.regeln.urlaub.anspruch" aria-label="Urlaubstage im Jahr"><em>Tage</em></div></td>
+                      <td class="r"><div class="reihe ua-uebertrag"><button class="btn klein ghost" x-show="uaVorjahrBekannt(b) && uaJahrWert(b, 'uebertrag') === '' && uaVorjahrRest(b) > 0" @click="uaJahrSetzen(b, 'uebertrag', uaVorjahrRest(b))" x-text="'Rest ' + uaZahl(uaVorjahrRest(b)) + ' übernehmen'"></button><div class="mit-einheit schmal-ein pause-ein"><input type="number" step="0.5" min="0" :value="uaJahrWert(b, 'uebertrag')" @change="uaJahrSetzen(b, 'uebertrag', $event.target.valueAsNumber)" placeholder="0" aria-label="Übertrag aus dem Vorjahr"><em>Tage</em></div></div></td>
+                      <td><input type="date" :value="uaJahrWert(b, 'verfall')" @change="uaJahrSetzen(b, 'verfall', $event.target.value)" :title="'Leer: ' + (uaVerfallText() || 'verfällt nicht')" aria-label="Verfall des Übertrags"></td>
+                      <td><div class="chips schmal ua-tage"><template x-for="t in uaRegelTage()" :key="t.i"><button type="button" class="chip klein" :class="{ an: uaArbeitstag(b, t.i) }" @click="uaArbeitstagUmschalten(b, t.i)" x-text="t.kurz"></button></template></div></td>
+                      <td><input type="date" x-model="b.eintritt" aria-label="Eintritt"></td>
+                      <td><input type="date" x-model="b.austritt" :min="b.eintritt" aria-label="Austritt"></td></tr>
+                  </template>
+                </tbody>
+              </table>
+            </div>
+            <div class="card-body"><small class="klein-text dim">Urlaubstage leer = Wert von oben. Den Übertrag trägst du je Jahr ein; die App schlägt den Rest des Vorjahres vor. Abgewählte Arbeitstage (Teilzeit) zählen weder als Urlaubstag noch als fehlender Tag im Stundenkonto. Vor dem Eintritt und nach dem Austritt fragt die App nichts.</small></div>
+            <div class="card-body rand-oben stapel eng">
+              <div class="reihe zwischen"><b>Arten von Abwesenheit</b><button class="btn klein" @click="uaArtNeu()"><svg class="icon"><use href="#i-plus"/></svg>Art</button></div>
+              <template x-for="art in db.regeln.urlaub.arten" :key="art.id">
+                <div class="reihe ua-art"><input class="wachsen" x-model="art.name" aria-label="Bezeichnung">
+                  <select class="auto-breit" x-model="art.stunden" aria-label="Wirkung im Stundenkonto"><option value="soll" :selected="art.stunden === 'soll'">Tag gilt als gearbeitet</option><option value="abbau" :selected="art.stunden === 'abbau'">baut Überstunden ab</option><option value="ohne" :selected="art.stunden === 'ohne'">unbezahlt, kein Soll</option></select>
+                  <label class="schalter" x-show="!art.krank"><input type="checkbox" x-model="art.urlaub"><i></i><span>kostet Urlaubstage</span></label>
+                  <label class="schalter" x-show="!art.krank"><input type="checkbox" x-model="art.antrag"><i></i><span>im Antrag wählbar</span></label>
+                  <span class="dim klein-text" x-show="art.krank">Krankmeldung, trägt das Büro ein oder bestätigt sie</span>
+                  <button class="btn icon-btn ghost" x-show="!art.krank" @click="uaArtWeg(art)" aria-label="Entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+              </template>
+            </div>
+          </div>
           <div class="card" :inert="srvNurLesen()">
             <div class="card-head"><h2>Rollen: wer sieht was</h2><button class="btn klein" @click="rolleNeu()"><svg class="icon"><use href="#i-plus"/></svg>Rolle</button></div>
             <div class="tabelle-rahmen">
               <table class="tabelle eingabe">
-                <thead><tr><th>Rolle</th><th>Preise, Kalkulation, Rechnungen</th><th>Kalender</th><th></th></tr></thead>
+                <thead><tr><th>Rolle</th><th>Preise, Kalkulation, Rechnungen</th><th>Kalender</th><th>Urlaub genehmigen</th><th>Status zurücksetzen, löschen</th><th>Nur Zeiten</th><th></th></tr></thead>
                 <tbody>
                   <template x-for="r in db.rollen" :key="r.id">
                     <tr><td><input x-model="r.name" aria-label="Name der Rolle"></td>
                       <td><label class="schalter"><input type="checkbox" x-model="r.preise"><i></i><span x-text="r.preise ? 'sichtbar' : 'ausgeblendet'"></span></label></td>
                       <td><select x-model="r.kalender" aria-label="Kalender"><option value="alle" :selected="r.kalender === 'alle'">Termine aller Personen</option><option value="eigene" :selected="r.kalender === 'eigene'">nur eigene und Team-Termine</option></select></td>
+                      <td><label class="schalter"><input type="checkbox" :checked="rolleKennzeichen(r).urlaubGenehmigen" @change="r.urlaubGenehmigen = $event.target.checked" aria-label="Urlaub genehmigen"><i></i><span x-text="rolleKennzeichen(r).urlaubGenehmigen ? 'ja' : 'nein'"></span></label></td>
+                      <td><label class="schalter"><input type="checkbox" :checked="rolleKennzeichen(r).loeschen" @change="r.loeschen = $event.target.checked" aria-label="Status zurücksetzen und löschen"><i></i><span x-text="rolleKennzeichen(r).loeschen ? 'ja' : 'nein'"></span></label></td>
+                      <td><label class="schalter"><input type="checkbox" :checked="rolleKennzeichen(r).nurZeiten" :disabled="r.preise" @change="r.nurZeiten = $event.target.checked" aria-label="Nur Zeiten"><i></i><span x-text="rolleKennzeichen(r).nurZeiten ? 'ja' : 'nein'"></span></label></td>
                       <td class="r"><button class="btn icon-btn ghost" @click="rolleLoeschen(r)" aria-label="Rolle entfernen"><svg class="icon"><use href="#i-x"/></svg></button></td></tr>
                   </template>
                 </tbody>
               </table>
             </div>
+            <div class="card-body stapel eng"><small class="klein-text"><b>Nur Zeiten</b> (Azubi, Aushilfe): nur „Heute“ mit Stempeluhr und Feierabend, das eigene Stundenkonto, der eigene Urlaub und die eigenen Termine. Von Aufträgen nur Titel, Adresse, Hinweise und Unterlagen der Aufträge im eigenen Tagesplan; keine Kundenliste, kein Lager, keine Preise. Ohne <b>Status zurücksetzen, löschen</b> geht der Status nur vorwärts durch die Schritte der Werkstatt, und Projekte, Kunden und Bestellungen lassen sich nicht löschen. <button class="link" x-show="!db.rollen.some(r => rolleKennzeichen(r).nurZeiten)" @click="rolleNurZeitenNeu()">Rolle „Nur Zeiten“ anlegen</button></small></div>
             <div class="card-body"><small class="klein-text" x-show="srv.aktiv">Die Rolle bestimmt, was eine Person sieht und ändern darf. Das prüft der Server: Wer keine Preise sehen darf, bekommt sie gar nicht erst auf sein Gerät. Die Zugänge dazu legst du unter Zugänge an.</small><small class="klein-text" x-show="!srv.aktiv">Die Rolle steuert, was ein Gerät anzeigt. Sie ist ein Sichtschutz und kein Passwortschutz: Die Daten liegen im Browser. Mit der Büro-PIN unten kann niemand aus der Werkstatt in eine Rolle mit Preisen wechseln.</small></div>
           </div>
           <div class="card">
@@ -2871,7 +3131,7 @@
             <div class="card-body"><small class="klein-text">So viele Stunden bindet ein Termin dieser Art pro Tag, wenn am Termin nichts anderes eingetragen ist.</small></div>
           </div>
           <div class="card">
-            <div class="card-head"><h2>Büro-PIN</h2><span class="badge" :class="db.pinHash ? 'ok' : ''" x-text="db.pinHash ? 'PIN gesetzt' : 'ohne PIN'"></span></div>
+            <div class="card-head"><h2>Büro-PIN</h2><span class="badge" :class="db.pinHash ? 'ok' : 'warn'" x-text="db.pinHash ? 'PIN gesetzt' : 'ohne PIN'"></span></div>
             <div class="card-body stapel eng">
               <p>In der Werkstatt-Ansicht (Schalter unten in der Seitenleiste) sieht ein Gerät Projekte, Material, Lager, Bestellungen, Zeiten und Kalender, aber keine Preise, Kalkulation, Angebote und Rechnungen. Mit einer PIN kommt man nur im Büro zurück.</p>
               <div class="reihe"><input class="pin-feld" type="password" inputmode="numeric" autocomplete="off" x-model="neuePin" placeholder="Neue PIN" aria-label="Neue PIN"><button class="btn" @click="pinSetzen()" x-text="neuePin ? 'PIN speichern' : 'PIN entfernen'"></button></div>
@@ -3339,9 +3599,11 @@
   <!-- Navigation am Handy -->
   <nav class="tabbar">
     <a :class="{ an: seite === 'start' }" href="#/start"><svg class="icon"><use href="#i-home"/></svg><span>Heute</span><i class="tab-punkt" x-show="!werkstatt() && heuteListe().length" x-text="heuteListe().length"></i></a>
-    <a :class="{ an: seite === 'projekte' || seite === 'projekt' }" href="#/projekte"><svg class="icon"><use href="#i-folder"/></svg><span>Projekte</span></a>
+    <a x-show="!nurZeiten()" :class="{ an: seite === 'projekte' || seite === 'projekt' }" href="#/projekte"><svg class="icon"><use href="#i-folder"/></svg><span>Projekte</span></a>
+    <a x-show="nurZeiten()" :class="{ an: seite === 'stunden' }" href="#/stunden"><svg class="icon"><use href="#i-clock"/></svg><span>Stunden</span></a>
+    <a x-show="nurZeiten()" :class="{ an: seite === 'urlaub' }" href="#/urlaub"><svg class="icon"><use href="#i-sonne"/></svg><span>Urlaub</span></a>
     <a x-show="!werkstatt()" :class="{ an: seite === 'schnellpreis' }" href="#/schnellpreis"><svg class="icon"><use href="#i-zap"/></svg><span>Schnellpreis</span></a>
-    <a x-show="werkstatt()" :class="{ an: seite === 'posteingang' }" href="#/posteingang"><svg class="icon"><use href="#i-camera"/></svg><span>Scannen</span></a>
+    <a x-show="werkstatt() && !nurZeiten()" :class="{ an: seite === 'posteingang' }" href="#/posteingang"><svg class="icon"><use href="#i-camera"/></svg><span>Scannen</span></a>
     <button @click="menuOffen = true"><svg class="icon"><use href="#i-menu"/></svg><span>Mehr</span></button>
   </nav>
 </div>
@@ -3452,7 +3714,7 @@
           <div class="tagliste"><template x-for="p in verwendetIn(dialog.daten)" :key="p.id"><a class="tag auto" :href="'#/projekt/' + p.id + '/material'"><span class="tag-link" x-text="p.titel + ' · ' + kundeName(p.kundeId)"></span></a></template></div>
         </div>
       </div>
-      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="matLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="matSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu && darfLoeschen()" @click="matLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="matSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
     </div>
   </template>
 
@@ -3510,7 +3772,7 @@
           <div class="liste rand"><template x-for="p in kundenProjekte(dialog?.daten || {})" :key="p.id"><a class="liste-zeile" :href="'#/projekt/' + p.id"><div><b x-text="p.titel"></b><small x-text="p.nr + ' · ' + p.status"></small></div><b class="betrag" x-text="euro0(rech(p).netto)"></b></a></template></div>
         </div>
       </div>
-      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="kundeLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="kundeSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu && darfLoeschen()" @click="kundeLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="kundeSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
     </div>
   </template>
 
@@ -3703,7 +3965,7 @@
         <p class="klein-text" x-show="!lieferant(dialog.daten.lieferantId)?.email">Für diesen Lieferanten ist noch keine Bestell-E-Mail hinterlegt (Einstellungen, Lieferanten).</p>
       </div>
       <div class="dialog-fuss">
-        <button class="btn ghost gefahr" @click="bestLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span>
+        <button class="btn ghost gefahr" x-show="darfLoeschen()" @click="bestLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span>
         <button class="btn" @click="bestCsv(dialog.daten)"><svg class="icon"><use href="#i-download"/></svg>CSV</button>
         <button class="btn" @click="bestKopieren(dialog.daten)"><svg class="icon"><use href="#i-copy"/></svg>Kopieren</button>
         <button class="btn" @click="bestDruck(dialog.daten)"><svg class="icon"><use href="#i-printer"/></svg>Drucken</button>
@@ -3805,8 +4067,70 @@
         <label class="feld"><span>Stunden je Tag</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model="dialog.daten.stunden" :placeholder="terminStunden({ art: dialog.daten.art })"><em>Std.</em></div></label>
         <label class="feld ganz"><span>Projekt</span><select x-model="dialog.daten.projektId" @change="terminTitelAuto()"><option value="">–</option><template x-for="p in db.projekte" :key="p.id"><option :value="p.id" :selected="p.id === dialog.daten.projektId" x-text="p.nr + ' ' + p.titel"></option></template></select></label>
         <label class="feld ganz"><span>Notiz</span><input x-model="dialog.daten.notiz"></label>
+        <p class="hinweis-zeile ganz termin-abw" x-show="dialog.abwWarnung" x-text="dialog.abwWarnung"></p>
       </div>
       <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="terminLoeschen(dialog.daten)">Löschen</button><button class="btn ghost" x-show="dialog.daten.projektId && dialog.daten.titel && dialog.daten.datum" @click="terminSpeichernBestaetigen()"><svg class="icon"><use href="#i-mail"/></svg>Speichern und bestätigen</button><span class="wachsen"></span><button class="btn primary" @click="terminSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'abwesenheit'">
+    <div class="dialog ua-dialog" role="dialog" aria-modal="true" x-data="{ get v() { return uaVorschau() } }">
+      <div class="dialog-kopf"><h2 x-text="dialog.neu ? (dialog.buero ? 'Abwesenheit eintragen' : 'Urlaub beantragen') : uaArtName(dialog.daten) + ' · ' + uaStatus(dialog.daten)"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder zwei" x-show="uaDialogOffen()">
+        <label class="feld ganz" x-show="dialog.buero && dialog.neu"><span>Wer</span><select x-model="dialog.daten.benutzerId" aria-label="Person"><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :value="b.id" :selected="b.id === dialog.daten.benutzerId" x-text="b.name"></option></template></select></label>
+        <div class="feld ganz"><span>Art</span>
+          <div class="chips schmal"><template x-for="art in uaDialogArten()" :key="art.id"><button type="button" class="chip" :class="{ an: dialog.daten.art === art.id }" @click="dialog.daten.art = art.id" x-text="art.name"></button></template></div>
+        </div>
+        <label class="feld"><span>Erster Tag</span><input type="date" :value="dialog.daten.von" @change="uaVon($event.target.value)"></label>
+        <label class="feld"><span>Letzter Tag</span><input type="date" :value="dialog.daten.bis" :min="dialog.daten.von" @change="uaBis($event.target.value)"></label>
+        <label class="schalter ganz" x-show="dialog.daten.von === dialog.daten.bis"><input type="checkbox" x-model="dialog.daten.halb"><i></i><span>Nur ein halber Tag</span></label>
+        <label class="feld ganz"><span>Bemerkung <small class="dim">wenn du magst</small></span><input x-model="dialog.daten.notiz" placeholder="z. B. Hochzeit der Schwester"></label>
+      </div>
+      <div class="dialog-inhalt stapel eng" x-show="!uaDialogOffen()">
+        <div class="ua-fakten">
+          <div><small>Wer</small><b x-text="dialog.daten.person || uaDialogPerson()?.name"></b></div>
+          <div><small>Wann</small><b x-text="uaZeitraum(dialog.daten)"></b></div>
+          <div x-show="dialog.daten.notiz"><small>Bemerkung</small><b x-text="dialog.daten.notiz"></b></div>
+          <div x-show="dialog.daten.entschiedenVon"><small x-text="dialog.daten.status === 'genehmigt' ? 'Genehmigt von' : 'Entschieden von'"></small><b x-text="dialog.daten.entschiedenVon"></b></div>
+          <div x-show="dialog.daten.grund"><small>Grund</small><b x-text="dialog.daten.grund"></b></div>
+        </div>
+      </div>
+      <template x-if="v && dialog.daten.status !== 'abgelehnt' && dialog.daten.status !== 'storniert'">
+        <div class="dialog-inhalt ua-vorschau">
+          <div class="ua-summe"><b x-text="uaTage(v.tage)"></b><span x-show="v.urlaub" x-text="'Rest ' + v.jahr + ': ' + uaZahl(v.rest) + (dialog.daten.status === 'genehmigt' ? '' : ' → danach ' + uaZahl(v.danach))"></span><span x-show="!v.urlaub">zählt nicht als Urlaub</span></div>
+          <small class="dim">Wochenenden, Feiertage und freie Tage zählen nicht mit.</small>
+          <p class="hinweis-zeile" x-show="!v.tage">In diesem Zeitraum liegt kein Arbeitstag.</p>
+          <p class="hinweis-zeile" x-show="v.urlaub && v.danach < 0 && dialog.daten.status !== 'genehmigt'" x-text="'Das sind ' + uaTage(-v.danach) + ' mehr, als ' + v.jahr + ' noch frei sind.'"></p>
+          <p class="hinweis-zeile neutral" x-show="v.ueberJahr">Der Zeitraum geht über den Jahreswechsel: Jeder Tag zählt in seinem Jahr.</p>
+          <p class="hinweis-zeile neutral" x-show="v.fehlt.length" x-text="'In dieser Zeit fehlt schon: ' + v.fehlt.join(', ')"></p>
+          <p class="hinweis-zeile" x-show="v.unter.length" x-text="v.unter.length ? uaUnterText(v) : ''"></p>
+        </div>
+      </template>
+      <div class="dialog-inhalt" x-show="dialog.ablehnen">
+        <label class="feld"><span>Grund der Ablehnung <small class="dim">die Person sieht ihn auf „Heute“</small></span><input x-model="dialog.grund" placeholder="z. B. Montage Müller in der Woche" x-effect="dialog.ablehnen && $nextTick(() => $el.focus())" @keydown.enter="uaAblehnen(dialog.daten, dialog.grund)"></label>
+      </div>
+      <!-- neuer Eintrag -->
+      <div class="dialog-fuss" x-show="dialog.neu">
+        <button class="btn ghost" x-show="dialog.buero" @click="uaSpeichern(false)">Nur als Antrag</button><span class="wachsen"></span>
+        <button class="btn primary" x-show="!dialog.buero" @click="uaSpeichern(false)">Beantragen</button>
+        <button class="btn primary" x-show="dialog.buero" @click="uaSpeichern(true)">Eintragen</button>
+      </div>
+      <!-- offener Antrag -->
+      <div class="dialog-fuss" x-show="!dialog.neu && dialog.daten.status === 'beantragt' && !dialog.ablehnen">
+        <button class="btn ghost gefahr" x-show="uaDialogEigen() || dialog.buero" @click="uaZurueck(dialog.daten)" x-text="uaDialogEigen() ? 'Antrag zurückziehen' : 'Verwerfen'"></button><span class="wachsen"></span>
+        <button class="btn" x-show="dialog.buero && !uaDialogEigen()" @click="dialog.ablehnen = true">Ablehnen</button>
+        <button class="btn" :class="{ primary: !dialog.buero }" x-show="uaDialogEigen()" @click="uaSpeichern(false)">Änderung speichern</button>
+        <button class="btn primary" x-show="dialog.buero" @click="uaDialogEigen() ? uaSpeichern(true) : uaGenehmigen(dialog.daten)" x-text="uaIstKrank(dialog.daten) ? 'Bestätigen' : 'Genehmigen'"></button>
+      </div>
+      <div class="dialog-fuss" x-show="dialog.ablehnen">
+        <button class="btn ghost" @click="dialog.ablehnen = false">Zurück</button><span class="wachsen"></span>
+        <button class="btn primary" @click="uaAblehnen(dialog.daten, dialog.grund)">Ablehnen</button>
+      </div>
+      <!-- entschieden -->
+      <div class="dialog-fuss" x-show="!dialog.neu && dialog.daten.status !== 'beantragt'">
+        <button class="btn ghost gefahr" x-show="dialog.daten.status === 'genehmigt' && (dialog.buero || uaSelbstZurueck(dialog.daten))" @click="uaZurueck(dialog.daten)">Zurücknehmen</button><span class="wachsen"></span>
+        <button class="btn" @click="dialog = null">Schließen</button>
+      </div>
     </div>
   </template>
 
@@ -4814,6 +5138,11 @@
         </div>
         <h3>Und wer bist du?</h3>
         <div class="chips"><template x-for="b in db.benutzer.filter(b => b.name.trim())" :key="b.id"><button class="chip" :class="{ an: geraet.benutzerId === b.id }" @click="assistentIch(b)" x-text="b.name"></button></template></div>
+        <div class="assistent-pin" x-show="assistent.weg === 'neu' && !srv.aktiv">
+          <h3>Büro-PIN <span class="badge ok" x-show="db.pinHash">gesetzt</span></h3>
+          <p class="klein-text">Mit der PIN kommt an einem Werkstatt-Gerät niemand in eine Rolle mit Preisen. Sie ist ein Sichtschutz, keine Sicherheit – echte Zugriffskontrolle gibt es nur mit Server.</p>
+          <div class="reihe"><input class="pin-feld" type="password" inputmode="numeric" autocomplete="off" x-model="neuePin" :placeholder="db.pinHash ? 'Neue PIN' : 'PIN festlegen'" aria-label="Büro-PIN"><button class="btn" :disabled="!neuePin" @click="pinSetzen()">PIN speichern</button></div>
+        </div>
       </div>
 
       <div class="assistent-inhalt" x-show="assistentSchritt() === 'werte'">

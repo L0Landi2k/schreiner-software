@@ -3,7 +3,7 @@
 // Reine Funktionen ohne Oberfläche (Tests: app/tests/textbausteine.test.mjs).
 
 /** Anlässe in fester Reihenfolge; „allgemein“ passt immer. */
-import { arbeitszeitStandard, checklistenStandard } from "./standard.js";
+import { arbeitszeitStandard, checklistenStandard, urlaubStandard } from "./standard.js";
 import { kundenUpdatesStandard } from "./kundeninfo.js";
 import { dokumenteStandard } from "./dokumente.js";
 import { zahlungStandard, mahnungStandard, erechnungStandard } from "./zahlungen.js";
@@ -376,6 +376,7 @@ export function istStandardSaat(liste, schluessel, wert, texte = {}) {
   if (liste === "texte" && schluessel === "signatur") return wert === SIGNATUR_STANDARD;
   // Regelarbeitszeit kam per Update dazu: unveränderte Startwerte überschreiben keine im Büro gepflegten Zeiten
   if (liste === "regeln" && schluessel === "arbeitszeit") return JSON.stringify(wert) === JSON.stringify(arbeitszeitStandard());
+  if (liste === "regeln" && schluessel === "urlaub") return JSON.stringify(wert) === JSON.stringify(urlaubStandard());
   if (liste === "regeln" && schluessel === "kundenUpdates") return JSON.stringify(wert) === JSON.stringify(kundenUpdatesStandard());
   if (liste === "regeln" && schluessel === "dokumente") return JSON.stringify(wert) === JSON.stringify(dokumenteStandard());
   // Zahlungen, Mahnstufen, E-Rechnung kamen per Update dazu

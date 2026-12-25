@@ -32,7 +32,13 @@ Nachkalkulation) bleiben davon getrennt.
 - Jeder Eintrag speichert Beginn, Ende, Pause und Soll des Tages. Spätere Änderungen der Regel ändern alte Tage
   nicht.
 - Arbeitsfrei (keine Frage, keine Lücke): kein Arbeitstag, gesetzliche Feiertage (Bayern, einzeln abwählbar),
-  Betriebsurlaub/Brückentage, Kalender-Termine „Urlaub“/„Krank“ der Person.
+  Betriebsurlaub/Brückentage, Kalender-Termine „Urlaub“/„Krank“ der Person, eigene freie Tage bei Teilzeit
+  (`benutzer.arbeitstage`), Tage vor dem Eintritt und nach dem Austritt (`benutzer.eintritt`/`austritt`).
+- Genehmigte Abwesenheiten (Urlaub, Krank …, siehe `docs/URLAUB.md`) zählen von selbst: Der ganze Tag steht als
+  Eintrag im Konto (Soll erfüllt; „Überstunden abbauen“ = Soll als Minus; „unbezahlt“ = kein Soll), es kommt keine
+  Feierabend-Frage und kein fehlender Tag. Bei einem halben Tag ist das Soll halbiert. Alte Feierabend-Einträge
+  „Urlaub“/„Krank“ gelten weiter. Eine Korrektur des Büros ersetzt keinen Tageseintrag (der Tag fehlt weiterhin).
+- Tabelle für den Lohn: Spalte „Tage“ und je Person die Zeilen „Urlaubstage“ und „Kranktage“ des Monats.
 - Konto = Übertrag (`benutzer.kontoStart`) + Summe aller Abweichungen. Konto läuft ab `benutzer.kontoAb` oder dem
   ersten Eintrag.
 
@@ -50,6 +56,6 @@ Nachkalkulation) bleiben davon getrennt.
   der Zukunft. Mit Preisrecht (Büro) alles.
 
 ## Grenzen
-- Kein Arbeitszeitgesetz-Check (10-Std.-Grenze, Ruhezeit) und kein eigener Plan für Teilzeit: alle haben die
-  Regelarbeitszeit des Betriebs. Personen ohne Konto: Einstellungen › Team › Stundenkonto „aus“.
+- Kein Arbeitszeitgesetz-Check (10-Std.-Grenze, Ruhezeit). Teilzeit: eigene Arbeitstage je Person, aber die
+  Zeiten des Tages kommen aus der Regelarbeitszeit des Betriebs. Personen ohne Konto: Einstellungen › Team › Stundenkonto „aus“.
 - Feiertage nur Bayern bzw. bundesweit.

@@ -64,6 +64,10 @@ Rollen kommen aus `db.rollen` (in der App pflegbar, nur Verwalter dürfen sie ä
   Geräts auf den Server-Stand zurück (`zuruecksetzen` in `app/js/serverabgleich.js`): Der Server ist die Wahrheit.
 - Rechnungen: einmal angelegt unveränderlich. Erlaubt ist nur `bezahltAm` setzen und `storniert` von false auf true.
   Löschen wird abgelehnt.
+- Abwesenheiten und Rolle „nur Zeiten“ (`docs/URLAUB.md`): Kollegen bekommen von Abwesenheiten nur Zeitraum und
+  Tage genehmigter Einträge; die Rolle „nur Zeiten“ bekommt nur Zeiten, Termine, Abwesenheiten und von Projekten
+  und Kunden nur die des eigenen Tagesplans in gekürzter Form (`SICHTBAR_NUR_ZEITEN`, `NUR_ZEITEN_PROJEKT`).
+  Ändert sich der eigene Tagesplan, liefert `stand_holen` die Projekte und Kunden neu aus.
 
 ## Anmeldung
 

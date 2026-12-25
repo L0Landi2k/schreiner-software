@@ -87,7 +87,7 @@ try {
   const zahl = await page.locator(".tb-liste .liste-zeile").count();
   pruefe(zahl === 14, `14 Standard-Bausteine in der Liste, mit Baufortschritt, Fertig und drei Mahnstufen (${zahl})`);
   const vorschau = await page.locator(".tb-vorschau").innerText();
-  pruefe(/Sehr geehrter Herr Müller,/.test(vorschau) && /Liebe Grüße\s+Andreas Esser/.test(vorschau), "Vorschau mit Anrede aus dem Kundenstamm und eigener Grußformel");
+  pruefe(/Sehr geehrter Herr Müller,/.test(vorschau) && /Liebe Grüße\s+Michael Berger/.test(vorschau), "Vorschau mit Anrede aus dem Kundenstamm und eigener Grußformel");
   await page.locator(".tb-text").click();
   await page.locator(".tb-text").press("Control+End");
   await page.getByRole("button", { name: "Kommission", exact: true }).click();
@@ -108,7 +108,7 @@ try {
   pruefe(d.an === "kunde@example.org", "Empfänger aus dem Kundenstamm");
   pruefe(d.betreff.startsWith(`Ihr Angebot ${nr}:`), "Betreff mit Angebotsnummer: " + d.betreff);
   pruefe(/^Sehr geehrter Herr Müller,\n\nvielen Dank für Ihre Anfrage\. Im Anhang finden Sie unser Angebot/.test(d.text), "Text beginnt mit Anrede und Angebotssatz");
-  pruefe(/Liebe Grüße\n\nAndreas Esser\nSchreinerei Muster \(Demo\)/.test(d.text), "Unterschrift mit Name des Benutzers");
+  pruefe(/Liebe Grüße\n\nMichael Berger\nSchreinerei Muster \(Demo\)/.test(d.text), "Unterschrift mit Name des Benutzers");
   pruefe(d.anhaenge.length === 1 && d.anhaenge[0].endsWith(".pdf"), "PDF hängt an: " + d.anhaenge.join(", "));
   pruefe(d.baustein === "tb-angebot" && d.fehlt.length === 0, "Baustein „Angebot senden“ gewählt, nichts offen");
   pruefe(d.wege[0] === "eml", "ohne Outlook ist „Im E-Mail-Programm öffnen“ der Hauptweg");
@@ -124,7 +124,7 @@ try {
   pruefe(laden.suggestedFilename().endsWith(".eml"), "Mail-Datei heruntergeladen: " + laden.suggestedFilename());
   pruefe(eml.kopf.alle["x-unsent"] === "1", "X-Unsent: Outlook öffnet sie als neue Mail");
   pruefe(eml.an[0] === "kunde@example.org" && eml.betreff.startsWith(`Ihr Angebot ${nr}`), "Empfänger und Betreff in der Datei");
-  pruefe(eml.text.includes("Die Glastüren haben wir wie besprochen eingeplant.") && eml.text.includes("Andreas Esser"), "geänderter Text in der Datei");
+  pruefe(eml.text.includes("Die Glastüren haben wir wie besprochen eingeplant.") && eml.text.includes("Michael Berger"), "geänderter Text in der Datei");
   pruefe(eml.anhaenge.length === 1 && eml.anhaenge[0].typ === "application/pdf" && new TextDecoder().decode(eml.anhaenge[0].bytes.slice(0, 5)) === "%PDF-", "PDF steckt als Anhang in der Datei");
   let st = await app(page, "const p = a.db.projekte.find(x => x.id === arg); return { gesendet: p.angebotInfo.gesendet, offen: !!a.dialog?.offen };", pid);
   pruefe(!st.gesendet && st.offen, "nach der Mail-Datei noch nicht als gesendet vermerkt, Rückfrage „Ist die Mail raus?“");
@@ -220,7 +220,7 @@ try {
   await h.page.waitForFunction(() => Alpine.$data(document.body).dialog?.art === "versand", null, { timeout: 60000 });
   await h.page.waitForTimeout(300);
   const hd = await mailDialog(h.page);
-  pruefe(hd.anhaenge.length === 1 && /Andreas Esser/.test(hd.text), "Handy: fertige Mail mit PDF");
+  pruefe(hd.anhaenge.length === 1 && /Michael Berger/.test(hd.text), "Handy: fertige Mail mit PDF");
   await bild(h.page, "handy-angebot-senden");
   await h.page.locator(".mail-dialog .dialog-inhalt").evaluate((e) => e.scrollTo(0, e.scrollHeight));
   await bild(h.page, "handy-angebot-senden-unten");
