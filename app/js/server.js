@@ -367,6 +367,8 @@ export function server(SCHLUESSEL) {
     },
     /** Mail über das Postfach am Server senden oder als Entwurf ablegen (SMTP/IMAP am Server). */
     async serverMailSenden(daten) { return anfrage("mail/senden", { methode: "POST", daten }); },
+    /** Foto eines gesendeten Kunden-Updates für die Projektseite des Kunden ablegen (kundenseite.py). */
+    async serverKundenFoto(daten) { return anfrage("kundenseite/foto", { methode: "POST", daten }); },
     async verwPostfachLoeschen(p) {
       if (!confirm(`Postfach ${p.name} entfernen? Bereits abgerufene Mails bleiben.`)) return;
       await anfrage("verwaltung/postfaecher", { methode: "POST", daten: { id: p.id, loeschen: true } }).catch((e) => this.melde(e.message));

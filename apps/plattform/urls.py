@@ -16,6 +16,7 @@ urlpatterns = [
     path("dateien/<int:pk>", views.datei, name="datei"),
     path("ki", views.ki, name="ki"),
     path("mail/senden", views.mail_senden, name="mail_senden"),
+    path("kundenseite/foto", views.kundenseite_foto, name="kundenseite_foto"),
     path("verwaltung/mitglieder", views.mitglieder, name="mitglieder"),
     path("verwaltung/mitglieder/<int:pk>", views.mitglied_aendern, name="mitglied_aendern"),
     path("verwaltung/betrieb", views.betrieb, name="betrieb"),
