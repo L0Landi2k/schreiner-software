@@ -387,7 +387,7 @@ export function postfach(SCHLUESSEL, PROFIL) {
             if (r.status === "neu") neu++;
             if (r.status === "fehler") { fehlerhaft++; }
             if (R && this.db.outlook.kategorien && r.mail?.klasse) this.graphJson(`${basis}messages/${encodeURIComponent(m.id)}`, { method: "PATCH", body: JSON.stringify({ categories: [R.klassen[r.mail.klasse]?.name || r.mail.klasse] }) }).catch(() => {});
-            if (!this.jetztSpeichern()) { luecke = true; throw new Error("Der Speicher dieses Geräts ist voll – Abruf angehalten, nichts wurde übersprungen."); }
+            if (!(await this.jetztSpeichern())) { luecke = true; throw new Error("Der Speicher dieses Geräts ist voll – Abruf angehalten, nichts wurde übersprungen."); }
           }
           if (!luecke && m.receivedDateTime) marke = isoAus(m.receivedDateTime);
           if (i % 10 === 9) st.marke = marke;
@@ -508,7 +508,7 @@ export function postfach(SCHLUESSEL, PROFIL) {
           }
           const r = await this.postEinlesen(x);
           if (r.status === "bekannt") bekannt++; else if (r.mail?.stand === "pruefen") pruefen++; else neu++;
-          this.jetztSpeichern();
+          await this.jetztSpeichern();
         }
       } finally { this.postStatus.laeuft = false; this.pf.laeuft = false; this.pf.fortschritt = ""; }
       this.melde([neu && `${neu} gelesen und eingeordnet`, pruefen && `${pruefen} zur Prüfung`, bekannt && `${bekannt} schon vorhanden`].filter(Boolean).join(", ") + ".");
@@ -1129,7 +1129,7 @@ export function postfach(SCHLUESSEL, PROFIL) {
           const r = await this.postEinlesen(auftrag, { db: echt ? ziel : undefined, heute, ohneKi: true });
           ids.set(x.e.datei, r.mail?.id || x.satz.id);
         }
-        if (!echt) this.jetztSpeichern();
+        if (!echt) await this.jetztSpeichern();
         // Protokoll
         const db = echt ? ziel : roh(this.db);
         const abw = [];

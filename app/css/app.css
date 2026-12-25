@@ -1708,3 +1708,12 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 .huelle { display: contents; }
 .seite [inert]:not(.huelle), .seite .huelle[inert] > * { opacity: .62; cursor: not-allowed; }
 .seite [inert] [inert] { opacity: 1; }
+
+/* Gerätespeicher: Hinweisband über jeder Seite; Start-Sperre, wenn der Datenstand nicht geladen werden kann (app.js: startFehler) */
+.speicher-band { max-width: 1180px; margin: 0 auto; padding: 20px 36px 0; }
+@media (max-width: 860px) { .speicher-band { padding: 12px 16px 0; } }
+.start-fehler { position: fixed; inset: 0; z-index: 1000; display: grid; place-items: center; padding: 20px; background: var(--bg); }
+.start-fehler .card { max-width: 520px; }
+.start-fehler h1 { font-size: 1.25rem; margin: 0; }
+body.start-gesperrt > :not(.start-fehler) { display: none !important; }
+@media print { .speicher-band { display: none !important; } }
