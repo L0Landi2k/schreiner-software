@@ -92,7 +92,7 @@ export function vorgang() {
       return this.db.aufgaben.filter((a) => !a.erledigt && (!nurMeine || !a.person || a.person === ich)).sort((a, b) => (a.frist || "9").localeCompare(b.frist || "9"));
     },
     ueberfaellige() { return this.db.rechnungen.filter((r) => this.rechnungStatus(r) === "überfällig"); },
-    heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.ueberfaellige().length; },
+    heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.ueberfaellige().length + (this.kuFaellig?.().length || 0); },
     /** Der Browser-Speicher fasst nur wenige MB (und der Teamabgleich hält eine zweite Kopie): rechtzeitig warnen. */
     speicherKnapp() { return this.speicherZeichen > 1500000; },
     zeigeTagesplan() { return this.werkstatt() || this.heuteAnsicht === "werkstatt"; },

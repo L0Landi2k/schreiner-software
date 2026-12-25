@@ -13,7 +13,9 @@ function outlookBereitText(o, guid) {
   return "Beide Kennungen sind eingetragen.";
 }
 const MAIL_MERK = "schreiner-plattform-mail-entwurf";
-const dateiname = (t) => t.replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "_").slice(0, 80) + ".pdf";
+// Nur ASCII im Dateinamen: Chromium verwirft sonst bei manchen Downloads den Namen (Datei heißt dann „download“)
+const UMLAUT = { ä: "ae", ö: "oe", ü: "ue", Ä: "Ae", Ö: "Oe", Ü: "Ue", ß: "ss" };
+const dateiname = (t) => t.replace(/[äöüÄÖÜß]/g, (c) => UMLAUT[c]).normalize("NFKD").replace(/[^\x20-\x7e]/g, "").replace(/[\\/:*?"<>|]+/g, "-").replace(/\s+/g, "_").slice(0, 80) + ".pdf";
 
 export function versand() {
   let tbFeld = null; // zuletzt fokussiertes Feld im Baustein-Editor (kein reaktiver Zustand)
@@ -96,7 +98,7 @@ export function versand() {
     },
     /** Werte für die Platzhalter aus dem Vorgang. */
     mailKontext(info) {
-      return { db: this.db, kunde: info.kunde || null, projekt: info.projekt || null, rechnung: info.rechnung || null, termin: info.termin || null, mail: info.mail || null, benutzer: this.ich(), beleg: info.titel && info.art !== "mail" ? info.titel : "", betrag: this.werkstatt() ? undefined : info.betrag, gueltigBis: info.gueltigBis || "", heute: heute() };
+      return { db: this.db, kunde: info.kunde || null, projekt: info.projekt || null, rechnung: info.rechnung || null, termin: info.termin || null, mail: info.mail || null, benutzer: this.ich(), beleg: info.titel && info.art !== "mail" ? info.titel : "", betrag: this.werkstatt() ? undefined : info.betrag, gueltigBis: info.gueltigBis || "", heute: heute(), extra: info.extra || null };
     },
     /** Baustein in den offenen Mail-Dialog übernehmen (ersetzt Betreff und Text). */
     mailBaustein(bid, fragen = true) {
@@ -221,7 +223,7 @@ export function versand() {
     async mailMerken(d, nochmal = false) {
       try {
         const i = d.info;
-        const ref = { art: i.art, anlass: i.anlass, titel: i.titel, betrag: i.betrag, gueltigBis: i.gueltigBis, termin: i.termin || null, projektId: i.projekt?.id || "", rechnungId: i.rechnung?.id || "", mailId: i.mail?.id || "", kundeId: i.kunde?.id || "", kunde: i.kunde?.id ? null : i.kunde || null, nachtrag: !!this.druck?.nachtrag };
+        const ref = { art: i.art, anlass: i.anlass, titel: i.titel, betrag: i.betrag, gueltigBis: i.gueltigBis, termin: i.termin || null, projektId: i.projekt?.id || "", rechnungId: i.rechnung?.id || "", mailId: i.mail?.id || "", kundeId: i.kunde?.id || "", kunde: i.kunde?.id ? null : i.kunde || null, nachtrag: !!this.druck?.nachtrag, extra: i.extra || null, kundenUpdateId: i.kundenUpdateId || "" };
         const anh = await Promise.all(d.anhaenge.map(async (a) => ({ name: a.name, typ: a.blob.type, beleg: !!a.beleg, b64: bytesB64(new Uint8Array(await a.blob.arrayBuffer())) })));
         const daten = { ref, an: d.an, cc: d.cc, betreff: d.betreff, text: d.text, bausteinId: d.bausteinId, nochmal };
         try { sessionStorage.setItem(MAIL_MERK, JSON.stringify({ ...daten, anh })); return true; }
@@ -242,7 +244,7 @@ export function versand() {
       sessionStorage.removeItem(MAIL_MERK);
       if (!m) return;
       const r = m.ref, p = this.db.projekte.find((x) => x.id === r.projektId) || null;
-      const info = { art: r.art, anlass: r.anlass, titel: r.titel, betrag: r.betrag, gueltigBis: r.gueltigBis, termin: r.termin, projekt: p, rechnung: this.db.rechnungen.find((x) => x.id === r.rechnungId) || null, mail: this.db.post.find((x) => x.id === r.mailId) || null, kunde: this.kunde(r.kundeId) || r.kunde || null };
+      const info = { art: r.art, anlass: r.anlass, titel: r.titel, betrag: r.betrag, gueltigBis: r.gueltigBis, termin: r.termin, projekt: p, rechnung: this.db.rechnungen.find((x) => x.id === r.rechnungId) || null, mail: this.db.post.find((x) => x.id === r.mailId) || null, kunde: this.kunde(r.kundeId) || r.kunde || null, extra: r.extra || null, kundenUpdateId: r.kundenUpdateId || "" };
       const anh = (m.anh || []).map((a) => ({ name: a.name, beleg: a.beleg, blob: new Blob([Uint8Array.from(atob(a.b64), (c) => c.charCodeAt(0))], { type: a.typ }) }));
       this.mailOeffnen(info, anh);
       Object.assign(this.dialog, { an: m.an, cc: m.cc || "", betreff: m.betreff, text: m.text, bausteinId: m.bausteinId, bausteinIdVorher: m.bausteinId, geaendert: true, fehlt: [], nochmal: !!m.nochmal });
@@ -380,9 +382,10 @@ export function versand() {
       const p = this.db.projekte.find((x) => x.id === info.projekt?.id) || null;
       this.dialog = null;
       if (!sicher) return;
+      if (info.kundenUpdateId) this.kuGesendet?.(info.kundenUpdateId, wie);
       if (info.art === "angebot" && p && !this.druck?.nachtrag) { this.druck = null; this.angebotAlsGesendet(p); return; }
       // Nachfassen auch, wenn aus „E-Mail an Kunden“ der Nachfass-Baustein gewählt wurde
-      const allgemein = !["mail", "rechnung", "angebot", "abnahme", "bestellung"].includes(info.art);
+      const allgemein = !["mail", "rechnung", "angebot", "abnahme", "bestellung", "fortschritt"].includes(info.art);
       if ((info.art === "nachfassen" || (allgemein && anlass === "nachfassen")) && p?.angebotInfo?.gesendet) { this.nachgefasstVermerken(p, "per E-Mail"); return; }
       const r = info.rechnung && this.db.rechnungen.find((x) => x.id === info.rechnung.id);
       if (info.art === "rechnung" && r && !r.versendet) r.versendet = heute();

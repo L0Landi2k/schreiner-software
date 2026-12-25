@@ -11,6 +11,7 @@ LISTEN = [
     "kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer",
     "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine",
     "textbausteine", "aufgaben", "preisquellen", "preisabrufe", "ordner", "feierabende", "stundenabschluesse",
+    "kundenupdates",
 ]
 # Einstellungsobjekte, feldweise als ``_einstellung`` „objekt.feld“ abgelegt (wie OBJEKTE in app/js/abgleich.js;
 # ``ki`` nur am Server, siehe SERVER_OBJEKTE in app/js/serverabgleich.js)

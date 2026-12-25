@@ -1701,3 +1701,43 @@ p.hinweis.warn { background: var(--warn-soft); color: var(--ink); }
 .dialog-fuss.fa-fuss { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
 .fa-fuss .fa-speichern, .fa-fuss > .btn { flex: none; width: auto; }
 @media (max-width: 860px) { .fa-fuss .fa-speichern { min-width: 0; padding: 0 18px; } .fa-ergebnis b { font-size: 20px; } }
+
+/* ---------- Kunden-Updates zum Baufortschritt (kundenupdates.js) ---------- */
+.ku-daumen { flex: none; width: 48px; height: 48px; border-radius: 10px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); padding: 0; display: grid; place-items: center; cursor: pointer; color: var(--muted); }
+.ku-daumen img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ku-daumen.leer-daumen { cursor: default; }
+.ku-zeile { gap: 12px; }
+.ku-zeile .wachsen { min-width: 0; display: grid; gap: 2px; }
+.ku-zeile.dim b { color: var(--muted); font-weight: 520; }
+.ku-karte .card-head small { display: block; margin-top: 2px; }
+.ku-chips { flex-wrap: wrap; }
+.ku-kamera { display: grid; justify-items: center; gap: 6px; padding: 26px 16px; border: 2px dashed var(--line-strong); border-radius: 16px; background: var(--surface-2); cursor: pointer; text-align: center; transition: border-color var(--dauer), background var(--dauer); }
+.ku-kamera:hover, .ku-kamera:focus-within { border-color: var(--oak); }
+.ku-kamera .icon { width: 34px; height: 34px; color: var(--oak); }
+.ku-kamera b { font-size: 17px; }
+.ku-kamera small { color: var(--muted); font-size: 12.5px; }
+.ku-kamera.laedt { opacity: .6; pointer-events: none; }
+.ku-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 10px; }
+.ku-fotos.gross { grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); }
+.ku-foto { position: relative; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); display: grid; }
+.ku-foto img { width: 100%; aspect-ratio: 4 / 3; object-fit: cover; display: block; cursor: zoom-in; }
+.ku-foto > .btn.icon-btn { position: absolute; top: 6px; right: 6px; background: var(--surface); }
+.ku-foto > .btn:not(.icon-btn) { border-radius: 0; border: 0; border-top: 1px solid var(--line); justify-content: center; }
+.ku-foto.weg img { opacity: .3; filter: grayscale(1); }
+.ku-dazu { align-self: end; height: 42px; }
+.ku-etappe { display: grid; gap: 8px; padding: 12px 14px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); }
+.ku-etappe-name { font-weight: 620; border: 0; background: none; font: inherit; font-weight: 620; padding: 4px 0; min-width: 0; flex: 1; color: inherit; }
+.ku-etappe-name:focus { outline: none; border-bottom: 1px solid var(--oak); }
+.ku-etappe textarea { min-height: 0; }
+.ku-todo .todo-text { min-width: 0; }
+@media (max-width: 860px) {
+  .ku-todo { flex-wrap: wrap; }
+  .ku-todo .todo-text { flex: 1 1 calc(100% - 64px); }
+  .ku-todo > .btn { width: 100%; justify-content: center; }
+  .ku-fotos.gross { grid-template-columns: 1fr 1fr; }
+}
+.ku-dialog .hinweis-zeile { display: flex; gap: 10px; align-items: flex-start; }
+.ku-dialog .hinweis-zeile .icon { flex: none; margin-top: 2px; }
+.ku-karte .card-head { flex-wrap: nowrap; align-items: flex-start; gap: 16px; }
+.ku-karte .card-head > div { min-width: 0; }
+.ku-karte .card-head .schalter { flex: none; min-height: 24px; }

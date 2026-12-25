@@ -2,6 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { textbausteineStandard, textbausteineErgaenzen, bausteinFuellen, bausteineFuer, anredeText, ersetzen, werteAus, emlBauen, kopfKodieren, antwortBetreff, adressenTeilen, naechsterTermin, htmlAbsatz, ANLAESSE, SIGNATUR_STANDARD } from "../js/textbausteine.js";
 import { mimeLesen, woerterDekodieren } from "../js/mime.js";
+const TB_ZAHL = textbausteineStandard().length;
 
 const db = () => ({
   firma: { name: "Schreinerei Muster GmbH", telefon: "089 123", email: "info@example.org", web: "www.example.org" },
@@ -147,7 +148,7 @@ test("Update auf zweitem Gerät: Server-Abgleich schickt Startwerte als älteste
   const basis = { ...S.neueBasis("anna"), stand: 7 };
   const aus = S.aenderungenFinden(basis, db, 5000);
   const saat = aus.filter((e) => e.l === "textbausteine" || e.s === "texte.signatur");
-  assert.equal(saat.length, 10, "Startwerte gehen mit, damit der Server sie kennt");
+  assert.equal(saat.length, TB_ZAHL + 1, "Startwerte gehen mit, damit der Server sie kennt");
   assert.ok(saat.every((e) => e.z === S.SAAT_ZEIT), "aber mit ältester Zeit: eine Fassung am Server gewinnt");
   db.textbausteine[1].text = "geändert {unterschrift}";
   assert.equal(S.aenderungenFinden(basis, db, 5000).find((e) => e.s === "tb-nachfassen").z, 5000, "eigene Änderung mit echter Zeit");

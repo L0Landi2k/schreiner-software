@@ -5,6 +5,7 @@
 // Kalkulationswerte: branchenübliche Richtwerte, ausgerichtet am Stundensatz von 80 €.
 
 import { textbausteineStandard, SIGNATUR_STANDARD } from "./textbausteine.js";
+import { kundenUpdatesStandard } from "./kundeninfo.js";
 
 /** Arbeitszeit und Überstundenkonto (Platzhalter, in der App unter Einstellungen › Team änderbar). Index 0 = Montag … 6 = Sonntag. */
 export function arbeitszeitStandard() {
@@ -405,6 +406,8 @@ export function standard() {
       // im Umkreis (Bildschirmpunkte) an vorhandene Ecken; glaetten = wie stark Zittern im Strich ignoriert wird
       skizze: { winkelToleranz: 10, fangAbstand: 24, glaetten: 14 },
       arbeitszeit: arbeitszeitStandard(),
+      // Kunden über den Baufortschritt informieren (Etappen, Texte, Terminvorschläge), siehe kundeninfo.js
+      kundenUpdates: kundenUpdatesStandard(),
       standardKorpus: "sp-weiss",
       rueckwand: "rueckwand",
       kante: "kante-weiss",
@@ -440,6 +443,7 @@ export function standard() {
     datev: datevStandard(), // Einstellungen für den DATEV-Export (mit dem Steuerberater abstimmen)
     outlook: { clientId: "", tenantId: "", postfach: "", kategorien: false, teamLink: "", anmeldung: false, senden: false, entwuerfe: false },
     termine: [],
+    kundenupdates: [], // Meldungen an Kunden zum Baufortschritt { id, projektId, etappe, text, fotos, status, gesendet }
     pinHash: "",
     lagerbuch: [],
     zeiten: [],
