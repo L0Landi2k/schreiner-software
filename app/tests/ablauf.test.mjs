@@ -54,6 +54,7 @@ test("Nächster Schritt folgt dem Ablauf vom Aufmaß bis zum Abschluss", () => {
   const k = { heute: "2026-12-09", bestellungen: [], rechnungen: [], aufgaben: [] };
   const p = { id: "p", nr: "1", titel: "T", status: "Anfrage", positionen: [], aufmass: [] };
   assert.equal(A.naechsterSchritt(db, p, k).text, "Aufmaß erfassen");
+  assert.equal(A.naechsterSchritt(db, p, k).aktion, "aufmassNeu");
   p.aufmass.push({ id: "a" });
   assert.equal(A.naechsterSchritt(db, p, k).aktion, "aufmassKalk");
   p.positionen.push(A.positionAusBaustein(db, db.bausteine[5], nid));
@@ -66,6 +67,8 @@ test("Nächster Schritt folgt dem Ablauf vom Aufmaß bis zum Abschluss", () => {
   db.werte.abschlagAb = 0;
   assert.equal(A.naechsterSchritt(db, p, k).tab, "rechnung");
   assert.equal(A.naechsterSchritt(db, p, { ...k, rechnungen: [{ art: "Abschlagsrechnung" }] }).status, "Fertigung");
+  // Lagerware wird vor der Fertigung für den Auftrag ausgebucht (ein Tipp), erst danach geht es weiter
+  assert.equal(A.naechsterSchritt(db, p, { ...k, rechnungen: [{ art: "Abschlagsrechnung" }], imLager: 2 }).aktion, "entnehmen");
   p.status = "Fertigung";
   assert.equal(A.naechsterSchritt(db, p, { ...k, lieferQuote: { da: 1, gesamt: 3 } }).text, "Ware fehlt noch");
   assert.equal(A.naechsterSchritt(db, p, k).aktion, "termin");
@@ -75,8 +78,11 @@ test("Nächster Schritt folgt dem Ablauf vom Aufmaß bis zum Abschluss", () => {
   assert.equal(A.naechsterSchritt(db, p, k).tab, "abnahme");
   p.abnahme = { unterschrieben: true };
   assert.equal(A.naechsterSchritt(db, p, { ...k, aufgaben: [{ erledigt: false }] }).text, "Mängel beheben");
-  assert.equal(A.naechsterSchritt(db, p, k).text, "Schlussrechnung stellen");
+  assert.equal(A.naechsterSchritt(db, p, k).text, "Rechnung stellen");
+  assert.equal(A.naechsterSchritt(db, p, { ...k, rechnungen: [{ art: "Abschlagsrechnung" }] }).text, "Schlussrechnung stellen");
   assert.equal(A.naechsterSchritt(db, p, { ...k, rechnungen: [{ art: "Schlussrechnung" }] }).status, "Abgeschlossen");
+  // ohne Abschläge heißt die Rechnung über alles schlicht „Rechnung“: Auch sie schließt den Auftrag ab
+  assert.equal(A.naechsterSchritt(db, p, { ...k, rechnungen: [{ art: "Rechnung" }] }).status, "Abgeschlossen");
 });
 
 test("Nachtrag: Änderungen nach dem Auftrag werden eigene Positionen statt stiller Preisänderung", () => {
@@ -233,7 +239,7 @@ test("Nächster Schritt: verweigerte Abnahme führt nicht zur Schlussrechnung", 
   assert.equal(s.text, "Abnahme wiederholen");
   assert.equal(s.tab, "abnahme");
   p.abnahme = { unterschrieben: true, ergebnis: "ohne" };
-  assert.equal(A.naechsterSchritt(db, p, { heute: "2026-12-09", rechnungen: [], aufgaben: [] }).text, "Schlussrechnung stellen");
+  assert.equal(A.naechsterSchritt(db, p, { heute: "2026-12-09", rechnungen: [], aufgaben: [] }).text, "Rechnung stellen");
 });
 
 test("Import: Kundennummer wird nicht als Name gelesen, PLZ behält die führende Null", () => {

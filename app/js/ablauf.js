@@ -1,7 +1,7 @@
 // Ablauf eines Auftrags: nächster Schritt, Aufgaben für heute, Angebotsstatus mit Wiedervorlage,
 // Nachträge nach Auftragserteilung, Bestellvorschlag über alle Aufträge, Bausteine, Skizzen und Import.
 // Reine Funktionen, ohne Oberfläche (Tests in app/tests/ablauf.test.mjs).
-import { zahl, projektRechnen, positionRechnen, findeMaterial, plattenFlaeche, moebelZeilen } from "./rechnen.js";
+import { zahl, projektRechnen, positionRechnen, findeMaterial, plattenFlaeche, moebelZeilen, entnommenMenge } from "./rechnen.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 export const isoTag = (d) => { const x = new Date(d); return `${x.getFullYear()}-${String(x.getMonth() + 1).padStart(2, "0")}-${String(x.getDate()).padStart(2, "0")}`; };
@@ -117,7 +117,7 @@ export function naechsterSchritt(db, p, k) {
   const offeneMaengel = (k.aufgaben || []).filter((a) => !a.erledigt);
   if (ang.stand === "abgelehnt") return { text: "Angebot abgelehnt", unter: ang.text, aktion: "tab", tab: "angebot", dringend: false, ruht: true };
   if (ph === 0 || ph === 1) {
-    if (!pos && !(p.aufmass || []).length) return { text: "Aufmaß erfassen", unter: "Maße, Fotos und Skizze vom Kunden", aktion: "tab", tab: "aufmass", dringend: false };
+    if (!pos && !(p.aufmass || []).length) return { text: "Aufmaß erfassen", unter: "Maße, Fotos und Skizze vom Kunden. Ohne Aufmaß geht es über „Kalkulation“ direkt zum Preis.", aktion: "aufmassNeu", tab: "aufmass", dringend: false };
     if (!pos) return { text: "Aufmaß kalkulieren", unter: `${p.aufmass.length} Aufmaß${p.aufmass.length === 1 ? "" : "e"} vorhanden`, aktion: "aufmassKalk", tab: "aufmass", dringend: true };
     if (ang.stand === "entwurf") return { text: "Angebot senden", unter: p.angebotNr ? "Angebot " + p.angebotNr + " ist fertig" : "Kalkulation steht", aktion: "angebotSenden", tab: "angebot", dringend: true };
     if (ang.stand === "faellig") return { text: "Beim Kunden nachfassen", unter: ang.text, aktion: "nachfassen", tab: "angebot", dringend: true };
@@ -129,6 +129,8 @@ export function naechsterSchritt(db, p, k) {
     const offen = (k.bestellungen || []).filter((b) => b.art === "Bestellung" && b.status === "offen");
     if (offen.length) return { text: "Bestellung absenden", unter: offen.map((b) => b.nr).join(", ") + " noch nicht verschickt", aktion: "bestellungSenden", tab: "material", dringend: true };
     if (zahl(db.werte.abschlagProzent) > 0 && !(k.rechnungen || []).length && projektRechnen(db, p).netto >= zahl(db.werte.abschlagAb)) return { text: "Abschlagsrechnung stellen", unter: `${db.werte.abschlagProzent} % bei Auftrag`, aktion: "tab", tab: "rechnung", dringend: true };
+    const imLager = k.imLager || 0;
+    if (imLager > 0) return { text: "Material aus dem Lager nehmen", unter: `${imLager} Material${imLager === 1 ? " liegt" : "ien liegen"} im Lager und ${imLager === 1 ? "wird" : "werden"} für diesen Auftrag ausgebucht`, aktion: "entnehmen", tab: "material", dringend: true };
     return { text: "Fertigung starten", unter: "Material ist bestellt oder am Lager", aktion: "status", status: st[3], dringend: false };
   }
   if (ph === 3) {
@@ -142,8 +144,8 @@ export function naechsterSchritt(db, p, k) {
     if (ab.unterschrieben && ab.ergebnis === "nein") return { text: "Abnahme wiederholen", unter: "Abnahme wurde verweigert" + (offeneMaengel.length ? `, ${offeneMaengel.length} ${offeneMaengel.length === 1 ? "Mangel" : "Mängel"} offen` : ""), aktion: "tab", tab: "abnahme", dringend: true };
     if (!ab.unterschrieben) return { text: "Abnahme mit dem Kunden", unter: "Protokoll mit Unterschrift und Fotos", aktion: "tab", tab: "abnahme", dringend: true };
     if (offeneMaengel.length) return { text: "Mängel beheben", unter: `${offeneMaengel.length} offen aus der Abnahme`, aktion: "tab", tab: "abnahme", dringend: true };
-    if (!(k.rechnungen || []).some((r) => r.art === "Schlussrechnung")) return { text: "Schlussrechnung stellen", unter: "Abnahme ist erfolgt", aktion: "tab", tab: "rechnung", dringend: true };
-    return { text: "Auftrag abschließen", unter: "Schlussrechnung ist gestellt", aktion: "status", status: st[5], dringend: false };
+    if (!(k.rechnungen || []).some((r) => r.art === "Schlussrechnung" || r.art === "Rechnung")) return { text: (k.rechnungen || []).some((r) => r.art === "Abschlagsrechnung") ? "Schlussrechnung stellen" : "Rechnung stellen", unter: "Abnahme ist erfolgt", aktion: "tab", tab: "rechnung", dringend: true };
+    return { text: "Auftrag abschließen", unter: "Rechnung ist gestellt", aktion: "status", status: st[5], dringend: false };
   }
   return { text: "Nachkalkulation ansehen", unter: "Auftrag ist abgeschlossen", aktion: "tab", tab: "nachkalkulation", dringend: false, ruht: true };
 }
@@ -170,9 +172,8 @@ export function bruttoBedarf(db, p) {
 }
 /** Bedarf eines Projekts, der noch weder bestellt noch aus dem Lager entnommen ist (inkl. Verschnitt). */
 export function offenerBedarf(db, p) {
-  if (p.entnommen) return [];
   const bestellt = bestelltFuer(db, p.id);
-  return [...bruttoBedarf(db, p).entries()].map(([id, menge]) => ({ material: findeMaterial(db, id), menge: r2(Math.max(0, menge - (bestellt.get(id) || 0))) })).filter((x) => x.menge > 0.001);
+  return [...bruttoBedarf(db, p).entries()].map(([id, menge]) => ({ material: findeMaterial(db, id), menge: r2(Math.max(0, menge - (bestellt.get(id) || 0) - entnommenMenge(p, id, menge))) })).filter((x) => x.menge > 0.001);
 }
 /**
  * Ware, die für einen laufenden Auftrag bestellt und schon geliefert wurde, liegt im Lagerbestand,

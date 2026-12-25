@@ -29,7 +29,7 @@ class LoginErforderlichMiddleware:
     """Alle Seiten außer Login, statische Dateien und PWA-Manifest erfordern eine Anmeldung."""
 
     # /kalender/ics/ schützt ein geheimes Token im Link (Kalender-Abo in Outlook)
-    OFFEN = ("/api/v1/", "/login", "/static/", "/manifest.webmanifest", "/sw.js", "/offline", "/system/login", "/gesund", "/kalender/ics/")
+    OFFEN = ("/api/v1/", "/login", "/static/", "/manifest.webmanifest", "/sw.js", "/offline", "/system/login", "/gesund", "/kalender/ics/", "/fortschritt/")
 
     def __init__(self, get_response):
         self.get_response = get_response
@@ -47,10 +47,10 @@ class LoginErforderlichMiddleware:
 
 
 class AlteOberflaecheMiddleware:
-    """Im Server-Betrieb mit öffentlicher Adresse ist nur die Web-App erreichbar (Schnittstelle /api/v1/ und
-    Gesundheitsprüfung). Die frühere Server-Oberfläche und /system/ antworten dann mit 404."""
+    """Im Server-Betrieb mit öffentlicher Adresse ist nur die Web-App erreichbar (Schnittstelle /api/v1/,
+    Gesundheitsprüfung und Projektseite für Kunden). Die frühere Server-Oberfläche und /system/ antworten dann mit 404."""
 
-    OFFEN = ("/api/v1/", "/gesund")
+    OFFEN = ("/api/v1/", "/gesund", "/fortschritt/")  # Projektseite für Kunden (geheimer Link)
 
     def __init__(self, get_response):
         self.get_response = get_response

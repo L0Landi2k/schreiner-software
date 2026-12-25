@@ -69,13 +69,14 @@ export function anfahrt(SCHLUESSEL) {
     },
 
     /** Entfernung für eine Anfahrt (sp.anfahrt oder projekt.anfahrt) ermitteln. Trägt km, Minuten und Quelle ein. */
-    async entfernungBerechnen(a) {
+    async entfernungBerechnen(a, still = false) {
       if (!a || this.fahrtLaeuft) return;
+      const sag = (t) => { if (!still) this.melde(t); }; // still: von selbst angestoßen, Fehlschläge stören nicht
       const adresse = (a.adresse || "").trim();
-      if (!adresse) { this.melde("Bitte zuerst die Adresse des Kunden eintragen."); return; }
+      if (!adresse) { sag("Bitte zuerst die Adresse des Kunden eintragen."); return; }
       const e = this.db.regeln.entfernung || {};
-      if (!e.aktiv || !e.adressdienst) { this.melde("Die automatische Entfernung ist ausgeschaltet. Bitte die km von Hand eintragen."); return; }
-      if (navigator.onLine === false) { this.melde("Keine Internetverbindung. Bitte die km von Hand eintragen."); return; }
+      if (!e.aktiv || !e.adressdienst) { sag("Die automatische Entfernung ist ausgeschaltet. Bitte die km von Hand eintragen."); return; }
+      if (navigator.onLine === false) { sag("Keine Internetverbindung. Bitte die km von Hand eintragen."); return; }
       this.fahrtLaeuft = true;
       a.geaendert = false;
       try {
@@ -83,9 +84,9 @@ export function anfahrt(SCHLUESSEL) {
         try {
           start = await this.firmaOrt();
           ziel = await this.ortSuchen(adresse);
-        } catch { this.melde("Der Adressdienst ist gerade nicht erreichbar. Bitte die km von Hand eintragen."); return; }
-        if (!start) { this.melde("Die Firmenadresse wurde nicht gefunden. Bitte unter Einstellungen › Firma prüfen."); return; }
-        if (!ziel) { this.melde("Adresse nicht gefunden. Bitte mit Straße, PLZ und Ort eintragen oder die km von Hand."); return; }
+        } catch { sag("Der Adressdienst ist gerade nicht erreichbar. Bitte die km von Hand eintragen."); return; }
+        if (!start) { sag("Die Firmenadresse wurde nicht gefunden. Bitte unter Einstellungen › Firma prüfen."); return; }
+        if (!ziel) { sag("Adresse nicht gefunden. Bitte mit Straße, PLZ und Ort eintragen oder die km von Hand."); return; }
         let route = null;
         if (e.routendienst) {
           try { route = R.routeAuswerten(await holen(`${e.routendienst}${start.lon},${start.lat};${ziel.lon},${ziel.lat}?overview=false`)); } catch { route = null; }
@@ -94,8 +95,19 @@ export function anfahrt(SCHLUESSEL) {
         else Object.assign(a, { km: R.strasseAusLuftlinie(this.db, start, ziel), minuten: "", quelle: "luftlinie" });
         a.ziel = ziel.name || adresse;
         a.stand = new Date().toISOString().slice(0, 10);
-        this.melde(route ? `Entfernung: ${this.fmt(a.km, 1)} km, ${a.minuten} Min. einfach.` : `Routendienst nicht erreichbar: ${this.fmt(a.km, 1)} km geschätzt (Luftlinie × ${this.fmt(this.db.werte.fahrtUmweg)}).`);
+        sag(route ? `Entfernung: ${this.fmt(a.km, 1)} km, ${a.minuten} Min. einfach.` : `Routendienst nicht erreichbar: ${this.fmt(a.km, 1)} km geschätzt (Luftlinie × ${this.fmt(this.db.werte.fahrtUmweg)}).`);
       } finally { this.fahrtLaeuft = false; }
+    },
+    /**
+     * Adresse des Kunden in die Anfahrt übernehmen, solange dort nichts von Hand steht, und die Entfernung einmal
+     * von selbst holen (ein Abruf je Adresse, nie beim Tippen). `a` ist projekt.anfahrt oder sp.anfahrt.
+     */
+    anfahrtVomKunden(p, a = p?.anfahrt) {
+      if (!p || !a || a.aus || a.geaendert || p.auftragStand || (a.adresse || "").trim() || R.zahl(a.km) > 0) return;
+      const adr = this.kundeAdresse(p);
+      if (!adr) return;
+      a.adresse = adr;
+      if (this.db.regeln.entfernung?.aktiv && navigator.onLine !== false) this.entfernungBerechnen(a, true);
     },
     kmVonHand(a) { a.quelle = "hand"; a.minuten = ""; },
 

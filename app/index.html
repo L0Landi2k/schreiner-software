@@ -191,7 +191,7 @@
           <div class="card-body reihe zwischen"><span><b>Demo-Betrieb.</b> Alle Kunden und Aufträge sind erfunden. Probier alles aus, es geht nichts kaputt.</span><span class="reihe"><button class="btn klein" @click="tourStart()">5-Minuten-Einführung</button><button class="btn klein ghost" @click="demoZuruecksetzen()">Demo zurücksetzen</button></span></div>
         </div>
         <header class="kopf">
-          <div><h1 x-text="'Guten ' + (new Date().getHours() < 11 ? 'Morgen' : new Date().getHours() < 18 ? 'Tag' : 'Abend') + (ich() ? ', ' + ich().name.split(' ')[0] : '')"></h1><p class="sub" x-text="new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (zeigeTagesplan() ? ' · Tagesplan' : (heuteZahl() ? ' · ' + heuteZahl() + ' Dinge zu tun' : ' · Alles erledigt'))"></p></div>
+          <div><h1 x-text="'Guten ' + (new Date().getHours() < 11 ? 'Morgen' : new Date().getHours() < 18 ? 'Tag' : 'Abend') + (ich() ? ', ' + ich().name.split(' ')[0] : '')"></h1><p class="sub" x-text="new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (zeigeTagesplan() ? ' · Tagesplan' : (heuteZahl() ? ' · ' + (heuteZahl() === 1 ? 'eine Sache zu tun' : heuteZahl() + ' Dinge zu tun') : ' · Alles erledigt'))"></p></div>
           <div class="kopf-aktion">
             <div class="umschalter nur-buero" role="tablist" aria-label="Ansicht"><button :class="{ an: heuteAnsicht !== 'werkstatt' }" @click="heuteAnsicht = ''">Büro</button><button :class="{ an: heuteAnsicht === 'werkstatt' }" @click="heuteAnsicht = 'werkstatt'">Werkstatt</button></div>
             <button class="btn nur-buero nur-breit" @click="projektNeu()"><svg class="icon"><use href="#i-plus"/></svg>Neue Anfrage</button>
@@ -269,7 +269,7 @@
             <!-- Büro: was heute zu tun ist -->
             <template x-if="!zeigeTagesplan()">
               <div class="card">
-                <div class="card-head"><h2>Zu tun</h2><span class="badge" :class="heuteListe().length + preiseFaellig().length ? 'warn' : 'ok'" x-text="heuteListe().length + preiseFaellig().length ? (heuteListe().length + preiseFaellig().length) + ' offen' : 'alles erledigt'"></span></div>
+                <div class="card-head"><h2>Zu tun</h2><span class="badge" :class="heuteListe().length + preiseFaellig().length + kuFaellig().length ? 'warn' : 'ok'" x-text="heuteListe().length + preiseFaellig().length + kuFaellig().length ? (heuteListe().length + preiseFaellig().length + kuFaellig().length) + ' offen' : 'alles erledigt'"></span></div>
                 <div class="liste">
                   <template x-for="x in heuteListe()" :key="x.p.id">
                     <div class="todo">
@@ -283,7 +283,18 @@
                   <template x-for="q in preiseFaellig()" :key="q.id">
                     <div class="todo"><button class="todo-text" @click="preiseOeffnen()"><b x-text="'Preise von ' + lieferantName(q.lieferantId) + ' aktualisieren'"></b><small x-text="preisAlter(q) + ' · ' + (q.hinweis || 'Preisdatei einlesen')"></small></button><button class="btn klein tonal" @click="preiseOeffnen()">Aktualisieren</button></div>
                   </template>
-                  <div class="leer" x-show="!heuteListe().length && !ueberfaellige().length && !preiseFaellig().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
+                  <template x-for="x in kuFaellig()" :key="x.art + (x.u?.id || x.p.id)">
+                    <div class="todo ku-todo">
+                      <button class="ku-daumen" x-show="x.u?.fotos?.length" @click="kuPruefen(x.u?.id)" aria-label="Foto ansehen"><img :src="fotoSrc(x.u?.fotos?.[0])" alt=""></button>
+                      <span class="ku-daumen leer-daumen" x-show="!x.u?.fotos?.length"><svg class="icon"><use :href="x.etappe?.fertig || kuEtappe(x.u?.etappe)?.fertig ? '#i-check' : '#i-send'"/></svg></span>
+                      <button class="todo-text" @click="x.u ? kuPruefen(x.u.id) : kuPruefen('', x.p.id, x.etappe.id)">
+                        <b x-text="x.u ? 'Kunden-Update: ' + (kuEtappe(x.u.etappe)?.name || x.u.etappeName || 'Foto') : (x.etappe.fertig ? 'Kunden melden: fertig, Montagetermin' : 'Kunden melden: ' + x.etappe.name)"></b>
+                        <small x-text="x.p.titel + ' · ' + kundeName(x.p.kundeId) + (x.u ? ' · ' + (x.u.fotos?.length ? 'Foto von ' + (x.u.von || 'der Werkstatt') : 'ohne Foto') : ' · Status ' + x.p.status)"></small>
+                      </button>
+                      <button class="btn klein tonal" @click="x.u ? kuPruefen(x.u.id) : kuPruefen('', x.p.id, x.etappe.id)">Ansehen und senden</button>
+                    </div>
+                  </template>
+                  <div class="leer" x-show="!heuteListe().length && !ueberfaellige().length && !preiseFaellig().length && !kuFaellig().length"><b>Nichts liegt herum.</b> Neue Anfragen beginnen mit „Neue Anfrage“ oder dem Schnellpreis.</div>
                 </div>
               </div>
             </template>
@@ -338,6 +349,7 @@
                       <button class="btn primary" x-show="meineUhr()?.projektId === x.p.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button>
                       <a class="btn" :href="'#/projekt/' + x.p.id + '/material'"><svg class="icon"><use href="#i-package"/></svg>Material</a>
                       <a class="btn" x-show="x.montage" :href="'#/projekt/' + x.p.id + '/abnahme'"><svg class="icon"><use href="#i-check"/></svg>Abnahme</a>
+                      <button class="btn" x-show="kuAn(x.p) && x.p.kundeId && !x.montage" @click="kuFotoStart(x.p)"><svg class="icon"><use href="#i-camera"/></svg>Foto für Kunden<i class="tab-zahl" x-show="kuMeineOffen(x.p).length" x-text="kuMeineOffen(x.p).length" title="beim Büro zur Freigabe"></i></button>
                     </div>
                   </div>
                 </template>
@@ -638,7 +650,7 @@
             <input class="titel-eingabe" x-model="projekt.titel" placeholder="Projekttitel" aria-label="Projekttitel">
             <div class="reihe meta">
               <span class="dim" x-text="'Kommission ' + projekt.nr"></span>
-              <select class="schlicht" x-model="projekt.kundeId" aria-label="Kunde">
+              <select class="schlicht" x-model="projekt.kundeId" aria-label="Kunde" @change="anfahrtVomKunden(projekt)">
                 <option value="">Kunde wählen …</option>
                 <template x-for="k in db.kunden" :key="k.id"><option :value="k.id" :selected="k.id === projekt.kundeId" x-text="(k.name || k.firma) + (k.ort ? ', ' + k.ort : '')"></option></template>
               </select>
@@ -647,9 +659,10 @@
               <button class="link" x-show="!projekt.kundeId" @click="kundeNeu(projekt)">+ Neuer Kunde</button>
             </div>
           </div>
-          <div class="projekt-rechts"><div class="summe-kopf nur-buero"><small>Netto</small><b x-text="euro(rech(projekt).netto)"></b></div>
+          <div class="projekt-rechts"><div class="summe-kopf nur-buero"><small>Netto</small><b x-text="euro(rech(projekt).netto)"></b></div><div class="reihe kopf-knoepfe">
+            <button class="btn klein nur-buero" x-show="projekt.status !== db.status.at(-1)" @click="projektEinplanen(projekt)" title="Leute für diesen Auftrag im Kalender einplanen"><svg class="icon"><use href="#i-calendar"/></svg>Einplanen</button>
             <button class="btn klein" x-show="meineUhr()?.projektId !== projekt.id && projekt.status !== db.status.at(-1)" @click="uhrStart(projekt.id, uhr.gruppe)"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
-            <button class="btn klein primary" x-show="meineUhr()?.projektId === projekt.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button></div>
+            <button class="btn klein primary" x-show="meineUhr()?.projektId === projekt.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button></div></div>
         </header>
 
         <div class="phasen">
@@ -741,11 +754,11 @@
                 <div class="card-head"><h2>Unterschriften</h2></div>
                 <div class="card-body unterschriften">
                   <div x-data="zeichnen(() => ab.kunde, 1000, 300)" class="unterschrift">
-                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
+                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><text x="500" y="150" text-anchor="middle" class="unterschrift-leer" x-show="leer() && !ab.unterschrieben">Hier unterschreiben</text><path :d="d()"/></svg>
                     <div class="reihe zwischen"><small x-text="'Kunde' + (ab.anwesend ? ': ' + ab.anwesend : '')"></small><button class="link" x-show="!ab.unterschrieben && !leer()" @click="leeren()">Neu</button></div>
                   </div>
                   <div x-data="zeichnen(() => ab.firma, 1000, 300)" class="unterschrift">
-                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><path :d="d()"/></svg>
+                    <svg x-ref="flaeche" viewBox="0 0 1000 300" class="zeichenflaeche" :class="{ gesperrt: ab.unterschrieben }" @pointerdown="!ab.unterschrieben && (abnahmeHalten(projekt), runter($event))" @pointermove="zug($event)" @pointerup="hoch()" @pointercancel="hoch()"><line x1="40" y1="240" x2="960" y2="240"/><text x="500" y="150" text-anchor="middle" class="unterschrift-leer" x-show="leer() && !ab.unterschrieben">Hier unterschreiben</text><path :d="d()"/></svg>
                     <div class="reihe zwischen"><small x-text="'Für ' + db.firma.name + (ab.fuerUns ? ': ' + ab.fuerUns : '')"></small><button class="link" x-show="!ab.unterschrieben && !leer()" @click="leeren()">Neu</button></div>
                   </div>
                 </div>
@@ -986,11 +999,11 @@
             <div class="card-head"><h2>Soll und Ist</h2><button class="btn klein nur-buero" @click="stundenAlsPosition(projekt)">Gebuchte Stunden als Position abrechnen</button></div>
             <div class="card-body">
               <div class="soll-ist">
-                <div><small>Kalkuliert</small><b x-text="fmt(rech(projekt).stunden, 1) + ' Std.'"></b></div>
+                <div><small>Kalkuliert<span class="nur-breit"> mit Fahrzeit</span></small><b x-text="fmt(nachkalk(projekt).stundenSoll, 1) + ' Std.'"></b></div>
                 <div><small>Gebucht</small><b x-text="fmt(istStunden(projekt), 1) + ' Std.'"></b></div>
-                <div><small>Rest</small><b :class="{ rot: rech(projekt).stunden - istStunden(projekt) < 0 }" x-text="fmt(rech(projekt).stunden - istStunden(projekt), 1) + ' Std.'"></b></div>
+                <div><small>Rest</small><b :class="{ rot: nachkalk(projekt).stundenSoll - istStunden(projekt) < 0 }" x-text="fmt(nachkalk(projekt).stundenSoll - istStunden(projekt), 1) + ' Std.'"></b></div>
               </div>
-              <div class="fortschritt" :class="{ ueber: istStunden(projekt) > rech(projekt).stunden && rech(projekt).stunden > 0 }"><span :style="'width:' + anteil(istStunden(projekt), rech(projekt).stunden) + '%'"></span></div>
+              <div class="fortschritt" :class="{ ueber: istStunden(projekt) > nachkalk(projekt).stundenSoll && nachkalk(projekt).stundenSoll > 0 }"><span :style="'width:' + anteil(istStunden(projekt), nachkalk(projekt).stundenSoll) + '%'"></span></div>
             </div>
           </div>
           <div class="card">
@@ -1058,17 +1071,18 @@
         <!-- Rechnung -->
         <div x-show="tab === 'rechnung'" class="stapel schmal-spalte">
           <div class="card hinweis warn" x-show="!firmaVollstaendig()"><div class="card-body reihe zwischen"><span>Für Rechnungen fehlt noch die Bankverbindung (IBAN) in den Firmendaten.</span><a class="btn klein" href="#/einstellungen">Eintragen</a></div></div>
-          <div class="card">
+          <div class="card hinweis" x-show="hatSchluss(projekt)"><div class="card-body reihe zwischen"><span><b>Die Rechnung ist gestellt.</b> Ändern geht nur über Storno: Rechnung unten öffnen, „Stornieren“, danach neu stellen.</span></div></div>
+          <div class="card" x-show="!hatSchluss(projekt)">
             <div class="card-head"><h2>Rechnung stellen</h2></div>
             <div class="card-body stapel">
               <div class="felder zwei">
-                <label class="feld"><span>Leistungsdatum</span><input type="date" x-model="neueRechnung.leistungsdatum"></label>
+                <label class="feld"><span>Leistungsdatum <small class="dim" x-text="neueRechnung.leistungsdatum ? '' : (projekt.abnahme?.unterschrieben ? 'Tag der Abnahme' : 'heute')"></small></span><input type="date" :value="neueRechnung.leistungsdatum || leistungsdatumVorschlag(projekt)" @change="neueRechnung.leistungsdatum = $event.target.value"></label>
                 <div class="feld"><span>Auftragssumme netto</span><div class="festwert"><b x-text="euro(rech(projekt).netto)"></b></div></div>
               </div>
               <div class="reihe">
                 <span class="mit-einheit abschlag"><input type="number" min="1" max="100" step="any" x-model.number="neueRechnung.prozent" aria-label="Abschlag in Prozent"><em>%</em></span>
                 <button class="btn" @click="abschlagErstellen(projekt)" :disabled="hatSchluss(projekt)">Abschlagsrechnung</button>
-                <button class="btn primary" @click="schlussErstellen(projekt)" :disabled="hatSchluss(projekt)" x-text="abschlaegeVon(projekt).length ? 'Schlussrechnung' : 'Rechnung über alles'"></button>
+                <button class="btn primary" @click="schlussErstellen(projekt)" :disabled="hatSchluss(projekt)" x-text="abschlaegeVon(projekt).length ? 'Schlussrechnung stellen' : 'Rechnung über alles stellen'"></button>
               </div>
               <p class="klein-text">Eine erstellte Rechnung ist festgeschrieben und kann nur storniert werden. Für Geschäftskunden mit E-Rechnungspflicht bitte die Vorgabe des Steuerberaters beachten.</p>
             </div>
@@ -1103,6 +1117,26 @@
             <div class="nur-buero"><button class="btn ghost gefahr" @click="projektLoeschen(projekt)"><svg class="icon"><use href="#i-trash"/></svg>Projekt löschen</button></div>
           </div>
           <div class="stapel">
+          <div class="card ku-karte" x-show="kuAktiv()">
+            <div class="card-head"><div><h2>Kunden-Updates</h2><small class="dim" x-text="kuAn(projekt) ? 'Der Kunde bekommt Bilder aus der Werkstatt, sobald das Büro sie freigibt.' : 'Ausgeschaltet: der Kunde bekommt keine Updates.'"></small></div>
+              <label class="schalter nur-buero" :title="kuAn(projekt) ? 'Ausschalten' : 'Einschalten'"><input type="checkbox" :checked="kuAn(projekt)" @change="kuSchalten(projekt, $event.target.checked)" aria-label="Kunden-Updates für dieses Projekt"><i></i></label></div>
+            <div class="liste">
+              <template x-for="u in kuVon(projekt)" :key="u.id">
+                <div class="liste-zeile kompakt ku-zeile" :class="{ dim: u.status === 'verworfen' }">
+                  <button class="ku-daumen" x-show="u.fotos?.length" @click="fotoZeigen(u.fotos[0])" aria-label="Foto ansehen"><img :src="fotoSrc(u.fotos?.[0])" alt=""></button>
+                  <span class="ku-daumen leer-daumen" x-show="!u.fotos?.length"><svg class="icon"><use href="#i-mail"/></svg></span>
+                  <div class="wachsen"><b x-text="u.etappeName || kuEtappe(u.etappe)?.name || 'Kunden-Update'"></b><small x-text="kuStatusText(u) + (u.von ? ' · Foto von ' + u.von : '')"></small></div>
+                  <button class="btn klein tonal nur-buero" x-show="u.status === 'vorschlag' && kuAn(projekt)" @click="kuPruefen(u.id)">Senden</button>
+                  <button class="btn klein ghost" x-show="u.status === 'vorschlag' && werkstatt() && u.benutzerId === ich()?.id" @click="kuVorschlagZurueck(u)">Zurückziehen</button>
+                </div>
+              </template>
+              <div class="leer" x-show="!kuVon(projekt).length && kuAn(projekt)">Noch keine Updates. Die Werkstatt macht im Tagesplan mit „Foto für Kunden“ ein Bild, das Büro schickt es mit einem Tipp.</div>
+            </div>
+            <div class="card-body reihe" x-show="kuAn(projekt) && projekt.kundeId">
+              <button class="btn klein" @click="kuFotoStart(projekt)"><svg class="icon"><use href="#i-camera"/></svg>Foto für Kunden</button>
+              <button class="btn klein tonal nur-buero" @click="kuPruefen('', projekt.id)"><svg class="icon"><use href="#i-send"/></svg>Update ohne Foto</button>
+            </div>
+          </div>
           <div class="card">
             <div class="card-head"><h2>Verknüpft mit</h2></div>
             <div class="liste">
@@ -1374,6 +1408,7 @@
       <section class="seite">
         <header class="kopf">
           <div><h1>Rechnungen</h1><p class="sub">Offen: <span x-text="euro(offeneSumme())"></span>. Neue Rechnungen entstehen im Projekt unter „Rechnung“.</p></div>
+          <div class="kopf-aktion nur-buero"><button class="btn" @click="datevDialog('ausgang')" title="Buchungsstapel und Belege eines Monats für den Steuerberater"><svg class="icon"><use href="#i-download"/></svg>Für den Steuerberater</button></div>
         </header>
         <div class="card">
           <div class="liste">
@@ -2050,7 +2085,7 @@
       <section class="seite">
         <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div><div class="kopf-aktion" x-show="db.firma.checkliste"><a class="btn" :href="db.firma.checkliste" target="_blank" rel="noopener"><svg class="icon"><use href="#i-check"/></svg>Checkliste bis zum Live-Gang</a></div></header>
         <div class="tabs">
-          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['bausteine', 'Textbausteine'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
+          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['bausteine', 'Textbausteine'], ['kundenupdates', 'Kunden-Updates'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]; if (t[0] === 'zugaenge') verwLaden(); if (t[0] === 'protokoll') verwProtokoll()" x-text="t[1]"></button>
           </template>
         </div>
@@ -2176,6 +2211,35 @@
             </div>
           </div>
           <button class="btn ghost schmal-spalte" @click="tbStandardZurueck()">Fehlende Standard-Bausteine wieder ergänzen</button>
+        </div>
+
+        <div x-show="einstTab === 'kundenupdates'" class="stapel schmal-spalte" x-data="{ get R() { return db.regeln.kundenUpdates } }">
+          <div class="card">
+            <div class="card-head"><div><h2>Kunden am Baufortschritt teilhaben lassen</h2><small class="dim">Die Werkstatt macht ein Foto, das Büro schickt es mit einem Tipp als Mail. Ohne Freigabe geht nichts raus.</small></div></div>
+            <div class="card-body felder zwei">
+              <label class="schalter ganz"><input type="checkbox" x-model="R.aktiv"><i></i><span>Kunden-Updates verwenden</span></label>
+              <label class="schalter ganz" x-show="R.aktiv"><input type="checkbox" x-model="R.standardAn"><i></i><span>Für alle Projekte eingeschaltet (am Projekt unter „Akte“ einzeln abschaltbar)</span></label>
+              <label class="feld" x-show="R.aktiv"><span>Montagetermin frühestens nach</span><div class="mit-einheit"><input type="number" min="0" max="30" x-model.number="R.terminVorlaufTage"><em>Werktage</em></div></label>
+              <label class="feld" x-show="R.aktiv"><span>Terminvorschläge in der Fertig-Mail</span><div class="mit-einheit"><input type="number" min="0" max="6" x-model.number="R.terminAnzahl"><em>Tage</em></div></label>
+            </div>
+          </div>
+          <div class="card" x-show="R.aktiv">
+            <div class="card-head"><div><h2>Etappen und Texte</h2><small class="dim">Der Text steht in der Mail nach der Anrede. {betreff} wird durch den Projekttitel ersetzt. Etappen mit Status erscheinen von selbst auf „Heute“, wenn das Projekt so weit ist.</small></div><button class="btn klein tonal" @click="kuEtappeNeu()"><svg class="icon"><use href="#i-plus"/></svg>Etappe</button></div>
+            <div class="card-body stapel">
+              <template x-for="(e, i) in kuEtappen()" :key="e.id">
+                <div class="ku-etappe">
+                  <div class="reihe zwischen"><input class="ku-etappe-name" :value="e.name" @input="kuEtappenEigen()[i].name = $event.target.value" aria-label="Name der Etappe">
+                    <span class="reihe"><label class="schalter klein"><input type="checkbox" :checked="e.foto !== false" @change="kuEtappenEigen()[i].foto = $event.target.checked"><i></i><span>mit Foto</span></label>
+                      <select class="schlicht klein-text" :value="Number.isInteger(e.bei) ? e.bei : ''" @change="kuEtappenEigen()[i].bei = $event.target.value === '' ? undefined : +$event.target.value" aria-label="Von selbst vorschlagen ab Status"><option value="">von Hand</option><template x-for="(s, si) in db.status" :key="s"><option :value="si" :selected="e.bei === si" x-text="'ab ' + s"></option></template></select>
+                      <button class="btn icon-btn ghost klein" x-show="!e.fertig" @click="kuEtappeWeg(i)" aria-label="Etappe entfernen"><svg class="icon"><use href="#i-trash"/></svg></button></span></div>
+                  <textarea rows="2" :value="e.text" @input="kuEtappenEigen()[i].text = $event.target.value" aria-label="Text der Etappe"></textarea>
+                  <small class="dim" x-show="e.fertig">Die Fertig-Mail nennt dazu den vereinbarten Montagetermin oder schlägt freie Tage vor (ohne Wochenenden, Feiertage und Tage mit Montage im Kalender).</small>
+                </div>
+              </template>
+              <div class="reihe"><button class="link" @click="einstTab = 'bausteine'">Mail-Texte (Bausteine „Baufortschritt“ und „Fertig“) bearbeiten</button><span class="wachsen"></span><button class="btn klein ghost" @click="kuEtappenZurueck()">Startwerte</button></div>
+            </div>
+          </div>
+          <div class="card"><div class="card-body"><p class="klein-text dim">Gute Bilder wirken, schlechte schaden: Unscharfe, dunkle oder unaufgeräumte Fotos lieber nicht senden. Updates gehören zum Auftrag und gehen nur an Kunden mit Projekt. Wer keine möchte, wird am Projekt ausgeschaltet. Lieber drei verlässliche Meldungen als viele, die dann ausbleiben.</p></div></div>
         </div>
 
         <div x-show="einstTab === 'lieferanten'" class="stapel">
@@ -2896,7 +2960,7 @@
       <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neues Material' : 'Material bearbeiten'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt felder zwei">
         <label class="feld ganz"><span>Bezeichnung</span><input x-model="dialog.daten.name" x-init="dialog.neu && $nextTick(() => $el.focus())"></label>
-        <label class="feld"><span>Art</span><select x-model="dialog.daten.art"><template x-for="a in db.materialarten" :key="a"><option :selected="a === dialog.daten.art" x-text="a"></option></template></select></label>
+        <label class="feld"><span>Art</span><select x-model="dialog.daten.art" @change="terminTitelAuto()"><template x-for="a in db.materialarten" :key="a"><option :selected="a === dialog.daten.art" x-text="a"></option></template></select></label>
         <label class="feld"><span>Einheit</span><select x-model="dialog.daten.einheit"><template x-for="e in ['m²', 'lfm', 'Stk', 'Set', 'm³', 'kg', 'l']" :key="e"><option :selected="e === dialog.daten.einheit" x-text="e"></option></template></select></label>
         <label class="feld"><span>Einkaufspreis netto</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.preis"><em x-text="'€ / ' + dialog.daten.einheit"></em></div></label>
         <label class="feld"><span>Verschnitt</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model.number="dialog.daten.verschnitt"><em>%</em></div></label>
@@ -2923,6 +2987,32 @@
     </div>
   </template>
 
+  <template x-if="dialog?.art === 'anfrage'">
+    <div class="dialog" role="dialog" aria-modal="true" @keydown.enter="$event.target.tagName !== 'BUTTON' && anfrageAnlegen()">
+      <div class="dialog-kopf"><div><h2>Neue Anfrage</h2><small class="dim">Zwei Angaben genügen. Alles Weitere kommt später.</small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder zwei" x-data="{ get bekannt() { return anfrageKunde() }, get neu() { return !!dialog?.kundeText.trim() && !anfrageKunde() } }">
+        <label class="feld ganz"><span>Was wird gebaut?</span><input x-model="dialog.titel" placeholder="z. B. Einbauschrank Flur" x-init="$nextTick(() => $el.focus())"></label>
+        <label class="feld ganz"><span>Für wen? <small class="dim">Namen tippen: bestehende Kunden erscheinen zur Auswahl</small></span>
+          <input x-model="dialog.kundeText" list="anfrage-kunden" placeholder="Name des Kunden" autocomplete="off">
+          <datalist id="anfrage-kunden"><template x-for="k in db.kunden" :key="k.id"><option :value="kundeEtikett(k)"></option></template></datalist>
+        </label>
+        <p class="hinweis ganz" x-show="bekannt"><span x-text="'Bestehender Kunde' + (bekannt?.nr ? ' ' + bekannt.nr : '') + ([bekannt?.strasse, [bekannt?.plz, bekannt?.ort].filter(Boolean).join(' ')].filter(Boolean).length ? ': ' + [bekannt?.strasse, [bekannt?.plz, bekannt?.ort].filter(Boolean).join(' ')].filter(Boolean).join(', ') : '')"></span></p>
+        <template x-if="neu">
+          <div class="felder zwei ganz">
+            <p class="klein-text dim ganz">Neuer Kunde. Adresse und Kontakt gleich mit aufnehmen, dann stimmen Anfahrt, Angebot und Mail von selbst (geht auch später).</p>
+            <label class="feld"><span>Anrede</span><select x-model="dialog.k.anrede"><option value="">–</option><option>Frau</option><option>Herr</option></select></label>
+            <label class="feld"><span>Telefon</span><input type="tel" x-model="dialog.k.telefon"></label>
+            <label class="feld ganz"><span>E-Mail</span><input type="email" x-model="dialog.k.email"></label>
+            <label class="feld ganz"><span>Straße und Hausnummer</span><input x-model="dialog.k.strasse"></label>
+            <label class="feld"><span>PLZ</span><input x-model="dialog.k.plz" inputmode="numeric"></label>
+            <label class="feld"><span>Ort</span><input x-model="dialog.k.ort"></label>
+          </div>
+        </template>
+      </div>
+      <div class="dialog-fuss"><span class="wachsen"></span><button class="btn primary" @click="anfrageAnlegen()">Anfrage anlegen<svg class="icon"><use href="#i-arrow"/></svg></button></div>
+    </div>
+  </template>
+
   <template x-if="dialog?.art === 'kunde'">
     <div class="dialog" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neuer Kunde' : 'Kunde ' + dialog.daten.nr"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
@@ -2935,10 +3025,10 @@
         <label class="feld"><span>Ort</span><input x-model="dialog.daten.ort"></label>
         <label class="feld"><span>Telefon</span><input x-model="dialog.daten.telefon"></label>
         <label class="feld"><span>E-Mail</span><input type="email" x-model="dialog.daten.email"></label>
-        <label class="feld ganz"><span>Briefanrede <small class="dim">leer = automatisch</small></span><input x-model="dialog.daten.briefanrede" :placeholder="anrede(null, { ...dialog.daten, briefanrede: '' })"></label>
+        <label class="feld ganz"><span>Briefanrede <small class="dim">leer = automatisch</small></span><input x-model="dialog.daten.briefanrede" :placeholder="anrede(null, { ...dialog?.daten, briefanrede: '' })"></label>
         <label class="feld ganz"><span>Notiz</span><textarea rows="2" x-model="dialog.daten.notiz"></textarea></label>
-        <div class="feld ganz" x-show="!dialog.neu && kundenProjekte(dialog.daten).length"><span>Projekte</span>
-          <div class="liste rand"><template x-for="p in kundenProjekte(dialog.daten)" :key="p.id"><a class="liste-zeile" :href="'#/projekt/' + p.id"><div><b x-text="p.titel"></b><small x-text="p.nr + ' · ' + p.status"></small></div><b class="betrag" x-text="euro0(rech(p).netto)"></b></a></template></div>
+        <div class="feld ganz" x-show="!dialog.neu && kundenProjekte(dialog?.daten || {}).length"><span>Projekte</span>
+          <div class="liste rand"><template x-for="p in kundenProjekte(dialog?.daten || {})" :key="p.id"><a class="liste-zeile" :href="'#/projekt/' + p.id"><div><b x-text="p.titel"></b><small x-text="p.nr + ' · ' + p.status"></small></div><b class="betrag" x-text="euro0(rech(p).netto)"></b></a></template></div>
         </div>
       </div>
       <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="kundeLoeschen(dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn primary" @click="kundeSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
@@ -3159,14 +3249,17 @@
     <div class="dialog" role="dialog" aria-modal="true">
       <div class="dialog-kopf"><h2 x-text="dialog.neu ? 'Neuer Termin' : 'Termin'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt felder zwei">
-        <label class="feld ganz"><span>Titel</span><input x-model="dialog.daten.titel" placeholder="z. B. Aufmaß Familie Beispiel" x-init="dialog.neu && $nextTick(() => $el.focus())"></label>
+        <label class="feld ganz"><span>Titel</span><input x-model="dialog.daten.titel" @input="dialog.titelVonHand = true" placeholder="z. B. Aufmaß Familie Beispiel" x-init="dialog.neu && !dialog.daten.titel && $nextTick(() => $el.focus())"></label>
         <label class="feld"><span>Datum</span><input type="date" x-model="dialog.daten.datum"></label>
         <label class="feld"><span>Uhrzeit</span><input type="time" x-model="dialog.daten.zeit"></label>
         <label class="feld"><span>Art</span><select x-model="dialog.daten.art"><template x-for="a in db.terminarten" :key="a.id"><option :selected="a.name === dialog.daten.art" x-text="a.name"></option></template></select></label>
-        <label class="feld"><span>Wer</span><select x-model="dialog.daten.person"><option value="">Ganzes Team</option><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :selected="b.name === dialog.daten.person" x-text="b.name"></option></template></select></label>
+        <label class="feld" x-show="!dialog.neu"><span>Wer</span><select x-model="dialog.daten.person"><option value="">Ganzes Team</option><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><option :selected="b.name === dialog.daten.person" x-text="b.name"></option></template></select></label>
+        <div class="feld ganz" x-show="dialog.neu"><span>Wer <small class="dim">mehrere antippen: jede Person bekommt den Termin</small></span>
+          <div class="chips schmal"><button type="button" class="chip" :class="{ an: !terminPersonen().length }" @click="dialog.personen = []; dialog.daten.person = ''">Ganzes Team</button><template x-for="b in db.benutzer.filter(b => b.name)" :key="b.id"><button type="button" class="chip" :class="{ an: terminPersonen().includes(b.name) }" @click="terminPersonUmschalten(b.name)" x-text="b.name"></button></template></div>
+        </div>
         <label class="feld"><span>Bis <small class="dim">bei mehreren Tagen</small></span><input type="date" x-model="dialog.daten.bis" :min="dialog.daten.datum"></label>
         <label class="feld"><span>Stunden je Tag</span><div class="mit-einheit"><input type="number" step="any" min="0" x-model="dialog.daten.stunden" :placeholder="terminStunden({ art: dialog.daten.art })"><em>Std.</em></div></label>
-        <label class="feld ganz"><span>Projekt</span><select x-model="dialog.daten.projektId"><option value="">–</option><template x-for="p in db.projekte" :key="p.id"><option :value="p.id" :selected="p.id === dialog.daten.projektId" x-text="p.nr + ' ' + p.titel"></option></template></select></label>
+        <label class="feld ganz"><span>Projekt</span><select x-model="dialog.daten.projektId" @change="terminTitelAuto()"><option value="">–</option><template x-for="p in db.projekte" :key="p.id"><option :value="p.id" :selected="p.id === dialog.daten.projektId" x-text="p.nr + ' ' + p.titel"></option></template></select></label>
         <label class="feld ganz"><span>Notiz</span><input x-model="dialog.daten.notiz"></label>
       </div>
       <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="terminLoeschen(dialog.daten)">Löschen</button><button class="btn ghost" x-show="dialog.daten.projektId && dialog.daten.titel && dialog.daten.datum" @click="terminSpeichernBestaetigen()"><svg class="icon"><use href="#i-mail"/></svg>Speichern und bestätigen</button><span class="wachsen"></span><button class="btn primary" @click="terminSpeichern()" x-text="dialog.neu ? 'Anlegen' : 'Fertig'"></button></div>
@@ -3267,10 +3360,10 @@
       <div class="dialog-inhalt stapel">
         <div class="schritte">
           <button class="wahl-karte gross" @click="angebotPerMail(p)" :disabled="pdfLaeuft"><svg class="icon"><use href="#i-mail"/></svg><div><b x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Angebot als PDF per E-Mail senden'"></b><small x-text="(kunde(p.kundeId)?.email ? 'An ' + kunde(p.kundeId).email : 'Beim Kunden ist keine E-Mail hinterlegt') + '. Danach Wiedervorlage in ' + db.werte.nachfassTage + ' Tagen.'"></small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
-          <p class="klein-text dim">Schon auf anderem Weg verschickt (Post, persönlich)? Dann unten „Gesendet“ drücken. <button class="link" @click="dialog = null; angebotZeigen(p)">Angebot ansehen</button></p>
+          <button class="wahl-karte" @click="dialog = null; angebotZeigen(p)"><svg class="icon"><use href="#i-file"/></svg><div><b>Angebot erst ansehen</b><small>Prüfen, drucken oder als PDF speichern</small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
         </div>
       </div>
-      <div class="dialog-fuss"><button class="btn ghost" x-show="p.angebotInfo?.gesendet" @click="auftragErteilt(p)">Kunde hat schon beauftragt</button><span class="wachsen"></span><button class="btn primary" @click="angebotAlsGesendet(p)"><svg class="icon"><use href="#i-check"/></svg>Gesendet</button></div>
+      <div class="dialog-fuss"><button class="btn ghost" x-show="p.angebotInfo?.gesendet" @click="auftragErteilt(p)">Kunde hat schon beauftragt</button><span class="wachsen"></span><button class="btn" @click="angebotAlsGesendet(p)" title="Per Post oder persönlich übergeben: nur als gesendet vermerken"><svg class="icon"><use href="#i-check"/></svg>Schon verschickt</button></div>
     </div>
   </template>
 
@@ -3317,6 +3410,57 @@
     </div>
   </template>
 
+  <template x-if="dialog?.art === 'kuFoto'">
+    <div class="dialog schmal ku-dialog" role="dialog" aria-modal="true" aria-label="Foto für den Kunden" x-data="{ get p() { return db.projekte.find(x => x.id === dialog?.projektId) || {} } }">
+      <div class="dialog-kopf"><div><h2>Foto für den Kunden</h2><small class="dim" x-text="p.titel + ' · ' + kundeName(p.kundeId)"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
+        <div class="feld"><span>Was passiert gerade?</span>
+          <div class="chips ku-chips"><template x-for="e in kuEtappen()" :key="e.id"><button class="chip" :class="{ an: dialog.etappe === e.id }" @click="dialog.etappe = e.id" x-text="e.name"></button></template></div>
+        </div>
+        <label class="ku-kamera" :class="{ laedt: dialog.laeuft }">
+          <svg class="icon"><use href="#i-camera"/></svg><b x-text="dialog.fotos.length ? 'Noch ein Foto' : 'Foto machen'"></b><small x-text="kuFotoTipps().join(' · ')"></small>
+          <input type="file" accept="image/*" capture="environment" hidden @change="kuFotoDazu($event)">
+        </label>
+        <label class="link ku-galerie"><svg class="icon"><use href="#i-upload"/></svg>Foto aus der Galerie wählen<input type="file" accept="image/*" multiple hidden @change="kuFotoDazu($event)"></label>
+        <div class="ku-fotos" x-show="dialog.fotos.length">
+          <template x-for="(f, i) in dialog.fotos" :key="f"><div class="ku-foto"><img :src="fotoSrc(f)" alt=""><button class="btn icon-btn klein" @click="dialog.fotos.splice(i, 1)" aria-label="Foto entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div></template>
+        </div>
+        <label class="feld"><span>Kurze Notiz für den Kunden (freiwillig)</span><input x-model="dialog.notiz" placeholder="z. B. Die Eiche ist wunderschön gemasert."></label>
+      </div>
+      <div class="dialog-fuss">
+        <span class="klein-text dim wachsen" x-text="werkstatt() ? 'Das Büro sieht das Foto und schickt es dem Kunden.' : ''"></span>
+        <button class="btn primary" :disabled="dialog.laeuft || (kuEtappe(dialog.etappe)?.foto !== false && !dialog.fotos.length)" @click="kuFotoAbgeben()"><svg class="icon"><use href="#i-check"/></svg><span x-text="werkstatt() ? 'Ans Büro geben' : 'Weiter'"></span></button>
+      </div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'kuPruefen'">
+    <div class="dialog ku-dialog" role="dialog" aria-modal="true" aria-label="Update an den Kunden" x-data="{ get p() { return db.projekte.find(x => x.id === dialog?.projektId) || {} } }">
+      <div class="dialog-kopf"><div><h2>Update an den Kunden</h2><small class="dim" x-text="[p.titel, kundeName(p.kundeId), dialog.von ? 'Foto von ' + dialog.von : ''].filter(Boolean).join(' · ')"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
+        <div class="ku-fotos gross" x-show="dialog.fotos.length">
+          <template x-for="f in dialog.fotos" :key="f">
+            <div class="ku-foto" :class="{ weg: dialog.weg.includes(f) }"><img :src="fotoSrc(f)" alt="" @click="fotoZeigen(f)">
+              <button class="btn klein" @click="kuFotoUmschalten(f)" x-text="dialog.weg.includes(f) ? 'Doch mitschicken' : 'Nicht mitschicken'"></button></div>
+          </template>
+        </div>
+        <p class="hinweis-zeile neutral" x-show="dialog.fotos.length"><svg class="icon"><use href="#i-info"/></svg><span>Würdest du das Foto selbst so verschicken? Unscharfe, dunkle oder unaufgeräumte Bilder lieber weglassen.</span></p>
+        <div class="reihe">
+          <label class="feld wachsen"><span>Etappe</span><select :value="dialog.etappe" @change="kuPruefenEtappe($event.target.value)"><template x-for="e in kuEtappen()" :key="e.id"><option :value="e.id" :selected="e.id === dialog.etappe" x-text="e.name"></option></template></select></label>
+          <label class="btn klein ku-dazu"><svg class="icon"><use href="#i-camera"/></svg>Foto dazu<input type="file" accept="image/*" multiple hidden @change="kuPruefenFotoDazu($event)"></label>
+        </div>
+        <label class="feld"><span>Text für den Kunden</span><textarea rows="5" x-model="dialog.text" @input="dialog.geaendert = true"></textarea></label>
+        <p class="klein-text dim" x-show="kuEtappe(dialog.etappe)?.fertig">Die Mail fragt zusätzlich nach dem Montagetermin. Steht schon einer im Kalender, nennt sie ihn.</p>
+        <p class="hinweis-zeile" x-show="!kunde(p.kundeId)?.email"><svg class="icon"><use href="#i-alert"/></svg><span>Beim Kunden ist keine E-Mail-Adresse hinterlegt. Du kannst sie in der Mail eintragen.</span></p>
+      </div>
+      <div class="dialog-fuss">
+        <button class="btn ghost" @click="kuVerwerfen(dialog.id, dialog.projektId, dialog.etappe)">Nicht senden</button>
+        <span class="wachsen"></span>
+        <button class="btn primary" :class="{ laedt: dialog.laeuft }" :disabled="dialog.laeuft || !dialog.text.trim()" @click="kuSenden()"><svg class="icon"><use href="#i-mail"/></svg>Weiter zur Mail</button>
+      </div>
+    </div>
+  </template>
+
   <template x-if="dialog?.art === 'nachfassen'">
     <div class="dialog schmal" role="dialog" aria-modal="true" x-data="{ get p() { return dialog?.projekt || { positionen: [] } } }">
       <div class="dialog-kopf"><h2 x-text="angebotStand(p).stand === 'faellig' ? 'Beim Kunden nachfassen' : 'Angebot: Wie steht es?'"></h2><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
@@ -3330,6 +3474,7 @@
         <div class="reihe">
           <button class="btn primary gross wachsen" @click="auftragErteilt(p)"><svg class="icon"><use href="#i-check"/></svg>Kunde hat beauftragt</button>
         </div>
+        <button class="btn voll" x-show="kunde(p.kundeId)?.email" @click="auftragErteilt(p, true)"><svg class="icon"><use href="#i-mail"/></svg>Beauftragt, und Auftragsbestätigung senden</button>
         <div class="reihe absage">
           <input class="wachsen" x-model="dialog.grund" placeholder="Grund bei Absage (z. B. zu teuer, später)" aria-label="Grund der Absage">
           <button class="btn ghost gefahr" @click="angebotAbgelehnt(p, dialog.grund)">Abgelehnt</button>

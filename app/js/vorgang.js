@@ -42,17 +42,20 @@ export function vorgang() {
     heuteIso() { return heute(); },
 
     // ---------- Nächster Schritt ----------
-    zuBestellen(p) { return this.bestellVorschlag().flatMap((g) => g.zeilen).filter((z) => z.projekte.some((x) => x.id === p.id)).length; },
+    /** Materialien dieses Auftrags, die weder bestellt noch am Lager sind (dieselbe Rechnung wie die Tabelle im Reiter Material). */
+    zuBestellen(p) { return this.lieferstand(p).filter((x) => x.status === "offen").length; },
+    /** Materialien, die im Lager liegen und für den Auftrag noch nicht ausgebucht sind. */
+    imLagerFuer(p) { return this.bedarf(p).filter((b) => b.ausLager > 0 && b.entnommen < b.bedarf - 0.005).length; },
     aufgabenVon(p) { return this.db.aufgaben.filter((a) => a.projektId === p.id); },
     ablaufKontext(p) {
-      return { heute: heute(), bestellungen: this.projektBestellungen(p), rechnungen: this.rechnungenVon(p).filter((r) => !r.storniert && r.art !== "Stornorechnung"), lieferQuote: A.phase(this.db, p) === 3 ? this.lieferQuote(p) : null, aufgaben: this.aufgabenVon(p), zuBestellen: A.phase(this.db, p) === 2 ? this.zuBestellen(p) : 0 };
+      return { heute: heute(), bestellungen: this.projektBestellungen(p), rechnungen: this.rechnungenVon(p).filter((r) => !r.storniert && r.art !== "Stornorechnung"), lieferQuote: A.phase(this.db, p) === 3 ? this.lieferQuote(p) : null, aufgaben: this.aufgabenVon(p), zuBestellen: A.phase(this.db, p) === 2 ? this.zuBestellen(p) : 0, imLager: A.phase(this.db, p) === 2 ? this.imLagerFuer(p) : 0 };
     },
     schritt(p) { return A.naechsterSchritt(this.db, p, this.ablaufKontext(p)); },
     /** Schritte, die Preise oder Büroarbeit betreffen, sieht die Werkstatt nicht. */
     schrittFuerMich(p) {
       const s = this.schritt(p);
       if (!this.werkstatt()) return s;
-      return ["aufmass", "abnahme", "material"].includes(s.tab) && !["bestellen", "bestellungSenden"].includes(s.aktion) ? s : null;
+      return ["aufmass", "abnahme", "material"].includes(s.tab) && !["bestellen", "bestellungSenden", "entnehmen"].includes(s.aktion) ? s : null;
     },
     schrittAusfuehren(p, s = this.schritt(p)) {
       switch (s.aktion) {
@@ -61,6 +64,8 @@ export function vorgang() {
         case "nachfassen": return this.nachfassenDialog(p);
         case "beauftragt": return this.nachfassenDialog(p);
         case "bestellen": this.bestellungenAusBedarf(p); return this.gehe("projekt", p.id, "material");
+        case "entnehmen": this.entnehmen(p, true); return this.gehe("projekt", p.id, "material");
+        case "aufmassNeu": this.gehe("projekt", p.id, "aufmass"); return this.aufmassNeu(p);
         case "bestellungSenden": { const b = this.projektBestellungen(p).find((x) => x.art === "Bestellung" && x.status === "offen"); return b ? this.bestOeffnen(b) : null; }
         case "status": this.statusSetzen(p, s.status); return this.melde(`${p.titel}: ${s.status}`);
         case "termin": this.terminNeu(p); Object.assign(this.dialog.daten, { art: "Montage", titel: "Montage: " + p.titel, projektId: p.id }); this.dialog.montage = true; return;
@@ -71,7 +76,7 @@ export function vorgang() {
     schrittKnopfZeigen(s) { return !(s.aktion === "tab" && this.seite === "projekt" && this.tab === s.tab); },
     schrittKnopf(s) {
       if (s.aktion === "tab") return ({ aufmass: "Aufmaß erfassen", abnahme: "Zur Abnahme", rechnung: "Rechnung stellen", material: "Zum Material", angebot: "Zum Angebot", nachkalkulation: "Ansehen" })[s.tab] || "Öffnen";
-      return ({ aufmassKalk: "Kalkulieren", angebotSenden: "Angebot senden", nachfassen: "Nachfassen", beauftragt: "Antwort eintragen", bestellen: "Bestellungen anlegen", bestellungSenden: "Bestellung öffnen", termin: "Termin eintragen", status: s.status === this.db.status.at(-1) ? "Abschließen" : "Weiter: " + s.status })[s.aktion] || "Öffnen";
+      return ({ aufmassKalk: "Kalkulieren", angebotSenden: "Angebot senden", nachfassen: "Nachfassen", beauftragt: "Antwort eintragen", bestellen: "Bestellungen anlegen", entnehmen: "Aus dem Lager ausbuchen", aufmassNeu: "Aufmaß erfassen", bestellungSenden: "Bestellung öffnen", termin: "Termin eintragen", status: s.status === this.db.status.at(-1) ? "Abschließen" : "Weiter: " + s.status })[s.aktion] || "Öffnen";
     },
 
     // ---------- Heute ----------
@@ -92,7 +97,7 @@ export function vorgang() {
       return this.db.aufgaben.filter((a) => !a.erledigt && (!nurMeine || !a.person || a.person === ich)).sort((a, b) => (a.frist || "9").localeCompare(b.frist || "9"));
     },
     ueberfaellige() { return this.db.rechnungen.filter((r) => this.rechnungStatus(r) === "überfällig"); },
-    heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.ueberfaellige().length; },
+    heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.ueberfaellige().length + (this.kuFaellig?.().length || 0); },
     zeigeTagesplan() { return this.werkstatt() || this.heuteAnsicht === "werkstatt"; },
 
     // ---------- Tagesplan Werkstatt und Montage (ohne Preise) ----------
@@ -141,12 +146,14 @@ export function vorgang() {
       this.melde(`Vermerkt. Nächste Wiedervorlage am ${this.datum(p.angebotInfo.wiedervorlage)}.`);
       this.dialog = null;
     },
-    auftragErteilt(p) {
+    /** Kunde hat beauftragt. `bestaetigen`: gleich danach die fertige Auftragsbestätigung als Mail öffnen. */
+    auftragErteilt(p, bestaetigen = false) {
       p.angebotInfo = { ...(p.angebotInfo || {}), ergebnis: "angenommen", angenommen: heute() };
       if (A.phase(this.db, p) < 2) this.statusSetzen(p, this.db.status[2]);
       this.dialog = null;
-      this.melde("Auftrag erteilt. Als Nächstes: Material bestellen.");
+      this.melde("Auftrag erteilt. Der nächste Schritt steht oben im Projekt.");
       this.gehe("projekt", p.id, "material");
+      if (bestaetigen) setTimeout(() => this.kundeMailen({ projekt: p, anlass: "auftrag" }), 120); // nach dem Seitenwechsel, der offene Fenster schließt
     },
     angebotAbgelehnt(p, grund) {
       p.angebotInfo = { ...(p.angebotInfo || {}), ergebnis: "abgelehnt", grund: grund || "" };
@@ -297,10 +304,12 @@ export function vorgang() {
       if (typ) this.spTyp(typ.id);
       if (a) {
         for (const f of ["breite", "hoehe", "tiefe"]) if (R.zahl(a[f]) > 0) this.sp[f] = R.zahl(a[f]);
-        this.sp.titel = a.raum ? `${typ?.name || a.raum} ${a.raum && typ ? "(" + a.raum + ")" : ""}`.trim() : "";
+        // „Einbauschrank Flur“ bleibt so; nur wenn der Raum das Möbel nicht nennt, steht er in Klammern dahinter
+        this.sp.titel = !a.raum ? "" : !typ || a.raum.toLowerCase().includes(typ.name.toLowerCase()) ? a.raum : `${typ.name} (${a.raum})`;
         this.spAuto();
       }
       this.spZiel = p.id;
+      this.spAnfahrtVon(p);
       this.gehe("schnellpreis");
     },
 
