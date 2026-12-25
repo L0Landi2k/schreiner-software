@@ -122,6 +122,9 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
     with transaction.atomic():
         betrieb = Betrieb.objects.select_for_update().get(pk=betrieb_id)
         for a in aenderungen:
+            if not isinstance(a, dict):
+                ergebnisse.append({"l": None, "s": None, "status": "fehler", "grund": "Ungültiger Datensatz"})
+                continue
             liste, schluessel, neu = a.get("l"), a.get("s"), a.get("d")
             if not isinstance(liste, str) or not LISTE_RE.match(liste) or not isinstance(schluessel, str) or not 0 < len(schluessel) <= 200:
                 ergebnisse.append({"l": liste, "s": schluessel, "status": "fehler", "grund": "Ungültiger Datensatz"})
@@ -131,8 +134,11 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
                 continue
             if isinstance(neu, dict):
                 neu.pop("_g", None)
-            zeit = min(int(a.get("z") or 0) or jetzt_ms(), jetzt_ms())
-            basis_v = int(a.get("b") or 0)
+            zeit, basis_v = _ganzzahl(a.get("z")), _ganzzahl(a.get("b"))
+            if zeit is None or basis_v is None:
+                ergebnisse.append({"l": liste, "s": schluessel, "status": "fehler", "grund": "Zeit (z) und Basis-Version (b) müssen Zahlen sein"})
+                continue
+            zeit = min(zeit or jetzt_ms(), jetzt_ms())
             obj = Datensatz.objects.select_for_update().filter(betrieb=betrieb, liste=liste, schluessel=schluessel).first()
             alt = obj.daten if obj and not obj.geloescht else None
 
@@ -169,8 +175,11 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
             if liste in NUR_ANHAENGEN and isinstance(alt, dict) and isinstance(neu, dict):
                 neu = nachweis_bewahren(alt, neu)
             try:
-                ziel = rechte.schreiben(sicht, liste, schluessel, alt, neu, gesperrt=lambda person, monat: Datensatz.objects.filter(
-                    betrieb=betrieb, liste="stundenabschluesse", schluessel=f"{person}-{monat}", geloescht=False).exists())
+                ziel = rechte.schreiben(
+                    sicht, liste, schluessel, alt, neu,
+                    gesperrt=lambda person, monat: Datensatz.objects.filter(
+                        betrieb=betrieb, liste="stundenabschluesse", schluessel=f"{person}-{monat}", geloescht=False).exists(),
+                    selbst_angelegt=lambda liste=liste, schluessel=schluessel: _selbst_angelegt(betrieb, benutzer, liste, schluessel))
             except rechte.Abgelehnt as e:
                 Protokoll.objects.create(
                     betrieb=betrieb, benutzer=benutzer, aktion="abgelehnt", liste=liste, schluessel=schluessel,
@@ -190,6 +199,27 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
             ergebnisse.append(antwort(obj=obj))
         betrieb.save(update_fields=["stand"])
     return {"stand": betrieb.stand, "ergebnisse": ergebnisse}
+
+
+def _ganzzahl(x):
+    """Zahl aus einer Anfrage (None/leer = 0). Liefert None, wenn es keine Zahl ist."""
+    if x is None or x == "":
+        return 0
+    if isinstance(x, bool) or not isinstance(x, (int, float, str)):
+        return None
+    try:
+        zahl = int(float(x))
+    except (ValueError, OverflowError):
+        return None
+    return zahl if 0 <= zahl < 2**62 else None
+
+
+def _selbst_angelegt(betrieb, benutzer, liste, schluessel):
+    """Hat diese Person den Datensatz angelegt? Maßgeblich ist der jüngste „neu“-Eintrag im Protokoll."""
+    if benutzer is None or not getattr(benutzer, "pk", None):
+        return False
+    p = Protokoll.objects.filter(betrieb=betrieb, liste=liste, schluessel=schluessel, aktion="neu").order_by("-id").values_list("benutzer_id", flat=True).first()
+    return p is not None and p == benutzer.pk
 
 
 def nachweis_bewahren(alt, neu):

@@ -8,10 +8,11 @@ import re
 from datetime import timedelta
 from functools import wraps
 
-from django.contrib.auth import authenticate, get_user_model, login, logout
+from django.contrib.auth import SESSION_KEY, authenticate, get_user_model, login, logout
 from django.contrib.auth.password_validation import validate_password
 from django.core.exceptions import ValidationError
-from django.db import transaction
+from django.core.files.base import ContentFile
+from django.db import IntegrityError, transaction
 from django.http import FileResponse, Http404, JsonResponse
 from django.utils import timezone
 from django.views.decorators.csrf import csrf_exempt, ensure_csrf_cookie
@@ -28,10 +29,43 @@ MAX_FEHLER_IP = 30       # je Gerät, nur mit verlässlicher Adresse
 
 
 def _json(request):
+    """Inhalt der Anfrage als Objekt. Kein JSON oder kein Objekt (Liste, Zahl ...): leer, die Ansicht meldet dann,
+    was fehlt."""
     try:
-        return json.loads(request.body or b"{}")
+        d = json.loads(request.body or b"{}")
     except ValueError:
         return {}
+    return d if isinstance(d, dict) else {}
+
+
+def _zahl(x, von=None, bis=None):
+    """Ganze Zahl aus einer Anfrage oder None (keine Zahl oder außerhalb der Grenzen)."""
+    if isinstance(x, bool) or not isinstance(x, (int, float, str)):
+        return None
+    try:
+        zahl = int(str(x).strip()) if isinstance(x, str) else int(x)
+    except (ValueError, OverflowError):
+        return None
+    if (von is not None and zahl < von) or (bis is not None and zahl > bis):
+        return None
+    return zahl
+
+
+def _zugang_gesperrt(request):
+    """Gehört die Sitzung dieses Geräts zu einem Zugang, den es nicht mehr gibt oder der gesperrt wurde?
+
+    Nur dann meldet der Server „gesperrt“ (das Gerät leert daraufhin seinen Datenstand). Die Auskunft bekommt
+    ausschließlich, wer das Sitzungs-Cookie einer echten früheren Anmeldung dieses Zugangs vorlegt: Die Sitzung liegt
+    am Server und wird nur bei erfolgreicher Anmeldung angelegt. Ohne Sitzung, mit abgelaufener oder abgemeldeter
+    Sitzung bleibt es bei „Bitte anmelden“ – ob es einen Benutzernamen gibt, erfährt so niemand."""
+    uid = request.session.get(SESSION_KEY)
+    if not uid:
+        return False
+    try:
+        aktiv = get_user_model().objects.filter(pk=uid).values_list("is_active", flat=True).first()
+    except (TypeError, ValueError):
+        return False
+    return aktiv is None or aktiv is False
 
 
 def _ip(request):
@@ -73,6 +107,8 @@ def api(verwalter=False, ohne_zweiten_faktor=False):
         def _innen(request, *args, **kwargs):
             u = request.user
             if not u.is_authenticated or not u.is_active:
+                if _zugang_gesperrt(request):
+                    return fehler("Dieser Zugang ist gesperrt.", 401, code="gesperrt")
                 return fehler("Bitte anmelden.", 401, code="anmelden")
             m = getattr(u, "mitglied", None)
             if m is None or not m.betrieb.aktiv:
@@ -121,7 +157,10 @@ def _ich(request):
 def ich(request):
     u = request.user
     if not u.is_authenticated or not u.is_active or not getattr(u, "mitglied", None) or request.session.get("gen") != u.mitglied.sitzung_generation:
-        return _no_store(JsonResponse({"angemeldet": False, "server": True, "anbieter": oidc.anbieter_liste()}, status=401))
+        aus = {"angemeldet": False, "server": True, "anbieter": oidc.anbieter_liste()}
+        if not u.is_authenticated and _zugang_gesperrt(request):
+            aus["gesperrt"] = True
+        return _no_store(JsonResponse(aus, status=401))
     return _no_store(JsonResponse({**_ich(request), "server": True, "anbieter": oidc.anbieter_liste()}))
 
 
@@ -164,7 +203,7 @@ def sitzung_starten(request, user):
 @require_http_methods(["POST"])
 def anmelden(request):
     d = _json(request)
-    name = str(d.get("benutzername") or "").strip()
+    name = str(d.get("benutzername") or "").strip()[:150]  # Länge des Datenbankfelds; längere Namen gibt es nicht
     pw = str(d.get("passwort") or "")
     ip = _sperr_ip(request)
     if _gesperrt(name, ip):
@@ -257,17 +296,18 @@ def stand(request):
     aenderungen = d.get("aenderungen")
     if not isinstance(aenderungen, list) or len(aenderungen) > 5000:
         return fehler("Ungültige Änderungen.")
+    for a in aenderungen:
+        if not isinstance(a, dict):
+            return fehler("Ungültige Änderungen: Jede Änderung muss ein Objekt mit l, s, d, b und z sein.")
+        if abgleich._ganzzahl(a.get("b")) is None or abgleich._ganzzahl(a.get("z")) is None:
+            return fehler("Ungültige Änderungen: Basis-Version (b) und Zeit (z) müssen Zahlen sein.")
     return JsonResponse(abgleich.aenderungen_einspielen(request.sicht, m.betrieb_id, request.user, aenderungen, _geraet(request)))
 
 
 SICHERE_TYPEN = {"application/pdf", "image/png", "image/jpeg", "image/gif", "image/webp"}
 
 
-@api()
-def datei(request, pk):
-    d = Datei.objects.filter(pk=pk, betrieb=request.mitglied.betrieb).first()
-    if not d or (d.nur_preise and not request.sicht.voll):
-        raise Http404
+def _datei_antwort(d):
     sicher = d.typ in SICHERE_TYPEN
     antwort = FileResponse(d.inhalt.open("rb"), filename=d.name, as_attachment=not sicher,
                            content_type=d.typ if sicher else "application/octet-stream")
@@ -275,6 +315,71 @@ def datei(request, pk):
     antwort["X-Content-Type-Options"] = "nosniff"
     antwort["Cross-Origin-Resource-Policy"] = "same-origin"
     return antwort
+
+
+@api()
+def datei(request, pk):
+    d = Datei.objects.filter(pk=pk, betrieb=request.mitglied.betrieb).first()
+    if not d or (d.nur_preise and not request.sicht.voll):
+        raise Http404
+    return _datei_antwort(d)
+
+
+# Fotos und Belegdateien der Geräte (app/js/fotos.js): im Datenstand steht nur der Verweis „foto:<id>“ bzw.
+# „dok:d<sha256, 40 Zeichen>“, der Inhalt liegt hier. Fotos (Aufmaß, Abnahme, Mängel) lesen und schicken alle
+# Mitglieder des Betriebs. Belegdateien (Eingangsrechnungen, Quittungen) darf jeder abgeben, lesen nur Rollen mit
+# Preisrecht – wie bei den Mail-Anhängen (``Datei.nur_preise``).
+ABLAGE = {
+    "foto": {"max": 15 * 1024 * 1024, "typen": {"image/jpeg", "image/png", "image/webp", "image/gif"}, "nur_preise": False},
+    "dok": {"max": 25 * 1024 * 1024, "nur_preise": True,
+            "typen": {"application/pdf", "application/xml", "image/jpeg", "image/png", "image/webp", "image/gif", "image/tiff", "image/heic"}},
+}
+ABLAGE_KENNUNG = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+
+
+@require_http_methods(["GET", "PUT"])
+@api()
+def ablage(request, art, kennung):
+    """GET: Foto/Belegdatei holen. PUT: Inhalt (roh im Rumpf) ablegen; was schon da ist, bleibt unverändert."""
+    import hashlib
+
+    from .imap import inhalt_erkennen
+
+    regel = ABLAGE.get(art)
+    if not regel or not ABLAGE_KENNUNG.match(kennung):
+        raise Http404
+    b = request.mitglied.betrieb
+    name = f"{art}:{kennung}"
+    d = Datei.objects.filter(betrieb=b, kennung=name).first()
+    if request.method == "GET":
+        if not d or (d.nur_preise and not request.sicht.voll):
+            raise Http404
+        return _datei_antwort(d)
+    if d:
+        return JsonResponse({"ok": True, "vorhanden": True})
+    mb = regel["max"] // (1024 * 1024)
+    if (_zahl(request.META.get("CONTENT_LENGTH") or 0) or 0) > regel["max"]:
+        return fehler(f"Die Datei ist zu groß (höchstens {mb} MB).", 413)
+    inhalt = request.body
+    if not inhalt:
+        return fehler("Die Datei ist leer.")
+    if len(inhalt) > regel["max"]:
+        return fehler(f"Die Datei ist zu groß (höchstens {mb} MB).", 413)
+    typ, endung, _grund, _extra = inhalt_erkennen(inhalt)
+    if typ not in regel["typen"]:
+        return fehler("Dieser Dateityp wird nicht angenommen (Fotos: JPEG, PNG, WEBP; Belege: PDF, XML, Bild).", 415)
+    sha = hashlib.sha256(inhalt).hexdigest()
+    if art == "dok" and kennung != "d" + sha[:40]:
+        return fehler("Die Kennung passt nicht zum Inhalt der Datei.")
+    d = Datei(betrieb=b, name=f"{kennung}{endung}", typ=typ, groesse=len(inhalt), sha=sha, nur_preise=regel["nur_preise"], kennung=name)
+    try:
+        with transaction.atomic():
+            d.inhalt.save(d.name, ContentFile(inhalt), save=False)
+            d.save()
+    except IntegrityError:  # zwei Geräte gleichzeitig: die erste Fassung gilt
+        d.inhalt.delete(save=False)
+        return JsonResponse({"ok": True, "vorhanden": True})
+    return JsonResponse({"ok": True, "vorhanden": False})
 
 
 # ---------------- Verwaltung ----------------
@@ -292,6 +397,9 @@ def _protokoll(request, text):
     Protokoll.objects.create(betrieb=request.mitglied.betrieb, benutzer=request.user, aktion="verwaltung", text=text[:300], geraet=_geraet(request))
 
 
+NAME_MAX, EMAIL_MAX, PERSON_MAX = 60, 254, 60  # Benutzername bewusst kürzer als das Datenbankfeld (150)
+
+
 @require_http_methods(["GET", "POST"])
 @api(verwalter=True)
 def mitglieder(request):
@@ -302,6 +410,11 @@ def mitglieder(request):
     name = str(d.get("benutzername") or "").strip().lower()
     if not name or not name.replace(".", "").replace("-", "").replace("_", "").isalnum():
         return fehler("Bitte einen Benutzernamen aus Buchstaben und Ziffern wählen (z. B. vorname.nachname).")
+    if len(name) > NAME_MAX:
+        return fehler(f"Der Benutzername ist zu lang (höchstens {NAME_MAX} Zeichen).")
+    email, person = str(d.get("email") or "").strip(), str(d.get("personId") or "")
+    if len(email) > EMAIL_MAX or len(person) > PERSON_MAX:
+        return fehler("E-Mail-Adresse oder Person ist zu lang.")
     User = get_user_model()
     if User.objects.filter(username__iexact=name).exists():
         return fehler("Diesen Benutzernamen gibt es schon.")
@@ -309,8 +422,8 @@ def mitglieder(request):
     with transaction.atomic():
         voll = str(d.get("name") or "").strip()
         vor, _, nach = voll.partition(" ")
-        u = User.objects.create_user(username=name, password=pw, email=str(d.get("email") or "").strip(), first_name=vor[:150], last_name=nach[:150])
-        m = Mitglied.objects.create(benutzer=u, betrieb=b, person_id=str(d.get("personId") or ""), verwalter=bool(d.get("verwalter")), passwort_aendern=True, startpasswort_bis=_startpasswort_frist())
+        u = User.objects.create_user(username=name, password=pw, email=email, first_name=vor[:150], last_name=nach[:150])
+        m = Mitglied.objects.create(benutzer=u, betrieb=b, person_id=person, verwalter=bool(d.get("verwalter")), passwort_aendern=True, startpasswort_bis=_startpasswort_frist())
     _protokoll(request, f"Zugang {name} angelegt")
     return JsonResponse({"mitglied": _mitglied_json(m), "startpasswort": pw})
 
@@ -329,6 +442,8 @@ def mitglied_aendern(request, pk):
         m.person_id = str(d["personId"] or "")
     if "email" in d:
         u.email = str(d["email"] or "").strip()
+    if len(m.person_id) > PERSON_MAX or len(u.email) > EMAIL_MAX:
+        return fehler("E-Mail-Adresse oder Person ist zu lang.")
     if "verwalter" in d:
         if selbst and not d["verwalter"]:
             return fehler("Du kannst dir das Verwalter-Recht nicht selbst nehmen.")
@@ -382,7 +497,10 @@ def protokoll(request):
     if request.GET.get("schluessel"):
         qs = qs.filter(schluessel=request.GET["schluessel"])
     if request.GET.get("vor"):
-        qs = qs.filter(id__lt=int(request.GET["vor"]))
+        vor = _zahl(request.GET["vor"], 0, 2**62)
+        if vor is None:
+            return fehler("„vor“ muss eine Zahl sein.")
+        qs = qs.filter(id__lt=vor)
     eintraege = [
         {"id": p.id, "zeit": p.zeit.isoformat(), "wer": (p.benutzer.get_full_name() or p.benutzer.username) if p.benutzer else "System",
          "aktion": p.aktion, "liste": p.liste, "schluessel": p.schluessel, "text": p.text,
@@ -445,7 +563,13 @@ def postfaecher(request):
     b = request.mitglied.betrieb
     if request.method == "POST":
         d = _json(request)
-        p = Postfach.objects.filter(pk=d.get("id"), betrieb=b).first() if d.get("id") else Postfach(betrieb=b)
+        if d.get("id"):
+            pk = _zahl(d["id"], 1, 2**62)
+            p = Postfach.objects.filter(pk=pk, betrieb=b).first() if pk else None
+            if not p:
+                return fehler("Dieses Postfach gibt es nicht (mehr).", 404)
+        else:
+            p = Postfach(betrieb=b)
         if d.get("loeschen") and p.pk:
             p.delete()
             _protokoll(request, f"Postfach {p.name} entfernt")
@@ -455,9 +579,13 @@ def postfaecher(request):
             if key in d:
                 setattr(p, feld, str(d[key] or "").strip()[:200])
         if "port" in d:
-            p.port = int(d["port"] or 993)
+            p.port = _zahl(d["port"] or 993, 1, 65535)
+            if p.port is None:
+                return fehler("Der Port muss eine Zahl zwischen 1 und 65535 sein (IMAP meist 993).")
         if "smtpPort" in d:
-            p.smtp_port = max(0, min(65535, int(d["smtpPort"] or 0)))
+            p.smtp_port = _zahl(d["smtpPort"] or 0, 0, 65535)
+            if p.smtp_port is None:
+                return fehler("Der SMTP-Port muss eine Zahl zwischen 0 und 65535 sein (leer = automatisch).")
         if "senden" in d:
             p.senden = bool(d["senden"])
         if "aktiv" in d:
@@ -539,7 +667,10 @@ def lieferanten_schluessel(request):
     if request.method == "POST":
         d = _json(request)
         if d.get("sperren"):
-            Zugangsschluessel.objects.filter(pk=d["sperren"], betrieb=b).update(aktiv=False)
+            pk = _zahl(d["sperren"], 1, 2**62)
+            if pk is None:
+                return fehler("Dieser Schlüssel ist unbekannt.")
+            Zugangsschluessel.objects.filter(pk=pk, betrieb=b).update(aktiv=False)
             _protokoll(request, "Lieferanten-Schlüssel gesperrt")
         elif d.get("lieferantId"):
             roh, h = sicherheit.neuer_schluessel()
@@ -551,6 +682,8 @@ def lieferanten_schluessel(request):
             return JsonResponse({"schluessel": roh, "id": z.pk})
         if d.get("zugang"):
             z = d["zugang"]
+            if not isinstance(z, dict) or not str(z.get("lieferantId") or "").strip():
+                return fehler("Der Zugang braucht einen Lieferanten.")
             pz, _ = Preiszugang.objects.get_or_create(betrieb=b, lieferant_id=str(z.get("lieferantId") or "")[:60])
             pz.benutzername = str(z.get("benutzername") or "")[:200]
             if z.get("passwort"):

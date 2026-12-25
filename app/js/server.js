@@ -2,7 +2,7 @@
 // meldet sich jede Person mit eigenem Zugang an und alle Geräte gleichen über den Server ab.
 // Auf GitHub Pages gibt es keinen Server: dann bleibt alles wie bisher (Browser + Teamdatei).
 // Nur Methoden (keine Getter), damit sie sich in die Alpine-Komponente einmischen lassen.
-import { neueBasis, aenderungenFinden, uebernehmenVomServer, k } from "./serverabgleich.js";
+import { neueBasis, aenderungenFinden, uebernehmenVomServer, k, zuruecksetzen, nurVerwalter } from "./serverabgleich.js";
 import { kanon, LISTEN } from "./abgleich.js";
 
 const API = "api/v1/";
@@ -15,8 +15,7 @@ const OHNE_PREISE = new Set(["projekte", "materialien", "bestellungen", "zeiten"
 function darfSenden(ich, l, s, neu) {
   if (l === "_einstellung" && /^postStand\./.test(s)) return false; // Abrufstand führt der Server selbst
   if (!ich || ich.verwalter) return true;
-  if (["benutzer", "rollen", "preisquellen"].includes(l)) return false;
-  if (l === "_einstellung" && /^(firma|werte|regeln|outlook|datev|ki)\./.test(s)) return false;
+  if (nurVerwalter(l, s)) return false; // wird beim Abgleich auf den Server-Stand zurückgesetzt (zuruecksetzen)
   if (l === "_nummer" && !ich.preise) return false;
   if (!ich.preise) {
     if (l === "_einstellung" && /^(postRegeln|datev|kiVerbrauch|ki)\./.test(s)) return false;
@@ -76,6 +75,8 @@ export function server(SCHLUESSEL) {
         this.srv.anbieter = d.anbieter || [];
         const fehler = new URLSearchParams(location.search).get("anmeldefehler");
         if (fehler) { this.srv.fehler = fehler; history.replaceState(null, "", location.pathname + location.hash); }
+        // Zugang gesperrt oder entfernt: Datenstand dieses Geräts leeren (einmal; danach steht der Hinweis in der Adresse)
+        if (!d.angemeldet && d.gesperrt && !fehler) { await this.serverGesperrt(); return true; }
         if (!d.angemeldet) { this.srv.anmelden = true; return true; }
         await this.serverAngemeldet(d);
       } catch {
@@ -157,6 +158,24 @@ export function server(SCHLUESSEL) {
       try { for (const n of await caches.keys()) await caches.delete(n); } catch { /* ohne Zwischenspeicher */ }
       location.reload();
     },
+    /** Der Server meldet: Dieser Zugang ist gesperrt oder entfernt. Alles, was dieses Gerät vom Betrieb hält, wird
+     *  gelöscht (Datenstand, Basis, Fotos und Belegdateien, gemerkte Adressen, Zwischenspeicher). Nur dann – eine
+     *  abgelaufene Sitzung oder fehlendes Netz löscht nichts (siehe _zugang_gesperrt in apps/plattform/views.py). */
+    async serverGesperrt() {
+      clearInterval(this._srvTakt); clearTimeout(timer);
+      this.srv.ich = null; this.srv.anmelden = true;
+      await anfrage("abmelden", { methode: "POST" }).catch(() => {});
+      this.serverLeeren();
+      basis = null; dbRef = null;
+      try { localStorage.removeItem(ICH); localStorage.removeItem(SCHLUESSEL + "-orte"); localStorage.setItem(SCHLUESSEL, JSON.stringify(this.db)); } catch { /* egal */ }
+      await this.fotosLeeren?.().catch(() => {});
+      try { for (const n of await caches.keys()) await caches.delete(n); } catch { /* ohne Zwischenspeicher */ }
+      const p = new URLSearchParams(location.search);
+      p.set("anmeldefehler", "Dieser Zugang wurde gesperrt. Die Daten auf diesem Gerät wurden entfernt.");
+      location.replace(`${location.pathname}?${p}${location.hash}`);
+    },
+    /** Im Server-Betrieb ohne Verwalter-Recht: Firmendaten, Kalkulationswerte, Benutzer und Rollen nur ansehen. */
+    srvNurLesen() { return this.srv.aktiv && !!this.srv.ich && !this.srv.ich.verwalter; },
     async serverPasswort() {
       const p = this.srv.pw;
       if (p.neu.length < 10) { this.srv.fehler = "Das neue Passwort braucht mindestens 10 Zeichen."; return; }
@@ -215,7 +234,7 @@ export function server(SCHLUESSEL) {
             // Server-Stand gilt; leerer Server ohne Verwalter-Recht: ebenfalls nichts vom Gerät übernehmen
             this.serverLeeren();
             basis = { ...neueBasis(this.srv.ich.benutzername), sicht };
-            await this.serverHolen();
+            await this.serverHolen("leer"); // das Gerät hält nur Startwerte: alles vom Server gilt
           }
           // sonst: leerer Server, Verwalter: Der Datenstand dieses Geräts wird der Startbestand (Umzug vom Browser)
           basis.erst = false;
@@ -233,17 +252,23 @@ export function server(SCHLUESSEL) {
           if (abgelehnt.length) this.melde(abgelehnt[0].grund || "Eine Änderung wurde vom Server nicht übernommen.");
         }
         await this.serverHolen();
+        // Der Server ist die Wahrheit: was nur Verwalter ändern dürfen, gilt wieder so, wie es am Server steht
+        if (!ich.verwalter && zuruecksetzen(basis, this.db).length) this.melde("Nur Verwalter können Firmendaten, Kalkulationswerte, Benutzer und Rollen ändern. Deine Änderung wurde zurückgenommen.");
         basisSpeichern();
         Object.assign(this.team, { zeit: new Date().toISOString(), status: "ok", fehler: "" });
         this.serverPostVerarbeiten?.();
+        this.fotosAbgleichen?.(); // Fotos und Belegdateien nachreichen (auch offline aufgenommene), fehlende erneut holen
       } catch (e) {
         this.team.status = "fehler";
         this.team.fehler = String(e.message || e);
+        if (e.status === 401 && e.code === "gesperrt") { await this.serverGesperrt(); return; }
         if (e.status === 401) { this.srv.anmelden = true; this.srv.ich = null; }
         else if (e.status === 409 && e.code === "sicht_geaendert") {
           // Rolle geändert: Gerät leeren und mit der neuen Sicht alles neu laden
+          // (erst = true: der nächste Abgleich leert noch einmal und übernimmt alles vom Server, statt die Startwerte
+          // der Einstellungen als eigene Änderungen zu schicken)
           this.serverLeeren();
-          basis = { ...neueBasis(this.srv.ich.benutzername), sicht: e.daten.sicht, erst: false };
+          basis = { ...neueBasis(this.srv.ich.benutzername), sicht: e.daten.sicht, erst: true };
           this.srv.ich = { ...this.srv.ich, sicht: e.daten.sicht };
           this.melde("Deine Rolle wurde geändert. Die Daten werden neu geladen.");
           nochmal = true;
@@ -273,6 +298,23 @@ export function server(SCHLUESSEL) {
       const antwort = await anfrage(`dateien/${encodeURIComponent(dateiId)}`, { roh: true });
       if (!antwort.ok) throw Object.assign(new Error(`Server meldet Fehler ${antwort.status}`), { status: antwort.status });
       return new Uint8Array(await antwort.arrayBuffer());
+    },
+    // =============== Fotos und Belegdateien am Server (apps/plattform/views.py: ablage) ===============
+    /** Foto („foto“) oder Belegdatei („dok“) hochladen. true = liegt am Server; false = später erneut versuchen.
+     *  Wirft mit .endgueltig = true, wenn der Server die Datei ablehnt (zu groß, falscher Typ). */
+    async serverAblageHoch(art, id, blob) {
+      const antwort = await fetch(`${API}ablage/${art}/${encodeURIComponent(id)}`, {
+        method: "PUT", credentials: "same-origin", cache: "no-store", body: blob,
+        headers: { "content-type": blob.type || "application/octet-stream", "X-CSRFToken": csrf(), "X-Geraet": navigator.userAgent.slice(0, 120) },
+      });
+      if (antwort.ok) return true;
+      if ([400, 404, 413, 415].includes(antwort.status)) throw Object.assign(new Error((await antwort.json().catch(() => ({}))).fehler || `Server meldet Fehler ${antwort.status}`), { status: antwort.status, endgueltig: true });
+      return false;
+    },
+    /** Foto oder Belegdatei vom Server holen (null = dort nicht vorhanden oder für diese Rolle nicht lesbar). */
+    async serverAblageHolen(art, id) {
+      const antwort = await anfrage(`ablage/${art}/${encodeURIComponent(id)}`, { roh: true });
+      return antwort.ok ? antwort.blob() : null;
     },
     /** KI über den Server: Stand (bereit, Budget, Verbrauch) und Anfrage (der Server bucht den Verbrauch). */
     serverKiStand() { return anfrage("ki"); },
