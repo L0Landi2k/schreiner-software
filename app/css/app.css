@@ -1854,3 +1854,72 @@ body:has(.dialog-hg > .dialog) .toast { bottom: auto; top: 18px; }
   .dok-kopf > .reihe .btn { flex: 1; justify-content: center; }
   .dok-zeile { padding: 10px 12px; gap: 10px; }
 }
+
+/* ============ LAGER: Entnahme, Bewegungen, Inventur, Scan, Etiketten ============ */
+.nur-schmal { display: none; }
+.block { display: block; }
+.tabelle td small.lg-pruefen { display: flex; align-items: center; gap: 4px; color: var(--warn); font-weight: 600; }
+.lg-pruefen .icon { width: 13px; height: 13px; }
+.lg-dialog .dialog-inhalt, .dialog .lg-liste { gap: 12px; }
+.lg-liste { border: 1px solid var(--line); border-radius: var(--r-sm, 12px); }
+.lg-zeile { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 14px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.lg-zeile:last-child { border-bottom: 0; }
+.lg-zeile.fertig { background: var(--ok-soft); }
+.lg-zeile-text { flex: 1 1 180px; min-width: 0; }
+.lg-zeile-text b { display: block; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lg-zeile-text small { display: block; color: var(--muted); font-size: 12.5px; }
+.lg-menge { display: flex; align-items: center; gap: 6px; flex: none; }
+.lg-menge .btn.icon-btn { width: 46px; height: 46px; flex: none; }
+.lg-menge .mit-einheit { width: 104px; }
+.lg-menge .mit-einheit input { height: 46px; font-size: 17px; font-weight: 620; padding-right: 40px; }
+.lg-menge .lg-rest { height: 46px; white-space: nowrap; }
+.lg-menge.gross { justify-content: center; }
+.lg-menge.gross .btn.icon-btn { width: 54px; height: 54px; }
+.lg-menge.gross .mit-einheit { width: 170px; }
+.lg-zusatz { display: flex; gap: 8px; align-items: center; }
+.lg-zusatz .suchfeld { flex: 1; min-width: 0; }
+.lg-dialog .hinweis-zeile, .dialog .hinweis-zeile:has(> .icon) { display: flex; gap: 10px; align-items: flex-start; }
+.hinweis-zeile > .icon { flex: none; margin-top: 2px; color: var(--warn); }
+.lg-lage { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.lg-lage > div { background: var(--surface-2); border-radius: 12px; padding: 10px 12px; display: grid; gap: 1px; align-content: start; }
+.lg-lage small { color: var(--muted); font-size: 12.5px; }
+.lg-lage b { font-size: 18px; font-weight: 640; font-variant-numeric: tabular-nums; }
+.lg-korr { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; padding: 12px; border-radius: 12px; background: var(--surface-2); }
+.lg-korr .mit-einheit { width: 130px; }
+.lg-korr .feld.wachsen { flex: 1 1 200px; }
+.lg-buch td small { display: block; color: var(--muted); font-size: 12.5px; }
+.lg-filter { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-items: end; }
+.lg-inv-kopf { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.lg-inv-kopf small { display: block; }
+.lg-scan { position: fixed; inset: 0; z-index: 70; background: rgba(20, 20, 18, .6); display: grid; place-items: center; padding: 20px; }
+.lg-scan-karte { background: var(--surface); border-radius: 18px; width: min(440px, 100%); max-height: calc(100dvh - 40px); overflow-y: auto; box-shadow: var(--shadow-lg); }
+.lg-scan-bild { position: relative; background: #111; aspect-ratio: 4 / 3; overflow: hidden; }
+.lg-scan-bild video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.lg-scan-bild i { position: absolute; left: 12%; right: 12%; top: 50%; height: 2px; background: var(--oak); box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+.lg-scan-eingabe { display: flex; gap: 8px; }
+.lg-scan-eingabe input { flex: 1; min-width: 0; height: 48px; font-size: 17px; }
+.lg-scan-eingabe .btn { height: 48px; }
+/* Etiketten: Bogen A4, drei Spalten */
+.papier.etiketten { display: grid; grid-template-columns: repeat(3, 1fr); grid-auto-rows: 37mm; gap: 0; padding: 12mm 8mm; align-content: start; }
+.etikett { display: flex; align-items: center; gap: 3mm; padding: 3mm; border: .3pt dashed #bbb; overflow: hidden; break-inside: avoid; }
+.etikett svg { width: 27mm; height: 27mm; flex: none; }
+.etikett svg path { fill: #000; }
+.etikett div { min-width: 0; display: grid; gap: .6mm; font-size: 7.5pt; color: #44463f; line-height: 1.25; }
+.etikett b { font-size: 9pt; color: #111; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+@media (max-width: 860px) {
+  .nur-schmal { display: block; }
+  .lg-lage { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .lg-filter { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 560px) {
+  .lg-zeile { padding: 10px 12px; }
+  .lg-zeile-text { flex-basis: 100%; }
+  .lg-menge { width: 100%; }
+  .lg-menge .mit-einheit { flex: 1; width: auto; }
+  .lg-menge .btn.icon-btn { width: 52px; height: 52px; }
+  .lg-menge .mit-einheit input, .lg-menge .lg-rest { height: 52px; }
+  .lg-scan { padding: 0; place-items: end stretch; }
+  .lg-scan-karte { width: 100%; border-radius: 18px 18px 0 0; }
+  .lg-korr > .btn { width: 100%; justify-content: center; }
+}
+@media print { .lg-scan { display: none !important; } .etikett { border-color: transparent; } }

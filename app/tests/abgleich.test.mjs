@@ -449,3 +449,83 @@ test("Dokumente am Projekt: zwei Geräte laden gleichzeitig hoch – beide bleib
     assert.equal(weg.geloescht, "2026-12-25T10:00:00Z"); assert.equal(weg.datei, undefined);
   }
 });
+
+// ---------- Lager: zwei Geräte buchen gleichzeitig ----------
+import * as LG from "../js/lager.js";
+function lagerStand() {
+  const d = standard();
+  d.materialien.push({ id: "tp", name: "Testplatte", art: "Platte", einheit: "Stk", preis: 10, bestand: 10, mindest: 0, lager: true });
+  d.projekte = [{ id: "p1", nr: "2026-001", titel: "Regal", status: "Auftrag", positionen: [{ id: "x1", titel: "Regal", stueck: 1, eingabe: null, zeilen: [{ id: "z1", typ: "material", ref: "tp", menge: 8 }] }] }];
+  return d;
+}
+const tpVon = (g) => g.db.materialien.find((m) => m.id === "tp");
+const p1Von = (g) => g.db.projekte.find((p) => p.id === "p1");
+
+test("Lager: zwei Handys entnehmen gleichzeitig – Bestand, Lagerbuch und Mengen am Auftrag stimmen", () => {
+  const datei = { inhalt: null };
+  const a = geraet(lagerStand()), b = geraet(lagerStand());
+  a.sync(datei, 1000); b.sync(datei, 1100);
+  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), 3, { wer: "Tobias", zeit: "2026-12-10T08:00:00.000Z" });
+  LG.entnahmeBuchen(b.db, p1Von(b), tpVon(b), 2, { wer: "Jonas", zeit: "2026-12-10T08:00:30.000Z" });
+  a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200);
+  for (const g of [a, b]) {
+    assert.equal(tpVon(g).bestand, 5); // 10 − 3 − 2, nicht „der Letzte gewinnt“
+    assert.equal(p1Von(g).entnahme.tp, 5);
+    assert.equal(p1Von(g).entnommen, true);
+    assert.deepEqual(g.db.lagerbuch.map((e) => [e.wer, e.menge]).sort(), [["Jonas", -2], ["Tobias", -3]]);
+    assert.ok(!tpVon(g).bestandPruefen);
+  }
+  // danach bucht nur ein Gerät (Rückgabe): kein doppeltes Rechnen
+  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), -1, { wer: "Tobias", grund: "übrig", zeit: "2026-12-11T08:00:00.000Z" });
+  a.sync(datei, 3000); b.sync(datei, 3100);
+  assert.equal(tpVon(b).bestand, 6);
+  assert.equal(p1Von(b).entnahme.tp, 4);
+  assert.equal(b.db.lagerbuch.length, 3);
+});
+
+test("Lager: gleichzeitig mehr entnommen, als da ist – Bestand 0 und Vermerk „Bestand prüfen“", () => {
+  const datei = { inhalt: null };
+  const a = geraet(lagerStand()), b = geraet(lagerStand());
+  a.sync(datei, 1000); b.sync(datei, 1100);
+  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), 7, { wer: "Tobias" });
+  LG.entnahmeBuchen(b.db, p1Von(b), tpVon(b), 6, { wer: "Jonas" });
+  a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200);
+  for (const g of [a, b]) {
+    assert.equal(tpVon(g).bestand, 0);
+    assert.match(tpVon(g).bestandPruefen.text, /3 mehr entnommen/);
+    assert.equal(p1Von(g).entnahme.tp, 13);
+  }
+});
+
+test("Lager: alter Auftrag (entnommen ohne Mengen) wird auf zwei Geräten umgestellt, ohne doppelt zu zählen", () => {
+  const datei = { inhalt: null };
+  const start = () => { const d = lagerStand(); d.projekte[0].entnommen = true; return d; };
+  const a = geraet(start()), b = geraet(start());
+  a.sync(datei, 1000); b.sync(datei, 1100);
+  const schr = (g) => g.db.materialien.find((m) => m.lager && m.id !== "tp");
+  LG.entnahmeBuchen(a.db, p1Von(a), schr(a), 4, {});
+  LG.entnahmeBuchen(b.db, p1Von(b), tpVon(b), -1, { grund: "übrig" });
+  a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200);
+  for (const g of [a, b]) {
+    assert.equal(p1Von(g).entnommen, true);
+    assert.equal(p1Von(g).entnahme.tp, 8); // ohne gemeinsamen Stand der Mengen: der größere Wert, nie die Summe
+    assert.equal(p1Von(g).entnahme[schr(g).id], 4);
+  }
+});
+
+test("Inventur: zwei Geräte zählen verschiedene Zeilen, beide Zählungen bleiben", () => {
+  const datei = { inhalt: null };
+  const start = () => { const d = lagerStand(); d.inventuren = [LG.inventurNeu({ id: "i1", zeit: "2026-12-20T07:00:00.000Z", wer: "Büro" })]; return d; };
+  const a = geraet(start()), b = geraet(start());
+  a.sync(datei, 1000); b.sync(datei, 1100);
+  const anderes = (g) => g.db.materialien.find((m) => m.id !== "tp");
+  LG.inventurZaehlen(a.db.inventuren[0], tpVon(a), 9, { wer: "Tobias", zeit: "2026-12-20T08:00:00.000Z" });
+  LG.inventurZaehlen(b.db.inventuren[0], anderes(b), 4, { wer: "Jonas", zeit: "2026-12-20T08:01:00.000Z" });
+  a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200);
+  for (const g of [a, b]) {
+    const z = g.db.inventuren[0].gezaehlt;
+    assert.equal(z.tp.menge, 9);
+    assert.equal(z[anderes(g).id].menge, 4);
+    assert.equal(g.db.inventuren[0].status, "laeuft");
+  }
+});

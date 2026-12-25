@@ -75,6 +75,14 @@ test("Nachkalkulation: Soll und Ist für Stunden, Material und Ergebnis", () => 
   db.bestellungen = [{ id: "x", art: "Bestellung", projektId: "p1", zeilen: [{ id: "z", materialId: "sp-weiss", menge: 10, geliefert: 10, preis: 9.5 }] }];
   n = P.nachkalkulation(db, p);
   assert.equal(n.materialErfasst, true);
-  assert.equal(n.materialIst, 95 + 40);
+  // dazu Verbrauchsmaterial der Leistungen und freie Kostenzeilen wie kalkuliert (dafür gibt es keine Buchung)
+  assert.ok(n.materialSonst > 0);
+  assert.equal(n.materialIst, r(95 + 40 + n.materialSonst));
+  // aus dem Lager entnommen (auch Zusatz-Material): zählt statt der Lieferung, zum Einkaufspreis
+  p.entnommen = true; p.entnahme = { "sp-weiss": 6, band: 4 };
+  n = P.nachkalkulation(db, p);
+  const ek = (id) => db.materialien.find((m) => m.id === id).preis;
+  assert.ok(Math.abs(n.materialIst - (6 * ek("sp-weiss") + 4 * ek("band") + 40 + n.materialSonst)) < 0.02);
+  assert.equal(n.material.find((z) => z.id === "sp-weiss").ist, 6);
 });
 const r = (x) => Math.round((x + Number.EPSILON) * 100) / 100;

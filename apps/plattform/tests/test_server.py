@@ -542,3 +542,29 @@ def test_stundenkonto_eigenes_konto_buero_bestaetigt_und_sperrt(betrieb, django_
     e = _schicken(tom, [{"l": "feierabende", "s": tag["id"], "d": {**tag, "ende": "19:00"}, "b": v}])["ergebnisse"][0]
     assert e["status"] == "abgelehnt" and "bestätigt" in e["grund"]
     assert Datensatz.objects.get(betrieb=betrieb, liste="feierabende", schluessel=tag["id"]).daten["ende"] == "17:00"
+
+
+def test_zwei_handys_entnehmen_gleichzeitig_am_server(betrieb, django_user_model):
+    """Bestand und Mengen am Auftrag sind die Summe beider Buchungen, beide Lagerbuch-Einträge bleiben (Lager, Stufe 5)."""
+    t, _ = _zugang(betrieb, django_user_model, "tom", "b3")
+    u, _ = _zugang(betrieb, django_user_model, "udo", "b4")
+    _login(t, "tom")
+    _login(u, "udo")
+    d, _ = _alles(t)
+    m, mv = d[("materialien", "sp")]["d"], d[("materialien", "sp")]["v"]
+    p, pv = d[("projekte", "p1")]["d"], d[("projekte", "p1")]["v"]
+    assert "preis" not in m
+    buch = lambda wer, menge: {"id": "lb-" + wer, "datum": "2026-12-10T08:00:00Z", "materialId": "sp", "menge": -menge, "art": "entnahme", "wer": wer, "projektId": "p1"}
+    _schicken(t, [{"l": "materialien", "s": "sp", "d": {**m, "bestand": 3}, "b": mv},
+                  {"l": "projekte", "s": "p1", "d": {**p, "entnommen": True, "entnahme": {"sp": 1}}, "b": pv},
+                  {"l": "_lagerbuch", "s": "lb-tom", "d": buch("tom", 1), "b": 0}])
+    e = _schicken(u, [{"l": "materialien", "s": "sp", "d": {**m, "bestand": 2}, "b": mv},
+                      {"l": "projekte", "s": "p1", "d": {**p, "entnommen": True, "entnahme": {"sp": 2}}, "b": pv},
+                      {"l": "_lagerbuch", "s": "lb-udo", "d": buch("udo", 2), "b": 0}])["ergebnisse"]
+    assert e[0]["d"]["bestand"] == 1
+    assert e[1]["d"]["entnahme"] == {"sp": 3} and e[1]["d"]["entnommen"] is True
+    v, _ = _zugang(betrieb, django_user_model, "chef", "", verwalter=True)
+    _login(v, "chef")
+    alles, _ = _alles(v)
+    assert alles[("materialien", "sp")]["d"]["bestand"] == 1 and alles[("materialien", "sp")]["d"]["preis"] == 9.5
+    assert {k[1] for k in alles if k[0] == "_lagerbuch"} >= {"lb-tom", "lb-udo"}

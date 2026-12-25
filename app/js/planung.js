@@ -1,6 +1,7 @@
 // Planung: Benutzer und Rollen, Stempeluhr, Wochenplanung (Kapazität) und Nachkalkulation.
 // Reine Funktionen, ohne Oberfläche.
 import { zahl, stueckZahl, freieMenge, zeileRechnen, projektRechnen, anfahrtRechnen, findeMaterial, findeLeistung } from "./rechnen.js";
+import { materialSollIst } from "./lager.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -69,14 +70,15 @@ export function wochenplan(db, termine, mo, benutzer = null) {
 // ---------- Nachkalkulation ----------
 /**
  * Soll und Ist eines Auftrags: Stunden je Leistungsgruppe, Material zum Einkaufspreis und das Ergebnis.
- * Ist-Stunden kommen aus der Zeiterfassung, Ist-Material aus gelieferten Bestellzeilen, Lieferscheinen und Belegen.
+ * Ist-Stunden kommen aus der Zeiterfassung, Ist-Material aus den Lagerentnahmen für den Auftrag (ohne Entnahme: aus
+ * gelieferten Bestellzeilen und Lieferscheinen), dazu freie Kostenzeilen wie kalkuliert und Belege. `material` = Soll/Ist je Material.
  */
 export function nachkalkulation(db, p) {
   const w = db.werte, satz = (g) => zahl(g === "Montage" ? w.stundensatzMontage : w.stundensatz);
   const gruppen = new Map();
   const g = (name) => gruppen.get(name) || gruppen.set(name, { gruppe: name, soll: 0, ist: 0 }).get(name);
   for (const name of db.leistungsgruppen || []) g(name);
-  let materialSoll = 0, fremd = 0, lohnSoll = 0;
+  let materialSoll = 0, sonstMaterial = 0, fremd = 0, lohnSoll = 0;
   for (const pos of p.positionen || []) {
     const n = stueckZahl(pos.stueck);
     for (const z of pos.zeilen || []) {
@@ -86,8 +88,9 @@ export function nachkalkulation(db, p) {
       g(gruppe).soll += (r.minuten / 60) * n;
       lohnSoll += r.lohn * n;
       fremd += r.fremd * n;
-      if (z.typ === "leistung") materialSoll += (r.material / (1 + zahl(w.materialzuschlag) / 100)) * n; // Verbrauchsmaterial der Leistung
-      else materialSoll += zahl(z.betrag) * freieMenge(z) * n;
+      // Verbrauchsmaterial der Leistung und freie Kostenzeilen: dafür gibt es keine Buchung, sie zählen im Ist wie kalkuliert
+      const sonst = (z.typ === "leistung" ? r.material / (1 + zahl(w.materialzuschlag) / 100) : zahl(z.betrag) * freieMenge(z)) * n;
+      materialSoll += sonst; sonstMaterial += sonst;
     }
   }
   // An- und Abfahrt: Fahrzeit zählt zur Montage, km-Kosten wie Fremdkosten
@@ -106,9 +109,9 @@ export function nachkalkulation(db, p) {
     lohnIst += zahl(z.stunden) * satz(z.gruppe);
     personen.set(z.person || "Ohne Name", (personen.get(z.person || "Ohne Name") || 0) + zahl(z.stunden));
   }
-  let materialIst = 0, erfasst = false;
-  for (const b of db.bestellungen || []) if (b.projektId === p.id && b.art === "Bestellung") for (const z of b.zeilen) if (zahl(z.geliefert) > 0) { materialIst += zahl(z.geliefert) * zahl(z.preis); erfasst = true; }
-  for (const l of db.lieferscheine || []) if (l.status === "zugeordnet") for (const z of l.zeilen) if (z.projektId === p.id && !z.zeileId) { materialIst += zahl(z.menge) * zahl(findeMaterial(db, z.materialId)?.preis); erfasst = true; }
+  // Ist-Material: was aus dem Lager entnommen wurde (auch Zusatz-Material, Rückgaben abgezogen), sonst die Lieferung
+  const lager = materialSollIst(db, p);
+  const erfasst = lager.erfasst, materialIst = lager.istWert + sonstMaterial;
   let belege = 0;
   for (const b of db.belege || []) if (b.projektId === p.id && b.zaehlt) belege += zahl(b.betrag);
   const netto = projektRechnen(db, p).netto;
@@ -120,6 +123,7 @@ export function nachkalkulation(db, p) {
     zeilen, stundenSoll, stundenIst, stundenDiff: r2(stundenIst - stundenSoll),
     lohnSoll: r2(lohnSoll), lohnIst: r2(lohnIst),
     materialSoll: r2(materialSoll), materialIst: r2(matIst), materialErfasst: erfasst, belege: r2(belege), fremd: r2(fremd),
+    material: lager.zeilen, materialSonst: r2(sonstMaterial),
     netto: r2(netto), geplant: r2(geplant), ergebnis: r2(ergebnis), abweichung: r2(ergebnis - geplant),
     personen: [...personen.entries()].map(([name, stunden]) => ({ name, stunden: r2(stunden) })).sort((a, b) => b.stunden - a.stunden),
   };

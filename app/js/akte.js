@@ -153,7 +153,7 @@ export function akte() {
 
     // ---------- Abschluss ----------
     abschlussOffen(p) {
-      return H.abschlussOffen({ bestellungen: this.projektBestellungen(p), rechnungen: this.werkstatt() ? [] : this.rechnungenVon(p), aufgaben: this.aufgabenVon(p) });
+      return H.abschlussOffen({ bestellungen: this.projektBestellungen(p), rechnungen: this.werkstatt() ? [] : this.rechnungenVon(p), aufgaben: this.aufgabenVon(p), lager: this.lgNichtEntnommen(p) });
     },
     abschlussTrotzdem() {
       const d = this.dialog, p = this.db.projekte.find((x) => x.id === d.projektId);

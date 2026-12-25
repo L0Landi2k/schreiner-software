@@ -11,7 +11,7 @@ function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) |
 
 // Was eine Rolle ohne Verwalter-/Preisrecht überhaupt schicken darf (der Server prüft ohnehin; das hier vermeidet
 // nur sinnlose Versuche und Einträge im Protokoll)
-const OHNE_PREISE = new Set(["projekte", "materialien", "bestellungen", "zeiten", "uhren", "feierabende", "termine", "aufgaben", "lieferscheine", "belege", "_lagerbuch", "kundenupdates"]);
+const OHNE_PREISE = new Set(["projekte", "materialien", "bestellungen", "zeiten", "uhren", "feierabende", "termine", "aufgaben", "lieferscheine", "belege", "_lagerbuch", "kundenupdates", "inventuren"]);
 function darfSenden(ich, l, s, neu) {
   if (l === "_einstellung" && /^postStand\./.test(s)) return false; // Abrufstand führt der Server selbst
   if (!ich || ich.verwalter) return true;
@@ -20,7 +20,7 @@ function darfSenden(ich, l, s, neu) {
   if (!ich.preise) {
     if (l === "_einstellung" && /^(postRegeln|datev|kiVerbrauch|ki)\./.test(s)) return false;
     if (l === "belege") return neu; // ohne Preisrecht nur neue Belege (Scan in der Werkstatt)
-    return OHNE_PREISE.has(l) && (!neu || !["projekte", "materialien", "bestellungen"].includes(l));
+    return OHNE_PREISE.has(l) && (!neu || !["projekte", "materialien", "bestellungen", "inventuren"].includes(l));
   }
   return true;
 }
