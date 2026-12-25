@@ -104,6 +104,7 @@ export function mischen(b, l, f, lGewinnt) {
       const lk = l[k], fk = f[k], bk = bo[k];
       // Feld nur auf einer Seite: neu hinzugekommen (behalten) oder auf der anderen Seite entfernt
       if (lk === undefined && fk === undefined) continue;
+      if (k === "verlauf" && [lk, fk].every((x) => Array.isArray(x) && x.every((e) => istObj(e) && e.id == null))) { out[k] = vereinigung(lk, fk, "zeit").reverse().slice(0, 200); continue; }
       if (VEREINIGEN[k] && [lk, fk].every((x) => x === undefined || Array.isArray(x))) { out[k] = vereinigung(lk, fk, VEREINIGEN[k]); continue; }
       if (lk === undefined) { if (bk === undefined || !gleich(fk, bk)) out[k] = fk; continue; }
       if (fk === undefined) { if (bk === undefined || !gleich(lk, bk)) out[k] = lk; continue; }
@@ -164,7 +165,17 @@ export function zusammenfuehren(lokal, fern, basis = null) {
       if (y && b && kern(x) !== kern(y) && kern(x) !== kern(b) && kern(y) !== kern(b) && yg >= (b._g || 0) && k !== "rechnungen") {
         const m = mischen(b, x, y, sieger === x);
         // Das Ergebnis ist ein neuer Stand und muss neuer sein als beide Seiten, sonst verwirft ihn das andere Gerät wieder
+        // Lagerbestand: beide Buchungen zählen (Stand beim letzten Abgleich plus beide Änderungen), statt dass eine verloren geht
+        if (k === "materialien" && [b, x, y].every((s) => Number.isFinite(Number(s.bestand))) && Number(x.bestand) !== Number(b.bestand) && Number(y.bestand) !== Number(b.bestand))
+          m.bestand = Math.max(0, Math.round((Number(x.bestand) + Number(y.bestand) - Number(b.bestand)) * 1000) / 1000);
         sieger = kanon(m) === kern(y) ? y : { ...m, _g: Math.max(xg, yg) + 1 };
+      }
+      // Rechnungen sind festgeschrieben; nur „storniert“ und „bezahlt am“ ändern sich. Ein Storno fällt nie zurück,
+      // eine Zahlung der anderen Seite bleibt erhalten.
+      if (y && k === "rechnungen" && (!!x.storniert !== !!y.storniert || (x.bezahltAm || "") !== (y.bezahltAm || ""))) {
+        const storniert = !!(x.storniert || y.storniert);
+        const bezahltAm = x.bezahltAm && y.bezahltAm ? (x.bezahltAm < y.bezahltAm ? x.bezahltAm : y.bezahltAm) : x.bezahltAm || y.bezahltAm || "";
+        if (!!sieger.storniert !== storniert || (sieger.bezahltAm || "") !== bezahltAm) sieger = { ...sieger, storniert, bezahltAm, _g: Math.max(xg, yg) + 1 };
       }
       if (y && NUR_ANHAENGEN.has(k)) sieger = verlaufBewahren(x, y, sieger);
       if (lebt(sieger)) liste.push(sieger);

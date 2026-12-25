@@ -1099,7 +1099,7 @@
           <div class="card">
             <div class="card-head"><h2>Verlauf</h2></div>
             <div class="verlauf">
-              <template x-for="(v, i) in (projekt.verlauf || [])" :key="i"><div><i></i><b x-text="v.text"></b><small x-text="new Date(v.zeit).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })"></small></div></template>
+              <template x-for="(v, i) in (projekt.verlauf || [])" :key="i"><div><i></i><b x-text="v.text"></b><small x-text="new Date(v.zeit).toLocaleString('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) + (v.wer ? ' · ' + v.wer : '')"></small></div></template>
               <div class="leer" x-show="!(projekt.verlauf || []).length">Noch keine Einträge.</div>
             </div>
           </div>
@@ -1406,7 +1406,7 @@
         <div class="kennzahlen">
           <div><small>Projekte</small><b x-text="o.projekte.length"></b></div>
           <div class="nur-buero"><small>Aufträge netto</small><b class="betrag" x-text="euro0(kundeUmsatz(k))"></b></div>
-          <div class="nur-buero"><small>Offene Rechnungen</small><b class="betrag" x-text="euro0(o.rechnungen.filter(r => rechnungStatus(r) !== 'bezahlt' && r.art !== 'Stornorechnung' && !r.storniert).reduce((s, r) => s + rechnungOffen(r), 0))"></b></div>
+          <div class="nur-buero"><small>Offene Rechnungen</small><b class="betrag" x-text="euro0(o.rechnungen.filter(r => rechnungStatus(r) !== 'bezahlt' && r.art !== 'Stornorechnung' && !r.storniert).reduce((s, r) => s + r.brutto, 0))"></b></div>
         </div>
         <div class="chips schmal" x-show="o.projekte.length > 1">
           <button class="chip" :class="{ an: !kundeFilter }" @click="kundeFilter = ''">Alles</button>
@@ -1852,8 +1852,9 @@
             <button class="tab" :class="{ an: werteTab === t[0] }" @click="werteTab = t[0]" x-text="t[1]"></button>
           </template>
         </div>
+        <p class="hinweis-zeile neutral" x-show="srvNurLesen() && ['saetze', 'anfahrt', 'regeln'].includes(werteTab)"><b>Nur zum Ansehen.</b><span>Diese Werte gelten für den ganzen Betrieb. Nur Verwalter können sie ändern.</span></p>
 
-        <div x-show="werteTab === 'saetze'" class="stapel">
+        <div x-show="werteTab === 'saetze'" class="stapel" :inert="srvNurLesen()">
           <div class="kacheln">
             <label class="kachel"><span>Stundensatz Werkstatt</span><div class="mit-einheit gross"><input type="number" step="any" min="0" x-model.number="db.werte.stundensatz"><em>€ / Std.</em></div><small>Grundlage aller Arbeitszeiten.</small></label>
             <label class="kachel"><span>Stundensatz Montage</span><div class="mit-einheit gross"><input type="number" step="any" min="0" x-model.number="db.werte.stundensatzMontage"><em>€ / Std.</em></div><small>Für alle Leistungen der Gruppe Montage.</small></label>
@@ -1879,7 +1880,7 @@
         </div>
 
 
-        <div x-show="werteTab === 'anfahrt'" class="stapel">
+        <div x-show="werteTab === 'anfahrt'" class="stapel" :inert="srvNurLesen()">
           <p class="sub">Damit rechnen Schnellpreis und Kalkulation die An- und Abfahrt: Weg hin und zurück × km-Satz je Fahrzeug, dazu Fahrzeit und Rüstzeit × Personen × Stundensatz Montage, darauf Wagnis und Gewinn.</p>
           <div class="kacheln">
             <label class="kachel"><span>km-Satz je Fahrzeug</span><div class="mit-einheit gross"><input type="number" step="0.01" min="0" x-model.number="db.werte.fahrtKmPreis"><em>€ / km</em></div><small>Kraftstoff, Verschleiß und anteilig Fahrzeug. Richtwert Transporter 0,50 bis 0,70 €/km.</small></label>
@@ -1994,7 +1995,7 @@
           <p class="klein-text">Aus diesen Regeln schlägt der Schnellpreis die Zahl der Korpusse, Türen und Fachböden vor.</p>
         </div>
 
-        <div x-show="werteTab === 'regeln'" class="stapel">
+        <div x-show="werteTab === 'regeln'" class="stapel" :inert="srvNurLesen()">
           <div class="card">
             <div class="card-head"><h2>Beschläge</h2></div>
             <div class="card-body">
@@ -2038,8 +2039,9 @@
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]; if (t[0] === 'zugaenge') verwLaden(); if (t[0] === 'protokoll') verwProtokoll()" x-text="t[1]"></button>
           </template>
         </div>
+        <p class="hinweis-zeile neutral" x-show="srvNurLesen() && ['firma', 'team', 'outlook', 'datev', 'ki'].includes(einstTab)"><b>Zum Teil nur zum Ansehen.</b><span x-text="{ firma: 'Nur Verwalter können die Firmendaten ändern.', team: 'Nur Verwalter können Benutzer, Rollen und die Arbeitszeit ändern.', outlook: 'Nur Verwalter können die Kennungen und Schalter für Microsoft 365 ändern. Anmelden kannst du dich selbst.', datev: 'Nur Verwalter können die DATEV-Angaben ändern.', ki: 'Nur Verwalter können die KI-Einstellungen ändern.' }[einstTab]"></span></p>
 
-        <div x-show="einstTab === 'firma'" class="stapel schmal-spalte">
+        <div x-show="einstTab === 'firma'" class="stapel schmal-spalte" :inert="srvNurLesen()">
           <div class="card">
             <div class="card-head"><h2>Logo</h2></div>
             <div class="card-body reihe">
@@ -2254,8 +2256,8 @@
 
         <div x-show="einstTab === 'team'" class="stapel">
           <div class="card">
-            <div class="card-head"><h2>Benutzer</h2><button class="btn klein" @click="benutzerNeu()"><svg class="icon"><use href="#i-plus"/></svg>Person</button></div>
-            <div class="tabelle-rahmen">
+            <div class="card-head"><h2>Benutzer</h2><button class="btn klein" @click="benutzerNeu()" :disabled="srvNurLesen()"><svg class="icon"><use href="#i-plus"/></svg>Person</button></div>
+            <div class="tabelle-rahmen" :inert="srvNurLesen()">
               <table class="tabelle eingabe">
                 <thead><tr><th>Name</th><th>Rolle</th><th>Microsoft-Konto</th><th class="r">Wochenstunden</th><th></th></tr></thead>
                 <tbody>
@@ -2274,11 +2276,11 @@
               <div class="feld"><span>Einführung</span><button class="btn" @click="tourStart()">Kurze Einführung zeigen</button></div>
             </div>
             <div class="card-body rand-oben">
-              <label class="schalter"><input type="checkbox" x-model="db.outlook.anmeldung" :disabled="!outlookBereit()"><i></i><span><b>Anmeldung über Microsoft 365</b><small class="dim">Wer ein Microsoft-Konto eingetragen hat, wird an jedem Gerät über dieses Konto erkannt. Wechseln in eine andere Person geht dann nur mit deren Anmeldung, die Büro-PIN entfällt für sie.<template x-if="!outlookBereit()"><span> Dafür zuerst unter „Microsoft 365“ die Kennungen eintragen.</span></template></small></span></label>
+              <label class="schalter" :inert="srvNurLesen()"><input type="checkbox" x-model="db.outlook.anmeldung" :disabled="!outlookBereit()"><i></i><span><b>Anmeldung über Microsoft 365</b><small class="dim">Wer ein Microsoft-Konto eingetragen hat, wird an jedem Gerät über dieses Konto erkannt. Wechseln in eine andere Person geht dann nur mit deren Anmeldung, die Büro-PIN entfällt für sie.<template x-if="!outlookBereit()"><span> Dafür zuerst unter „Microsoft 365“ die Kennungen eintragen.</span></template></small></span></label>
               <p class="klein-text dim" x-show="msAnmeldung() && geraet.msKonto">An diesem Gerät angemeldet: <b x-text="geraet.msKonto"></b><span x-show="!kontoBenutzer()"> (keiner Person zugeordnet)</span>. <button class="link" @click="msKontoWechseln()">Anderes Konto</button></p>
             </div>
           </div>
-          <div class="card">
+          <div class="card" :inert="srvNurLesen()">
             <div class="card-head"><h2>Arbeitszeit und Stundenkonto</h2><span class="badge" x-text="'Soll ' + fmt(azWochenSoll()) + ' Std./Woche'"></span></div>
             <div class="card-body"><p class="klein-text dim">Jede Person trägt abends nur ein, bis wann sie da war. Daraus und aus dieser Regelarbeitszeit rechnet die App Über- und Minusstunden. Pausen werden nicht gestempelt: Die bezahlte Arbeitszeit ist Ende minus Beginn minus Pause. Änderungen gelten für neue Einträge, alte Tage bleiben, wie sie waren.</p></div>
             <div class="tabelle-rahmen">
@@ -2350,7 +2352,7 @@
             <div class="card-head"><h2>Aufmaß: Zeichnen und Laser</h2></div>
             <div class="card-body stapel">
               <p class="klein-text dim">Im Aufmaß auf „Zeichnen“: Wände werden beim Zeichnen gerade, Maße kommen per Hand oder vom Bluetooth-Laser. Unterstützt: Bosch GLM/PLR mit „C“ (z. B. GLM 50-27 CG, GLM 100-25 C) und Leica DISTO mit Bluetooth (z. B. D2, X3). Am Handy in Chrome (Android) oder im Browser „Bluefy“ (iPhone), am PC in Chrome oder Edge.</p>
-              <div class="felder zwei">
+              <div class="felder zwei" :inert="srvNurLesen()">
                 <label class="feld"><span>Linien einrasten bis</span><div class="mit-einheit"><input type="number" min="0" max="22" step="1" x-model.number="db.regeln.skizze.winkelToleranz"><em>Grad</em></div><small class="dim">Weicht eine gezogene Linie weniger ab, wird sie waagrecht, senkrecht oder 45°. Mehr bleibt schräg.</small></label>
                 <label class="feld"><span>Fangbereich für Ecken</span><div class="mit-einheit"><input type="number" min="4" max="80" step="2" x-model.number="db.regeln.skizze.fangAbstand"><em>px</em></div><small class="dim">So nah (am Bildschirm) rasten Wandenden an vorhandene Ecken. Größer = Räume schließen leichter.</small></label>
               </div>
@@ -2361,7 +2363,7 @@
               <pre class="laser-log" x-show="laser.log.length" x-text="laserLogText()"></pre>
             </div>
           </div>
-          <div class="card">
+          <div class="card" :inert="srvNurLesen()">
             <div class="card-head"><h2>Rollen: wer sieht was</h2><button class="btn klein" @click="rolleNeu()"><svg class="icon"><use href="#i-plus"/></svg>Rolle</button></div>
             <div class="tabelle-rahmen">
               <table class="tabelle eingabe">
@@ -2397,7 +2399,7 @@
           </div>
           <div class="card">
             <div class="card-head"><h2>Unterschrift in E-Mails</h2></div>
-            <div class="tabelle-rahmen">
+            <div class="tabelle-rahmen" :inert="srvNurLesen()">
               <table class="tabelle eingabe">
                 <thead><tr><th>Name</th><th>Eigene Grußformel</th><th>Telefon / Durchwahl</th><th>E-Mail</th></tr></thead>
                 <tbody>
@@ -2522,12 +2524,14 @@
             <div class="card-head"><h2>Microsoft 365 verbinden</h2><span class="badge" :class="postStatus.angemeldet ? 'ok' : ''" x-text="postStatus.angemeldet ? 'angemeldet' : 'nicht angemeldet'"></span></div>
             <div class="card-body felder">
               <p>Mit diesen beiden Kennungen liest die Plattform den Outlook-Posteingang und gleicht die Teamdatei über OneDrive ab, auch am Handy. Alles läuft direkt in diesem Browser, ohne eigenen Server, und es wird kein Passwort gespeichert. Die Anmeldung gilt, bis der Browser geschlossen wird.</p>
+              <div class="huelle" :inert="srvNurLesen()">
               <label class="feld ganz"><span>Anwendungs-ID (Client-ID)</span><input x-model="db.outlook.clientId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
               <label class="feld ganz"><span>Verzeichnis-ID (Tenant-ID)</span><input x-model="db.outlook.tenantId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
               <label class="feld ganz"><span>Gemeinsames Postfach <small class="dim">leer lassen für das eigene Postfach</small></span><input type="email" x-model="db.outlook.postfach" placeholder="z. B. bestellung@firma.de" autocomplete="off"></label>
               <label class="schalter"><input type="checkbox" x-model="db.outlook.kategorien"><i></i><span>Sortierung auch in Outlook als Kategorie setzen (braucht das Recht Mail.ReadWrite)</span></label>
               <label class="schalter"><input type="checkbox" x-model="db.outlook.senden"><i></i><span>Mails direkt senden: Angebote, Rechnungen, Antworten und andere Mails mit Textbaustein gehen über das eigene Outlook raus und liegen dort unter „Gesendete Elemente“ (braucht das Recht Mail.Send)</span></label>
               <label class="schalter"><input type="checkbox" x-model="db.outlook.entwuerfe"><i></i><span>Auch „Als Entwurf in Outlook“ anbieten: Die fertige Mail mit Anhang landet unter „Entwürfe“ und lässt sich in Outlook noch bearbeiten (braucht das Recht Mail.ReadWrite)</span></label>
+              </div>
               <div class="reihe">
                 <button class="btn primary" :disabled="!outlookBereit()" @click="outlookAnmelden()" x-text="postStatus.angemeldet ? 'Neu anmelden' : 'Bei Microsoft anmelden'"></button>
                 <button class="btn" x-show="postStatus.angemeldet" @click="outlookAbmelden()">Abmelden</button>
@@ -2631,7 +2635,7 @@
           <div class="card hinweis"><div class="card-body"><b>Mit dem Steuerberater abstimmen.</b> Der Export folgt dem DATEV-Format, ist aber nicht von DATEV zertifiziert. Bitte alle Angaben mit der Kanzlei klären und vor dem ersten echten Einsatz einen Probestapel einlesen lassen.</div></div>
           <div class="card">
             <div class="card-head"><h2>Stammdaten</h2><button class="btn klein" @click="datevDialog('eingang')"><svg class="icon"><use href="#i-download"/></svg>Export</button></div>
-            <div class="card-body felder zwei">
+            <div class="card-body felder zwei" :inert="srvNurLesen()">
               <label class="feld"><span>Beraternummer</span><input x-model="db.datev.beraternummer" inputmode="numeric"></label>
               <label class="feld"><span>Mandantennummer</span><input x-model="db.datev.mandantennummer" inputmode="numeric"></label>
               <label class="feld"><span>Kontenrahmen</span><select x-model="db.datev.kontenrahmen"><option :selected="db.datev.kontenrahmen === 'SKR03'">SKR03</option><option :selected="db.datev.kontenrahmen === 'SKR04'">SKR04</option></select></label>
@@ -2645,7 +2649,7 @@
               <label class="feld ganz"><span>Exportiert von</span><input x-model="db.datev.exportiertVon"></label>
             </div>
           </div>
-          <div class="card">
+          <div class="card" :inert="srvNurLesen()">
             <div class="card-head"><div><h2>Konten je Steuersatz</h2><small class="dim">Schlüssel = Steuersatz in %</small></div></div>
             <div class="card-body felder zwei">
               <template x-for="feld in [['aufwandskonten', 'Aufwandskonten'], ['erloeskonten', 'Erlöskonten'], ['anzahlungskonten', 'Anzahlungskonten (leer = Erlöskonto)'], ['automatikkonten', 'Automatikkonten (Konto = Steuersatz)'], ['buVorsteuer', 'BU-Schlüssel Vorsteuer'], ['buUmsatzsteuer', 'BU-Schlüssel Umsatzsteuer']]" :key="feld[0]">
@@ -2653,7 +2657,7 @@
               </template>
             </div>
           </div>
-          <div class="card">
+          <div class="card" :inert="srvNurLesen()">
             <div class="card-head"><h2>Optionen</h2></div>
             <div class="card-body stapel eng">
               <label class="schalter"><input type="checkbox" x-model="db.datev.festschreibung"><i></i><span>Stapel beim Import festschreiben</span></label>
@@ -2667,7 +2671,7 @@
         </div>
 
         <div x-show="einstTab === 'ki'" class="stapel schmal-spalte">
-          <div class="card">
+          <div class="card" :inert="srvNurLesen()">
             <div class="card-head"><h2>KI für Angebotstexte, Scans und den Posteingang</h2><span class="badge" :class="kiBereit() ? 'ok' : ''" x-text="kiBereit() ? 'an' : 'aus'"></span></div>
             <div class="card-body felder">
               <p>Mit einem Claude-API-Schlüssel formuliert die Plattform Angebotstexte, liest Scans und Fotos und ordnet Mails ein, die die Regeln nicht sicher erkennen. Digitale PDFs und E-Rechnungen werden ohne KI gelesen. Der Schlüssel bleibt nur in diesem Browser und wird weder abgeglichen noch in die Sicherungsdatei geschrieben.</p>
@@ -2688,7 +2692,7 @@
               <div class="leer" x-show="!Object.keys(db.kiVerbrauch).length">Noch kein Verbrauch.</div>
             </div>
           </div>
-          <div class="card">
+          <div class="card" :inert="srvNurLesen()">
             <div class="card-head"><div><h2>Preise je Modell</h2><small class="dim">€ je 1 Mio. Tokens, Eingabe / Ausgabe – bitte an die aktuelle Preisliste anpassen</small></div></div>
             <div class="card-body felder">
               <template x-for="[modell, p] in Object.entries(db.ki.preise)" :key="modell">
@@ -3069,7 +3073,7 @@
         <button class="btn" x-show="fest" @click="lieferscheinZurueck(l)">Korrigieren</button>
         <template x-for="p in lieferscheinProjekte(l)" :key="p.id"><a class="btn" x-show="fest" :href="'#/projekt/' + p.id + '/material'" x-text="'Zum Projekt ' + p.titel"></a></template>
         <span class="wachsen"></span>
-        <button class="btn ghost gefahr" @click="lieferscheinLoeschen(l)"><svg class="icon"><use href="#i-trash"/></svg>Löschen</button>
+        <button class="btn ghost gefahr" x-show="!werkstatt()" @click="lieferscheinLoeschen(l)"><svg class="icon"><use href="#i-trash"/></svg>Löschen</button>
       </div>
     </div>
   </template>

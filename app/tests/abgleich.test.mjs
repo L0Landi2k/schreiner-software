@@ -266,3 +266,37 @@ test("KI-Verbrauch sinkt beim Zusammenführen nie, neue Liste „ordner“ wird 
   assert.deepEqual(a.db.kiVerbrauch["2026-12"], { eur: 4, aufrufe: 15 });
   assert.deepEqual(a.db.ordner.map(({ _g, ...x }) => x), [{ id: "o1", name: "Steuerberater", elternId: "eingangsrechnungen" }]);
 });
+
+test("Lager: Buchungen von zwei Geräten zählen beide, auch nach weiteren Abgleichen", () => {
+  const start = () => { const d = neu(); d.materialien = [{ id: "m1", name: "Platte", bestand: 10 }]; return d; };
+  const datei = {}, a = geraet(start()), b = geraet(start());
+  a.sync(datei, 100); b.sync(datei, 110);
+  a.db.materialien[0].bestand = 15; // +5
+  b.db.materialien[0].bestand = 7; // −3
+  b.sync(datei, 200); a.sync(datei, 210); b.sync(datei, 220); a.sync(datei, 230);
+  assert.equal(a.db.materialien[0].bestand, 12);
+  assert.equal(b.db.materialien[0].bestand, 12);
+});
+
+test("Rechnung: Storno fällt nicht zurück, wenn ein anderes Gerät gleichzeitig die Zahlung einträgt", () => {
+  const start = () => { const d = neu(); d.rechnungen = [{ id: "r1", nr: "RE-1", storniert: false, bezahltAm: "" }]; return d; };
+  for (const zuerst of ["a", "b"]) {
+    const datei = {}, a = geraet(start()), b = geraet(start());
+    a.sync(datei, 100); b.sync(datei, 110);
+    a.db.rechnungen[0].storniert = true;
+    b.db.rechnungen[0].bezahltAm = "2026-12-20";
+    if (zuerst === "a") { a.sync(datei, 200); b.sync(datei, 210); a.sync(datei, 220); } else { b.sync(datei, 200); a.sync(datei, 210); b.sync(datei, 220); }
+    for (const g of [a, b]) assert.deepEqual([g.db.rechnungen[0].storniert, g.db.rechnungen[0].bezahltAm], [true, "2026-12-20"]);
+  }
+});
+
+test("Projektverlauf: Einträge von zwei Geräten bleiben beide, neueste zuerst", () => {
+  const datei = {}, a = geraet(neu()), b = geraet(neu());
+  a.db.projekte[0].verlauf = [{ zeit: "2026-12-01T08:00:00Z", text: "Projekt angelegt" }];
+  b.db.projekte[0].verlauf = [{ zeit: "2026-12-01T08:00:00Z", text: "Projekt angelegt" }];
+  a.sync(datei, 100); b.sync(datei, 110);
+  a.db.projekte[0].verlauf.unshift({ zeit: "2026-12-02T08:00:00Z", text: "Status: Auftrag", wer: "Anton" });
+  b.db.projekte[0].verlauf.unshift({ zeit: "2026-12-02T09:00:00Z", text: "Tobias: 2 Std. gebucht", wer: "Tobias" });
+  a.sync(datei, 200); b.sync(datei, 210); a.sync(datei, 220);
+  for (const g of [a, b]) assert.deepEqual(g.db.projekte[0].verlauf.map((v) => v.text), ["Tobias: 2 Std. gebucht", "Status: Auftrag", "Projekt angelegt"]);
+});

@@ -1,0 +1,5588 @@
+{
+ "version": 1,
+ "firma": {
+  "checkliste": "https://claude.ai/artifact/3j4U2NKUcscmLhhzHEqvN6",
+  "name": "Schreinerei Muster (Demo)",
+  "zusatz": "Demo-Betrieb mit erfundenen Daten",
+  "inhaber": "",
+  "strasse": "Werkstattweg 1",
+  "plz": "85540",
+  "ort": "Haar",
+  "telefon": "089 000000",
+  "fax": "",
+  "email": "demo@example.org",
+  "web": "",
+  "ustid": "",
+  "steuernr": "",
+  "register": "",
+  "kammer": "",
+  "bank": "",
+  "iban": "",
+  "bic": "",
+  "logo": "",
+  "logoUrl": ""
+ },
+ "werte": {
+  "stundensatz": 80,
+  "stundensatzMontage": 80,
+  "materialzuschlag": 15,
+  "kleinmaterial": 3,
+  "fremdzuschlag": 12,
+  "gewinn": 10,
+  "gewinnImStundensatz": false,
+  "mwst": 19,
+  "rundung": 5,
+  "angebotGueltigTage": 30,
+  "zahlungszielTage": 14,
+  "abschlagProzent": 40,
+  "zeitRundung": 5,
+  "arbeitstage": 5,
+  "abschlagAb": 5000,
+  "nachfassTage": 7,
+  "nachfassTage2": 14,
+  "nachbestellFaktor": 2,
+  "preisPruefenAb": 15,
+  "preisVerlaufAnzahl": 12,
+  "preisProtokollAnzahl": 30,
+  "fahrtKmPreis": 0.6,
+  "fahrtPersonen": 2,
+  "fahrtFahrzeuge": 1,
+  "fahrtRuesten": 15,
+  "fahrtVerkehr": 20,
+  "fahrtSchnitt": 40,
+  "fahrtUmweg": 1.3,
+  "fahrtStandardKm": 15
+ },
+ "texte": {
+  "angebotEinleitung": "vielen Dank für Ihre Anfrage. Gerne bieten wir Ihnen die folgenden Leistungen an:",
+  "angebotSchluss": "Alle Möbel werden in unserer Werkstatt in Haar nach Maß gefertigt. Wir freuen uns auf Ihren Auftrag und stehen für Rückfragen jederzeit gerne zur Verfügung.",
+  "zahlung": "Zahlbar innerhalb von {zahlungsziel} Tagen nach Rechnungsstellung ohne Abzug. Bei Aufträgen über 5.000 € netto erbitten wir 40 % Anzahlung bei Auftragserteilung.",
+  "hinweis": "Die Ware bleibt bis zur vollständigen Bezahlung unser Eigentum. Dieses Angebot ist {gueltig} Tage gültig.",
+  "bestellung": "Guten Tag,\n\nbitte liefern Sie uns folgende Artikel:",
+  "muster": "Guten Tag,\n\nbitte senden Sie uns Muster zu folgenden Artikeln:",
+  "rechnungEinleitung": "für unsere Leistungen berechnen wir Ihnen:",
+  "rechnungSchluss": "Vielen Dank für Ihren Auftrag.",
+  "rechnungHinweis": "Bitte überweisen Sie den Betrag bis zum {faellig} ohne Abzug unter Angabe der Rechnungsnummer. Privatkunden sind verpflichtet, diese Rechnung zwei Jahre aufzubewahren (§ 14b UStG).",
+  "gruss": "Mit freundlichen Grüßen",
+  "signatur": "{gruss}\n\n{benutzer}\n{firma}\nTel. {telefon}\n{web}",
+  "abnahme": "Die oben genannten Leistungen wurden heute gemeinsam besichtigt und abgenommen. Festgestellte Mängel sind im Protokoll aufgeführt und werden von uns innerhalb der vereinbarten Frist behoben."
+ },
+ "textbausteine": [
+  {
+   "id": "tb-angebot",
+   "anlass": "angebot",
+   "name": "Angebot senden",
+   "betreff": "Ihr Angebot {angebot}: {betreff}",
+   "text": "{anrede}\n\nvielen Dank für Ihre Anfrage. Im Anhang finden Sie unser Angebot {angebot} für „{betreff}“. Ich hoffe, es sagt Ihnen zu.\n\nSollten Sie noch Fragen haben oder etwas ändern wollen, können Sie mich jederzeit kontaktieren.\n\n{unterschrift}"
+  },
+  {
+   "id": "tb-nachfassen",
+   "anlass": "nachfassen",
+   "name": "Nachfassen zum Angebot",
+   "betreff": "Unser Angebot {angebot}: {betreff}",
+   "text": "{anrede}\n\nvor einigen Tagen haben wir Ihnen unser Angebot {angebot} für „{betreff}“ geschickt. Passt alles für Sie, oder sollen wir noch etwas anpassen?\n\nGerne besprechen wir die Details auch persönlich oder bei einem Termin bei Ihnen vor Ort.\n\n{unterschrift}"
+  },
+  {
+   "id": "tb-auftrag",
+   "anlass": "auftrag",
+   "name": "Auftragsbestätigung",
+   "betreff": "Auftragsbestätigung {kommission}: {betreff}",
+   "text": "{anrede}\n\nvielen Dank für Ihren Auftrag! Hiermit bestätigen wir Ihnen „{betreff}“ auf Grundlage unseres Angebots {angebot} vom {angebotDatum}. Ihre Kommissionsnummer lautet {kommission}.\n\nWir bestellen jetzt das Material und melden uns rechtzeitig, um den Liefer- und Montagetermin mit Ihnen abzustimmen.\n\n{unterschrift}"
+  },
+  {
+   "id": "tb-termin",
+   "anlass": "termin",
+   "name": "Terminbestätigung",
+   "betreff": "Terminbestätigung: {terminArt} am {termin}",
+   "text": "{anrede}\n\nhiermit bestätigen wir Ihnen unseren Termin ({terminArt}) am {termin} für „{betreff}“.\n\nSollte der Termin bei Ihnen nicht passen, geben Sie uns bitte kurz Bescheid, dann finden wir einen neuen.\n\n{unterschrift}"
+  },
+  {
+   "id": "tb-rechnung",
+   "anlass": "rechnung",
+   "name": "Rechnung senden",
+   "betreff": "{beleg}: {betreff}",
+   "text": "{anrede}\n\nim Anhang erhalten Sie unsere {beleg} über {betrag} für „{betreff}“. Bitte überweisen Sie den Betrag bis zum {faellig}.\n\nVielen Dank für Ihren Auftrag und das entgegengebrachte Vertrauen.\n\n{unterschrift}"
+  },
+  {
+   "id": "tb-abnahme",
+   "anlass": "abnahme",
+   "name": "Abnahmeprotokoll senden",
+   "betreff": "{beleg}: {betreff}",
+   "text": "{anrede}\n\nim Anhang erhalten Sie das {beleg} zu „{betreff}“ für Ihre Unterlagen.\n\n{unterschrift}"
+  },
+  {
+   "id": "tb-anfrage",
+   "anlass": "anfrage",
+   "name": "Eingangsbestätigung Anfrage",
+   "betreff": "Ihre Anfrage bei {firma}",
+   "text": "{anrede}\n\nvielen Dank für Ihre Anfrage und Ihr Interesse an unserer Arbeit. Wir haben Ihre Nachricht erhalten und melden uns in den nächsten Tagen bei Ihnen.\n\nDamit wir Ihnen schnell ein Angebot machen können, helfen uns ein paar Fotos, grobe Maße und Ihre Vorstellungen zu Material und Farbe. Gerne kommen wir auch zu einem Aufmaß bei Ihnen vorbei.\n\n{unterschrift}"
+  },
+  {
+   "id": "tb-reklamation",
+   "anlass": "reklamation",
+   "name": "Antwort auf Reklamation",
+   "betreff": "Ihre Nachricht zu {betreff}",
+   "text": "{anrede}\n\nvielen Dank für Ihre Nachricht, und es tut uns leid, dass nicht alles so ist, wie es sein soll. Wir kümmern uns darum.\n\nIch melde mich in Kürze bei Ihnen, um einen Termin zu vereinbaren, an dem wir uns das vor Ort ansehen und beheben. Falls möglich, schicken Sie uns gerne vorab ein Foto.\n\n{unterschrift}"
+  },
+  {
+   "id": "tb-kurz",
+   "anlass": "allgemein",
+   "name": "Kurze Nachricht",
+   "betreff": "{betreff}",
+   "text": "{anrede}\n\n\n\n{unterschrift}"
+  }
+ ],
+ "personen": [],
+ "rollen": [
+  {
+   "id": "leitung",
+   "name": "Büro und Leitung",
+   "preise": true,
+   "kalender": "alle"
+  },
+  {
+   "id": "meister",
+   "name": "Meister",
+   "preise": true,
+   "kalender": "alle"
+  },
+  {
+   "id": "werkstatt",
+   "name": "Werkstatt",
+   "preise": false,
+   "kalender": "eigene"
+  },
+  {
+   "id": "monteur",
+   "name": "Montage",
+   "preise": false,
+   "kalender": "eigene"
+  }
+ ],
+ "benutzer": [
+  {
+   "id": "b1",
+   "name": "Anton Rauscher",
+   "rolle": "leitung",
+   "wochenstunden": 40,
+   "kontoAb": "2026-11-01",
+   "kontoStart": 6
+  },
+  {
+   "id": "b2",
+   "name": "Andreas Esser",
+   "rolle": "meister",
+   "wochenstunden": 40,
+   "kontoAb": "2026-11-01",
+   "kontoStart": 12.5
+  },
+  {
+   "id": "b3",
+   "name": "Tobias Esser",
+   "rolle": "werkstatt",
+   "wochenstunden": 40,
+   "kontoAb": "2026-11-01",
+   "kontoStart": 3.25
+  },
+  {
+   "id": "b4",
+   "name": "Raphael Frohnhöfer",
+   "rolle": "werkstatt",
+   "wochenstunden": 40,
+   "kontoAb": "2026-11-01",
+   "kontoStart": 8
+  },
+  {
+   "id": "b5",
+   "name": "Gerhard Schlemmer",
+   "rolle": "werkstatt",
+   "wochenstunden": 40,
+   "kontoAb": "2026-11-01",
+   "kontoStart": 0
+  }
+ ],
+ "terminarten": [
+  {
+   "id": "t1",
+   "name": "Termin",
+   "stunden": 1
+  },
+  {
+   "id": "t2",
+   "name": "Aufmaß",
+   "stunden": 2
+  },
+  {
+   "id": "t3",
+   "name": "Beratung",
+   "stunden": 1
+  },
+  {
+   "id": "t4",
+   "name": "Fertigung",
+   "stunden": 8
+  },
+  {
+   "id": "t5",
+   "name": "Lieferung",
+   "stunden": 1
+  },
+  {
+   "id": "t6",
+   "name": "Montage",
+   "stunden": 8
+  },
+  {
+   "id": "t7",
+   "name": "Wartung",
+   "stunden": 4
+  },
+  {
+   "id": "t8",
+   "name": "Urlaub",
+   "stunden": 8
+  },
+  {
+   "id": "t9",
+   "name": "Krank",
+   "stunden": 8
+  }
+ ],
+ "uhren": [],
+ "feierabende": [
+  {
+   "id": "b1-2026-11-02",
+   "benutzerId": "b1",
+   "person": "Anton Rauscher",
+   "datum": "2026-11-02",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:15",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "",
+   "notiz": "",
+   "von": "Anton Rauscher",
+   "erfasst": "2026-11-02T16:30:00.000Z"
+  },
+  {
+   "id": "b1-2026-11-03",
+   "benutzerId": "b1",
+   "person": "Anton Rauscher",
+   "datum": "2026-11-03",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:15",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "",
+   "notiz": "",
+   "von": "Anton Rauscher",
+   "erfasst": "2026-11-03T16:30:00.000Z"
+  },
+  {
+   "id": "b1-2026-11-04",
+   "benutzerId": "b1",
+   "person": "Anton Rauscher",
+   "datum": "2026-11-04",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "17:00",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "",
+   "notiz": "",
+   "von": "Anton Rauscher",
+   "erfasst": "2026-11-04T16:30:00.000Z"
+  },
+  {
+   "id": "b2-2026-11-02",
+   "benutzerId": "b2",
+   "person": "Andreas Esser",
+   "datum": "2026-11-02",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:15",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "",
+   "notiz": "",
+   "von": "Andreas Esser",
+   "erfasst": "2026-11-02T16:30:00.000Z"
+  },
+  {
+   "id": "b2-2026-11-03",
+   "benutzerId": "b2",
+   "person": "Andreas Esser",
+   "datum": "2026-11-03",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:45",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "",
+   "notiz": "",
+   "von": "Andreas Esser",
+   "erfasst": "2026-11-03T16:30:00.000Z"
+  },
+  {
+   "id": "b2-2026-11-04",
+   "benutzerId": "b2",
+   "person": "Andreas Esser",
+   "datum": "2026-11-04",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:15",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "",
+   "notiz": "",
+   "von": "Andreas Esser",
+   "erfasst": "2026-11-04T16:30:00.000Z"
+  },
+  {
+   "id": "b3-2026-11-02",
+   "benutzerId": "b3",
+   "person": "Tobias Esser",
+   "datum": "2026-11-02",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "17:30",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "mxn1ktiiigeg3",
+   "notiz": "Lieferung abgewartet",
+   "von": "Tobias Esser",
+   "erfasst": "2026-11-02T16:30:00.000Z"
+  },
+  {
+   "id": "b3-2026-11-03",
+   "benutzerId": "b3",
+   "person": "Tobias Esser",
+   "datum": "2026-11-03",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:15",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "mxn1ktihhc2lz",
+   "notiz": "",
+   "von": "Tobias Esser",
+   "erfasst": "2026-11-03T16:30:00.000Z"
+  },
+  {
+   "id": "b3-2026-11-04",
+   "benutzerId": "b3",
+   "person": "Tobias Esser",
+   "datum": "2026-11-04",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "15:45",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "mxn1kticb6stv",
+   "notiz": "",
+   "von": "Tobias Esser",
+   "erfasst": "2026-11-04T16:30:00.000Z"
+  },
+  {
+   "id": "b4-2026-11-02",
+   "benutzerId": "b4",
+   "person": "Raphael Frohnhöfer",
+   "datum": "2026-11-02",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "17:15",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "mxn1ktijv75ta",
+   "notiz": "Lieferung abgewartet",
+   "von": "Raphael Frohnhöfer",
+   "erfasst": "2026-11-02T16:30:00.000Z"
+  },
+  {
+   "id": "b4-2026-11-03",
+   "benutzerId": "b4",
+   "person": "Raphael Frohnhöfer",
+   "datum": "2026-11-03",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:15",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "mxn1ktijzxa3v",
+   "notiz": "",
+   "von": "Raphael Frohnhöfer",
+   "erfasst": "2026-11-03T16:30:00.000Z"
+  },
+  {
+   "id": "b4-2026-11-04",
+   "benutzerId": "b4",
+   "person": "Raphael Frohnhöfer",
+   "datum": "2026-11-04",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:30",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "mxn1ktiiigeg3",
+   "notiz": "",
+   "von": "Raphael Frohnhöfer",
+   "erfasst": "2026-11-04T16:30:00.000Z"
+  },
+  {
+   "id": "b5-2026-11-02",
+   "benutzerId": "b5",
+   "person": "Gerhard Schlemmer",
+   "datum": "2026-11-02",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:15",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "mxn1ktihhc2lz",
+   "notiz": "",
+   "von": "Gerhard Schlemmer",
+   "erfasst": "2026-11-02T16:30:00.000Z"
+  },
+  {
+   "id": "b5-2026-11-03",
+   "benutzerId": "b5",
+   "person": "Gerhard Schlemmer",
+   "datum": "2026-11-03",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "17:45",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "mxn1kticb6stv",
+   "notiz": "Endmontage fertig gemacht",
+   "von": "Gerhard Schlemmer",
+   "erfasst": "2026-11-03T16:30:00.000Z"
+  },
+  {
+   "id": "b5-2026-11-04",
+   "benutzerId": "b5",
+   "person": "Gerhard Schlemmer",
+   "datum": "2026-11-04",
+   "art": "arbeit",
+   "beginn": "07:00",
+   "ende": "16:15",
+   "pause": 45,
+   "mittagAusgelassen": false,
+   "soll": 8.5,
+   "projektId": "mxn1ktijv75ta",
+   "notiz": "",
+   "von": "Gerhard Schlemmer",
+   "erfasst": "2026-11-04T16:30:00.000Z"
+  },
+  {
+   "id": "k-demo",
+   "benutzerId": "b3",
+   "person": "Tobias Esser",
+   "datum": "2026-11-28",
+   "art": "korrektur",
+   "stunden": -10,
+   "notiz": "10 Std. mit dem Lohn ausgezahlt",
+   "von": "Anton Rauscher",
+   "erfasst": "2026-11-28T10:00:00.000Z"
+  }
+ ],
+ "stundenabschluesse": [
+  {
+   "id": "b1-2026-11",
+   "benutzerId": "b1",
+   "person": "Anton Rauscher",
+   "monat": "2026-11",
+   "summe": 6.5,
+   "saldo": 12.5,
+   "fehlten": 0,
+   "am": "2026-12-14T07:30:00.000Z",
+   "von": "Anton Rauscher"
+  },
+  {
+   "id": "b2-2026-11",
+   "benutzerId": "b2",
+   "person": "Andreas Esser",
+   "monat": "2026-11",
+   "summe": 5.75,
+   "saldo": 18.25,
+   "fehlten": 0,
+   "am": "2026-12-14T07:30:00.000Z",
+   "von": "Anton Rauscher"
+  },
+  {
+   "id": "b3-2026-11",
+   "benutzerId": "b3",
+   "person": "Tobias Esser",
+   "monat": "2026-11",
+   "summe": -4.25,
+   "saldo": -1,
+   "fehlten": 0,
+   "am": "2026-12-14T07:30:00.000Z",
+   "von": "Anton Rauscher"
+  },
+  {
+   "id": "b4-2026-11",
+   "benutzerId": "b4",
+   "person": "Raphael Frohnhöfer",
+   "monat": "2026-11",
+   "summe": 6.75,
+   "saldo": 14.75,
+   "fehlten": 0,
+   "am": "2026-12-14T07:30:00.000Z",
+   "von": "Anton Rauscher"
+  },
+  {
+   "id": "b5-2026-11",
+   "benutzerId": "b5",
+   "person": "Gerhard Schlemmer",
+   "monat": "2026-11",
+   "summe": 6,
+   "saldo": 6,
+   "fehlten": 0,
+   "am": "2026-12-14T07:30:00.000Z",
+   "von": "Anton Rauscher"
+  }
+ ],
+ "belege": [
+  {
+   "id": "b-69a3c296787cd5e6",
+   "art": "Rechnung",
+   "absender": "Kreuzer Entsorgung GmbH",
+   "nummer": "2026-1158",
+   "datum": "2026-11-16",
+   "betrag": 994.39,
+   "projektId": "",
+   "lieferantId": "kreuzer",
+   "zaehlt": false,
+   "sicher": true,
+   "quelle": "Datei",
+   "eingang": "2026-11-18T09:05:00.000Z",
+   "notiz": "",
+   "richtung": "eingang",
+   "leistungVon": "2026-10-15",
+   "leistungBis": "2026-11-14",
+   "periode": "2026-11",
+   "periodeQuelle": "zeitraum",
+   "netto": 835.62,
+   "ust": 158.77,
+   "brutto": 994.39,
+   "steuer": [
+    {
+     "satz": 19,
+     "netto": 835.62,
+     "ust": 158.77
+    }
+   ],
+   "faelligAm": "2026-11-30",
+   "skonto": null,
+   "iban": "DE94702501500430066190",
+   "ibanAlle": [
+    "DE94702501500430066190"
+   ],
+   "ustId": "DE811000707",
+   "kundennr": "30-5521",
+   "bestellNr": "",
+   "zahlung": "offen",
+   "bezahltAm": "",
+   "lastschrift": false,
+   "mailId": "imap-08c3a9db74808a39525d259c9836ff2c783b516d",
+   "anhangId": "a1",
+   "datei": {
+    "name": "2026-1158.pdf",
+    "typ": "application/pdf",
+    "groesse": 2929,
+    "sha": "69a3c296787cd5e626a6e91fac291d9cef2a1accd06138337f09374c23c2367a"
+   },
+   "erechnung": "",
+   "pruefen": false,
+   "pruefGruende": [],
+   "konto": "4969",
+   "kreditor": "70007",
+   "datev": [],
+   "nachweis": [
+    {
+     "zeit": "2026-12-14T09:00:05.784Z",
+     "wer": "automatisch",
+     "was": "Aus Mail „Rechnung 2026-1158“ (2026-1158.pdf) gelesen"
+    }
+   ],
+   "stufe": "regel"
+  }
+ ],
+ "aufgaben": [
+  {
+   "id": "mxn1ktir5p6e9",
+   "projektId": "mxn1kticb6stv",
+   "art": "Mangel",
+   "text": "Tür rechts oben nachstellen, Spaltmaß ungleich",
+   "person": "Tobias Esser",
+   "frist": "2026-12-16",
+   "foto": "",
+   "erledigt": false,
+   "erstellt": "2026-12-14"
+  }
+ ],
+ "bausteine": [
+  {
+   "id": "b-us-auszug",
+   "gruppe": "Küche",
+   "name": "Unterschrank 60 cm mit 3 Auszügen",
+   "titel": "Unterschrank 60 cm mit 3 Auszügen",
+   "beschreibung": "Unterschrank 600 mm mit drei Vollauszügen (Blum Legrabox), Korpus Spanplatte weiß, Fronten MDF lackiert, mit Sockelfüßen.",
+   "stueck": 1,
+   "zeilen": [],
+   "eingabe": {
+    "titel": "",
+    "grifflos": false,
+    "montage": false,
+    "planung": false,
+    "stueck": 1,
+    "auto": false,
+    "typId": "kueche",
+    "breite": 600,
+    "hoehe": 720,
+    "tiefe": 560,
+    "korpusMat": "sp-weiss",
+    "frontMat": "mdf-lack",
+    "oberflaeche": "farbe3",
+    "oberflaecheUmfang": "fronten",
+    "tueren": 0,
+    "schubkaesten": 3,
+    "fachboeden": 0
+   }
+  },
+  {
+   "id": "b-us-tuer",
+   "gruppe": "Küche",
+   "name": "Unterschrank 60 cm mit Tür",
+   "titel": "Unterschrank 60 cm mit Tür",
+   "beschreibung": "Unterschrank 600 mm mit einer Drehtür und einem verstellbaren Fachboden, Fronten MDF lackiert.",
+   "stueck": 1,
+   "zeilen": [],
+   "eingabe": {
+    "titel": "",
+    "grifflos": false,
+    "montage": false,
+    "planung": false,
+    "stueck": 1,
+    "auto": false,
+    "typId": "kueche",
+    "breite": 600,
+    "hoehe": 720,
+    "tiefe": 560,
+    "korpusMat": "sp-weiss",
+    "frontMat": "mdf-lack",
+    "oberflaeche": "farbe3",
+    "oberflaecheUmfang": "fronten",
+    "tueren": 1,
+    "schubkaesten": 0,
+    "fachboeden": 1
+   }
+  },
+  {
+   "id": "b-haenge",
+   "gruppe": "Küche",
+   "name": "Hängeschrank 80 cm",
+   "titel": "Hängeschrank 80 cm",
+   "beschreibung": "Hängeschrank 800 mm mit zwei Türen und zwei Fachböden, Fronten MDF lackiert.",
+   "stueck": 1,
+   "zeilen": [],
+   "eingabe": {
+    "titel": "",
+    "grifflos": false,
+    "montage": false,
+    "planung": false,
+    "stueck": 1,
+    "auto": false,
+    "typId": "haengeschrank",
+    "breite": 800,
+    "hoehe": 700,
+    "tiefe": 350,
+    "korpusMat": "sp-weiss",
+    "frontMat": "mdf-lack",
+    "oberflaeche": "farbe3",
+    "oberflaecheUmfang": "fronten",
+    "tueren": 2,
+    "schubkaesten": 0,
+    "fachboeden": 2
+   }
+  },
+  {
+   "id": "b-hoch",
+   "gruppe": "Küche",
+   "name": "Hochschrank 60 cm",
+   "titel": "Hochschrank 60 cm",
+   "beschreibung": "Hochschrank 600 mm, 2.100 mm hoch, mit zwei Türen und vier Fachböden, Fronten MDF lackiert.",
+   "stueck": 1,
+   "zeilen": [],
+   "eingabe": {
+    "titel": "",
+    "grifflos": false,
+    "montage": false,
+    "planung": false,
+    "stueck": 1,
+    "auto": false,
+    "typId": "kueche",
+    "breite": 600,
+    "hoehe": 2100,
+    "tiefe": 560,
+    "korpusMat": "sp-weiss",
+    "frontMat": "mdf-lack",
+    "oberflaeche": "farbe3",
+    "oberflaecheUmfang": "fronten",
+    "tueren": 2,
+    "schubkaesten": 0,
+    "fachboeden": 4
+   }
+  },
+  {
+   "id": "b-kuechenmontage",
+   "gruppe": "Küche",
+   "name": "Küchenmontage je Schrank",
+   "titel": "Küchenmontage je Schrank",
+   "beschreibung": "Aufstellen, Ausrichten und Verbinden der Küchenschränke vor Ort.",
+   "stueck": 1,
+   "zeilen": [
+    {
+     "typ": "leistung",
+     "ref": "montage",
+     "menge": 0.5
+    }
+   ],
+   "eingabe": null
+  },
+  {
+   "id": "b-einbau-1m",
+   "gruppe": "Schränke",
+   "name": "Einbauschrank 1 m mit Drehtüren",
+   "titel": "Einbauschrank 1 m mit Drehtüren",
+   "beschreibung": "Einbauschrank nach Maß, 1.000 mm breit, raumhoch bis 2.500 mm, zwei Drehtüren mit Topfbändern und Dämpfung, fünf verstellbare Fachböden, Fronten MDF lackiert.",
+   "stueck": 1,
+   "zeilen": [],
+   "eingabe": {
+    "titel": "",
+    "grifflos": false,
+    "montage": false,
+    "planung": false,
+    "stueck": 1,
+    "auto": false,
+    "typId": "einbauschrank",
+    "breite": 1000,
+    "hoehe": 2500,
+    "tiefe": 600,
+    "korpusMat": "sp-weiss",
+    "frontMat": "mdf-lack",
+    "oberflaeche": "farbe3",
+    "oberflaecheUmfang": "fronten",
+    "tueren": 2,
+    "schubkaesten": 0,
+    "fachboeden": 5
+   }
+  },
+  {
+   "id": "b-kleider-2m",
+   "gruppe": "Schränke",
+   "name": "Kleiderschrank 2 m",
+   "titel": "Kleiderschrank 2 m",
+   "beschreibung": "Kleiderschrank 2.000 mm breit mit vier Drehtüren, Fachböden und Kleiderstange.",
+   "stueck": 1,
+   "zeilen": [],
+   "eingabe": {
+    "titel": "",
+    "grifflos": false,
+    "montage": false,
+    "planung": false,
+    "stueck": 1,
+    "auto": false,
+    "typId": "kleiderschrank",
+    "breite": 2000,
+    "hoehe": 2300,
+    "tiefe": 600,
+    "korpusMat": "sp-weiss",
+    "frontMat": "",
+    "oberflaeche": "",
+    "oberflaecheUmfang": "fronten",
+    "tueren": 4,
+    "schubkaesten": 0,
+    "fachboeden": 6
+   }
+  },
+  {
+   "id": "b-sideboard",
+   "gruppe": "Schränke",
+   "name": "Sideboard 1,8 m Eiche",
+   "titel": "Sideboard 1,8 m Eiche",
+   "beschreibung": "Sideboard 1.800 mm in Eiche-Dekor mit zwei Türen und drei Schubkästen, grifflos mit Tip-On.",
+   "stueck": 1,
+   "zeilen": [],
+   "eingabe": {
+    "titel": "",
+    "grifflos": true,
+    "montage": false,
+    "planung": false,
+    "stueck": 1,
+    "auto": false,
+    "typId": "sideboard",
+    "breite": 1800,
+    "hoehe": 750,
+    "tiefe": 450,
+    "korpusMat": "sp-eiche",
+    "frontMat": "",
+    "oberflaeche": "",
+    "oberflaecheUmfang": "fronten",
+    "tueren": 2,
+    "schubkaesten": 3,
+    "fachboeden": 2
+   }
+  },
+  {
+   "id": "b-tuer-weiss",
+   "gruppe": "Türen",
+   "name": "Innentür Weißlack",
+   "titel": "Innentür Weißlack",
+   "beschreibung": "Innentür Weißlack mit Zarge, Standardmaß, inklusive Drückergarnitur Edelstahl, geliefert und fachgerecht eingebaut.",
+   "stueck": 1,
+   "zeilen": [
+    {
+     "typ": "material",
+     "ref": "tuer-weiss",
+     "menge": 1
+    },
+    {
+     "typ": "material",
+     "ref": "druecker",
+     "menge": 1
+    },
+    {
+     "typ": "leistung",
+     "ref": "tuer-einbau",
+     "menge": 1
+    }
+   ],
+   "eingabe": null
+  },
+  {
+   "id": "b-tuer-eiche",
+   "gruppe": "Türen",
+   "name": "Innentür Eiche furniert",
+   "titel": "Innentür Eiche furniert",
+   "beschreibung": "Innentür Eiche furniert mit Zarge, Standardmaß, inklusive Drückergarnitur Edelstahl, geliefert und fachgerecht eingebaut.",
+   "stueck": 1,
+   "zeilen": [
+    {
+     "typ": "material",
+     "ref": "tuer-eiche",
+     "menge": 1
+    },
+    {
+     "typ": "material",
+     "ref": "druecker",
+     "menge": 1
+    },
+    {
+     "typ": "leistung",
+     "ref": "tuer-einbau",
+     "menge": 1
+    }
+   ],
+   "eingabe": null
+  },
+  {
+   "id": "b-fensterbank",
+   "gruppe": "Platten",
+   "name": "Fensterbank Eiche 1 m",
+   "titel": "Fensterbank Eiche 1 m",
+   "beschreibung": "Fensterbank Eiche Leimholz 26 mm, 1.000 × 300 mm, Kanten gefast, zweifach geölt, montiert.",
+   "stueck": 1,
+   "zeilen": [],
+   "eingabe": {
+    "titel": "",
+    "grifflos": false,
+    "montage": false,
+    "planung": false,
+    "stueck": 1,
+    "auto": false,
+    "typId": "platte",
+    "breite": 1000,
+    "hoehe": 0,
+    "tiefe": 300,
+    "korpusMat": "leimholz-eiche",
+    "frontMat": "",
+    "oberflaeche": "oel2",
+    "oberflaecheUmfang": "fronten",
+    "tueren": 0,
+    "schubkaesten": 0,
+    "fachboeden": 0
+   }
+  },
+  {
+   "id": "b-verpacken",
+   "gruppe": "Service",
+   "name": "Verpacken und Lieferung",
+   "titel": "Verpacken und Lieferung",
+   "beschreibung": "Verpacken, Verladen und Lieferung.",
+   "stueck": 1,
+   "zeilen": [
+    {
+     "typ": "leistung",
+     "ref": "verpacken",
+     "menge": 1
+    }
+   ],
+   "eingabe": null
+  },
+  {
+   "id": "b-wartung",
+   "gruppe": "Service",
+   "name": "Reparatur vor Ort (2 Std.)",
+   "titel": "Reparatur vor Ort (2 Std.)",
+   "beschreibung": "Reparatur- und Einstellarbeiten vor Ort, Abrechnung nach Aufwand. Inklusive Anfahrt.",
+   "stueck": 1,
+   "zeilen": [
+    {
+     "typ": "leistung",
+     "ref": "montagestunde",
+     "menge": 2
+    }
+   ],
+   "eingabe": null
+  }
+ ],
+ "lieferanten": [
+  {
+   "id": "kloepfer",
+   "name": "Klöpfer Holz",
+   "sortiment": "Platten, Massivholz, Kanten",
+   "email": "rechnung@kloepfer-holz.example",
+   "telefon": "",
+   "kundennr": "",
+   "shopUrl": "https://www.kloepfer.de/",
+   "shopArtikel": "https://www.kloepfer.de/search/?text={suche}",
+   "emails": [
+    "kloepfer-holz.example"
+   ],
+   "iban": "DE39700202701503388471",
+   "kreditor": "70001",
+   "aufwandskonto": "3400",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false
+  },
+  {
+   "id": "roggemann",
+   "name": "Roggemann",
+   "sortiment": "Türen, Platten, Massivholz",
+   "email": "rechnung@roggemann.example",
+   "telefon": "",
+   "kundennr": "",
+   "shopUrl": "https://www.roggemann.de/shop/",
+   "shopArtikel": "",
+   "emails": [
+    "roggemann.example"
+   ],
+   "iban": "DE14280501000071122334",
+   "kreditor": "70002",
+   "aufwandskonto": "3400",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false
+  },
+  {
+   "id": "seefelder",
+   "name": "Seefelder",
+   "sortiment": "Beschläge, Blum",
+   "email": "buchhaltung@seefelder.example",
+   "telefon": "",
+   "kundennr": "",
+   "shopUrl": "https://www.seefelder.net/de_DE",
+   "shopArtikel": "",
+   "emails": [
+    "seefelder.example"
+   ],
+   "iban": "DE60700518050012004455",
+   "kreditor": "70003",
+   "aufwandskonto": "3400",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false
+  },
+  {
+   "id": "wuerth",
+   "name": "Würth",
+   "sortiment": "Kleinmaterial, Befestigung",
+   "email": "rechnungen@wuerth.example",
+   "telefon": "",
+   "kundennr": "",
+   "shopUrl": "https://eshop.wuerth.de/",
+   "shopArtikel": "",
+   "emails": [
+    "wuerth.example",
+    "eshop.wuerth.example"
+   ],
+   "iban": "DE25620300500005588123",
+   "kreditor": "70004",
+   "aufwandskonto": "3400",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false
+  },
+  {
+   "emails": [
+    "schaerfdienst-huber.example"
+   ],
+   "iban": "DE48701633700000881043",
+   "kreditor": "70005",
+   "aufwandskonto": "4805",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": true,
+   "id": "schaerfdienst",
+   "name": "Schärfdienst Huber",
+   "email": "buero@schaerfdienst-huber.example",
+   "sortiment": "Werkzeugschärfen, Sägeblätter, Fräser"
+  },
+  {
+   "emails": [
+    "lackwerk-bergmann.example"
+   ],
+   "iban": "DE26720500000044105522",
+   "kreditor": "70006",
+   "aufwandskonto": "3400",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": true,
+   "id": "lackwerk",
+   "name": "Lackwerk Bergmann GmbH",
+   "email": "rechnung@lackwerk-bergmann.example",
+   "sortiment": "Lacke, Öle, Beizen"
+  },
+  {
+   "emails": [
+    "kreuzer-entsorgung.example"
+   ],
+   "iban": "DE94702501500430066190",
+   "kreditor": "70007",
+   "aufwandskonto": "4969",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false,
+   "id": "kreuzer",
+   "name": "Kreuzer Entsorgung GmbH",
+   "email": "abrechnung@kreuzer-entsorgung.example",
+   "sortiment": "Container, Altholz, Späne"
+  },
+  {
+   "emails": [
+    "lindner-logistik.example",
+    "buchhaltung@lindner-logistik.example"
+   ],
+   "iban": "DE98700905000002417750",
+   "kreditor": "70008",
+   "aufwandskonto": "3800",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false,
+   "id": "lindner",
+   "name": "Spedition Lindner GmbH",
+   "email": "dispo@lindner-logistik.example",
+   "sortiment": "Transporte, Baustellenlieferung"
+  },
+  {
+   "emails": [
+    "telenetz.example"
+   ],
+   "iban": "DE67300700100211554400",
+   "kreditor": "70009",
+   "aufwandskonto": "4920",
+   "zahlart": "lastschrift",
+   "rechnungMonatlich": false,
+   "id": "telenetz",
+   "name": "TeleNetz AG",
+   "email": "rechnung@telenetz.example",
+   "sortiment": "Telefon, Internet, Mobilfunk"
+  },
+  {
+   "emails": [
+    "energie-isartal.example"
+   ],
+   "iban": "DE48700500000003311900",
+   "kreditor": "70010",
+   "aufwandskonto": "4240",
+   "zahlart": "lastschrift",
+   "rechnungMonatlich": false,
+   "id": "energie",
+   "name": "Energie Isartal GmbH",
+   "email": "kundenservice@energie-isartal.example",
+   "sortiment": "Strom"
+  },
+  {
+   "emails": [
+    "stb-wagner.example"
+   ],
+   "iban": "DE89701500001000442211",
+   "kreditor": "70011",
+   "aufwandskonto": "4955",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false,
+   "id": "wagner",
+   "name": "Steuerkanzlei Wagner & Partner mbB",
+   "email": "kanzlei@stb-wagner.example",
+   "sortiment": "Steuerberatung, Lohnbuchhaltung"
+  },
+  {
+   "emails": [
+    "ahv-versicherung.example"
+   ],
+   "iban": "DE25700202706600112200",
+   "kreditor": "70012",
+   "aufwandskonto": "4360",
+   "zahlart": "lastschrift",
+   "rechnungMonatlich": false,
+   "id": "versicherung",
+   "name": "Allgemeine Handwerker-Versicherung AG",
+   "email": "service@ahv-versicherung.example",
+   "sortiment": "Betriebshaftpflicht, Inhalt, Kfz"
+  },
+  {
+   "emails": [
+    "ml-sued.example"
+   ],
+   "iban": "DE45600501017405500815",
+   "kreditor": "70013",
+   "aufwandskonto": "4810",
+   "zahlart": "lastschrift",
+   "rechnungMonatlich": false,
+   "id": "leasing",
+   "name": "Maschinenleasing Süd GmbH",
+   "email": "vertrag@ml-sued.example",
+   "sortiment": "Maschinenleasing (Formatkreissäge, CNC)"
+  },
+  {
+   "emails": [
+    "glaserei-fenzl.example"
+   ],
+   "iban": "DE83701694640000330771",
+   "kreditor": "70014",
+   "aufwandskonto": "3100",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false,
+   "id": "fenzl",
+   "name": "Glaserei Fenzl",
+   "email": "info@glaserei-fenzl.example",
+   "sortiment": "Glas, Spiegel, Ganzglas (Subunternehmer)"
+  },
+  {
+   "emails": [
+    "metzgerei-gruber.example"
+   ],
+   "iban": "DE35701694640000552310",
+   "kreditor": "70015",
+   "aufwandskonto": "4650",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false,
+   "id": "gruber",
+   "name": "Metzgerei und Partyservice Gruber",
+   "email": "partyservice@metzgerei-gruber.example",
+   "sortiment": "Bewirtung, Partyservice"
+  },
+  {
+   "emails": [
+    "pichler.service@mail.example"
+   ],
+   "iban": "DE46701500000028871100",
+   "kreditor": "70016",
+   "aufwandskonto": "4250",
+   "zahlart": "ueberweisung",
+   "rechnungMonatlich": false,
+   "id": "pichler",
+   "name": "Hausmeisterservice Pichler",
+   "email": "pichler.service@mail.example",
+   "sortiment": "Winterdienst, Außenanlagen"
+  }
+ ],
+ "preisquellen": [
+  {
+   "id": "pq-kloepfer",
+   "lieferantId": "kloepfer",
+   "format": "auto",
+   "url": "",
+   "rhythmusTage": 7,
+   "preisart": "netto",
+   "rabatt": 0,
+   "rabattgruppen": {},
+   "zuordnung": {},
+   "datanormVersion": 0,
+   "letzterAbruf": "",
+   "geprueft": "",
+   "aktiv": true,
+   "hinweis": "Keine öffentliche Schnittstelle bekannt. Beim Außendienst eine Kundenpreisliste (CSV/Excel oder DATANORM) anfragen, am besten als fester Download-Link."
+  },
+  {
+   "id": "pq-roggemann",
+   "lieferantId": "roggemann",
+   "format": "auto",
+   "url": "",
+   "rhythmusTage": 7,
+   "preisart": "netto",
+   "rabatt": 0,
+   "rabattgruppen": {},
+   "zuordnung": {},
+   "datanormVersion": 0,
+   "letzterAbruf": "",
+   "geprueft": "",
+   "aktiv": true,
+   "hinweis": "RogShop: Mein Konto › Download Artikeldaten (einmal freischalten lassen), CSV je Produktbereich. DATANORM auf Anfrage über das Kontaktformular."
+  },
+  {
+   "id": "pq-seefelder",
+   "lieferantId": "seefelder",
+   "format": "auto",
+   "url": "",
+   "rhythmusTage": 7,
+   "preisart": "netto",
+   "rabatt": 0,
+   "rabattgruppen": {},
+   "zuordnung": {},
+   "datanormVersion": 0,
+   "letzterAbruf": "",
+   "geprueft": "",
+   "aktiv": true,
+   "hinweis": "Webshop-Kundenkonto: eigene Einkaufspreise als CSV, DATANORM 4 oder DATANORM 5 herunterladen."
+  },
+  {
+   "id": "pq-wuerth",
+   "lieferantId": "wuerth",
+   "format": "auto",
+   "url": "",
+   "rhythmusTage": 30,
+   "preisart": "netto",
+   "rabatt": 0,
+   "rabattgruppen": {},
+   "zuordnung": {},
+   "datanormVersion": 0,
+   "letzterAbruf": "",
+   "geprueft": "",
+   "aktiv": true,
+   "hinweis": "DATANORM, BMEcat oder CSV/Excel beim Würth-Verkäufer oder über „Schnittstelle anfragen“ auf wuerth.de bestellen."
+  }
+ ],
+ "preisabrufe": [],
+ "materialarten": [
+  "Platte",
+  "Massivholz",
+  "Kante",
+  "Beschlag",
+  "Schubkasten",
+  "Tür",
+  "Glas",
+  "Sonstiges"
+ ],
+ "materialien": [
+  {
+   "id": "sp-weiss",
+   "name": "Spanplatte Weiß 19 mm (Egger W1000 ST9)",
+   "art": "Platte",
+   "einheit": "m²",
+   "preis": 9.5,
+   "verschnitt": 30,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 2800,
+   "formatB": 2070,
+   "bestand": 40.08,
+   "mindest": 6,
+   "lager": true
+  },
+  {
+   "id": "sp-eiche",
+   "name": "Spanplatte Eiche Halifax natur 19 mm (Egger H1180)",
+   "art": "Platte",
+   "einheit": "m²",
+   "preis": 14.9,
+   "verschnitt": 30,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 2800,
+   "formatB": 2070,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false,
+   "kante": "kante-eiche"
+  },
+  {
+   "id": "sp-anthrazit",
+   "name": "Spanplatte Anthrazit 19 mm (Egger U961)",
+   "art": "Platte",
+   "einheit": "m²",
+   "preis": 12.5,
+   "verschnitt": 30,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 2800,
+   "formatB": 2070,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false,
+   "kante": "kante-anthrazit"
+  },
+  {
+   "id": "mdf-roh",
+   "name": "MDF roh 19 mm",
+   "art": "Platte",
+   "einheit": "m²",
+   "preis": 8.9,
+   "verschnitt": 25,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 2800,
+   "formatB": 2070,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "mdf-lack",
+   "name": "MDF Lackqualität 19 mm",
+   "art": "Platte",
+   "einheit": "m²",
+   "preis": 11.5,
+   "verschnitt": 25,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 2800,
+   "formatB": 2070,
+   "bestand": 9.38,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "multiplex",
+   "name": "Multiplex Birke 18 mm",
+   "art": "Platte",
+   "einheit": "m²",
+   "preis": 32,
+   "verschnitt": 25,
+   "lieferant": "roggemann",
+   "artnr": "",
+   "formatL": 2500,
+   "formatB": 1250,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "furnier-eiche",
+   "name": "Furnierplatte Eiche 19 mm",
+   "art": "Platte",
+   "einheit": "m²",
+   "preis": 38,
+   "verschnitt": 30,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 2800,
+   "formatB": 2070,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false,
+   "kante": "kante-furnier"
+  },
+  {
+   "id": "hpl",
+   "name": "Kompaktplatte HPL 12 mm",
+   "art": "Platte",
+   "einheit": "m²",
+   "preis": 85,
+   "verschnitt": 25,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 3050,
+   "formatB": 1300,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "rueckwand",
+   "name": "Rückwand Weiß 8 mm",
+   "art": "Platte",
+   "einheit": "m²",
+   "preis": 6.8,
+   "verschnitt": 15,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 2800,
+   "formatB": 2070,
+   "bestand": 20.63,
+   "mindest": 6,
+   "lager": true
+  },
+  {
+   "id": "leimholz-eiche",
+   "name": "Leimholz Eiche 26 mm",
+   "art": "Massivholz",
+   "einheit": "m²",
+   "preis": 65,
+   "verschnitt": 20,
+   "lieferant": "roggemann",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "leimholz-buche",
+   "name": "Leimholz Buche 26 mm",
+   "art": "Massivholz",
+   "einheit": "m²",
+   "preis": 45,
+   "verschnitt": 20,
+   "lieferant": "roggemann",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "eiche-40",
+   "name": "Eiche massiv 40 mm, gehobelt und verleimt",
+   "art": "Massivholz",
+   "einheit": "m²",
+   "preis": 140,
+   "verschnitt": 35,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "kante-weiss",
+   "name": "ABS-Kante Weiß 23 × 1 mm",
+   "art": "Kante",
+   "einheit": "lfm",
+   "preis": 0.45,
+   "verschnitt": 10,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 113.7,
+   "mindest": 20,
+   "lager": true
+  },
+  {
+   "id": "kante-eiche",
+   "name": "ABS-Kante Eiche Halifax 23 × 1 mm",
+   "art": "Kante",
+   "einheit": "lfm",
+   "preis": 0.75,
+   "verschnitt": 10,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "kante-anthrazit",
+   "name": "ABS-Kante Anthrazit 23 × 1 mm",
+   "art": "Kante",
+   "einheit": "lfm",
+   "preis": 0.55,
+   "verschnitt": 10,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "kante-furnier",
+   "name": "Furnierkante Eiche 24 mm",
+   "art": "Kante",
+   "einheit": "lfm",
+   "preis": 0.95,
+   "verschnitt": 10,
+   "lieferant": "kloepfer",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "band",
+   "name": "Topfband Blum Clip top Blumotion 110°",
+   "art": "Beschlag",
+   "einheit": "Stk",
+   "preis": 4.2,
+   "verschnitt": 0,
+   "lieferant": "seefelder",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 33,
+   "mindest": 20,
+   "lager": true
+  },
+  {
+   "id": "tipon",
+   "name": "Blum Tip-On für Türen",
+   "art": "Beschlag",
+   "einheit": "Stk",
+   "preis": 6.5,
+   "verschnitt": 0,
+   "lieferant": "seefelder",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "griff",
+   "name": "Möbelgriff Edelstahl 160 mm",
+   "art": "Beschlag",
+   "einheit": "Stk",
+   "preis": 6,
+   "verschnitt": 0,
+   "lieferant": "wuerth",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 16,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "bodentraeger",
+   "name": "Bodenträger 5 mm",
+   "art": "Beschlag",
+   "einheit": "Stk",
+   "preis": 0.08,
+   "verschnitt": 0,
+   "lieferant": "wuerth",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 120,
+   "mindest": 20,
+   "lager": true
+  },
+  {
+   "id": "sockelfuss",
+   "name": "Sockelfuß verstellbar 100 mm",
+   "art": "Beschlag",
+   "einheit": "Stk",
+   "preis": 1.1,
+   "verschnitt": 0,
+   "lieferant": "wuerth",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 52,
+   "mindest": 20,
+   "lager": true
+  },
+  {
+   "id": "kleiderstange",
+   "name": "Kleiderstange mit Lagern, je lfm",
+   "art": "Beschlag",
+   "einheit": "lfm",
+   "preis": 9,
+   "verschnitt": 0,
+   "lieferant": "wuerth",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "klappe",
+   "name": "Klappenbeschlag Blum Aventos HK-S",
+   "art": "Beschlag",
+   "einheit": "Set",
+   "preis": 75,
+   "verschnitt": 0,
+   "lieferant": "seefelder",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "legrabox",
+   "name": "Blum Legrabox pure M 500 mm",
+   "art": "Schubkasten",
+   "einheit": "Set",
+   "preis": 68,
+   "verschnitt": 0,
+   "lieferant": "seefelder",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "legrabox-tipon",
+   "name": "Blum Legrabox pure M 500 mm Tip-On Blumotion",
+   "art": "Schubkasten",
+   "einheit": "Set",
+   "preis": 92,
+   "verschnitt": 0,
+   "lieferant": "seefelder",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "tuer-weiss",
+   "name": "Innentür Weißlack mit Zarge, Standardmaß",
+   "art": "Tür",
+   "einheit": "Stk",
+   "preis": 320,
+   "verschnitt": 0,
+   "lieferant": "roggemann",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "tuer-eiche",
+   "name": "Innentür Eiche furniert mit Zarge, Standardmaß",
+   "art": "Tür",
+   "einheit": "Stk",
+   "preis": 520,
+   "verschnitt": 0,
+   "lieferant": "roggemann",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "druecker",
+   "name": "Drückergarnitur Edelstahl",
+   "art": "Beschlag",
+   "einheit": "Stk",
+   "preis": 35,
+   "verschnitt": 0,
+   "lieferant": "seefelder",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "glas",
+   "name": "Floatglas 6 mm",
+   "art": "Glas",
+   "einheit": "m²",
+   "preis": 55,
+   "verschnitt": 10,
+   "lieferant": "",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  },
+  {
+   "id": "tischgestell",
+   "name": "Tischgestell Stahl, pulverbeschichtet",
+   "art": "Sonstiges",
+   "einheit": "Stk",
+   "preis": 380,
+   "verschnitt": 0,
+   "lieferant": "",
+   "artnr": "",
+   "formatL": 0,
+   "formatB": 0,
+   "bestand": 0,
+   "mindest": 0,
+   "lager": false
+  }
+ ],
+ "leistungsgruppen": [
+  "Planung",
+  "Werkstatt",
+  "Oberfläche",
+  "Montage"
+ ],
+ "leistungen": [
+  {
+   "id": "planung",
+   "gruppe": "Planung",
+   "name": "Planung, Aufmaß, Arbeitsvorbereitung",
+   "einheit": "Auftrag",
+   "minuten": 240,
+   "material": 0,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "zuschnitt",
+   "gruppe": "Werkstatt",
+   "name": "Zuschnitt",
+   "einheit": "Platte",
+   "minuten": 30,
+   "material": 0,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "bekanten",
+   "gruppe": "Werkstatt",
+   "name": "Bekanten",
+   "einheit": "lfm",
+   "minuten": 2,
+   "material": 0.05,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "bohren",
+   "gruppe": "Werkstatt",
+   "name": "Bohren / CNC",
+   "einheit": "Teil",
+   "minuten": 6,
+   "material": 0,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "korpus",
+   "gruppe": "Werkstatt",
+   "name": "Korpus verleimen und montieren",
+   "einheit": "Korpus",
+   "minuten": 120,
+   "material": 0.5,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "front",
+   "gruppe": "Werkstatt",
+   "name": "Front anschlagen und einstellen",
+   "einheit": "Front",
+   "minuten": 30,
+   "material": 0,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "schubkasten",
+   "gruppe": "Werkstatt",
+   "name": "Schubkasten montieren",
+   "einheit": "Stk",
+   "minuten": 30,
+   "material": 0,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "massiv",
+   "gruppe": "Werkstatt",
+   "name": "Massivholz bearbeiten (hobeln, fügen, schleifen)",
+   "einheit": "m²",
+   "minuten": 45,
+   "material": 0,
+   "verschleiss": 1,
+   "fremd": 0
+  },
+  {
+   "id": "verpacken",
+   "gruppe": "Werkstatt",
+   "name": "Verpacken und Verladen",
+   "einheit": "Auftrag",
+   "minuten": 90,
+   "material": 10,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "regie",
+   "gruppe": "Werkstatt",
+   "name": "Werkstattstunde",
+   "einheit": "Std",
+   "minuten": 60,
+   "material": 0,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "klar1",
+   "gruppe": "Oberfläche",
+   "name": "Klarlack, 1× lackiert",
+   "einheit": "m²",
+   "minuten": 12,
+   "material": 1.5,
+   "verschleiss": 0.8,
+   "fremd": 0
+  },
+  {
+   "id": "klar2",
+   "gruppe": "Oberfläche",
+   "name": "Klarlack, 2× lackiert mit Zwischenschliff",
+   "einheit": "m²",
+   "minuten": 22,
+   "material": 3,
+   "verschleiss": 1.5,
+   "fremd": 0
+  },
+  {
+   "id": "farbe2",
+   "gruppe": "Oberfläche",
+   "name": "Farblack deckend, Füller + 1× Decklack",
+   "einheit": "m²",
+   "minuten": 30,
+   "material": 4.5,
+   "verschleiss": 2,
+   "fremd": 0
+  },
+  {
+   "id": "farbe3",
+   "gruppe": "Oberfläche",
+   "name": "Farblack deckend, Füller + 2× Decklack",
+   "einheit": "m²",
+   "minuten": 42,
+   "material": 6.5,
+   "verschleiss": 2.5,
+   "fremd": 0
+  },
+  {
+   "id": "oel1",
+   "gruppe": "Oberfläche",
+   "name": "Geölt, 1× aufgetragen",
+   "einheit": "m²",
+   "minuten": 8,
+   "material": 1.2,
+   "verschleiss": 0.5,
+   "fremd": 0
+  },
+  {
+   "id": "oel2",
+   "gruppe": "Oberfläche",
+   "name": "Geölt, 2× aufgetragen (Hartwachsöl)",
+   "einheit": "m²",
+   "minuten": 15,
+   "material": 2.2,
+   "verschleiss": 0.8,
+   "fremd": 0
+  },
+  {
+   "id": "beize",
+   "gruppe": "Oberfläche",
+   "name": "Gebeizt + 2× Klarlack",
+   "einheit": "m²",
+   "minuten": 32,
+   "material": 4,
+   "verschleiss": 1.5,
+   "fremd": 0
+  },
+  {
+   "id": "lack-fremd",
+   "gruppe": "Oberfläche",
+   "name": "Lackierung außer Haus",
+   "einheit": "m²",
+   "minuten": 0,
+   "material": 0,
+   "verschleiss": 0,
+   "fremd": 45
+  },
+  {
+   "id": "montage",
+   "gruppe": "Montage",
+   "name": "Montage beim Kunden (2 Monteure)",
+   "einheit": "Korpus",
+   "minuten": 210,
+   "material": 0,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "tuer-einbau",
+   "gruppe": "Montage",
+   "name": "Innentür mit Zarge einbauen",
+   "einheit": "Stk",
+   "minuten": 120,
+   "material": 8,
+   "verschleiss": 0,
+   "fremd": 0
+  },
+  {
+   "id": "montagestunde",
+   "gruppe": "Montage",
+   "name": "Montagestunde",
+   "einheit": "Std",
+   "minuten": 60,
+   "material": 0,
+   "verschleiss": 0,
+   "fremd": 0
+  }
+ ],
+ "moebeltypen": [
+  {
+   "id": "einbauschrank",
+   "name": "Einbauschrank",
+   "art": "korpus",
+   "tiefe": 600,
+   "fachbodenAbstand": 400,
+   "korpusMax": 1000,
+   "tuerMax": 600,
+   "rueckwand": true,
+   "fronten": true,
+   "sockel": false,
+   "text": "Einbauschrank nach Maß, passgenau eingebaut, mit verstellbaren Fachböden."
+  },
+  {
+   "id": "kleiderschrank",
+   "name": "Kleiderschrank",
+   "art": "korpus",
+   "tiefe": 600,
+   "fachbodenAbstand": 400,
+   "korpusMax": 1000,
+   "tuerMax": 600,
+   "rueckwand": true,
+   "fronten": true,
+   "sockel": true,
+   "text": "Kleiderschrank mit Drehtüren, Fachböden und Kleiderstange."
+  },
+  {
+   "id": "sideboard",
+   "name": "Sideboard",
+   "art": "korpus",
+   "tiefe": 450,
+   "fachbodenAbstand": 350,
+   "korpusMax": 1200,
+   "tuerMax": 600,
+   "rueckwand": true,
+   "fronten": true,
+   "sockel": true,
+   "text": "Sideboard nach Maß mit Türen und Schubkästen."
+  },
+  {
+   "id": "regal",
+   "name": "Regal",
+   "art": "korpus",
+   "tiefe": 350,
+   "fachbodenAbstand": 350,
+   "korpusMax": 900,
+   "tuerMax": 600,
+   "rueckwand": true,
+   "fronten": false,
+   "sockel": false,
+   "text": "Offenes Regal nach Maß mit Fachböden."
+  },
+  {
+   "id": "haengeschrank",
+   "name": "Hängeschrank",
+   "art": "korpus",
+   "tiefe": 350,
+   "fachbodenAbstand": 300,
+   "korpusMax": 900,
+   "tuerMax": 500,
+   "rueckwand": true,
+   "fronten": true,
+   "sockel": false,
+   "text": "Hängeschrank mit Türen."
+  },
+  {
+   "id": "kueche",
+   "name": "Küchenzeile",
+   "art": "korpus",
+   "tiefe": 560,
+   "fachbodenAbstand": 400,
+   "korpusMax": 900,
+   "tuerMax": 600,
+   "rueckwand": true,
+   "fronten": true,
+   "sockel": true,
+   "text": "Küchenmöbel nach Maß mit Sockel, Türen und Auszügen."
+  },
+  {
+   "id": "bad",
+   "name": "Badmöbel",
+   "art": "korpus",
+   "tiefe": 480,
+   "fachbodenAbstand": 0,
+   "korpusMax": 1200,
+   "tuerMax": 600,
+   "rueckwand": true,
+   "fronten": true,
+   "sockel": false,
+   "text": "Waschtischunterschrank mit Auszügen, für Feuchträume geeignet."
+  },
+  {
+   "id": "garderobe",
+   "name": "Garderobe",
+   "art": "korpus",
+   "tiefe": 400,
+   "fachbodenAbstand": 350,
+   "korpusMax": 1200,
+   "tuerMax": 600,
+   "rueckwand": true,
+   "fronten": true,
+   "sockel": false,
+   "text": "Garderobe nach Maß mit Schrankteil."
+  },
+  {
+   "id": "tisch",
+   "name": "Tisch",
+   "art": "platte",
+   "tiefe": 900,
+   "material": "eiche-40",
+   "oberflaeche": "oel2",
+   "vorlage": [
+    {
+     "typ": "material",
+     "ref": "tischgestell",
+     "menge": 1
+    },
+    {
+     "typ": "leistung",
+     "ref": "regie",
+     "menge": 2
+    }
+   ],
+   "text": "Tisch mit Massivholzplatte und Gestell."
+  },
+  {
+   "id": "platte",
+   "name": "Platte / Fensterbank",
+   "art": "platte",
+   "tiefe": 300,
+   "material": "leimholz-eiche",
+   "oberflaeche": "oel2",
+   "vorlage": [],
+   "text": "Massivholzplatte nach Maß."
+  },
+  {
+   "id": "innentuer",
+   "name": "Innentür",
+   "art": "stueck",
+   "vorlage": [
+    {
+     "typ": "material",
+     "ref": "tuer-weiss",
+     "menge": 1
+    },
+    {
+     "typ": "material",
+     "ref": "druecker",
+     "menge": 1
+    },
+    {
+     "typ": "leistung",
+     "ref": "tuer-einbau",
+     "menge": 1
+    }
+   ],
+   "text": "Innentür mit Zarge und Drückergarnitur, geliefert und eingebaut."
+  },
+  {
+   "id": "wartung",
+   "name": "Reparatur / Wartung",
+   "art": "stueck",
+   "vorlage": [
+    {
+     "typ": "leistung",
+     "ref": "montagestunde",
+     "menge": 2
+    }
+   ],
+   "text": "Reparatur- und Wartungsarbeiten vor Ort, Abrechnung nach Aufwand."
+  }
+ ],
+ "regeln": {
+  "baender": [
+   {
+    "bis": 900,
+    "anzahl": 2
+   },
+   {
+    "bis": 1600,
+    "anzahl": 3
+   },
+   {
+    "bis": 2000,
+    "anzahl": 4
+   },
+   {
+    "bis": 2500,
+    "anzahl": 5
+   },
+   {
+    "bis": 99999,
+    "anzahl": 6
+   }
+  ],
+  "bodentraegerJeBoden": 4,
+  "sockelJeKorpus": 4,
+  "griffJeFront": 1,
+  "schubkastenHoehe": 200,
+  "oberflaecheSeiten": 2,
+  "fahrtenJeAuftrag": 1,
+  "fahrtarten": [
+   {
+    "id": "aufmass",
+    "name": "Aufmaß",
+    "personen": 1,
+    "fahrzeuge": 1
+   },
+   {
+    "id": "lieferung",
+    "name": "Lieferung",
+    "personen": 2,
+    "fahrzeuge": 1
+   },
+   {
+    "id": "montage",
+    "name": "Montage",
+    "personen": 2,
+    "fahrzeuge": 1
+   },
+   {
+    "id": "nachbesserung",
+    "name": "Nachbesserung",
+    "personen": 1,
+    "fahrzeuge": 1
+   }
+  ],
+  "entfernung": {
+   "aktiv": true,
+   "adressdienst": "https://photon.komoot.io/api/",
+   "routendienst": "https://routing.openstreetmap.de/routed-car/route/v1/driving/"
+  },
+  "skizze": {
+   "winkelToleranz": 10,
+   "fangAbstand": 24,
+   "glaetten": 14
+  },
+  "arbeitszeit": {
+   "tage": [
+    {
+     "an": true,
+     "beginn": "07:00",
+     "ende": "16:15"
+    },
+    {
+     "an": true,
+     "beginn": "07:00",
+     "ende": "16:15"
+    },
+    {
+     "an": true,
+     "beginn": "07:00",
+     "ende": "16:15"
+    },
+    {
+     "an": true,
+     "beginn": "07:00",
+     "ende": "16:15"
+    },
+    {
+     "an": true,
+     "beginn": "07:00",
+     "ende": "13:15"
+    },
+    {
+     "an": false,
+     "beginn": "",
+     "ende": ""
+    },
+    {
+     "an": false,
+     "beginn": "",
+     "ende": ""
+    }
+   ],
+   "pausen": [
+    {
+     "id": "fruehstueck",
+     "name": "Frühstück",
+     "um": "09:00",
+     "min": 15,
+     "mittag": false,
+     "tage": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6
+     ]
+    },
+    {
+     "id": "mittag",
+     "name": "Mittag",
+     "um": "12:00",
+     "min": 30,
+     "mittag": true,
+     "tage": [
+      0,
+      1,
+      2,
+      3,
+      5,
+      6
+     ]
+    }
+   ],
+   "schritt": 15,
+   "nachtragTage": 14,
+   "fragenAb": 60,
+   "feiertage": "BY",
+   "feiertageAus": [],
+   "freieTage": [],
+   "freiArten": [
+    "Urlaub",
+    "Krank"
+   ]
+  },
+  "standardKorpus": "sp-weiss",
+  "rueckwand": "rueckwand",
+  "kante": "kante-weiss",
+  "band": "band",
+  "griff": "griff",
+  "tipOn": "tipon",
+  "schubkasten": "legrabox",
+  "bodentraeger": "bodentraeger",
+  "sockelfuss": "sockelfuss",
+  "leistungPlanung": "planung",
+  "leistungZuschnitt": "zuschnitt",
+  "leistungBekanten": "bekanten",
+  "leistungBohren": "bohren",
+  "leistungKorpus": "korpus",
+  "leistungFront": "front",
+  "leistungSchubkasten": "schubkasten",
+  "leistungMassiv": "massiv",
+  "leistungVerpacken": "verpacken",
+  "leistungMontage": "montage"
+ },
+ "status": [
+  "Anfrage",
+  "Angebot",
+  "Auftrag",
+  "Fertigung",
+  "Montage",
+  "Abgeschlossen"
+ ],
+ "nummern": {
+  "kunde": 10002,
+  "projekt": 5,
+  "angebot": 3,
+  "bestellung": 9,
+  "rechnung": 0
+ },
+ "kunden": [
+  {
+   "id": "mxn1ktic4y8o1",
+   "nr": "10001",
+   "anrede": "Frau",
+   "name": "Julia Beispiel",
+   "firma": "",
+   "strasse": "Musterweg 4",
+   "plz": "85540",
+   "ort": "Haar",
+   "telefon": "089 123456",
+   "email": "julia@example.org",
+   "notiz": "Beispielkunde"
+  },
+  {
+   "id": "mxn1kticnha27",
+   "nr": "10002",
+   "anrede": "Herr",
+   "name": "Martin Muster",
+   "firma": "Praxis Muster",
+   "strasse": "Bahnhofstr. 12",
+   "plz": "85598",
+   "ort": "Baldham",
+   "telefon": "",
+   "email": "praxis@example.org",
+   "notiz": "Beispielkunde"
+  },
+  {
+   "id": "k1",
+   "nr": "10001",
+   "name": "Thomas Meier",
+   "firma": "",
+   "email": "thomas.meier@mail.example",
+   "strasse": "Birkenweg 12",
+   "plz": "85540",
+   "ort": "Haar",
+   "telefon": "089 5550 1201"
+  },
+  {
+   "id": "k2",
+   "nr": "10002",
+   "name": "Sabine Meyer",
+   "firma": "",
+   "email": "s.meyer@post.example",
+   "strasse": "Lerchenstraße 4",
+   "plz": "85591",
+   "ort": "Vaterstetten",
+   "telefon": "08106 5550 44"
+  },
+  {
+   "id": "k3",
+   "nr": "10003",
+   "name": "Klaus Maier",
+   "firma": "",
+   "email": "klaus.maier@web.example",
+   "strasse": "Leibstraße 30",
+   "plz": "85540",
+   "ort": "Haar",
+   "telefon": "089 5550 3003"
+  },
+  {
+   "id": "k4",
+   "nr": "10004",
+   "name": "Dr. Petra Lehner",
+   "firma": "Zahnarztpraxis Dr. Lehner",
+   "email": "praxis@zahnarzt-lehner.example",
+   "strasse": "Bahnhofstraße 21",
+   "plz": "85540",
+   "ort": "Haar",
+   "telefon": "089 5550 2121"
+  },
+  {
+   "id": "k5",
+   "nr": "10005",
+   "name": "Johanna Stein",
+   "firma": "Hofmann + Stein Architekten PartG mbB",
+   "email": "buero@hofmann-stein.example",
+   "strasse": "Isartorplatz 8",
+   "plz": "80331",
+   "ort": "München",
+   "telefon": "089 5550 8080"
+  },
+  {
+   "id": "k6",
+   "nr": "10006",
+   "name": "Wolfgang Brandl",
+   "firma": "Hausverwaltung Brandl GmbH",
+   "email": "verwaltung@hv-brandl.example",
+   "strasse": "Rathausplatz 2",
+   "plz": "85521",
+   "ort": "Ottobrunn",
+   "telefon": "089 5550 6262"
+  },
+  {
+   "id": "k7",
+   "nr": "10007",
+   "name": "Julia Berger",
+   "firma": "",
+   "email": "julia.berger@mail.example",
+   "strasse": "Rosenheimer Landstraße 77",
+   "plz": "85521",
+   "ort": "Ottobrunn",
+   "telefon": "0176 5550 7007"
+  },
+  {
+   "id": "k8",
+   "nr": "10008",
+   "name": "Lena Rosenthal",
+   "firma": "Café Rosenthal",
+   "email": "info@cafe-rosenthal.example",
+   "strasse": "Kirchplatz 1",
+   "plz": "85540",
+   "ort": "Haar",
+   "telefon": "089 5550 8181"
+  },
+  {
+   "id": "k9",
+   "nr": "10009",
+   "name": "Stefan Wimmer",
+   "firma": "",
+   "email": "stefan.wimmer@web.example",
+   "strasse": "Gartenstraße 9",
+   "plz": "85630",
+   "ort": "Grasbrunn",
+   "telefon": "0151 5550 9090"
+  },
+  {
+   "id": "k10",
+   "nr": "10010",
+   "name": "Dr. Florian Seidl",
+   "firma": "Seidl Rechtsanwälte",
+   "email": "kanzlei@seidl-recht.example",
+   "strasse": "Marktstraße 5",
+   "plz": "85540",
+   "ort": "Haar",
+   "telefon": "089 5550 1010"
+  },
+  {
+   "id": "k11",
+   "nr": "10011",
+   "name": "Andrea Kraus",
+   "firma": "",
+   "email": "andrea.kraus@post.example",
+   "strasse": "Waldweg 3",
+   "plz": "85540",
+   "ort": "Haar",
+   "telefon": "0160 5550 1111"
+  },
+  {
+   "id": "k12",
+   "nr": "10012",
+   "name": "Martin Obermüller",
+   "firma": "Isarbau GmbH",
+   "email": "projekte@isarbau.example",
+   "strasse": "Am Isarkanal 40",
+   "plz": "81379",
+   "ort": "München",
+   "telefon": "089 5550 1212"
+  }
+ ],
+ "projekte": [
+  {
+   "id": "mxn1ktijv75ta",
+   "nr": "2026-005",
+   "titel": "Teeküche Praxis",
+   "kundeId": "mxn1kticnha27",
+   "status": "Fertigung",
+   "erstellt": "2026-12-14",
+   "rabatt": 0,
+   "positionen": [
+    {
+     "id": "mxn1ktijmq4mj",
+     "titel": "Unterschrank 60 cm mit 3 Auszügen",
+     "beschreibung": "Unterschrank 600 mm mit drei Vollauszügen (Blum Legrabox), Korpus Spanplatte weiß, Fronten MDF lackiert, mit Sockelfüßen.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": {
+      "titel": "",
+      "grifflos": false,
+      "montage": false,
+      "planung": false,
+      "stueck": 1,
+      "auto": false,
+      "typId": "kueche",
+      "breite": 600,
+      "hoehe": 720,
+      "tiefe": 560,
+      "korpusMat": "sp-weiss",
+      "frontMat": "mdf-lack",
+      "oberflaeche": "farbe3",
+      "oberflaecheUmfang": "fronten",
+      "tueren": 0,
+      "schubkaesten": 3,
+      "fachboeden": 0
+     },
+     "zeilen": [
+      {
+       "typ": "material",
+       "ref": "sp-weiss",
+       "menge": 1.48,
+       "id": "mxn1ktijavr2y"
+      },
+      {
+       "typ": "material",
+       "ref": "mdf-lack",
+       "menge": 0.43,
+       "id": "mxn1ktij2xavr"
+      },
+      {
+       "typ": "material",
+       "ref": "rueckwand",
+       "menge": 0.43,
+       "id": "mxn1ktijye8og"
+      },
+      {
+       "typ": "material",
+       "ref": "kante-weiss",
+       "menge": 7.44,
+       "id": "mxn1ktijlx0kc"
+      },
+      {
+       "typ": "material",
+       "ref": "griff",
+       "menge": 3,
+       "id": "mxn1ktij1ij2i"
+      },
+      {
+       "typ": "material",
+       "ref": "legrabox",
+       "menge": 3,
+       "id": "mxn1ktijbivcw"
+      },
+      {
+       "typ": "material",
+       "ref": "sockelfuss",
+       "menge": 4,
+       "id": "mxn1ktij9pe3w"
+      },
+      {
+       "typ": "leistung",
+       "ref": "zuschnitt",
+       "menge": 3,
+       "id": "mxn1ktikhw560"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bekanten",
+       "menge": 7.44,
+       "id": "mxn1ktikb2ybr"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bohren",
+       "menge": 8,
+       "id": "mxn1ktikcovme"
+      },
+      {
+       "typ": "leistung",
+       "ref": "korpus",
+       "menge": 1,
+       "id": "mxn1ktik368nw"
+      },
+      {
+       "typ": "leistung",
+       "ref": "schubkasten",
+       "menge": 3,
+       "id": "mxn1ktik34014"
+      },
+      {
+       "typ": "leistung",
+       "ref": "farbe3",
+       "menge": 0.86,
+       "id": "mxn1ktikfghz7"
+      }
+     ],
+     "baustein": "b-us-auszug"
+    },
+    {
+     "id": "mxn1ktik88b57",
+     "titel": "Unterschrank 60 cm mit 3 Auszügen",
+     "beschreibung": "Unterschrank 600 mm mit drei Vollauszügen (Blum Legrabox), Korpus Spanplatte weiß, Fronten MDF lackiert, mit Sockelfüßen.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": {
+      "titel": "",
+      "grifflos": false,
+      "montage": false,
+      "planung": false,
+      "stueck": 1,
+      "auto": false,
+      "typId": "kueche",
+      "breite": 600,
+      "hoehe": 720,
+      "tiefe": 560,
+      "korpusMat": "sp-weiss",
+      "frontMat": "mdf-lack",
+      "oberflaeche": "farbe3",
+      "oberflaecheUmfang": "fronten",
+      "tueren": 0,
+      "schubkaesten": 3,
+      "fachboeden": 0
+     },
+     "zeilen": [
+      {
+       "typ": "material",
+       "ref": "sp-weiss",
+       "menge": 1.48,
+       "id": "mxn1ktikweevv"
+      },
+      {
+       "typ": "material",
+       "ref": "mdf-lack",
+       "menge": 0.43,
+       "id": "mxn1ktik0jdkk"
+      },
+      {
+       "typ": "material",
+       "ref": "rueckwand",
+       "menge": 0.43,
+       "id": "mxn1ktiksbguv"
+      },
+      {
+       "typ": "material",
+       "ref": "kante-weiss",
+       "menge": 7.44,
+       "id": "mxn1ktik3t2sp"
+      },
+      {
+       "typ": "material",
+       "ref": "griff",
+       "menge": 3,
+       "id": "mxn1ktiktcopq"
+      },
+      {
+       "typ": "material",
+       "ref": "legrabox",
+       "menge": 3,
+       "id": "mxn1ktikhqkv5"
+      },
+      {
+       "typ": "material",
+       "ref": "sockelfuss",
+       "menge": 4,
+       "id": "mxn1ktikz4c8d"
+      },
+      {
+       "typ": "leistung",
+       "ref": "zuschnitt",
+       "menge": 3,
+       "id": "mxn1ktikw9qr2"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bekanten",
+       "menge": 7.44,
+       "id": "mxn1ktik58lhu"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bohren",
+       "menge": 8,
+       "id": "mxn1ktikqcynb"
+      },
+      {
+       "typ": "leistung",
+       "ref": "korpus",
+       "menge": 1,
+       "id": "mxn1ktikantrf"
+      },
+      {
+       "typ": "leistung",
+       "ref": "schubkasten",
+       "menge": 3,
+       "id": "mxn1ktikiko1s"
+      },
+      {
+       "typ": "leistung",
+       "ref": "farbe3",
+       "menge": 0.86,
+       "id": "mxn1ktik5s4nm"
+      }
+     ],
+     "baustein": "b-us-auszug"
+    },
+    {
+     "id": "mxn1ktikjz02k",
+     "titel": "Unterschrank 60 cm mit Tür",
+     "beschreibung": "Unterschrank 600 mm mit einer Drehtür und einem verstellbaren Fachboden, Fronten MDF lackiert.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": {
+      "titel": "",
+      "grifflos": false,
+      "montage": false,
+      "planung": false,
+      "stueck": 1,
+      "auto": false,
+      "typId": "kueche",
+      "breite": 600,
+      "hoehe": 720,
+      "tiefe": 560,
+      "korpusMat": "sp-weiss",
+      "frontMat": "mdf-lack",
+      "oberflaeche": "farbe3",
+      "oberflaecheUmfang": "fronten",
+      "tueren": 1,
+      "schubkaesten": 0,
+      "fachboeden": 1
+     },
+     "zeilen": [
+      {
+       "typ": "material",
+       "ref": "sp-weiss",
+       "menge": 1.81,
+       "id": "mxn1ktikadx7q"
+      },
+      {
+       "typ": "material",
+       "ref": "mdf-lack",
+       "menge": 0.43,
+       "id": "mxn1ktiknnbag"
+      },
+      {
+       "typ": "material",
+       "ref": "rueckwand",
+       "menge": 0.43,
+       "id": "mxn1ktik4gkhr"
+      },
+      {
+       "typ": "material",
+       "ref": "kante-weiss",
+       "menge": 5.88,
+       "id": "mxn1ktiktalu7"
+      },
+      {
+       "typ": "material",
+       "ref": "band",
+       "menge": 2,
+       "id": "mxn1ktikxstl2"
+      },
+      {
+       "typ": "material",
+       "ref": "griff",
+       "menge": 1,
+       "id": "mxn1ktikfvtbp"
+      },
+      {
+       "typ": "material",
+       "ref": "bodentraeger",
+       "menge": 4,
+       "id": "mxn1ktikidjwf"
+      },
+      {
+       "typ": "material",
+       "ref": "sockelfuss",
+       "menge": 4,
+       "id": "mxn1ktikofaez"
+      },
+      {
+       "typ": "leistung",
+       "ref": "zuschnitt",
+       "menge": 3,
+       "id": "mxn1ktik8f38y"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bekanten",
+       "menge": 5.88,
+       "id": "mxn1ktikzjwx3"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bohren",
+       "menge": 7,
+       "id": "mxn1ktik6519v"
+      },
+      {
+       "typ": "leistung",
+       "ref": "korpus",
+       "menge": 1,
+       "id": "mxn1ktik6lcao"
+      },
+      {
+       "typ": "leistung",
+       "ref": "front",
+       "menge": 1,
+       "id": "mxn1ktik4p7q6"
+      },
+      {
+       "typ": "leistung",
+       "ref": "farbe3",
+       "menge": 0.86,
+       "id": "mxn1ktikzmjn6"
+      }
+     ],
+     "baustein": "b-us-tuer"
+    },
+    {
+     "id": "mxn1ktikokuko",
+     "titel": "Hängeschrank 80 cm",
+     "beschreibung": "Hängeschrank 800 mm mit zwei Türen und zwei Fachböden, Fronten MDF lackiert.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": {
+      "titel": "",
+      "grifflos": false,
+      "montage": false,
+      "planung": false,
+      "stueck": 1,
+      "auto": false,
+      "typId": "haengeschrank",
+      "breite": 800,
+      "hoehe": 700,
+      "tiefe": 350,
+      "korpusMat": "sp-weiss",
+      "frontMat": "mdf-lack",
+      "oberflaeche": "farbe3",
+      "oberflaecheUmfang": "fronten",
+      "tueren": 2,
+      "schubkaesten": 0,
+      "fachboeden": 2
+     },
+     "zeilen": [
+      {
+       "typ": "material",
+       "ref": "sp-weiss",
+       "menge": 1.61,
+       "id": "mxn1ktik4zxp8"
+      },
+      {
+       "typ": "material",
+       "ref": "mdf-lack",
+       "menge": 0.56,
+       "id": "mxn1ktik47jhp"
+      },
+      {
+       "typ": "material",
+       "ref": "rueckwand",
+       "menge": 0.56,
+       "id": "mxn1ktikwzqum"
+      },
+      {
+       "typ": "material",
+       "ref": "kante-weiss",
+       "menge": 9,
+       "id": "mxn1ktikutx9f"
+      },
+      {
+       "typ": "material",
+       "ref": "band",
+       "menge": 4,
+       "id": "mxn1ktikna1qz"
+      },
+      {
+       "typ": "material",
+       "ref": "griff",
+       "menge": 2,
+       "id": "mxn1ktikp5os9"
+      },
+      {
+       "typ": "material",
+       "ref": "bodentraeger",
+       "menge": 8,
+       "id": "mxn1ktik1vhv2"
+      },
+      {
+       "typ": "leistung",
+       "ref": "zuschnitt",
+       "menge": 3,
+       "id": "mxn1ktikbfmpm"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bekanten",
+       "menge": 9,
+       "id": "mxn1ktikbhepz"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bohren",
+       "menge": 9,
+       "id": "mxn1ktikphzmq"
+      },
+      {
+       "typ": "leistung",
+       "ref": "korpus",
+       "menge": 1,
+       "id": "mxn1ktikt6fy9"
+      },
+      {
+       "typ": "leistung",
+       "ref": "front",
+       "menge": 2,
+       "id": "mxn1ktikjosj5"
+      },
+      {
+       "typ": "leistung",
+       "ref": "farbe3",
+       "menge": 1.12,
+       "id": "mxn1ktikstg69"
+      }
+     ],
+     "baustein": "b-haenge"
+    },
+    {
+     "id": "mxn1ktiknqp2v",
+     "titel": "Hängeschrank 80 cm",
+     "beschreibung": "Hängeschrank 800 mm mit zwei Türen und zwei Fachböden, Fronten MDF lackiert.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": {
+      "titel": "",
+      "grifflos": false,
+      "montage": false,
+      "planung": false,
+      "stueck": 1,
+      "auto": false,
+      "typId": "haengeschrank",
+      "breite": 800,
+      "hoehe": 700,
+      "tiefe": 350,
+      "korpusMat": "sp-weiss",
+      "frontMat": "mdf-lack",
+      "oberflaeche": "farbe3",
+      "oberflaecheUmfang": "fronten",
+      "tueren": 2,
+      "schubkaesten": 0,
+      "fachboeden": 2
+     },
+     "zeilen": [
+      {
+       "typ": "material",
+       "ref": "sp-weiss",
+       "menge": 1.61,
+       "id": "mxn1ktikvjxds"
+      },
+      {
+       "typ": "material",
+       "ref": "mdf-lack",
+       "menge": 0.56,
+       "id": "mxn1ktikygwif"
+      },
+      {
+       "typ": "material",
+       "ref": "rueckwand",
+       "menge": 0.56,
+       "id": "mxn1ktikvx6qr"
+      },
+      {
+       "typ": "material",
+       "ref": "kante-weiss",
+       "menge": 9,
+       "id": "mxn1ktikwe8ha"
+      },
+      {
+       "typ": "material",
+       "ref": "band",
+       "menge": 4,
+       "id": "mxn1ktikxge7l"
+      },
+      {
+       "typ": "material",
+       "ref": "griff",
+       "menge": 2,
+       "id": "mxn1ktikxruw2"
+      },
+      {
+       "typ": "material",
+       "ref": "bodentraeger",
+       "menge": 8,
+       "id": "mxn1ktikm56oq"
+      },
+      {
+       "typ": "leistung",
+       "ref": "zuschnitt",
+       "menge": 3,
+       "id": "mxn1ktikk43io"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bekanten",
+       "menge": 9,
+       "id": "mxn1ktikkgbly"
+      },
+      {
+       "typ": "leistung",
+       "ref": "bohren",
+       "menge": 9,
+       "id": "mxn1ktikscboa"
+      },
+      {
+       "typ": "leistung",
+       "ref": "korpus",
+       "menge": 1,
+       "id": "mxn1ktikismap"
+      },
+      {
+       "typ": "leistung",
+       "ref": "front",
+       "menge": 2,
+       "id": "mxn1ktikfyuex"
+      },
+      {
+       "typ": "leistung",
+       "ref": "farbe3",
+       "menge": 1.12,
+       "id": "mxn1ktikddabh"
+      }
+     ],
+     "baustein": "b-haenge"
+    },
+    {
+     "id": "mxn1ktikbx8a5",
+     "titel": "Verpacken und Lieferung",
+     "beschreibung": "Verpacken, Verladen und Lieferung.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": null,
+     "zeilen": [
+      {
+       "typ": "leistung",
+       "ref": "verpacken",
+       "menge": 1,
+       "id": "mxn1ktika77xz"
+      }
+     ],
+     "baustein": "b-verpacken"
+    }
+   ],
+   "notizen": "",
+   "montageTermin": "2026-12-20",
+   "angebotNr": "AN-2026-0003",
+   "angebotDatum": "2026-12-14",
+   "betreff": "Teeküche Praxis",
+   "entnommen": false,
+   "tags": [],
+   "anfahrt": {
+    "adresse": "Bahnhofstr. 12, 85598 Baldham",
+    "km": 9.8,
+    "minuten": "",
+    "quelle": "hand",
+    "ziel": "",
+    "stand": "2026-12-14",
+    "aus": false,
+    "fahrten": [
+     {
+      "art": "Montage",
+      "anzahl": 1,
+      "fahrzeuge": 1,
+      "personen": 2
+     }
+    ]
+   },
+   "verlauf": [
+    {
+     "zeit": "2026-12-14T09:00:00.241Z",
+     "text": "Status: Fertigung",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.241Z",
+     "text": "Bestellung BE-2026-0005 an Würth angelegt",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.240Z",
+     "text": "Bestellung BE-2026-0003 an Seefelder angelegt",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.239Z",
+     "text": "Bestellung BE-2026-0001 an Klöpfer Holz angelegt",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.236Z",
+     "text": "Status: Auftrag",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.236Z",
+     "text": "Status: Angebot",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.236Z",
+     "text": "Angebot AN-2026-0003 erstellt",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.235Z",
+     "text": "Projekt angelegt"
+    }
+   ],
+   "angebotInfo": {
+    "gesendet": "2026-11-14",
+    "ergebnis": "angenommen"
+   },
+   "auftragStand": {
+    "datum": "2026-12-14",
+    "netto": 4080,
+    "positionen": {
+     "mxn1ktijmq4mj": 970,
+     "mxn1ktik88b57": 970,
+     "mxn1ktikjz02k": 590,
+     "mxn1ktikokuko": 700,
+     "mxn1ktiknqp2v": 700,
+     "mxn1ktikbx8a5": 150
+    },
+    "titel": {
+     "mxn1ktijmq4mj": "Unterschrank 60 cm mit 3 Auszügen",
+     "mxn1ktik88b57": "Unterschrank 60 cm mit 3 Auszügen",
+     "mxn1ktikjz02k": "Unterschrank 60 cm mit Tür",
+     "mxn1ktikokuko": "Hängeschrank 80 cm",
+     "mxn1ktiknqp2v": "Hängeschrank 80 cm",
+     "mxn1ktikbx8a5": "Verpacken und Lieferung"
+    },
+    "umlage": {
+     "mxn1ktijmq4mj": 34.06445292620865,
+     "mxn1ktik88b57": 34.06445292620865,
+     "mxn1ktikjz02k": 20.584402035623413,
+     "mxn1ktikokuko": 24.59198473282443,
+     "mxn1ktiknqp2v": 24.59198473282443,
+     "mxn1ktikbx8a5": 5.282722646310432
+    }
+   }
+  },
+  {
+   "id": "mxn1ktijzxa3v",
+   "nr": "2026-004",
+   "titel": "Garderobe Diele",
+   "kundeId": "mxn1ktic4y8o1",
+   "status": "Anfrage",
+   "erstellt": "2026-12-14",
+   "rabatt": 0,
+   "positionen": [],
+   "notizen": "",
+   "montageTermin": "",
+   "angebotNr": "",
+   "angebotDatum": "",
+   "betreff": "",
+   "entnommen": false,
+   "tags": [],
+   "anfahrt": {
+    "adresse": "",
+    "km": "",
+    "minuten": "",
+    "quelle": "",
+    "ziel": "",
+    "stand": "",
+    "aus": false,
+    "fahrten": [
+     {
+      "art": "Montage",
+      "anzahl": 1,
+      "fahrzeuge": 1,
+      "personen": 2
+     }
+    ]
+   },
+   "verlauf": [
+    {
+     "zeit": "2026-12-14T09:00:00.235Z",
+     "text": "Projekt angelegt"
+    }
+   ],
+   "aufmass": [
+    {
+     "id": "mxn1ktij34jtw",
+     "raum": "Garderobe Diele",
+     "typId": "garderobe",
+     "breite": 1600,
+     "hoehe": 2400,
+     "tiefe": 400,
+     "notiz": "Nische zwischen Tür und Wand, Steckdose links bei 300 mm. Sockelleiste 60 mm.",
+     "fotos": [],
+     "blatt": {
+      "v": 1,
+      "elemente": [
+       {
+        "id": "dw1",
+        "art": "wand",
+        "p": [
+         120,
+         480,
+         120,
+         120
+        ],
+        "f": "#1b1c1a",
+        "d": 4,
+        "mm": 2400
+       },
+       {
+        "id": "dw2",
+        "art": "wand",
+        "p": [
+         120,
+         120,
+         880,
+         120
+        ],
+        "f": "#1b1c1a",
+        "d": 4,
+        "mm": 1600
+       },
+       {
+        "id": "dw3",
+        "art": "wand",
+        "p": [
+         880,
+         120,
+         880,
+         480
+        ],
+        "f": "#1b1c1a",
+        "d": 4,
+        "mm": 2400
+       },
+       {
+        "id": "dm1",
+        "art": "mass",
+        "p": [
+         120,
+         540,
+         880,
+         540
+        ],
+        "f": "#c62828",
+        "d": 2,
+        "mm": 1600
+       },
+       {
+        "id": "ds1",
+        "art": "strich",
+        "p": [
+         150,
+         420,
+         190,
+         420,
+         190,
+         460,
+         150,
+         460,
+         150,
+         420
+        ],
+        "f": "#1565c0",
+        "d": 3
+       },
+       {
+        "id": "dt1",
+        "art": "text",
+        "x": 200,
+        "y": 450,
+        "t": "Steckdose bei 300",
+        "f": "#1565c0",
+        "g": 22
+       },
+       {
+        "id": "dt2",
+        "art": "text",
+        "x": 420,
+        "y": 330,
+        "t": "Nische",
+        "f": "#1b1c1a",
+        "g": 30
+       }
+      ]
+     },
+     "datum": "2026-12-14",
+     "person": "Andreas Esser"
+    }
+   ]
+  },
+  {
+   "id": "mxn1ktiiigeg3",
+   "nr": "2026-003",
+   "titel": "Esstisch Eiche",
+   "kundeId": "mxn1ktic4y8o1",
+   "status": "Anfrage",
+   "erstellt": "2026-12-14",
+   "rabatt": 0,
+   "positionen": [
+    {
+     "id": "mxn1ktiigbdbo",
+     "titel": "Tisch 2.200 × 950 mm",
+     "beschreibung": "Tisch mit Massivholzplatte und Gestell. Material: Eiche massiv 40 mm, gehobelt und verleimt. Oberfläche: Geölt, 2× aufgetragen (Hartwachsöl). Inklusive Lieferung und Montage.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": {
+      "typId": "tisch",
+      "titel": "",
+      "breite": 2200,
+      "hoehe": 2400,
+      "tiefe": 950,
+      "korpusMat": "eiche-40",
+      "frontMat": "",
+      "oberflaeche": "oel2",
+      "oberflaecheUmfang": "fronten",
+      "tueren": 0,
+      "schubkaesten": 0,
+      "fachboeden": 0,
+      "auto": false,
+      "grifflos": false,
+      "montage": true,
+      "planung": true,
+      "stueck": 1
+     },
+     "zeilen": [
+      {
+       "id": "mxn1ktijb6uk1",
+       "typ": "material",
+       "ref": "eiche-40",
+       "menge": 2.09
+      },
+      {
+       "id": "mxn1ktijay9t1",
+       "typ": "leistung",
+       "ref": "massiv",
+       "menge": 2.09
+      },
+      {
+       "id": "mxn1ktijxa938",
+       "typ": "leistung",
+       "ref": "oel2",
+       "menge": 4.18
+      },
+      {
+       "id": "mxn1ktijusr2e",
+       "typ": "material",
+       "ref": "tischgestell",
+       "menge": 1
+      },
+      {
+       "id": "mxn1ktijjd0dq",
+       "typ": "leistung",
+       "ref": "regie",
+       "menge": 2
+      },
+      {
+       "id": "mxn1ktij47eaa",
+       "typ": "leistung",
+       "ref": "planung",
+       "menge": 1
+      },
+      {
+       "id": "mxn1ktijxctv3",
+       "typ": "leistung",
+       "ref": "verpacken",
+       "menge": 1
+      }
+     ]
+    }
+   ],
+   "notizen": "",
+   "montageTermin": "",
+   "angebotNr": "",
+   "angebotDatum": "",
+   "betreff": "",
+   "entnommen": false,
+   "tags": [],
+   "anfahrt": {
+    "adresse": "Musterweg 4, 85540 Haar",
+    "km": "",
+    "minuten": "",
+    "quelle": "",
+    "ziel": "",
+    "stand": "",
+    "aus": false,
+    "fahrten": [
+     {
+      "art": "Montage",
+      "anzahl": 1,
+      "fahrzeuge": 1,
+      "personen": 2
+     }
+    ]
+   },
+   "verlauf": [
+    {
+     "zeit": "2026-12-14T09:00:00.234Z",
+     "text": "Projekt angelegt"
+    }
+   ]
+  },
+  {
+   "id": "mxn1ktihhc2lz",
+   "nr": "2026-002",
+   "titel": "Empfangstheke und Sideboard",
+   "kundeId": "mxn1kticnha27",
+   "status": "Angebot",
+   "erstellt": "2026-12-14",
+   "rabatt": 0,
+   "positionen": [
+    {
+     "id": "mxn1ktih11qms",
+     "titel": "Sideboard 1.800 × 750 × 450 mm",
+     "beschreibung": "Sideboard nach Maß mit Türen und Schubkästen. Korpus: Spanplatte Eiche Halifax natur 19 mm (Egger H1180). 2 Türen, 3 Schubkästen, 2 Fachböden. Inklusive Lieferung und Montage.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": {
+      "typId": "sideboard",
+      "titel": "",
+      "breite": 1800,
+      "hoehe": 750,
+      "tiefe": 450,
+      "korpusMat": "sp-eiche",
+      "frontMat": "",
+      "oberflaeche": "",
+      "oberflaecheUmfang": "fronten",
+      "tueren": 2,
+      "schubkaesten": 3,
+      "fachboeden": 2,
+      "auto": false,
+      "grifflos": false,
+      "montage": true,
+      "planung": true,
+      "stueck": 1
+     },
+     "zeilen": [
+      {
+       "id": "mxn1ktiimq4rg",
+       "typ": "material",
+       "ref": "sp-eiche",
+       "menge": 5.13
+      },
+      {
+       "id": "mxn1ktiiwqcdb",
+       "typ": "material",
+       "ref": "rueckwand",
+       "menge": 1.35
+      },
+      {
+       "id": "mxn1ktiiauizi",
+       "typ": "material",
+       "ref": "kante-eiche",
+       "menge": 20
+      },
+      {
+       "id": "mxn1ktiipui8t",
+       "typ": "material",
+       "ref": "band",
+       "menge": 4
+      },
+      {
+       "id": "mxn1ktiip9p1h",
+       "typ": "material",
+       "ref": "griff",
+       "menge": 5
+      },
+      {
+       "id": "mxn1ktii8prld",
+       "typ": "material",
+       "ref": "legrabox",
+       "menge": 3
+      },
+      {
+       "id": "mxn1ktii79um4",
+       "typ": "material",
+       "ref": "bodentraeger",
+       "menge": 8
+      },
+      {
+       "id": "mxn1ktiith54x",
+       "typ": "material",
+       "ref": "sockelfuss",
+       "menge": 8
+      },
+      {
+       "id": "mxn1ktiib3ev6",
+       "typ": "leistung",
+       "ref": "zuschnitt",
+       "menge": 3
+      },
+      {
+       "id": "mxn1ktiil91ih",
+       "typ": "leistung",
+       "ref": "bekanten",
+       "menge": 20
+      },
+      {
+       "id": "mxn1ktiiwbugx",
+       "typ": "leistung",
+       "ref": "bohren",
+       "menge": 17
+      },
+      {
+       "id": "mxn1ktii9algi",
+       "typ": "leistung",
+       "ref": "korpus",
+       "menge": 2
+      },
+      {
+       "id": "mxn1ktiiwsnpe",
+       "typ": "leistung",
+       "ref": "front",
+       "menge": 2
+      },
+      {
+       "id": "mxn1ktiit2ukh",
+       "typ": "leistung",
+       "ref": "schubkasten",
+       "menge": 3
+      },
+      {
+       "id": "mxn1ktiiw8jx5",
+       "typ": "leistung",
+       "ref": "montage",
+       "menge": 2
+      },
+      {
+       "id": "mxn1ktiio84io",
+       "typ": "leistung",
+       "ref": "planung",
+       "menge": 1
+      },
+      {
+       "id": "mxn1ktii0scpo",
+       "typ": "leistung",
+       "ref": "verpacken",
+       "menge": 1
+      }
+     ]
+    },
+    {
+     "id": "mxn1ktiizsqzv",
+     "titel": "Regal 1.200 × 2.000 × 350 mm",
+     "beschreibung": "Offenes Regal nach Maß mit Fachböden. Korpus: Spanplatte Weiß 19 mm (Egger W1000 ST9). 4 Fachböden. Inklusive Lieferung und Montage.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": {
+      "typId": "regal",
+      "titel": "",
+      "breite": 1200,
+      "hoehe": 2000,
+      "tiefe": 350,
+      "korpusMat": "sp-weiss",
+      "frontMat": "",
+      "oberflaeche": "",
+      "oberflaecheUmfang": "fronten",
+      "tueren": 0,
+      "schubkaesten": 0,
+      "fachboeden": 4,
+      "auto": false,
+      "grifflos": false,
+      "montage": true,
+      "planung": true,
+      "stueck": 1
+     },
+     "zeilen": [
+      {
+       "id": "mxn1ktiisqa9l",
+       "typ": "material",
+       "ref": "sp-weiss",
+       "menge": 4.48
+      },
+      {
+       "id": "mxn1ktiiw6z2e",
+       "typ": "material",
+       "ref": "rueckwand",
+       "menge": 2.4
+      },
+      {
+       "id": "mxn1ktiiel3e3",
+       "typ": "material",
+       "ref": "kante-weiss",
+       "menge": 12.8
+      },
+      {
+       "id": "mxn1ktiiyt15g",
+       "typ": "material",
+       "ref": "bodentraeger",
+       "menge": 16
+      },
+      {
+       "id": "mxn1ktiiv9pl5",
+       "typ": "leistung",
+       "ref": "zuschnitt",
+       "menge": 3
+      },
+      {
+       "id": "mxn1ktii9lgyf",
+       "typ": "leistung",
+       "ref": "bekanten",
+       "menge": 12.8
+      },
+      {
+       "id": "mxn1ktiike3qu",
+       "typ": "leistung",
+       "ref": "bohren",
+       "menge": 14
+      },
+      {
+       "id": "mxn1ktiikijqu",
+       "typ": "leistung",
+       "ref": "korpus",
+       "menge": 2
+      },
+      {
+       "id": "mxn1ktiiuwezy",
+       "typ": "leistung",
+       "ref": "montage",
+       "menge": 2
+      },
+      {
+       "id": "mxn1ktiilv1i1",
+       "typ": "leistung",
+       "ref": "planung",
+       "menge": 1
+      },
+      {
+       "id": "mxn1ktii7utlc",
+       "typ": "leistung",
+       "ref": "verpacken",
+       "menge": 1
+      }
+     ]
+    }
+   ],
+   "notizen": "",
+   "montageTermin": "",
+   "angebotNr": "AN-2026-0002",
+   "angebotDatum": "2026-12-04",
+   "betreff": "Empfangstheke und Sideboard",
+   "entnommen": false,
+   "tags": [],
+   "anfahrt": {
+    "adresse": "Bahnhofstr. 12, 85598 Baldham",
+    "km": "",
+    "minuten": "",
+    "quelle": "",
+    "ziel": "",
+    "stand": "",
+    "aus": false,
+    "fahrten": [
+     {
+      "art": "Montage",
+      "anzahl": 1,
+      "fahrzeuge": 1,
+      "personen": 2
+     }
+    ]
+   },
+   "verlauf": [
+    {
+     "zeit": "2026-12-14T09:00:00.234Z",
+     "text": "Status: Angebot",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.234Z",
+     "text": "Angebot AN-2026-0002 erstellt",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.233Z",
+     "text": "Projekt angelegt"
+    }
+   ],
+   "angebotInfo": {
+    "gesendet": "2026-12-04",
+    "wiedervorlage": "2026-12-11"
+   }
+  },
+  {
+   "id": "mxn1kticb6stv",
+   "nr": "2026-001",
+   "titel": "Einbauschrank Schlafzimmer",
+   "kundeId": "mxn1ktic4y8o1",
+   "status": "Montage",
+   "erstellt": "2026-12-14",
+   "rabatt": 0,
+   "positionen": [
+    {
+     "id": "mxn1ktics4lbx",
+     "titel": "Einbauschrank 3.000 × 2.500 × 600 mm",
+     "beschreibung": "Einbauschrank nach Maß, passgenau eingebaut, mit verstellbaren Fachböden. Korpus: Spanplatte Weiß 19 mm (Egger W1000 ST9). Fronten: MDF Lackqualität 19 mm. Oberfläche: Farblack deckend, Füller + 2× Decklack. 5 Türen, 15 Fachböden. Inklusive Lieferung und Montage.",
+     "stueck": 1,
+     "preisManuell": null,
+     "eingabe": {
+      "typId": "einbauschrank",
+      "titel": "",
+      "breite": 3000,
+      "hoehe": 2500,
+      "tiefe": 600,
+      "korpusMat": "sp-weiss",
+      "frontMat": "mdf-lack",
+      "oberflaeche": "farbe3",
+      "oberflaecheUmfang": "fronten",
+      "tueren": 5,
+      "schubkaesten": 0,
+      "fachboeden": 15,
+      "auto": false,
+      "grifflos": false,
+      "montage": true,
+      "planung": true,
+      "stueck": 1
+     },
+     "zeilen": [
+      {
+       "id": "mxn1ktifxtrr8",
+       "typ": "material",
+       "ref": "sp-weiss",
+       "menge": 21.6
+      },
+      {
+       "id": "mxn1ktif3jvxu",
+       "typ": "material",
+       "ref": "mdf-lack",
+       "menge": 7.5
+      },
+      {
+       "id": "mxn1ktif68lfx",
+       "typ": "material",
+       "ref": "rueckwand",
+       "menge": 7.5
+      },
+      {
+       "id": "mxn1ktifm8u70",
+       "typ": "material",
+       "ref": "kante-weiss",
+       "menge": 67
+      },
+      {
+       "id": "mxn1ktifzwbee",
+       "typ": "material",
+       "ref": "band",
+       "menge": 25
+      },
+      {
+       "id": "mxn1ktifcfj6o",
+       "typ": "material",
+       "ref": "griff",
+       "menge": 5
+      },
+      {
+       "id": "mxn1ktifqowg7",
+       "typ": "material",
+       "ref": "bodentraeger",
+       "menge": 60
+      },
+      {
+       "id": "mxn1ktiftubcv",
+       "typ": "leistung",
+       "ref": "zuschnitt",
+       "menge": 9
+      },
+      {
+       "id": "mxn1ktifa1ixq",
+       "typ": "leistung",
+       "ref": "bekanten",
+       "menge": 67
+      },
+      {
+       "id": "mxn1ktifvulj7",
+       "typ": "leistung",
+       "ref": "bohren",
+       "menge": 35
+      },
+      {
+       "id": "mxn1ktiffz2z1",
+       "typ": "leistung",
+       "ref": "korpus",
+       "menge": 3
+      },
+      {
+       "id": "mxn1ktiflwh7n",
+       "typ": "leistung",
+       "ref": "front",
+       "menge": 5
+      },
+      {
+       "id": "mxn1ktifsgk5i",
+       "typ": "leistung",
+       "ref": "farbe3",
+       "menge": 15
+      },
+      {
+       "id": "mxn1ktifmckbd",
+       "typ": "leistung",
+       "ref": "montage",
+       "menge": 3
+      },
+      {
+       "id": "mxn1ktifdv4iz",
+       "typ": "leistung",
+       "ref": "planung",
+       "menge": 1
+      },
+      {
+       "id": "mxn1ktifwk58o",
+       "typ": "leistung",
+       "ref": "verpacken",
+       "menge": 1
+      }
+     ]
+    }
+   ],
+   "notizen": "",
+   "montageTermin": "2026-12-14",
+   "angebotNr": "AN-2026-0001",
+   "angebotDatum": "2026-12-14",
+   "betreff": "Einbauschrank Schlafzimmer",
+   "entnommen": false,
+   "tags": [],
+   "anfahrt": {
+    "adresse": "Musterweg 4, 85540 Haar",
+    "km": "",
+    "minuten": "",
+    "quelle": "",
+    "ziel": "",
+    "stand": "",
+    "aus": false,
+    "fahrten": [
+     {
+      "art": "Montage",
+      "anzahl": 1,
+      "fahrzeuge": 1,
+      "personen": 2
+     }
+    ]
+   },
+   "verlauf": [
+    {
+     "zeit": "2026-12-14T09:00:00.243Z",
+     "text": "Status: Montage",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.243Z",
+     "text": "Bestellung BE-2026-0009 an Würth angelegt",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.243Z",
+     "text": "Bestellung BE-2026-0008 an Seefelder angelegt",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.243Z",
+     "text": "Bestellung BE-2026-0007 an Klöpfer Holz angelegt",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.231Z",
+     "text": "Status: Auftrag",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.231Z",
+     "text": "Status: Angebot",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.231Z",
+     "text": "Angebot AN-2026-0001 erstellt",
+     "wer": "Andreas Esser"
+    },
+    {
+     "zeit": "2026-12-14T09:00:00.228Z",
+     "text": "Projekt angelegt"
+    }
+   ],
+   "auftragStand": {
+    "datum": "2026-12-14",
+    "netto": 5160,
+    "positionen": {
+     "mxn1ktics4lbx": 5160
+    },
+    "titel": {
+     "mxn1ktics4lbx": "Einbauschrank 3.000 × 2.500 × 600 mm"
+    },
+    "umlage": {
+     "mxn1ktics4lbx": 195.8
+    }
+   }
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p1",
+   "nr": "2026-031",
+   "titel": "Einbauschrank Dachgeschoss",
+   "kundeId": "k1",
+   "status": "Abgeschlossen"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p2",
+   "nr": "2026-034",
+   "titel": "Küche Landhausstil",
+   "kundeId": "k2",
+   "status": "Fertigung"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p3",
+   "nr": "2026-038",
+   "titel": "Empfangstheke Praxis",
+   "kundeId": "k4",
+   "status": "Fertigung"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p4",
+   "nr": "2026-040",
+   "titel": "Innentüren Mehrfamilienhaus Waldstraße 18",
+   "kundeId": "k6",
+   "status": "Montage"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p5",
+   "nr": "2026-027",
+   "titel": "Sideboard Eiche Wohnzimmer",
+   "kundeId": "k3",
+   "status": "Abgeschlossen"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p6",
+   "nr": "2026-045",
+   "titel": "Thekenverkleidung Café",
+   "kundeId": "k8",
+   "status": "Angebot"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p7",
+   "nr": "2026-047",
+   "titel": "Garderobe Flur",
+   "kundeId": "k7",
+   "status": "Angebot"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p8",
+   "nr": "2026-022",
+   "titel": "Büroeinrichtung Kanzlei",
+   "kundeId": "k10",
+   "status": "Abgeschlossen"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p9",
+   "nr": "2026-049",
+   "titel": "Badmöbel",
+   "kundeId": "k11",
+   "status": "Anfrage"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p10",
+   "nr": "2026-036",
+   "titel": "Innenausbau Musterhaus Am Anger",
+   "kundeId": "k12",
+   "status": "Montage"
+  },
+  {
+   "positionen": [],
+   "tags": [],
+   "rabatt": 0,
+   "notizen": "",
+   "id": "p11",
+   "nr": "2026-041",
+   "titel": "Fensterbänke und Garderoben Wohnanlage Isarauen",
+   "kundeId": "k5",
+   "status": "Auftrag"
+  }
+ ],
+ "bestellungen": [
+  {
+   "id": "mxn1ktiryoj8a",
+   "nr": "BE-2026-0009",
+   "art": "Bestellung",
+   "lieferantId": "wuerth",
+   "projektId": "mxn1kticb6stv",
+   "datum": "2026-12-14",
+   "status": "geliefert",
+   "notiz": "",
+   "zeilen": [
+    {
+     "id": "mxn1ktirvfr3a",
+     "materialId": "griff",
+     "name": "Möbelgriff Edelstahl 160 mm",
+     "artnr": "",
+     "menge": 5,
+     "einheit": "Stk",
+     "preis": 6,
+     "hinweis": "",
+     "geliefert": 5
+    },
+    {
+     "id": "mxn1ktir7h1lz",
+     "materialId": "bodentraeger",
+     "name": "Bodenträger 5 mm",
+     "artnr": "",
+     "menge": 60,
+     "einheit": "Stk",
+     "preis": 0.08,
+     "hinweis": "",
+     "geliefert": 60
+    }
+   ]
+  },
+  {
+   "id": "mxn1ktir55lfs",
+   "nr": "BE-2026-0008",
+   "art": "Bestellung",
+   "lieferantId": "seefelder",
+   "projektId": "mxn1kticb6stv",
+   "datum": "2026-12-14",
+   "status": "geliefert",
+   "notiz": "",
+   "zeilen": [
+    {
+     "id": "mxn1ktir9cc38",
+     "materialId": "band",
+     "name": "Topfband Blum Clip top Blumotion 110°",
+     "artnr": "",
+     "menge": 25,
+     "einheit": "Stk",
+     "preis": 4.2,
+     "hinweis": "",
+     "geliefert": 25
+    }
+   ]
+  },
+  {
+   "id": "mxn1ktir93leb",
+   "nr": "BE-2026-0007",
+   "art": "Bestellung",
+   "lieferantId": "kloepfer",
+   "projektId": "mxn1kticb6stv",
+   "datum": "2026-12-14",
+   "status": "geliefert",
+   "notiz": "",
+   "zeilen": [
+    {
+     "id": "mxn1ktirw25lu",
+     "materialId": "sp-weiss",
+     "name": "Spanplatte Weiß 19 mm (Egger W1000 ST9)",
+     "artnr": "",
+     "menge": 28.08,
+     "einheit": "m²",
+     "preis": 9.5,
+     "hinweis": "",
+     "geliefert": 28.08
+    },
+    {
+     "id": "mxn1ktiroh5fz",
+     "materialId": "mdf-lack",
+     "name": "MDF Lackqualität 19 mm",
+     "artnr": "",
+     "menge": 9.38,
+     "einheit": "m²",
+     "preis": 11.5,
+     "hinweis": "",
+     "geliefert": 9.38
+    },
+    {
+     "id": "mxn1ktirhjnnr",
+     "materialId": "rueckwand",
+     "name": "Rückwand Weiß 8 mm",
+     "artnr": "",
+     "menge": 8.63,
+     "einheit": "m²",
+     "preis": 6.8,
+     "hinweis": "",
+     "geliefert": 8.63
+    },
+    {
+     "id": "mxn1ktirxaevr",
+     "materialId": "kante-weiss",
+     "name": "ABS-Kante Weiß 23 × 1 mm",
+     "artnr": "",
+     "menge": 73.7,
+     "einheit": "lfm",
+     "preis": 0.45,
+     "hinweis": "",
+     "geliefert": 73.7
+    }
+   ]
+  },
+  {
+   "id": "mxn1ktip63kg8",
+   "nr": "BE-2026-0005",
+   "art": "Bestellung",
+   "lieferantId": "wuerth",
+   "projektId": "mxn1ktijv75ta",
+   "datum": "2026-12-14",
+   "status": "geliefert",
+   "notiz": "Sammelbestellung Würth am 14.12.2026",
+   "zeilen": [
+    {
+     "id": "mxn1ktip9vfb4",
+     "materialId": "griff",
+     "name": "Möbelgriff Edelstahl 160 mm",
+     "artnr": "",
+     "menge": 11,
+     "einheit": "Stk",
+     "preis": 6,
+     "hinweis": "",
+     "geliefert": 11
+    },
+    {
+     "id": "mxn1ktiphayli",
+     "materialId": "bodentraeger",
+     "name": "Bodenträger 5 mm",
+     "artnr": "",
+     "menge": 20,
+     "einheit": "Stk",
+     "preis": 0.08,
+     "hinweis": "",
+     "geliefert": 20
+    },
+    {
+     "id": "mxn1ktipkm0yn",
+     "materialId": "sockelfuss",
+     "name": "Sockelfuß verstellbar 100 mm",
+     "artnr": "",
+     "menge": 12,
+     "einheit": "Stk",
+     "preis": 1.1,
+     "hinweis": "",
+     "geliefert": 12
+    }
+   ]
+  },
+  {
+   "id": "mxn1ktio0yaqb",
+   "nr": "BE-2026-0003",
+   "art": "Bestellung",
+   "lieferantId": "seefelder",
+   "projektId": "mxn1ktijv75ta",
+   "datum": "2026-12-14",
+   "status": "bestellt",
+   "notiz": "Sammelbestellung Seefelder am 14.12.2026",
+   "zeilen": [
+    {
+     "id": "mxn1ktiouekne",
+     "materialId": "band",
+     "name": "Topfband Blum Clip top Blumotion 110°",
+     "artnr": "",
+     "menge": 10,
+     "einheit": "Stk",
+     "preis": 4.2,
+     "hinweis": ""
+    },
+    {
+     "id": "mxn1ktio03xsi",
+     "materialId": "legrabox",
+     "name": "Blum Legrabox pure M 500 mm",
+     "artnr": "",
+     "menge": 6,
+     "einheit": "Set",
+     "preis": 68,
+     "hinweis": ""
+    }
+   ]
+  },
+  {
+   "id": "mxn1ktin4p90x",
+   "nr": "BE-2026-0001",
+   "art": "Bestellung",
+   "lieferantId": "kloepfer",
+   "projektId": "mxn1ktijv75ta",
+   "datum": "2026-12-14",
+   "status": "bestellt",
+   "notiz": "Sammelbestellung Klöpfer Holz am 14.12.2026",
+   "zeilen": [
+    {
+     "id": "mxn1ktineu2dh",
+     "materialId": "sp-weiss",
+     "name": "Spanplatte Weiß 19 mm (Egger W1000 ST9)",
+     "artnr": "",
+     "menge": 10.39,
+     "einheit": "m²",
+     "preis": 9.5,
+     "hinweis": ""
+    },
+    {
+     "id": "mxn1ktinvma5l",
+     "materialId": "mdf-lack",
+     "name": "MDF Lackqualität 19 mm",
+     "artnr": "",
+     "menge": 3.01,
+     "einheit": "m²",
+     "preis": 11.5,
+     "hinweis": ""
+    },
+    {
+     "id": "mxn1ktin6mjdy",
+     "materialId": "rueckwand",
+     "name": "Rückwand Weiß 8 mm",
+     "artnr": "",
+     "menge": 2.77,
+     "einheit": "m²",
+     "preis": 6.8,
+     "hinweis": ""
+    },
+    {
+     "id": "mxn1ktinkghi7",
+     "materialId": "kante-weiss",
+     "name": "ABS-Kante Weiß 23 × 1 mm",
+     "artnr": "",
+     "menge": 42.64,
+     "einheit": "lfm",
+     "preis": 0.45,
+     "hinweis": ""
+    }
+   ]
+  }
+ ],
+ "rechnungen": [],
+ "lieferscheine": [],
+ "post": [
+  {
+   "id": "imap-08c3a9db74808a39525d259c9836ff2c783b516d",
+   "quelle": "Datei",
+   "postfach": "Testlauf",
+   "mid": "b951cde11703.db9956a2@mail.kreuzer-entsorgung.example",
+   "konversation": "b951cde11703.db9956a2@mail.kreuzer-entsorgung.example",
+   "von": "abrechnung@kreuzer-entsorgung.example",
+   "vonName": "Kreuzer Entsorgung – Abrechnung",
+   "an": [
+    "info@schreinerei-muster.example"
+   ],
+   "betreff": "Rechnung 2026-1158",
+   "datum": "2026-11-18T09:05:00.000Z",
+   "vorschau": "Sehr geehrte Damen und Herren, anbei unsere Rechnung 2026-1158. Mit freundlichen Grüßen Kreuzer Entsorgung GmbH",
+   "link": "",
+   "junk": false,
+   "kopf": {
+    "liste": false,
+    "auto": false,
+    "spam": false,
+    "autoSubmitted": "",
+    "precedence": "",
+    "contentType": "multipart/mixed"
+   },
+   "anhangZahl": 1,
+   "anhaenge": [
+    {
+     "id": "a1",
+     "name": "2026-1158.pdf",
+     "typ": "application/pdf",
+     "groesse": 2929,
+     "sha": "69a3c296787cd5e626a6e91fac291d9cef2a1accd06138337f09374c23c2367a",
+     "inline": false,
+     "stand": "gelesen",
+     "grund": "",
+     "art": "pdf",
+     "belegId": "b-69a3c296787cd5e6",
+     "lieferscheinId": "",
+     "dokArt": "rechnung"
+    }
+   ],
+   "stand": "abgelegt",
+   "nachweis": [
+    {
+     "zeit": "2026-12-14T09:00:05.784Z",
+     "wer": "automatisch",
+     "was": "Eingang erfasst (Datei, Testlauf)"
+    },
+    {
+     "zeit": "2026-12-14T09:00:05.784Z",
+     "wer": "automatisch",
+     "was": "neu → abgelegt: Eingangsrechnung: Rechnung im Anhang „2026-1158.pdf“"
+    }
+   ],
+   "klasse": "eingangsrechnung",
+   "sicherheit": 0.95,
+   "stufe": "regel",
+   "grund": "Rechnung im Anhang „2026-1158.pdf“",
+   "pruefGruende": [],
+   "prio": 2,
+   "lieferantId": "kreuzer",
+   "kundeId": "",
+   "projektId": "",
+   "belegIds": [
+    "b-69a3c296787cd5e6"
+   ],
+   "lieferscheinId": "",
+   "antwort": {
+    "noetig": false,
+    "am": "",
+    "wie": ""
+   },
+   "erledigt": false,
+   "text": ""
+  }
+ ],
+ "postRegeln": {
+  "schwelleAuto": 0.85,
+  "schwellePruefen": 0.5,
+  "antwortTage": 2,
+  "abrufMinuten": 15,
+  "ueberlappTage": 2,
+  "erstabrufTage": 60,
+  "anhangMaxMb": 25,
+  "zipMaxMb": 100,
+  "zipMaxEintraege": 200,
+  "zipMaxTiefe": 3,
+  "verdichtenWerbungTage": 30,
+  "verdichtenMonate": 24,
+  "skontoWarnTage": 3,
+  "betragToleranz": 0.02,
+  "steuersaetze": [
+   19,
+   7,
+   0
+  ],
+  "zeitraumWeitMonate": 12,
+  "zeitraumMaxMonate": 2,
+  "kiTextZeichen": 12000,
+  "kiMaxTokens": 800,
+  "kiGegenlesen": true,
+  "rechnungOhneGegenlesen": "ablegen",
+  "ohne": [],
+  "kiGegenlesenMaxTokens": 700,
+  "gewichte": {
+   "absenderregel": 0.99,
+   "erechnung": 0.99,
+   "dokument": 0.95,
+   "dokumentUnbekannt": 0.9,
+   "betreff": 0.9,
+   "text": 0.75,
+   "kunde": 0.92,
+   "lieferant": 0.9,
+   "intern": 0.9,
+   "weitergeleitet": 0.9,
+   "automatisch": 0.95,
+   "liste": 0.9,
+   "junk": 0.9,
+   "formular": 0.9,
+   "unbekannt": 0.4
+  },
+  "klassen": {
+   "kundenanfrage": {
+    "name": "Kundenanfrage",
+    "prio": 1,
+    "betreffWorte": [
+     "anfrage",
+     "angebotsanfrage",
+     "kostenvoranschlag",
+     "bitte um angebot",
+     "angebot anfordern",
+     "preisanfrage",
+     "kontaktformular",
+     "kontaktanfrage",
+     "neue anfrage",
+     "auftragsanfrage",
+     "interesse an",
+     "ausschreibung",
+     "angebotsabgabe",
+     "leistungsverzeichnis",
+     "neues projekt",
+     "inquiry",
+     "request for quote"
+    ],
+    "worte": [
+     "bitte um ein angebot",
+     "bitte um angebot",
+     "bitten um ein angebot",
+     "angebot erstellen",
+     "angebot machen",
+     "kostenvoranschlag",
+     "was wuerde * kosten",
+     "was kostet",
+     "einbauschrank",
+     "kleiderschrank",
+     "moebel nach mass",
+     "massanfertigung",
+     "nach mass",
+     "aufmass",
+     "haetten sie zeit",
+     "interesse an"
+    ],
+    "ablegen": false,
+    "antwort": true
+   },
+   "reklamation": {
+    "name": "Reklamation",
+    "prio": 1,
+    "betreffWorte": [
+     "reklamation",
+     "mangel",
+     "maengel",
+     "maengelanzeige",
+     "maengelliste",
+     "maengelruege",
+     "beschwerde",
+     "beanstandung",
+     "schaden",
+     "defekt",
+     "gewaehrleistung",
+     "garantiefall",
+     "nachbesserung",
+     "schief",
+     "haengt schief"
+    ],
+    "worte": [
+     "reklamation",
+     "reklamieren",
+     "mangel",
+     "maengel",
+     "beschwerde",
+     "beanstandung",
+     "beschaedigt",
+     "schaden",
+     "defekt",
+     "kaputt",
+     "kratzer",
+     "gewaehrleistung",
+     "nachbesserung",
+     "funktioniert nicht",
+     "klemmt",
+     "loest sich",
+     "nicht zufrieden",
+     "verzogen",
+     "abgebrochen",
+     "schief",
+     "schleift",
+     "hat sich gesenkt",
+     "undicht",
+     "maengelliste",
+     "maengelruege",
+     "maengelanzeige",
+     "maengelbeseitigung",
+     "maengelprotokoll",
+     "restmaengel",
+     "beanstandungen",
+     "nacharbeit"
+    ],
+    "ablegen": false,
+    "antwort": true
+   },
+   "mahnung": {
+    "name": "Mahnung",
+    "prio": 1,
+    "betreffWorte": [
+     "mahnung",
+     "zahlungserinnerung",
+     "letzte mahnung",
+     "zahlungsaufforderung",
+     "offene posten",
+     "inkasso"
+    ],
+    "worte": [
+     "mahnung",
+     "zahlungserinnerung",
+     "zahlungsverzug",
+     "noch nicht beglichen",
+     "noch nicht ausgeglichen",
+     "mahngebuehr",
+     "ueberfaellig",
+     "noch offen ist",
+     "zahlungseingang feststellen",
+     "ruecklastschrift"
+    ],
+    "ablegen": false,
+    "antwort": false
+   },
+   "kunde": {
+    "name": "Kunde",
+    "prio": 2,
+    "betreffWorte": [],
+    "worte": [
+     "termin",
+     "freigabe",
+     "rueckfrage",
+     "montage",
+     "liefertermin",
+     "aufmass",
+     "zeichnung",
+     "angebot"
+    ],
+    "ablegen": false,
+    "antwort": true
+   },
+   "eingangsrechnung": {
+    "name": "Eingangsrechnung",
+    "prio": 2,
+    "betreffWorte": [
+     "rechnung",
+     "ihre rechnung",
+     "rechnungskopie",
+     "invoice",
+     "gutschrift",
+     "abschlagsrechnung",
+     "sammelrechnung",
+     "monatsrechnung",
+     "e-rechnung",
+     "xrechnung",
+     "zugferd",
+     "rechnungsversand"
+    ],
+    "worte": [
+     "anbei erhalten sie ihre rechnung",
+     "anbei erhalten sie die rechnung",
+     "rechnung im anhang",
+     "rechnung als pdf",
+     "ihre rechnung",
+     "rechnungsnummer",
+     "rechnungsbetrag"
+    ],
+    "ablegen": true,
+    "antwort": false
+   },
+   "zahlung": {
+    "name": "Zahlung",
+    "prio": 2,
+    "betreffWorte": [
+     "zahlungsavis",
+     "zahlungseingang",
+     "zahlungsbestaetigung",
+     "zahlungsausgang",
+     "gutschriftsanzeige",
+     "lastschriftankuendigung",
+     "pre-notification",
+     "ueberweisung",
+     "zahlung erhalten",
+     "zahlung * erhalten"
+    ],
+    "worte": [
+     "zahlungsavis",
+     "wir haben * ueberwiesen",
+     "zahlung ist eingegangen",
+     "zahlungseingang",
+     "ueberweisung ausgefuehrt",
+     "betrag wurde ueberwiesen"
+    ],
+    "ablegen": true,
+    "antwort": false
+   },
+   "lieferschein": {
+    "name": "Lieferschein",
+    "prio": 3,
+    "betreffWorte": [
+     "lieferschein",
+     "lieferavis",
+     "versandanzeige",
+     "versandbestaetigung",
+     "versandmitteilung",
+     "warenausgang",
+     "sendungsverfolgung",
+     "ihre lieferung"
+    ],
+    "worte": [
+     "lieferschein",
+     "lieferavis",
+     "versandanzeige",
+     "ihre ware wurde versandt",
+     "sendungsnummer"
+    ],
+    "ablegen": true,
+    "antwort": false
+   },
+   "auftragsbestaetigung": {
+    "name": "Auftragsbestätigung",
+    "prio": 3,
+    "betreffWorte": [
+     "auftragsbestaetigung",
+     "bestellbestaetigung",
+     "bestaetigung ihrer bestellung",
+     "bestaetigung ihres auftrags",
+     "order confirmation",
+     "ab-nr",
+     "ab nr",
+     "/(?<![a-z0-9])ab[ _-]?(?:nr\\.?\\s*)?[0-9]{2,}[-/][0-9]{3,}(?![0-9])/"
+    ],
+    "worte": [
+     "auftragsbestaetigung",
+     "bestellbestaetigung",
+     "wir bestaetigen ihre bestellung",
+     "vielen dank fuer ihre bestellung"
+    ],
+    "ablegen": true,
+    "antwort": false
+   },
+   "lieferantenangebot": {
+    "name": "Lieferantenangebot",
+    "prio": 3,
+    "betreffWorte": [
+     "angebot",
+     "ihr angebot",
+     "unser angebot",
+     "preisangebot",
+     "preisauskunft",
+     "quotation"
+    ],
+    "worte": [
+     "anbei unser angebot",
+     "anbei das angebot",
+     "preisauskunft"
+    ],
+    "ablegen": true,
+    "antwort": false
+   },
+   "lieferant": {
+    "name": "Lieferant",
+    "prio": 3,
+    "betreffWorte": [],
+    "worte": [],
+    "ablegen": true,
+    "antwort": false
+   },
+   "sonstiges": {
+    "name": "Sonstiges",
+    "prio": 3,
+    "betreffWorte": [
+     "bewerbung",
+     "finanzamt",
+     "steuerbescheid",
+     "berufsgenossenschaft",
+     "krankenkasse",
+     "versicherung",
+     "handwerkskammer",
+     "innung",
+     "kontoauszug",
+     "bescheid",
+     "steuerportal",
+     "umsatzsteuer-voranmeldung",
+     "elster",
+     "lohnnachweis",
+     "sozialversicherung",
+     "einladung",
+     "innungsversammlung",
+     "gesellenpruefung",
+     "zwischenpruefung",
+     "meisterpruefung",
+     "ausbildung",
+     "auszubildende",
+     "auszubildenden",
+     "berufsschule",
+     "lehrlingsrolle"
+    ],
+    "worte": [
+     "bewerbung",
+     "finanzamt",
+     "berufsgenossenschaft",
+     "krankenkasse",
+     "versicherungsschein",
+     "handwerkskammer"
+    ],
+    "ablegen": true,
+    "antwort": false
+   },
+   "werbung": {
+    "name": "Werbung",
+    "prio": 4,
+    "betreffWorte": [
+     "newsletter",
+     "angebote der woche",
+     "aktion",
+     "rabatt",
+     "sale",
+     "gutschein",
+     "webinar",
+     "messe",
+     "sonderangebot",
+     "nur heute",
+     "jetzt sparen",
+     "% auf",
+     "bei google",
+     "suchmaschinenoptimierung",
+     "seo",
+     "google-ranking"
+    ],
+    "worte": [
+     "newsletter abbestellen",
+     "newsletter abmelden",
+     "vom newsletter abmelden",
+     "abmelden",
+     "abbestellen",
+     "unsubscribe",
+     "im browser ansehen",
+     "online ansehen",
+     "webversion"
+    ],
+    "ablegen": true,
+    "antwort": false
+   },
+   "spam": {
+    "name": "Spam",
+    "prio": 4,
+    "betreffWorte": [
+     "sie haben gewonnen",
+     "sie haben * gewonnen",
+     "gewinnbenachrichtigung",
+     "postfach * voll",
+     "aktion erforderlich",
+     "speicherplatz * voll",
+     "bitcoin",
+     "krypto",
+     "konto gesperrt",
+     "konto wurde gesperrt",
+     "verifizieren sie",
+     "erbschaft",
+     "lottery",
+     "viagra"
+    ],
+    "worte": [
+     "bestaetigen sie ihre zugangsdaten",
+     "passwort * ablaeuft",
+     "ihr konto wird gesperrt",
+     "konto * eingeschraenkt",
+     "verifizieren sie ihr konto",
+     "klicken sie auf den folgenden link",
+     "zollgebuehr",
+     "zollgebuehren",
+     "bezahlen sie innerhalb von * stunden",
+     "bearbeitungsgebuehr",
+     "ihre e-mail-adresse wurde * ausgewaehlt"
+    ],
+    "ablegen": true,
+    "antwort": false
+   }
+  },
+  "dankWorte": [
+   "danke",
+   "vielen dank",
+   "besten dank",
+   "herzlichen dank",
+   "dankeschoen"
+  ],
+  "dankMaxZeichen": 400,
+  "bestaetigungWorte": [
+   "ok",
+   "okay",
+   "passt",
+   "passt so",
+   "einverstanden",
+   "in ordnung",
+   "geht klar",
+   "alles klar",
+   "abgemacht",
+   "jawohl",
+   "bestaetigt"
+  ],
+  "bestaetigungMaxZeichen": 40,
+  "absender": [],
+  "eigeneDomains": [],
+  "freemail": [
+   "gmail.com",
+   "googlemail.com",
+   "gmx.de",
+   "gmx.net",
+   "gmx.at",
+   "gmx.ch",
+   "web.de",
+   "t-online.de",
+   "freenet.de",
+   "outlook.com",
+   "outlook.de",
+   "hotmail.com",
+   "hotmail.de",
+   "live.de",
+   "live.com",
+   "yahoo.com",
+   "yahoo.de",
+   "icloud.com",
+   "me.com",
+   "aol.com",
+   "aol.de",
+   "posteo.de",
+   "mailbox.org",
+   "arcor.de",
+   "online.de",
+   "1und1.de",
+   "vodafone.de",
+   "protonmail.com",
+   "proton.me"
+  ],
+  "abwesenheitWorte": [
+   "abwesenheit",
+   "abwesenheitsnotiz",
+   "automatische antwort",
+   "out of office",
+   "autoreply",
+   "auto-reply",
+   "automatic reply",
+   "nicht im buero",
+   "bin ich nicht erreichbar"
+  ],
+  "unzustellbarWorte": [
+   "unzustellbar",
+   "undeliverable",
+   "delivery status notification",
+   "mail delivery failed",
+   "returned mail",
+   "zustellung fehlgeschlagen",
+   "nicht zugestellt",
+   "delivery failure",
+   "failure notice",
+   "mail delivery subsystem",
+   "undelivered mail"
+  ],
+  "bounceAbsender": [
+   "mailer-daemon",
+   "postmaster",
+   "mail-daemon"
+  ],
+  "weiterleitungBetreff": [
+   "wg",
+   "fw",
+   "fwd",
+   "weitergeleitet"
+  ],
+  "antwortBetreff": [
+   "re",
+   "aw",
+   "antw",
+   "antwort"
+  ],
+  "gefahrEndungen": [
+   "exe",
+   "scr",
+   "com",
+   "bat",
+   "cmd",
+   "pif",
+   "js",
+   "jse",
+   "vbs",
+   "vbe",
+   "wsf",
+   "hta",
+   "ps1",
+   "jar",
+   "lnk",
+   "iso",
+   "img",
+   "html",
+   "htm",
+   "shtml",
+   "svg",
+   "docm",
+   "xlsm",
+   "pptm",
+   "msi",
+   "reg",
+   "cab",
+   "chm",
+   "one"
+  ],
+  "dokumente": {
+   "mahnung": [
+    "mahnung",
+    "zahlungserinnerung",
+    "letzte mahnung",
+    "zahlungsaufforderung",
+    "kontoauszug offene posten"
+   ],
+   "gutschrift": [
+    "gutschrift",
+    "rechnungskorrektur",
+    "stornorechnung",
+    "credit note"
+   ],
+   "abschlag": [
+    "abschlagsrechnung",
+    "anzahlungsrechnung",
+    "teilrechnung",
+    "vorauszahlungsrechnung",
+    "abschlagsanforderung"
+   ],
+   "rechnung": [
+    "rechnung",
+    "invoice",
+    "sammelrechnung",
+    "monatsrechnung",
+    "schlussrechnung",
+    "rechnungskopie",
+    "rechnungsduplikat",
+    "e-rechnung"
+   ],
+   "auftragsbestaetigung": [
+    "auftragsbestaetigung",
+    "bestellbestaetigung",
+    "bestaetigung ihrer bestellung",
+    "bestaetigung ihres auftrags",
+    "order confirmation",
+    "/(?<![a-z0-9])ab[ _-]?(?:nr\\.?\\s*)?[0-9]{2,}[-/][0-9]{3,}(?![0-9])/"
+   ],
+   "lieferschein": [
+    "lieferschein",
+    "lieferavis",
+    "packliste",
+    "versandanzeige"
+   ],
+   "angebot": [
+    "angebot",
+    "preisangebot",
+    "kostenvoranschlag",
+    "quotation"
+   ],
+   "zahlung": [
+    "zahlungsavis",
+    "gutschriftsanzeige",
+    "zahlungsbenachrichtigung"
+   ]
+  },
+  "kopfZeilen": 25,
+  "felder": {
+   "nummer": [
+    "rechnungsnummer",
+    "rechnungs-nr",
+    "rechnungsnr",
+    "rechnung nr",
+    "rechnung-nr",
+    "re-nr",
+    "re.-nr",
+    "renr",
+    "belegnummer",
+    "beleg-nr",
+    "belegnr",
+    "beleg nr",
+    "rg.-nr",
+    "rg-nr",
+    "rg nr",
+    "rg.nr",
+    "rgnr",
+    "rechnungs-nummer",
+    "invoice #",
+    "/(?<![a-z0-9])[a-z]{3,}rechnung[ -]?(?:nr|nummer|no)(?![a-z])/",
+    "gutschriftsnummer",
+    "gutschrift-nr",
+    "gutschrift nr",
+    "gutschriftnr",
+    "invoice no",
+    "invoice number",
+    "rechnung"
+   ],
+   "datum": [
+    "rechnungsdatum",
+    "rechnungs-datum",
+    "rg.-datum",
+    "rg-datum",
+    "rg.datum",
+    "belegdatum",
+    "beleg-datum",
+    "datum der rechnung",
+    "gutschriftsdatum",
+    "invoice date",
+    "datum"
+   ],
+   "kundennr": [
+    "kundennummer",
+    "kunden-nr",
+    "kundennr",
+    "kd.-nr",
+    "kd-nr",
+    "kdnr",
+    "ihre kundennummer",
+    "debitor",
+    "debitorennummer",
+    "customer no"
+   ],
+   "bestellNr": [
+    "ihre bestellung",
+    "ihre bestellnummer",
+    "bestellnummer",
+    "bestell-nr",
+    "bestellnr",
+    "ihr zeichen",
+    "ihre referenz",
+    "auftragsnummer",
+    "auftrags-nr",
+    "kommission",
+    "order no"
+   ],
+   "brutto": [
+    "rechnungsbetrag",
+    "gesamtbetrag",
+    "endbetrag",
+    "bruttobetrag",
+    "summe brutto",
+    "gesamt brutto",
+    "brutto gesamt",
+    "bruttosumme",
+    "gesamtsumme",
+    "rechnungssumme",
+    "betrag inkl",
+    "gesamt inkl",
+    "total",
+    "brutto",
+    "gutschriftsbetrag",
+    "zu zahlen",
+    "zahlbetrag",
+    "zahlungsbetrag",
+    "gesamt"
+   ],
+   "zahlbetrag": [
+    "zu zahlen",
+    "zahlbetrag",
+    "zahlungsbetrag",
+    "noch zu zahlen",
+    "restbetrag",
+    "offener betrag"
+   ],
+   "netto": [
+    "nettobetrag",
+    "summe netto",
+    "netto gesamt",
+    "gesamt netto",
+    "nettosumme",
+    "netto-summe",
+    "warenwert",
+    "zwischensumme",
+    "netto"
+   ],
+   "ust": [
+    "mwst",
+    "mehrwertsteuer",
+    "ust",
+    "umsatzsteuer",
+    "u.st",
+    "vat"
+   ],
+   "ustId": [
+    "ust-idnr",
+    "ust-id",
+    "ustid",
+    "ust.-id",
+    "umsatzsteuer-id",
+    "umsatzsteuer-identifikationsnummer",
+    "vat id",
+    "uid"
+   ],
+   "faellig": [
+    "faellig am",
+    "faellig bis",
+    "faellig zum",
+    "faelligkeit",
+    "zahlbar bis",
+    "zahlungsziel",
+    "zahlbar am",
+    "bitte zahlen sie bis",
+    "zahlung bis",
+    "bitte ueberweisen sie bis",
+    "ueberweisen sie * bis",
+    "zahlen sie * bis",
+    "zahlen bis",
+    "begleichen sie * bis",
+    "spaetestens",
+    "ohne abzug bis",
+    "netto bis",
+    "faelligkeitsdatum",
+    "zahlungstermin",
+    "zahlbar zum",
+    "due date"
+   ]
+  },
+  "tageNettoWorte": [
+   "zahlbar innerhalb",
+   "zahlungsziel",
+   "zahlbar",
+   "tage netto",
+   "tagen netto",
+   "ohne abzug",
+   "netto kasse",
+   "nach rechnungserhalt",
+   "nach erhalt",
+   "rein netto",
+   "ueberweisen * innerhalb",
+   "zahlen * innerhalb",
+   "zahlung * innerhalb",
+   "begleichen * innerhalb",
+   "ueberweisen * binnen",
+   "zahlen * binnen",
+   "zahlung * binnen",
+   "begleichen * binnen",
+   "zahlbar * binnen",
+   "netto * binnen",
+   "binnen * netto",
+   "innerhalb * netto",
+   "ab rechnungsdatum",
+   "nach rechnungsdatum",
+   "ab rechnungseingang",
+   "nach rechnungseingang"
+  ],
+  "sofortWorte": [
+   "zahlbar sofort",
+   "sofort zahlbar",
+   "sofort faellig",
+   "faellig sofort",
+   "sofort ohne abzug",
+   "sofort rein netto",
+   "sofort nach erhalt",
+   "zahlbar ab sofort",
+   "due immediately"
+  ],
+  "skontoWorte": [
+   "skonto"
+  ],
+  "lastschriftWorte": [
+   "wird * abgebucht",
+   "buchen * ab",
+   "per lastschrift",
+   "per sepa-lastschrift",
+   "sepa-lastschrift",
+   "lastschrifteinzug",
+   "wird * eingezogen",
+   "ziehen * ein",
+   "abbuchung",
+   "sepa-basislastschrift",
+   "sepa-firmenlastschrift",
+   "bankeinzug",
+   "sepa-einzug",
+   "lastschriftverfahren",
+   "per einzug"
+  ],
+  "bezahltWorte": [
+   "bereits bezahlt",
+   "betrag dankend erhalten",
+   "dankend erhalten",
+   "bereits beglichen",
+   "bezahlt per",
+   "bar bezahlt",
+   "bar erhalten",
+   "in bar erhalten",
+   "betrag erhalten",
+   "per kreditkarte bezahlt",
+   "paypal bezahlt",
+   "zahlung erhalten",
+   "bereits * bezahlt",
+   "bereits * beglichen",
+   "bereits * ausgeglichen",
+   "bereits * gezahlt",
+   "zahlung erfolgte",
+   "bezahlt mit",
+   "mit kreditkarte bezahlt",
+   "per paypal bezahlt",
+   "ueber paypal bezahlt",
+   "paid by",
+   "already paid",
+   "keine weitere zahlung erforderlich",
+   "keine zahlung erforderlich",
+   "durch vorauszahlung * ausgeglichen",
+   "mit * vorauszahlung * ausgeglichen",
+   "per vorkasse * bezahlt"
+  ],
+  "zahlungHinweisWorte": [
+   "bar",
+   "quittiert",
+   "bezahlt",
+   "beglichen",
+   "ausgeglichen",
+   "eingezogen",
+   "abgebucht",
+   "abbuchung",
+   "lastschrift",
+   "bankeinzug",
+   "einzug",
+   "kreditkarte",
+   "paypal",
+   "vorkasse",
+   "vorauszahlung",
+   "verrechnet",
+   "paid",
+   "mandatsreferenz",
+   "nachnahme",
+   "keine weitere zahlung"
+  ],
+  "reverseChargeWorte": [
+   "steuerschuldnerschaft des leistungsempfaengers",
+   "13b ustg",
+   "reverse charge",
+   "reverse-charge",
+   "umkehr der steuerschuldnerschaft"
+  ],
+  "proformaWorte": [
+   "proforma",
+   "pro-forma",
+   "pro forma",
+   "proformarechnung",
+   "vorkasserechnung",
+   "zahlungsaufforderung vor lieferung",
+   "kein beleg im sinne des ustg",
+   "keine rechnung im sinne"
+  ],
+  "verneinungWorte": [
+   "falls",
+   "sollte",
+   "sollten",
+   "wenn",
+   "sofern",
+   "nicht",
+   "bei",
+   "koennen",
+   "kann",
+   "auf wunsch",
+   "alternativ",
+   "auch"
+  ],
+  "moeglichWorte": [
+   "moeglich",
+   "zulaessig",
+   "angeboten",
+   "bieten wir",
+   "akzeptieren wir",
+   "kein abzug"
+  ],
+  "bedingtWorte": [
+   "falls",
+   "sollte",
+   "sollten",
+   "sofern",
+   "wenn"
+  ],
+  "skipBetragWorte": [
+   "skonto",
+   "abzueglich",
+   "abzgl",
+   "rabatt",
+   "anzahlung",
+   "bereits gezahlt",
+   "uebertrag"
+  ],
+  "zeitraumWorte": [
+   "leistungszeitraum",
+   "abrechnungszeitraum",
+   "lieferzeitraum",
+   "leistungszeit",
+   "abrechnungsperiode",
+   "zeitraum",
+   "/(?<![a-z])[a-z]{3,}zeitraum(?![a-z])/",
+   "abrechnung",
+   "leistungsmonat",
+   "abrechnungsmonat",
+   "liefermonat",
+   "monat",
+   "periode"
+  ],
+  "zeitraumMonatWorte": [
+   "sammelrechnung",
+   "monatsrechnung",
+   "sammelabrechnung",
+   "fuer den monat",
+   "fuer",
+   "abrechnung",
+   "leistungen im",
+   "leistung im",
+   "lieferungen im",
+   "im monat"
+  ],
+  "leistungsdatumWorte": [
+   "leistungsdatum",
+   "lieferdatum",
+   "liefertag",
+   "leistungstag",
+   "tag der leistung",
+   "tag der lieferung",
+   "datum der lieferung",
+   "datum der leistung",
+   "leistung erbracht am",
+   "lieferung am",
+   "lieferung vom",
+   "geliefert am",
+   "ausgefuehrt am"
+  ],
+  "leistungGleichRechnungWorte": [
+   "leistungsdatum entspricht rechnungsdatum",
+   "leistungsdatum = rechnungsdatum",
+   "leistungsdatum gleich rechnungsdatum",
+   "lieferdatum entspricht rechnungsdatum",
+   "lieferdatum = rechnungsdatum",
+   "leistungsdatum ist das rechnungsdatum"
+  ],
+  "lieferscheinWorte": [
+   "lieferschein",
+   "ls-nr",
+   "ls nr",
+   "lieferscheinnummer",
+   "lieferscheinnr",
+   "ls"
+  ],
+  "sammelWorte": [
+   "sammelrechnung",
+   "monatsrechnung",
+   "monatsabrechnung",
+   "sammelabrechnung"
+  ],
+  "systemAbsender": [
+   "noreply",
+   "no-reply",
+   "no_reply",
+   "donotreply",
+   "do-not-reply",
+   "formular",
+   "form",
+   "forms",
+   "website",
+   "webseite",
+   "homepage",
+   "web",
+   "kontakt",
+   "kontaktformular",
+   "contact",
+   "wordpress",
+   "wp",
+   "scanner",
+   "scan",
+   "drucker",
+   "printer",
+   "kopierer",
+   "info",
+   "mailer",
+   "notification",
+   "notifications",
+   "benachrichtigung",
+   "system",
+   "admin",
+   "webmaster",
+   "shop",
+   "automat"
+  ],
+  "formularFelder": [
+   "name",
+   "vorname",
+   "nachname",
+   "e-mail",
+   "email",
+   "mail",
+   "telefon",
+   "telefonnummer",
+   "tel",
+   "phone",
+   "mobil",
+   "handy",
+   "plz",
+   "ort",
+   "plz ort",
+   "plz_ort",
+   "adresse",
+   "anschrift",
+   "strasse",
+   "firma",
+   "unternehmen",
+   "thema",
+   "betreff",
+   "rueckruf",
+   "datenschutz",
+   "budget",
+   "termin",
+   "wunschtermin"
+  ],
+  "formularNachrichtFelder": [
+   "nachricht",
+   "ihre nachricht",
+   "message",
+   "anliegen",
+   "ihr anliegen",
+   "anfrage",
+   "ihre anfrage",
+   "kommentar",
+   "bemerkung",
+   "beschreibung",
+   "projektbeschreibung",
+   "text"
+  ],
+  "vorfallBetragWorte": [
+   "summe",
+   "betrag",
+   "gesamtbetrag",
+   "rechnungsbetrag",
+   "endbetrag",
+   "zahlbetrag",
+   "saldo",
+   "kontostand",
+   "belastung",
+   "gutschrift",
+   "ueberweisungsbetrag",
+   "lastschriftbetrag",
+   "abbuchung"
+  ],
+  "vorfallKontoWorte": [
+   "iban",
+   "kontonummer",
+   "konto-nr",
+   "kontonr",
+   "/(?<![a-z])konto\\s*:/"
+  ],
+  "vorfallNummerWorte": [
+   "auftragsnummer",
+   "auftrags-nr",
+   "auftragsnr",
+   "bestellnummer",
+   "bestell-nr",
+   "bestellnr",
+   "rechnungsnummer",
+   "rechnungs-nr",
+   "rechnung nr",
+   "belegnummer",
+   "beleg-nr",
+   "vorgangsnummer",
+   "transaktionsnummer",
+   "transaktions-id",
+   "referenznummer",
+   "sendungsnummer",
+   "mandatsreferenz"
+  ],
+  "vorfallDatumWorte": [
+   "ausgefuehrt",
+   "ausfuehrungstag",
+   "ausfuehrungsdatum",
+   "buchungstag",
+   "buchungsdatum",
+   "gebucht am",
+   "wertstellung",
+   "valuta",
+   "lieferdatum",
+   "geliefert am",
+   "zugestellt am",
+   "versandt am",
+   "faellig am",
+   "eingezogen am",
+   "abgebucht am"
+  ]
+ },
+ "ordner": [],
+ "kiVerbrauch": {},
+ "postStand": {},
+ "datev": {
+  "beraternummer": "",
+  "mandantennummer": "",
+  "kontenrahmen": "SKR03",
+  "wjBeginn": "01-01",
+  "sachkontenlaenge": 4,
+  "aufwandskonto": "3400",
+  "aufwandskonten": {
+   "7": "3300",
+   "19": "3400"
+  },
+  "erloeskonten": {
+   "0": "",
+   "7": "8300",
+   "19": "8400"
+  },
+  "anzahlungskonten": {},
+  "automatikkonten": {
+   "3300": 7,
+   "3400": 19,
+   "8300": 7,
+   "8400": 19
+  },
+  "buVorsteuer": {
+   "7": "8",
+   "19": "9"
+  },
+  "buUmsatzsteuer": {
+   "7": "2",
+   "19": "3"
+  },
+  "debitorStart": 10000,
+  "kreditorStart": 70000,
+  "festschreibung": false,
+  "diktatkuerzel": "",
+  "herkunft": "SP",
+  "exportiertVon": "Schreiner-Plattform",
+  "beleglink": true,
+  "leistungsdatum": true,
+  "faelligkeit": true,
+  "stornoGeneralumkehr": false,
+  "periodeAusserhalb": "fehler"
+ },
+ "outlook": {
+  "clientId": "",
+  "tenantId": "",
+  "postfach": "",
+  "kategorien": false,
+  "teamLink": "",
+  "anmeldung": false,
+  "senden": false,
+  "entwuerfe": false
+ },
+ "termine": [
+  {
+   "id": "mxn1ktirjdmp6",
+   "datum": "2026-12-14",
+   "zeit": "08:00",
+   "titel": "Aufmaß Familie Beispiel",
+   "art": "Aufmaß",
+   "person": "Andreas Esser",
+   "bis": "",
+   "stunden": "",
+   "projektId": "mxn1ktijzxa3v",
+   "notiz": ""
+  },
+  {
+   "id": "mxn1ktirkuin4",
+   "datum": "2026-12-15",
+   "zeit": "",
+   "titel": "Fertigung Teeküche",
+   "art": "Fertigung",
+   "person": "Raphael Frohnhöfer",
+   "bis": "2026-12-17",
+   "stunden": "",
+   "projektId": "mxn1ktijv75ta",
+   "notiz": ""
+  }
+ ],
+ "pinHash": "",
+ "lagerbuch": [],
+ "zeiten": [],
+ "ki": {
+  "schluessel": "",
+  "modell": "claude-sonnet-5-5",
+  "stil": "Du schreibst kurze, sachliche Leistungsbeschreibungen für Angebote einer Schreinerei. Zwei bis vier Sätze, Kunden werden gesiezt, keine Werbesprache, keine Preise.",
+  "budgetMonat": 150,
+  "modellPost": "claude-haiku-5-5",
+  "preise": {
+   "claude-haiku-5-5": {
+    "ein": 0.1,
+    "aus": 0.5
+   },
+   "claude-sonnet-5-5": {
+    "ein": 2,
+    "aus": 10
+   },
+   "claude-opus-5-5": {
+    "ein": 4,
+    "aus": 20
+   },
+   "claude-fable-5-1": {
+    "ein": 10,
+    "aus": 50
+   },
+   "standard": {
+    "ein": 4,
+    "aus": 20
+   }
+  }
+ },
+ "meta": {
+  "letzteSicherung": null,
+  "erstellt": "2026-12-14T09:00:00.217Z",
+  "anfahrtUmgestellt": true,
+  "demo": true,
+  "eingerichtet": true
+ }
+}

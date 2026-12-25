@@ -51,8 +51,14 @@ Rollen kommen aus `db.rollen` (in der App pflegbar, nur Verwalter dürfen sie ä
 - `preise: false` (Werkstatt, Montage): Preisfelder werden **am Server entfernt**, bevor Daten das Gerät erreichen
   (Einkaufs- und Verkaufspreise, Beträge, Stundensätze, Kalkulationswerte). Rechnungen und Belege mit Beträgen kommen gar
   nicht an. Speichert so ein Gerät einen Datensatz, ergänzt der Server die verborgenen Felder aus dem gespeicherten Stand.
-- `kalender: "eigene"`: Termine nur der eigenen Person, Zeiten und Stempeluhren nur die eigenen.
+- `kalender: "eigene"`: Termine nur der eigenen Person, Zeiten und Stempeluhren nur die eigenen. Termine ohne Person
+  sind Betriebstermine (Betriebsurlaub, Versammlung): Alle sehen sie, ändern nur Rollen mit „alle Termine“.
+- Ohne Preisrecht außerdem: Aufgaben löschen nur, wer sie angelegt hat (laut Protokoll); Lieferscheine löscht nur das
+  Büro. Von den Kollegen in `benutzer` kommen `kontoStart`/`kontoAb` nicht an, `wochenstunden` nur mit „alle Termine“
+  (der Wochenplan rechnet daraus die Auslastung).
 - Verwalter (am Mitglied, nicht in den Daten): Benutzer, Rollen, Firmendaten, Kalkulationswerte, Postfächer, Schlüssel.
+  Die Web-App sperrt diese Felder für alle anderen (`srvNurLesen()`), und der Abgleich setzt abweichende Werte eines
+  Geräts auf den Server-Stand zurück (`zuruecksetzen` in `app/js/serverabgleich.js`): Der Server ist die Wahrheit.
 - Rechnungen: einmal angelegt unveränderlich. Erlaubt ist nur `bezahltAm` setzen und `storniert` von false auf true.
   Löschen wird abgelehnt.
 
@@ -63,6 +69,27 @@ Rollen kommen aus `db.rollen` (in der App pflegbar, nur Verwalter dürfen sie ä
 - Optional „Mit Microsoft anmelden“ und „Mit Google anmelden“ (OpenID Connect, Schlüssel nur in `.env` am Server).
   Zugeordnet wird über die E-Mail-Adresse eines vorhandenen Mitglieds; niemand legt sich selbst an.
 - Sperre nach wiederholten Fehlversuchen, Sitzung 30 Tage, Abmelden aller Geräte durch den Verwalter.
+- **Zugang gesperrt oder entfernt**: Legt ein Gerät das Sitzungs-Cookie einer früheren Anmeldung dieses Zugangs vor,
+  antwortet der Server mit 401 und `code: "gesperrt"` (`/ich`: `gesperrt: true`), und das Gerät leert Datenstand,
+  Basis, Fotos/Belegdateien und Zwischenspeicher (`serverGesperrt` in `app/js/server.js`). Die Sitzung liegt am Server
+  und entsteht nur bei erfolgreicher Anmeldung; ohne sie (nie angemeldet, abgemeldet, abgelaufen) bleibt es bei
+  „Bitte anmelden“ bzw. „Benutzername oder Passwort stimmt nicht“. So erfährt niemand, ob es einen Benutzernamen gibt,
+  und eine abgelaufene Sitzung oder fehlendes Netz löscht nichts.
+- Die frühere Server-Oberfläche (`/login/`, `/start/`, `/system/`) ist aus (`ALT_OBERFLAECHE`, Standard 0): Sie kennt
+  weder zweiten Faktor noch Sperre.
+
+## Fotos und Belegdateien
+
+Im Datenstand steht nur der Verweis (`foto:<id>`, `dok:d<sha256, 40 Zeichen>`), der Inhalt liegt als `Datei` mit
+`kennung` unter `MEDIA_ROOT` (in der Sicherung enthalten).
+
+- `PUT /api/v1/ablage/foto/<id>` bzw. `/ablage/dok/<id>`: Inhalt roh im Rumpf, Sitzung und CSRF-Kopfzeile wie überall.
+  Typ am Inhalt erkannt (Fotos: JPEG, PNG, WEBP, GIF bis 15 MB; Belege: PDF, XML, Bilder bis 25 MB), sonst 415/413.
+  Bei `dok` muss die Kennung zum Inhalt passen. Was unter einer Kennung liegt, wird nie überschrieben.
+- `GET` derselben Adresse: Fotos für alle Mitglieder des Betriebs, Belegdateien nur mit Preisrecht (wie Mail-Anhänge,
+  `Datei.nur_preise`). Abgeben darf eine Belegdatei jeder (Quittung aus der Werkstatt).
+- Die Web-App (`app/js/fotos.js`) lädt nach jedem Abgleich hoch, was noch nicht am Server liegt (auch offline
+  Aufgenommenes), und holt beim Anzeigen, was dem Gerät fehlt.
 
 ## E-Mail
 

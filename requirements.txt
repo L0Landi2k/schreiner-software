@@ -10,5 +10,7 @@ factur-x>=3.1
 pypdf>=5
 anthropic>=2.3
 msal>=1.31
+cryptography>=44
+PyJWT[crypto]>=2.9
 requests>=2.32
 openpyxl>=3.1
