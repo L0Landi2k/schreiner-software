@@ -1824,3 +1824,33 @@ body:has(.dialog-hg > .dialog) .toast { bottom: auto; top: 18px; }
   .stand-text b { font-size: 17px; }
 }
 @media print { .stand, .hinweis-knopf { display: none !important; } }
+
+/* ============ PROJEKTMAPPE: Dokumente, Unterlagen im Tagesplan, Mails in der Akte ============ */
+.dok-zahl { display: inline-grid; place-items: center; min-width: 18px; height: 18px; padding: 0 5px; margin-left: 6px; border-radius: 9px; background: var(--surface-3); color: var(--ink-2); font-size: 11px; font-style: normal; font-weight: 700; }
+.dok-kopf { align-items: flex-start; gap: 12px 18px; flex-wrap: wrap; }
+.dok-kopf .sub { flex: 1 1 260px; margin: 0; }
+.dok-zeile { gap: 12px; padding: 10px 14px; }
+.dok-zeile .ku-daumen .icon { width: 20px; height: 20px; }
+.dok-text { flex: 1; min-width: 0; border: 0; background: none; font: inherit; color: inherit; text-align: left; cursor: pointer; padding: 4px 0; }
+.dok-text small { color: var(--muted); font-size: 12.5px; }
+.dok-buero { flex: none; display: inline-flex; align-items: center; gap: 4px; }
+.dok-buero .icon { width: 12px; height: 12px; }
+.dok-fotos { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 10px; }
+.dok-foto { border: 0; background: none; padding: 0; font: inherit; color: inherit; cursor: zoom-in; text-align: left; min-width: 0; }
+.dok-foto img { width: 100%; aspect-ratio: 1; object-fit: cover; border-radius: 10px; display: block; background: var(--surface-2); }
+.dok-foto small { display: block; margin-top: 4px; color: var(--muted); font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dok-dialog .dialog-inhalt { padding: 0; }
+.dok-dialog-fotos { padding: 14px 18px 18px; border-top: 1px solid var(--line); }
+.dok-dialog-fotos .pf-h { margin: 0 0 10px; }
+.dok-art { gap: 10px; }
+.dok-art input.wachsen { min-width: 0; }
+.dok-art .schalter { flex: none; }
+.mail-projekt { display: flex; flex-direction: column; gap: 10px; }
+.mail-projekt .liste { border: 1px solid var(--line); border-radius: var(--r-sm); max-height: min(46dvh, 380px); overflow-y: auto; }
+.mail-projekt .liste-zeile.an { background: var(--oak-soft); }
+.akte-mail > .icon { flex: none; }
+@media (max-width: 560px) {
+  .dok-kopf > .reihe { width: 100%; }
+  .dok-kopf > .reihe .btn { flex: 1; justify-content: center; }
+  .dok-zeile { padding: 10px 12px; gap: 10px; }
+}

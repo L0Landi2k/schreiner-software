@@ -5,7 +5,7 @@ import time
 from django.db import transaction
 
 from . import rechte
-from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER, VEREINIGEN, gleich, kanon, mischen_datensatz, vereinigung
+from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER, VEREINIGEN, dokumente_mischen, gleich, kanon, mischen_datensatz, vereinigung
 from .models import Betrieb, Datensatz, Protokoll
 
 SEITE = 2000
@@ -174,6 +174,10 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
                 continue
             if liste in NUR_ANHAENGEN and isinstance(alt, dict) and isinstance(neu, dict):
                 neu = nachweis_bewahren(alt, neu)
+            # Projektmappe: Kein Dokument geht verloren, weil es einem Gerät fehlt (gelöscht wird mit Vermerk am Eintrag).
+            # Rollen ohne Preise behandelt rechte._dokumente_schreiben (sie kennen „nur Büro“-Einträge nicht).
+            if liste == "projekte" and sicht.voll and isinstance(alt, dict) and isinstance(neu, dict) and (alt.get("dokumente") or neu.get("dokumente")):
+                neu = {**neu, "dokumente": dokumente_mischen(alt.get("dokumente"), neu.get("dokumente"), alt.get("dokumente"))}
             try:
                 ziel = rechte.schreiben(
                     sicht, liste, schluessel, alt, neu,

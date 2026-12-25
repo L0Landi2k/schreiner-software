@@ -68,6 +68,36 @@ def vereinigung(a, b, zeitfeld="zeit"):
     return sorted(out, key=lambda x: str(x.get(zeitfeld) or "") if _obj(x) else "")
 
 
+def dokumente_mischen(b, l, f, l_gewinnt=True):
+    """Dokumente am Projekt (``projekt.dokumente``): je Eintrag über die id, nie aus bloßem Fehlen löschen; der
+    Löschvermerk ``geloescht`` gilt vor jeder anderen Änderung. Wie ``dokumenteMischen`` in app/js/abgleich.js."""
+    def liste(x):
+        return [d for d in x if _obj(d) and d.get("id") is not None] if isinstance(x, list) else []
+
+    bm = {d["id"]: d for d in liste(b)}
+    fm = {d["id"]: d for d in liste(f)}
+    out, da = [], set()
+    for x in liste(l):
+        if x["id"] in da:
+            continue
+        da.add(x["id"])
+        y = fm.get(x["id"])
+        if y is None:
+            out.append(x)
+        elif x.get("geloescht") or y.get("geloescht"):
+            if x.get("geloescht") and y.get("geloescht"):
+                out.append(x if str(x["geloescht"]) <= str(y["geloescht"]) else y)
+            else:
+                out.append(x if x.get("geloescht") else y)
+        else:
+            out.append(mischen(bm.get(x["id"], _FEHLT), x, y, l_gewinnt))
+    for y in liste(f):
+        if y["id"] not in da:
+            da.add(y["id"])
+            out.append(y)
+    return out
+
+
 def mischen(b, l, f, l_gewinnt=True):
     """b = gemeinsamer Stand, l = eingehende Änderung, f = Stand am Server. Fehlender Wert: ``_FEHLT``/None für b."""
     if gleich(l, f):
@@ -87,6 +117,9 @@ def mischen(b, l, f, l_gewinnt=True):
                 continue
             if k in VEREINIGEN and all(x is _FEHLT or isinstance(x, list) for x in (lk, fk)):
                 out[k] = vereinigung(None if lk is _FEHLT else lk, None if fk is _FEHLT else fk, VEREINIGEN[k])
+                continue
+            if k == "dokumente" and all(x is _FEHLT or isinstance(x, list) for x in (lk, fk)):
+                out[k] = dokumente_mischen(None if bk is _FEHLT else bk, None if lk is _FEHLT else lk, None if fk is _FEHLT else fk, l_gewinnt)
                 continue
             if lk is _FEHLT:
                 if bk is _FEHLT or not gleich(fk, bk):

@@ -6,6 +6,7 @@
 
 import { textbausteineStandard, SIGNATUR_STANDARD } from "./textbausteine.js";
 import { kundenUpdatesStandard } from "./kundeninfo.js";
+import { dokumenteStandard } from "./dokumente.js";
 
 /** Checklisten-Vorlagen als Vorschlag: der Betrieb ändert sie unter Einstellungen › Checklisten. `ausloeser` = Statusname oder "" (von Hand). */
 export function checklistenStandard() {
@@ -417,6 +418,8 @@ export function standard() {
       arbeitszeit: arbeitszeitStandard(),
       // Kunden über den Baufortschritt informieren (Etappen, Texte, Terminvorschläge), siehe kundeninfo.js
       kundenUpdates: kundenUpdatesStandard(),
+      // Projektmappe: Arten der Dokumente, größte Datei, ab wann eine Datei nicht auf dem Gerät bleibt (dokumente.js)
+      dokumente: dokumenteStandard(),
       aufgabenErledigtTage: 14, // so lange bleiben erledigte Aufgaben auf „Heute“ eingeklappt sichtbar
       standardKorpus: "sp-weiss",
       rueckwand: "rueckwand",

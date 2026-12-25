@@ -84,6 +84,27 @@ function verlaufBewahren(x, y, sieger) {
   }
   return neu ? { ...neu, _g: Math.max(x._g || 0, y._g || 0) + 1 } : sieger;
 }
+/**
+ * Dokumente am Projekt (`projekt.dokumente`, dokumente.js): je Eintrag über die id zusammenführen. Aus bloßem Fehlen
+ * wird nie auf Löschen geschlossen (zwei Geräte laden gleichzeitig hoch → beide bleiben; ein Gerät ohne Preisrecht
+ * kennt „nur Büro“-Einträge nicht); gelöscht ist nur, was den Vermerk `geloescht` trägt, und der gilt vor jeder
+ * anderen Änderung. Wie dokumente_mischen() in mischen.py.
+ */
+export function dokumenteMischen(b, l, f, lGewinnt) {
+  const liste = (x) => (Array.isArray(x) ? x.filter((d) => istObj(d) && d.id != null) : []);
+  const bm = new Map(liste(b).map((d) => [d.id, d])), fm = new Map(liste(f).map((d) => [d.id, d]));
+  const out = [], da = new Set();
+  for (const x of liste(l)) {
+    if (da.has(x.id)) continue;
+    da.add(x.id);
+    const y = fm.get(x.id);
+    if (!y) out.push(x);
+    else if (x.geloescht || y.geloescht) out.push(x.geloescht && y.geloescht ? (String(x.geloescht) <= String(y.geloescht) ? x : y) : x.geloescht ? x : y);
+    else out.push(mischen(bm.get(x.id), x, y, lGewinnt));
+  }
+  for (const y of liste(f)) if (!da.has(y.id)) { da.add(y.id); out.push(y); }
+  return out;
+}
 const mitIds = (a) => Array.isArray(a) && a.length > 0 && a.every((x) => istObj(x) && x.id != null);
 const nurTexte = (a) => Array.isArray(a) && a.every((x) => typeof x === "string") && new Set(a).size === a.length;
 
@@ -106,6 +127,7 @@ export function mischen(b, l, f, lGewinnt) {
       if (lk === undefined && fk === undefined) continue;
       if (k === "verlauf" && [lk, fk].every((x) => Array.isArray(x) && x.every((e) => istObj(e) && e.id == null))) { out[k] = vereinigung(lk, fk, "zeit").reverse().slice(0, 200); continue; }
       if (VEREINIGEN[k] && [lk, fk].every((x) => x === undefined || Array.isArray(x))) { out[k] = vereinigung(lk, fk, VEREINIGEN[k]); continue; }
+      if (k === "dokumente" && [lk, fk].every((x) => x === undefined || Array.isArray(x))) { out[k] = dokumenteMischen(bk, lk, fk, lGewinnt); continue; }
       if (lk === undefined) { if (bk === undefined || !gleich(fk, bk)) out[k] = fk; continue; }
       if (fk === undefined) { if (bk === undefined || !gleich(lk, bk)) out[k] = lk; continue; }
       out[k] = mischen(bk, lk, fk, lGewinnt);
@@ -178,6 +200,11 @@ export function zusammenfuehren(lokal, fern, basis = null) {
         if (!!sieger.storniert !== storniert || (sieger.bezahltAm || "") !== bezahltAm) sieger = { ...sieger, storniert, bezahltAm, _g: Math.max(xg, yg) + 1 };
       }
       if (y && NUR_ANHAENGEN.has(k)) sieger = verlaufBewahren(x, y, sieger);
+      // Projektmappe: Auch wenn nur eine Seite das Projekt geändert hat, geht kein Dokument durch bloßes Fehlen verloren
+      if (y && k === "projekte" && (Array.isArray(x.dokumente) || Array.isArray(y.dokumente))) {
+        const dok = dokumenteMischen(b?.dokumente, x.dokumente, y.dokumente, sieger === x);
+        if (kanon(dok) !== kanon(sieger.dokumente || [])) sieger = { ...sieger, dokumente: dok, _g: Math.max(xg, yg, sieger._g || 0) + 1 };
+      }
       if (lebt(sieger)) liste.push(sieger);
     }
     out[k] = liste;
