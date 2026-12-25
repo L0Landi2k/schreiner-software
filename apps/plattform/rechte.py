@@ -18,7 +18,7 @@ from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER
 SICHTBAR_OHNE_PREISE = {
     "kunden", "projekte", "bestellungen", "lieferscheine", "termine", "zeiten", "benutzer", "rollen", "terminarten",
     "uhren", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben",
-    "feierabende", "stundenabschluesse",
+    "feierabende", "stundenabschluesse", "kundenupdates",
     EINSTELLUNG, NUMMER, LAGERBUCH,
 }
 # Mail-Klassen, die Rollen ohne Preise nie bekommen (zweite Sperre, falls „post“ für sie einmal sichtbar wird)
@@ -57,7 +57,7 @@ FREI_OHNE_PREISE = {"aufgaben", "lieferscheine", LAGERBUCH}
 PERSON_NUR_EIGEN = ("kontoStart", "kontoAb")
 PERSON_NUR_PLANUNG = ("wochenstunden",)
 FELDER_OHNE_PREISE = {
-    "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "notizen", "aufmass", "abnahme"},
+    "projekte": {"status", "verlauf", "tags", "fotos", "montageTermin", "entnommen", "entnahme", "notizen", "aufmass", "abnahme"},
     "materialien": {"bestand"},
     "bestellungen": {"status"},  # dazu zeilen[].geliefert, siehe unten
 }
@@ -254,6 +254,8 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None, selbst_angelegt
             if neu is not None:
                 neu = {**neu, "benutzerId": sicht.person_id, "person": sicht.person_name or neu.get("person", "")}
         return neu
+    if liste == "kundenupdates" and not sicht.voll:
+        return _kundenupdate_schreiben(sicht, alt, neu)
     if sicht.preise:
         return neu
     # Ab hier: Rollen ohne Preise
@@ -285,6 +287,20 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None, selbst_angelegt
                     z["geliefert"] = geliefert[z["id"]]
         return aus
     raise Abgelehnt("Keine Berechtigung für " + liste)
+
+
+def _kundenupdate_schreiben(sicht, alt, neu):
+    """Kunden-Updates (app/js/kundeninfo.js): die Werkstatt schlägt Fotos vor, freigeben und senden nur das Büro.
+
+    Ohne Preisrecht: eigene Vorschläge anlegen, ändern und zurückziehen; nie den Status über „vorschlag“ hinaus.
+    """
+    if alt is not None and not (ist_eigen(sicht, "kundenupdates", alt) and alt.get("status") == "vorschlag"):
+        raise Abgelehnt("Freigegebene Kunden-Updates ändert das Büro")
+    if neu is None:
+        return None
+    if neu.get("status") != "vorschlag":
+        raise Abgelehnt("Kunden-Updates gibt das Büro frei")
+    return {**neu, "benutzerId": sicht.person_id, "von": sicht.person_name or neu.get("von", "")}
 
 
 def _stunden_schreiben(sicht, liste, schluessel, alt, neu, gesperrt):

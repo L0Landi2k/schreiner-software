@@ -234,7 +234,7 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
       const faellig = new Date(); faellig.setDate(faellig.getDate() + R.zahl(this.db.werte.zahlungszielTage));
       const r = {
         id: id(), nr: this.nummer("rechnung"), art, projektId: p.id, projektNr: p.nr, betreff: p.betreff || p.titel, angebotNr: p.angebotNr || "",
-        datum: heute(), leistungsdatum: this.neueRechnung.leistungsdatum || heute(), faelligAm: `${faellig.getFullYear()}-${String(faellig.getMonth() + 1).padStart(2, "0")}-${String(faellig.getDate()).padStart(2, "0")}`, bezahltAm: "", storniert: false, stornoVon: "",
+        datum: heute(), leistungsdatum: this.neueRechnung.leistungsdatum || this.leistungsdatumVorschlag(p), faelligAm: `${faellig.getFullYear()}-${String(faellig.getMonth() + 1).padStart(2, "0")}-${String(faellig.getDate()).padStart(2, "0")}`, bezahltAm: "", storniert: false, stornoVon: "",
         kunde: k ? JSON.parse(JSON.stringify(k)) : null, mwstSatz: R.zahl(this.db.werte.mwst), abzuege: [], ...daten,
       };
       r.restNetto = r2(r.netto - r.abzuege.reduce((s, a) => s + a.netto, 0));
@@ -319,18 +319,50 @@ export function erweiterung(SCHLUESSEL, PROFIL, startBasis = null) {
     // =============== Kalender ===============
     terminNeu(projekt = null) { this.dialog = { art: "termin", neu: true, daten: { id: id(), datum: heute(), zeit: "", titel: "", art: "Termin", person: "", bis: "", stunden: "", projektId: projekt?.id || "", notiz: "" } }; },
     terminBearbeiten(t) { if (t.fest) return this.gehe("projekt", t.projektId, "akte"); this.dialog = { art: "termin", neu: false, daten: this.db.termine.find((x) => x.id === t.id) }; },
+    /** Aus dem Projekt heraus einplanen: Art nach Phase, Titel steht schon da. */
+    projektEinplanen(p) {
+      const montage = this.db.status.indexOf(p.status) >= 4;
+      this.terminNeu(p);
+      this.dialog.daten.art = montage ? "Montage" : this.db.status.indexOf(p.status) >= 2 ? "Fertigung" : "Aufmaß";
+      this.terminTitelAuto();
+    },
+    /** Titel aus Art und Projekt vorschlagen, solange niemand selbst einen getippt hat. */
+    terminTitelAuto() {
+      const d = this.dialog;
+      if (!d?.neu || d.titelVonHand) return;
+      const p = this.db.projekte.find((x) => x.id === d.daten.projektId);
+      if (p) d.daten.titel = `${d.daten.art && d.daten.art !== "Termin" ? d.daten.art + ": " : ""}${p.titel}`;
+    },
+    terminPersonen() { const d = this.dialog; return d?.personen?.length ? d.personen : d?.daten?.person ? [d.daten.person] : []; },
+    terminPersonUmschalten(name) {
+      const d = this.dialog, liste = this.terminPersonen();
+      d.personen = liste.includes(name) ? liste.filter((x) => x !== name) : [...liste, name];
+      d.daten.person = d.personen[0] || "";
+    },
     terminSpeichern() {
       const d = this.dialog;
       if (!d.daten.titel.trim() || !d.daten.datum) return this.melde("Bitte Titel und Datum eintragen.");
       const p = d.montage ? this.db.projekte.find((x) => x.id === d.daten.projektId) : null;
-      if (p) { p.montageTermin = d.daten.datum; this.verlauf(p, `Montage geplant am ${this.datum(d.daten.datum)}`); if (d.daten.person || d.daten.bis) this.db.termine.push({ ...d.daten, art: "Montage" }); }
-      else if (d.neu) this.db.termine.push(d.daten);
+      // mehrere Personen gewählt: jede bekommt ihren eigenen Termin (eigene Zeile im Wochenplan, eigene Auslastung)
+      const personen = d.neu || p ? this.terminPersonen() : [];
+      const je = (extra = {}) => (personen.length > 1 ? personen.map((person) => ({ ...d.daten, ...extra, id: id(), person })) : [{ ...d.daten, ...extra }]);
+      if (p) { p.montageTermin = d.daten.datum; this.verlauf(p, `Montage geplant am ${this.datum(d.daten.datum)}${personen.length ? " mit " + personen.join(", ") : ""}`); if (d.daten.person || d.daten.bis) this.db.termine.push(...je({ art: "Montage" })); }
+      else if (d.neu) {
+        this.db.termine.push(...je());
+        // Montage im Kalender angelegt: Das Projekt kennt damit seinen Montagetermin (sonst fragt es weiter danach)
+        const pm = d.daten.art === "Montage" ? this.db.projekte.find((x) => x.id === d.daten.projektId) : null;
+        if (pm && !pm.montageTermin) { pm.montageTermin = d.daten.datum; this.verlauf(pm, `Montage geplant am ${this.datum(d.daten.datum)}${personen.length ? " mit " + personen.join(", ") : ""}`); }
+      }
+      if (d.neu && personen.length > 1) this.melde(`${personen.length} Personen eingeplant.`);
       this.dialog = null;
     },
+    leistungsdatumVorschlag(p) { return (p?.abnahme?.unterschrieben && p.abnahme.datum) || heute(); },
     terminLoeschen(t) { this.db.termine = this.db.termine.filter((x) => x.id !== t.id); this.dialog = null; },
     alleTermine() {
       const ende = this.db.status.at(-1);
-      const montagen = this.db.projekte.filter((p) => p.montageTermin && p.status !== ende).map((p) => ({ id: "m" + p.id, fest: true, datum: p.montageTermin, zeit: "", titel: "Montage: " + p.titel, art: "Montage", person: "", projektId: p.id }));
+      // Steht die Montage schon als Termin mit Personen im Kalender, braucht es den Eintrag „Ganzes Team“ nicht noch einmal
+      const geplant = (p) => this.db.termine.some((t) => t.projektId === p.id && t.art === "Montage" && t.datum <= p.montageTermin && (t.bis || t.datum) >= p.montageTermin);
+      const montagen = this.db.projekte.filter((p) => p.montageTermin && p.status !== ende && !geplant(p)).map((p) => ({ id: "m" + p.id, fest: true, datum: p.montageTermin, zeit: "", titel: "Montage: " + p.titel, art: "Montage", person: "", projektId: p.id }));
       return [...montagen, ...this.db.termine].sort((a, b) => (a.datum + (a.zeit || "")).localeCompare(b.datum + (b.zeit || "")));
     },
     kalenderTage() {

@@ -3,9 +3,13 @@ from django.contrib import admin
 from django.urls import include, path
 
 from apps.core import views as core_views
+from apps.plattform import kundenseite
 
 urlpatterns = [
     path("api/v1/", include("apps.plattform.urls")),
+    # Projektseite für Kunden (geheimer Link, ohne Anmeldung), siehe apps/plattform/kundenseite.py
+    path("fortschritt/<str:token>", kundenseite.seite, name="kundenseite"),
+    path("fortschritt/<str:token>/foto/<str:update_id>/<int:nr>", kundenseite.foto, name="kundenseite_foto"),
     path("", include("apps.core.urls")),
     path("", include("apps.mobil.urls_wurzel")),
     path("kunden/", include("apps.kunden.urls")),

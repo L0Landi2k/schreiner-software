@@ -821,3 +821,4 @@ def ki(request):
         abgleich.ki_buchen(b, lage["monat"], ki_kosten(daten["usage"], preis), benutzer=request.user, geraet=_geraet(request))
     antwort = HttpResponse(r.content, status=r.status_code, content_type=r.headers.get("content-type", "application/json"))
     return antwort
+

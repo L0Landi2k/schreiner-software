@@ -4,6 +4,7 @@
 
 /** Anlässe in fester Reihenfolge; „allgemein“ passt immer. */
 import { arbeitszeitStandard } from "./standard.js";
+import { kundenUpdatesStandard } from "./kundeninfo.js";
 
 export const ANLAESSE = [
   { id: "angebot", name: "Angebot senden" },
@@ -12,6 +13,8 @@ export const ANLAESSE = [
   { id: "termin", name: "Terminbestätigung" },
   { id: "rechnung", name: "Rechnung senden" },
   { id: "abnahme", name: "Abnahmeprotokoll senden" },
+  { id: "fortschritt", name: "Baufortschritt" },
+  { id: "fertig", name: "Fertig, Montagetermin" },
   { id: "anfrage", name: "Antwort auf Anfrage" },
   { id: "reklamation", name: "Antwort auf Reklamation" },
   { id: "allgemein", name: "Allgemein" },
@@ -34,6 +37,10 @@ export const PLATZHALTER = [
   { id: "beleg", name: "Anhang", hilfe: "Name des angehängten Belegs, z. B. „Angebot A-2026-014“" },
   { id: "termin", name: "Termin", hilfe: "Datum und Uhrzeit des nächsten Termins im Projekt" },
   { id: "terminArt", name: "Terminart", hilfe: "Art des Termins, z. B. Aufmaß oder Montage" },
+  { id: "fortschritt", name: "Baufortschritt", hilfe: "Text der Meldung an den Kunden (Etappe und Notiz aus der Werkstatt)" },
+  { id: "etappe", name: "Etappe", hilfe: "Name der Etappe, z. B. Zuschnitt oder Oberfläche" },
+  { id: "terminvorschlaege", name: "Montagetermin", hilfe: "Vereinbarter Montagetermin oder freie Tage zur Auswahl (nur bei „Fertig“)" },
+  { id: "kundenseite", name: "Projektseite", hilfe: "Link zur Seite mit allen Bildern zum Auftrag (nur im Server-Betrieb)" },
   { id: "ihreNachricht", name: "Ihre Nachricht", hilfe: "Betreff der Mail, auf die geantwortet wird" },
   { id: "ihrDatum", name: "Ihr Datum", hilfe: "Datum der Mail, auf die geantwortet wird" },
   { id: "datum", name: "Heute", hilfe: "Heutiges Datum" },
@@ -46,6 +53,8 @@ export const PLATZHALTER = [
   { id: "unterschrift", name: "Unterschrift", hilfe: "Ganzer Gruß- und Unterschriftsblock (Einstellungen › Textbausteine › Unterschrift)" },
 ];
 const BEKANNT = new Set(PLATZHALTER.map((p) => p.id));
+// Dürfen leer bleiben, ohne dass der Mail-Dialog „Noch nicht ausgefüllt“ meldet (Zeile fällt dann weg)
+const FREIWILLIG = new Set(["unterschrift", "kundenseite", "terminvorschlaege"]);
 
 /** Startwert für den Unterschriftsblock; Zeilen ohne Inhalt fallen weg (z. B. „Tel.“ ohne Nummer). */
 export const SIGNATUR_STANDARD = "{gruss}\n\n{benutzer}\n{firma}\nTel. {telefon}\n{web}";
@@ -66,6 +75,10 @@ export function textbausteineStandard() {
       "{anrede}\n\nim Anhang erhalten Sie unsere {beleg} über {betrag} für „{betreff}“. Bitte überweisen Sie den Betrag bis zum {faellig}.\n\nVielen Dank für Ihren Auftrag und das entgegengebrachte Vertrauen.\n\n{unterschrift}"),
     T("tb-abnahme", "abnahme", "Abnahmeprotokoll senden", "{beleg}: {betreff}",
       "{anrede}\n\nim Anhang erhalten Sie das {beleg} zu „{betreff}“ für Ihre Unterlagen.\n\n{unterschrift}"),
+    T("tb-fortschritt", "fortschritt", "Baufortschritt mit Foto", "Neues aus der Werkstatt: {betreff}",
+      "{anrede}\n\n{fortschritt}\n\n{kundenseite}\n\n{unterschrift}"),
+    T("tb-fertig", "fertig", "Fertig, Montagetermin", "Fertig: {betreff}",
+      "{anrede}\n\n{fortschritt}\n\n{terminvorschlaege}\n\n{kundenseite}\n\n{unterschrift}"),
     T("tb-anfrage", "anfrage", "Eingangsbestätigung Anfrage", "Ihre Anfrage bei {firma}",
       "{anrede}\n\nvielen Dank für Ihre Anfrage und Ihr Interesse an unserer Arbeit. Wir haben Ihre Nachricht erhalten und melden uns in den nächsten Tagen bei Ihnen.\n\nDamit wir Ihnen schnell ein Angebot machen können, helfen uns ein paar Fotos, grobe Maße und Ihre Vorstellungen zu Material und Farbe. Gerne kommen wir auch zu einem Aufmaß bei Ihnen vorbei.\n\n{unterschrift}"),
     T("tb-reklamation", "reklamation", "Antwort auf Reklamation", "Ihre Nachricht zu {betreff}",
@@ -96,6 +109,19 @@ export function textbausteineErgaenzen(d) {
     }
   }
   d.textbausteine = liste;
+  return d;
+}
+/** Bausteine, die nach dem ersten Anlegen per Update dazukamen, einmalig nachtragen (gelöschte bleiben gelöscht). */
+export const NACHGEREICHT = [["kuBausteine", ["tb-fortschritt", "tb-fertig"]]];
+export function textbausteineNachreichen(d) {
+  d.meta ||= {};
+  if (!Array.isArray(d.textbausteine)) return d;
+  for (const [merker, ids] of NACHGEREICHT) {
+    if (d.meta[merker]) continue;
+    const da = new Set(d.textbausteine.map((b) => b?.id));
+    for (const b of textbausteineStandard()) if (ids.includes(b.id) && !da.has(b.id)) d.textbausteine.push(b);
+    d.meta[merker] = true;
+  }
   return d;
 }
 
@@ -185,6 +211,8 @@ export function werteAus(kontext) {
     email: ich?.email || f.email || "",
     web: f.web || "",
   };
+  // Zusätzliche Werte des Vorgangs (z. B. Baufortschritt); sie dürfen selbst Platzhalter wie {betreff} enthalten
+  for (const [k, v] of Object.entries(kontext.extra || {})) w[k] = typeof v === "string" ? ersetzen(v, w, { zeilenWeg: false }).text : v;
   w.unterschrift = ersetzen(db.texte?.signatur || SIGNATUR_STANDARD, w).text;
   return w;
 }
@@ -221,7 +249,7 @@ export function bausteinFuellen(baustein, kontext) {
   const b = ersetzen(baustein?.betreff || "", werte, { zeilenWeg: false }), t = ersetzen(baustein?.text || "", werte);
   const name = (id) => PLATZHALTER.find((p) => p.id === id)?.name || id;
   const antwort = !!kontext.mail?.betreff; // bei Antworten gilt „AW: …“, Lücken im Baustein-Betreff zählen nicht
-  const fehlt = [...new Set([...(antwort ? [] : b.leer), ...t.leer])].filter((x) => x !== "unterschrift").map(name);
+  const fehlt = [...new Set([...(antwort ? [] : b.leer), ...t.leer])].filter((x) => !FREIWILLIG.has(x)).map(name);
   let betreff = b.text.replace(/\s+/g, " ").replace(/^[\s:–-]+|[\s:–-]+$/g, "").trim();
   if (antwort) betreff = antwortBetreff(kontext.mail.betreff);
   return { betreff, text: t.text.trim() + "\n", fehlt, unbekannt: [...new Set([...b.unbekannt, ...t.unbekannt])] };
@@ -331,5 +359,6 @@ export function istStandardSaat(liste, schluessel, wert, texte = {}) {
   if (liste === "texte" && schluessel === "signatur") return wert === SIGNATUR_STANDARD;
   // Regelarbeitszeit kam per Update dazu: unveränderte Startwerte überschreiben keine im Büro gepflegten Zeiten
   if (liste === "regeln" && schluessel === "arbeitszeit") return JSON.stringify(wert) === JSON.stringify(arbeitszeitStandard());
+  if (liste === "regeln" && schluessel === "kundenUpdates") return JSON.stringify(wert) === JSON.stringify(kundenUpdatesStandard());
   return false;
 }

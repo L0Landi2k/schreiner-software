@@ -304,6 +304,15 @@ export function moebelZeilen(db, eingabe) {
 }
 
 /** Materialbedarf eines Projekts: je Material summiert, mit Verschnitt, Platten auf ganze Stück. */
+/**
+ * Aus dem Lager für diesen Auftrag entnommene Menge eines Materials. `projekt.entnahme` hält die Mengen je Material;
+ * ältere Aufträge kennen nur `entnommen: true`, dort gilt der ganze Bedarf als entnommen.
+ */
+export function entnommenMenge(projekt, materialId, bedarf) {
+  if (!projekt?.entnommen) return 0;
+  if (!projekt.entnahme) return zahl(bedarf);
+  return zahl(projekt.entnahme[materialId]);
+}
 export function materialBedarf(db, projekt) {
   const map = new Map();
   for (const pos of projekt.positionen || []) {
@@ -320,16 +329,19 @@ export function materialBedarf(db, projekt) {
     const brutto = netto * (1 + pct(m.verschnitt));
     const pf = plattenFlaeche(m);
     const bestand = zahl(m.bestand);
+    // Was für diesen Auftrag schon aus dem Lager gebucht ist, fehlt im Bestand, ist aber da: nicht noch einmal bestellen.
+    const entnommen = r2(Math.min(brutto, entnommenMenge(projekt, id, brutto)));
+    const rest = brutto - entnommen < 0.005 ? 0 : brutto - entnommen; // Rundungsreste zählen nicht als Bedarf
     let bestellen, platten = null;
     if (pf > 0) {
-      const fehl = Math.max(0, brutto - bestand);
+      const fehl = Math.max(0, rest - bestand);
       platten = Math.ceil(fehl / pf - 1e-9) + 0;
       bestellen = r2(platten * pf);
     } else {
-      const fehl = Math.max(0, brutto - bestand);
+      const fehl = Math.max(0, rest - bestand);
       bestellen = m.einheit === "Stk" || m.einheit === "Set" ? Math.ceil(fehl - 1e-9) + 0 : Math.ceil(fehl * 10 - 1e-9) / 10 + 0;
     }
-    return { material: m, netto: r2(netto), bedarf: r2(brutto), bestand, ausLager: r2(Math.min(bestand, brutto)), bestellen, platten, wert: r2(bestellen * zahl(m.preis)) };
+    return { material: m, netto: r2(netto), bedarf: r2(brutto), bestand, entnommen, ausLager: r2(Math.min(bestand, rest)), bestellen, platten, wert: r2(bestellen * zahl(m.preis)) };
   }).sort((a, b) => a.material.name.localeCompare(b.material.name, "de"));
 }
 

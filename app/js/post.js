@@ -24,9 +24,9 @@ export function post(SCHLUESSEL) {
     lieferText(s) {
       const e = s.material.einheit;
       if (s.status === "teilweise") return `${this.fmt(s.geliefert)} von ${this.fmt(s.bestellt || s.bedarf)} ${e} da`;
-      return { geliefert: "geliefert", bestellt: "bestellt, noch nicht da", offen: "noch nicht bestellt", "vorrätig": "im Lager" }[s.status];
+      return { geliefert: "geliefert", bestellt: "bestellt, noch nicht da", offen: "noch nicht bestellt", "vorrätig": "im Lager", entnommen: "aus Lager genommen" }[s.status];
     },
-    lieferKlasse(s) { return { geliefert: "ok", teilweise: "warn", bestellt: "b-bestellt", offen: "", "vorrätig": "ok" }[s.status]; },
+    lieferKlasse(s) { return { geliefert: "ok", teilweise: "warn", bestellt: "b-bestellt", offen: "", "vorrätig": "ok", entnommen: "ok" }[s.status]; },
     wartetAufWare(p) { const i = this.db.status.indexOf(p.status); return i >= 2 && i < this.db.status.length - 1 && this.lieferQuote(p).gesamt > 0; },
     projektLieferscheine(p) { return this.db.lieferscheine.filter((l) => l.zeilen.some((z) => z.projektId === p.id)); },
 

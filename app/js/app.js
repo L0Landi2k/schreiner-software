@@ -2,7 +2,7 @@
 // siehe speicher.js) und werden über „Einstellungen → Daten“ als Datei gesichert oder auf ein anderes Gerät übertragen.
 import { standard, postRegelnStandard, lieferantZusatz } from "./standard.js";
 import { datevStandard } from "./datev.js";
-import { textbausteineErgaenzen, anredeText } from "./textbausteine.js";
+import { textbausteineErgaenzen, textbausteineNachreichen, anredeText } from "./textbausteine.js";
 import { postfach } from "./postfach.js";
 import * as EG from "./eingang.js";
 import * as R from "./rechnen.js";
@@ -20,6 +20,7 @@ import { anfahrt } from "./anfahrt.js";
 import { aufmassWerkzeug } from "./aufmass.js";
 import { stundenkonto } from "./stundenkonto.js";
 import { speicherOeffnen, geraetespeicher } from "./speicher.js";
+import { kundenupdates } from "./kundenupdates.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -36,6 +37,8 @@ function ergaenzen(d) {
   for (const k of TEIL_OBJEKTE) d[k] = { ...s[k], ...d[k] };
   d.regeln.skizze = { ...s.regeln.skizze, ...(d.regeln.skizze || {}) };
   d.regeln.arbeitszeit = { ...s.regeln.arbeitszeit, ...(d.regeln.arbeitszeit || {}) };
+  d.regeln.kundenUpdates = { ...s.regeln.kundenUpdates, ...(d.regeln.kundenUpdates || {}) };
+  textbausteineNachreichen(d); // z. B. Baufortschritt und Fertig-Meldung (12/2026)
   // Shop-Adressen der Standard-Lieferanten bei bestehenden Nutzern nachtragen (nur wenn noch nie gesetzt)
   for (const l of d.lieferanten || []) {
     const st = s.lieferanten.find((x) => x.id === l.id);
@@ -176,6 +179,7 @@ document.addEventListener("alpine:init", () => {
     ...anfahrt(SCHLUESSEL),
     ...aufmassWerkzeug(),
     ...stundenkonto(),
+    ...kundenupdates(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -231,6 +235,20 @@ document.addEventListener("alpine:init", () => {
       this.route();
       window.addEventListener("hashchange", () => this.route());
       this.gsStart();
+      // Zurück-Taste (vor allem am Handy): ein offenes Fenster schließt sich, die Seite bleibt stehen.
+      // Dazu bekommt jedes Fenster einen eigenen Verlaufseintrag mit derselben Adresse.
+      let fensterOffen = false;
+      this.$watch("dialog", (d) => {
+        const offen = !!d;
+        if (offen === fensterOffen) return;
+        fensterOffen = offen;
+        if (offen) history.pushState({ fenster: true }, "");
+        else if (history.state?.fenster) history.back(); // per Knopf geschlossen und nicht weitergegangen: Eintrag wieder wegnehmen
+      });
+      window.addEventListener("popstate", (ev) => {
+        if (this.dialog) { fensterOffen = false; this.dialogSchliessen(); if (this.dialog) { fensterOffen = true; history.pushState({ fenster: true }, ""); } } // Rückfrage verneint: Fenster bleibt
+        else if (ev.state?.fenster) history.back(); // liegengebliebener Eintrag eines längst geschlossenen Fensters
+      });
       Alpine.effect(() => {
         const text = JSON.stringify(this.db);
         this.dbStand++; // Zähler für Ansichten, die mit dem rohen Datenstand rechnen (Posteingang)
@@ -329,8 +347,11 @@ document.addEventListener("alpine:init", () => {
       const sp = this.sp;
       sp.typId = tid;
       sp.auto = true;
+      // Oberfläche, die der vorige Möbeltyp von selbst gesetzt hat (z. B. Tisch geölt), geht nicht auf den nächsten über
+      if (sp.oberflaecheAuto && sp.oberflaeche === sp.oberflaecheAuto) sp.oberflaeche = "";
+      sp.oberflaecheAuto = "";
       if (t.tiefe) sp.tiefe = t.tiefe;
-      if (t.art === "platte") { sp.korpusMat = t.material || sp.korpusMat; sp.oberflaeche = t.oberflaeche || ""; sp.frontMat = ""; }
+      if (t.art === "platte") { sp.korpusMat = t.material || sp.korpusMat; sp.oberflaeche = t.oberflaeche || ""; sp.oberflaecheAuto = sp.oberflaeche; sp.frontMat = ""; }
       else if (t.art === "korpus") {
         const m = this.material(sp.korpusMat);
         if (!m || m.art !== "Platte") sp.korpusMat = this.db.regeln.standardKorpus;
@@ -387,6 +408,9 @@ document.addEventListener("alpine:init", () => {
       return { id: id(), titel: this.spTitel(), beschreibung: this.spBeschreibung(), stueck: Math.max(1, R.zahl(this.sp.stueck) || 1), preisManuell: null, eingabe, zeilen: this.spZeilen.map((z) => ({ id: id(), ...z })) };
     },
     spUebernehmen() {
+      // Doppelklick: Der zweite Klick käme nach dem Zurücksetzen und würde ein zweites Projekt anlegen
+      if (Date.now() - (this._spKlick || 0) < 1200) return;
+      this._spKlick = Date.now();
       let p = this.db.projekte.find((x) => x.id === this.spZiel);
       const neu = !p;
       if (!p) {
@@ -409,7 +433,31 @@ document.addEventListener("alpine:init", () => {
       this.db.projekte.unshift(p);
       return this.db.projekte[0];
     },
-    projektNeu() { const p = this.projektAnlegen("Neues Projekt"); this.gehe("projekt", p.id); },
+    /** Neue Anfrage: ein Fenster für „Was?“ und „Für wen?“, danach steht das Projekt mit Kunde und Titel. */
+    projektNeu(kunde = null) { this.dialog = { art: "anfrage", titel: "", kundeText: kunde ? this.kundeEtikett(kunde) : "", k: { anrede: "", telefon: "", email: "", strasse: "", plz: "", ort: "" } }; },
+    kundeEtikett(k) { return (k.name || k.firma || "") + (k.ort ? ", " + k.ort : ""); },
+    /** Der bestehende Kunde zum eingetippten Text: genau die Auswahl aus der Liste oder ein eindeutiger Name. */
+    anfrageKunde() {
+      const t = (this.dialog?.kundeText || "").trim().toLowerCase();
+      if (!t) return null;
+      const genau = this.db.kunden.find((k) => this.kundeEtikett(k).toLowerCase() === t);
+      if (genau) return genau;
+      const gleich = this.db.kunden.filter((k) => [k.name, k.firma].some((n) => (n || "").trim().toLowerCase() === t));
+      return gleich.length === 1 ? gleich[0] : null;
+    },
+    anfrageAnlegen() {
+      const d = this.dialog, titel = d.titel.trim(), name = d.kundeText.trim();
+      if (!titel) return this.melde("Bitte kurz eintragen, worum es geht, z. B. „Einbauschrank Flur“.");
+      let k = this.anfrageKunde();
+      if (!k && name) {
+        k = { id: id(), nr: this.nummer("kunde"), anrede: d.k.anrede, name, firma: "", strasse: d.k.strasse.trim(), plz: d.k.plz.trim(), ort: d.k.ort.trim(), telefon: d.k.telefon.trim(), email: d.k.email.trim(), notiz: "" };
+        this.db.kunden.unshift(k);
+      }
+      const p = this.projektAnlegen(titel);
+      if (k) { p.kundeId = k.id; this.anfahrtVomKunden(p); }
+      this.dialog = null;
+      this.gehe("projekt", p.id, "aufmass");
+    },
     projektLoeschen(p) {
       if (!confirm(`Projekt ${p.nr} „${p.titel}“ wirklich löschen?`)) return;
       this.db.projekte = this.db.projekte.filter((x) => x.id !== p.id);
@@ -440,7 +488,13 @@ document.addEventListener("alpine:init", () => {
     },
     zeileLoeschen(pos, z) { pos.zeilen = pos.zeilen.filter((x) => x.id !== z.id); },
     zeilenVon(pos, art) { return pos.zeilen.filter((z) => (art === "material" ? z.typ === "material" : z.typ !== "material")); },
-    posAusSchnellpreis(p) { this.spZiel = p.id; this.gehe("schnellpreis"); },
+    posAusSchnellpreis(p) { this.spZiel = p.id; this.spAnfahrtVon(p); this.gehe("schnellpreis"); },
+    /** Schnellpreis für ein bestehendes Projekt: dessen Anfahrt (oder die Kundenadresse) gilt, nicht der Richtwert. */
+    spAnfahrtVon(p) {
+      const pa = p.anfahrt;
+      if (pa && !pa.aus && R.zahl(pa.km) > 0) Object.assign(this.sp.anfahrt, { adresse: pa.adresse, km: pa.km, minuten: pa.minuten, quelle: pa.quelle, ziel: pa.ziel, stand: pa.stand });
+      else this.anfahrtVomKunden(p, this.sp.anfahrt);
+    },
 
     // ---------- Angebot ----------
     angebotErstellen(p) {
@@ -492,14 +546,18 @@ document.addEventListener("alpine:init", () => {
       this.db.materialien = this.db.materialien.filter((x) => x.id !== m.id);
       this.dialog = null;
     },
-    entnehmen(p) {
+    /** Lagerware für den Auftrag ausbuchen. Die Mengen stehen danach am Auftrag (`entnahme`), damit sie nicht noch einmal bestellt werden. */
+    entnehmen(p, ohneFrage = false) {
       const liste = this.bedarf(p).filter((b) => b.ausLager > 0);
       if (!liste.length) return this.melde("Für dieses Projekt liegt nichts im Lager.");
-      if (!confirm(`${liste.length} Material(ien) für Projekt ${p.nr} aus dem Lager ausbuchen?`)) return;
-      for (const b of liste) this.buchen(b.material, -b.ausLager, `Entnahme Projekt ${p.nr}`);
+      if (!ohneFrage && !confirm(`${liste.length} ${liste.length === 1 ? "Material" : "Materialien"} für Projekt ${p.nr} aus dem Lager ausbuchen?`)) return;
+      // ältere Aufträge kennen nur „entnommen“: dort galt der ganze Bedarf als entnommen
+      const entnahme = p.entnommen && !p.entnahme ? Object.fromEntries(this.bedarf(p).map((b) => [b.material.id, b.bedarf])) : { ...(p.entnahme || {}) };
+      for (const b of liste) { this.buchen(b.material, -b.ausLager, `Entnahme Projekt ${p.nr}`); entnahme[b.material.id] = Math.round(((entnahme[b.material.id] || 0) + b.ausLager) * 100) / 100; }
+      p.entnahme = entnahme;
       p.entnommen = true;
-      this.verlauf(p, "Material aus dem Lager entnommen");
-      this.melde("Material aus dem Lager ausgebucht.");
+      this.verlauf(p, `${liste.length} ${liste.length === 1 ? "Material" : "Materialien"} aus dem Lager entnommen`);
+      this.melde(`${liste.length} ${liste.length === 1 ? "Material" : "Materialien"} aus dem Lager ausgebucht.`);
     },
 
     // ---------- Bestellungen ----------
@@ -601,7 +659,7 @@ document.addEventListener("alpine:init", () => {
     kundeSpeichern() {
       const d = this.dialog;
       if (!d.daten.name.trim() && !d.daten.firma.trim()) return this.melde("Bitte Name oder Firma eintragen.");
-      if (d.neu) { d.daten.nr = this.nummer("kunde"); this.db.kunden.unshift(d.daten); if (d.fuerProjekt) d.fuerProjekt.kundeId = d.daten.id; }
+      if (d.neu) { d.daten.nr = this.nummer("kunde"); this.db.kunden.unshift(d.daten); if (d.fuerProjekt) { d.fuerProjekt.kundeId = d.daten.id; this.anfahrtVomKunden(d.fuerProjekt); } }
       this.dialog = null;
     },
     kundeLoeschen(k) {
