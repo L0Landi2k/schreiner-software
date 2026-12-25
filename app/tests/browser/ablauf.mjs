@@ -126,16 +126,16 @@ try {
   console.log("4. Leute einplanen, Zeiten buchen");
   await klick(page, "Einplanen");
   pruefe((await page.locator(".dialog .feld").filter({ hasText: "Titel" }).locator("input").inputValue()) === "Fertigung: Einbauschrank Flur", "Termin-Titel steht schon da");
-  await klick(page, "Raphael Frohnhöfer", true); await klick(page, "Gerhard Schlemmer", true);
+  await klick(page, "Lukas Keller", true); await klick(page, "Peter Vogel", true);
   await bild(page, "pc-einplanen");
   await klick(page, "Anlegen", true);
   pruefe(await app(page, "return a.db.termine.filter(t => t.projektId === a.projekt.id).length") === 2, "Zwei Personen, zwei Termine");
   await klick(page, "Termin eintragen");
-  await klick(page, "Tobias Esser", true);
+  await klick(page, "Felix Wagner", true);
   await klick(page, "Anlegen", true);
   pruefe((await schritt(page)) === "Zur Montage", "Montage ist geplant");
   await page.locator("a.tab", { hasText: "Zeiten" }).click(); klicks++;
-  await feld(page, "Wer", "Raphael Frohnhöfer", "main"); await feld(page, "Bereich", "Werkstatt", "main"); await feld(page, "Stunden", "30", "main");
+  await feld(page, "Wer", "Lukas Keller", "main"); await feld(page, "Bereich", "Werkstatt", "main"); await feld(page, "Stunden", "30", "main");
   await klick(page, "Buchen");
   pruefe(await app(page, "return a.istStunden(a.projekt)") === 30, "Zeit gebucht");
 

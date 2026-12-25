@@ -148,12 +148,12 @@ try {
   await ruhe(b);
   let d = await dok(b, pid);
   const plan = d.find((x) => x.typ === "application/pdf"), foto = d.find((x) => x.typ === "image/jpeg");
-  pruefe(!!plan && plan.name === "Grundriss Küche.pdf" && plan.art === "plan" && plan.nurBuero === false && plan.wer === "Andreas Esser" && plan.benutzerId === "b2" && plan.quelle === "upload" && /^pdok:/.test(plan.datei), "Plan abgelegt: Art Plan/Zeichnung, für alle, mit Person und Zeit – " + JSON.stringify(plan).slice(0, 160));
+  pruefe(!!plan && plan.name === "Grundriss Küche.pdf" && plan.art === "plan" && plan.nurBuero === false && plan.wer === "Michael Berger" && plan.benutzerId === "b2" && plan.quelle === "upload" && /^pdok:/.test(plan.datei), "Plan abgelegt: Art Plan/Zeichnung, für alle, mit Person und Zeit – " + JSON.stringify(plan).slice(0, 160));
   pruefe(!!foto && foto.name === "Baustelle Flur.jpg" && foto.art === "foto-baustelle" && foto.groesse > 0 && foto.groesse < jpg.length * 4, "Foto abgelegt und verkleinert (JPEG, Art „Foto Baustelle“) – " + foto?.name + ", " + foto?.groesse + " Bytes");
   pruefe((await b.locator(".tabs .tab", { hasText: "Dokumente" }).locator(".tab-zahl:visible").innerText()) === "2", "Reiter zeigt die Zahl 2");
   pruefe(await app(b, `const v = ${P}.verlauf[0]; return v.text === '2 Dokumente abgelegt' && v.art === 'beleg' && !v.nurBuero;`, pid), "Verlauf: „2 Dokumente abgelegt“");
   const zeilen = b.locator("main .dok-zeile:visible");
-  pruefe((await zeilen.count()) === 2 && /Plan\/Zeichnung · Andreas Esser · 28\.12\.2026 · \d+ KB/.test(await zeilen.filter({ hasText: "Grundriss" }).innerText()), "Liste: Name, Art, wer, wann, Größe – " + (await zeilen.filter({ hasText: "Grundriss" }).innerText()).replace(/\n/g, " | "));
+  pruefe((await zeilen.count()) === 2 && /Plan\/Zeichnung · Michael Berger · 28\.12\.2026 · \d+ KB/.test(await zeilen.filter({ hasText: "Grundriss" }).innerText()), "Liste: Name, Art, wer, wann, Größe – " + (await zeilen.filter({ hasText: "Grundriss" }).innerText()).replace(/\n/g, " | "));
   await b.waitForFunction(() => [...document.querySelectorAll("main .dok-zeile img")].some((i) => i.offsetParent && i.naturalWidth > 1));
   pruefe(true, "Vorschau-Daumen für das Bild");
   // Öffnen: Bild groß, PDF in neuem Tab
@@ -195,7 +195,7 @@ try {
   await ruhe(b);
   d = await dok(b, pid);
   const weg = d.find((x) => x.name === "Irrtum.pdf");
-  pruefe(d.length === 3 && !!weg.geloescht && weg.geloeschtVon === "Andreas Esser" && !weg.datei && (await zeilen.count()) === 2, "Gelöscht mit Vermerk (Eintrag bleibt für den Abgleich), aus der Liste verschwunden");
+  pruefe(d.length === 3 && !!weg.geloescht && weg.geloeschtVon === "Michael Berger" && !weg.datei && (await zeilen.count()) === 2, "Gelöscht mit Vermerk (Eintrag bleibt für den Abgleich), aus der Liste verschwunden");
 
   console.log("3. Angebot senden legt genau dieses PDF einmal ab");
   await app(b, `a.gehe('projekt', arg, 'angebot');`, pid);
@@ -244,11 +244,11 @@ try {
     await b.locator("main .chips:visible .chip").first().click();
   } else {
     // Demo ohne Fotos an diesem Auftrag: ein Hinweis mit Foto, dann muss es in der Sammelansicht stehen
-    await app(b, `const p = ${P}; return a.fotoAblegen(new Blob([Uint8Array.from(atob(arg[1]), c => c.charCodeAt(0))], { type: 'image/png' })).then(ref => { a.db.projekte.find(x => x.id === arg[0]).hinweise = [...(a.db.projekte.find(x => x.id === arg[0]).hinweise || []), { id: 'hf1', text: 'Wand schief', wer: 'Andreas Esser', benutzerId: 'b2', zeit: new Date().toISOString(), wichtig: false, foto: ref, gelesen: {} }]; });`.replace("arg)", "arg[0])"), [pid, jpg.toString("base64")]);
+    await app(b, `const p = ${P}; return a.fotoAblegen(new Blob([Uint8Array.from(atob(arg[1]), c => c.charCodeAt(0))], { type: 'image/png' })).then(ref => { a.db.projekte.find(x => x.id === arg[0]).hinweise = [...(a.db.projekte.find(x => x.id === arg[0]).hinweise || []), { id: 'hf1', text: 'Wand schief', wer: 'Michael Berger', benutzerId: 'b2', zeit: new Date().toISOString(), wichtig: false, foto: ref, gelesen: {} }]; });`.replace("arg)", "arg[0])"), [pid, jpg.toString("base64")]);
     await ruhe(b);
     await b.locator("main .chips:visible .chip", { hasText: "Fotos aus dem Projekt" }).click();
     await ruhe(b);
-    pruefe((await b.locator("main .dok-foto:visible").count()) === 1 && /Hinweis von Andreas Esser/.test(await b.locator("main .dok-foto:visible").innerText()), "Sammelansicht „Fotos aus dem Projekt“: Foto aus dem Hinweis erscheint als Verweis");
+    pruefe((await b.locator("main .dok-foto:visible").count()) === 1 && /Hinweis von Michael Berger/.test(await b.locator("main .dok-foto:visible").innerText()), "Sammelansicht „Fotos aus dem Projekt“: Foto aus dem Hinweis erscheint als Verweis");
     pruefe((await dok(b, pid)).length === 4, "… ohne dass es als Dokument kopiert wird");
     await bild(b, "2-pc-fotos-sammlung");
     await b.locator("main .chips:visible .chip").first().click();

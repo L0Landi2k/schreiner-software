@@ -113,12 +113,12 @@ try {
   await ruhe(b);
   pruefe(klicks === 2, "Hinweis in zwei Tipps angelegt (Knopf, Speichern)");
   const h1 = await app(b, "return JSON.parse(JSON.stringify(" + A.slice(7) + ".hinweise));", "Teeküche");
-  pruefe(h1.length === 1 && h1[0].text === TEXT && h1[0].wichtig && h1[0].benutzerId === "b2" && h1[0].wer === "Andreas Esser", "Hinweis gespeichert mit Person und Zeit");
+  pruefe(h1.length === 1 && h1[0].text === TEXT && h1[0].wichtig && h1[0].benutzerId === "b2" && h1[0].wer === "Michael Berger", "Hinweis gespeichert mit Person und Zeit");
   const band = b.locator(".seite > .stand .stand-band").first();
   pruefe(await band.isVisible() && (await band.innerText()).includes(TEXT), "Band steht oben im Projekt (Reiter Kalkulation)");
-  pruefe(/heute 10:05 von Andreas Esser/.test(await band.innerText()), "Band nennt „heute 10:05 von Andreas Esser“ – " + (await band.innerText()).replace(/\n/g, " | ").slice(0, 140));
+  pruefe(/heute 10:05 von Michael Berger/.test(await band.innerText()), "Band nennt „heute 10:05 von Michael Berger“ – " + (await band.innerText()).replace(/\n/g, " | ").slice(0, 140));
   for (const t of ["aufmass", "material", "akte"]) { await app(b, "a.gehe('projekt', arg[0], arg[1]);", [tk, t]); await ruhe(b); pruefe(await band.isVisible(), "Band auch im Reiter " + t); }
-  pruefe(/Zuletzt geändert heute 10:05 von Andreas Esser/.test(await b.locator(".projektkopf .zuletzt").innerText()), "Projektkopf: „Zuletzt geändert heute 10:05 von Andreas Esser“");
+  pruefe(/Zuletzt geändert heute 10:05 von Michael Berger/.test(await b.locator(".projektkopf .zuletzt").innerText()), "Projektkopf: „Zuletzt geändert heute 10:05 von Michael Berger“");
   pruefe(await app(b, "const v = " + A.slice(7) + ".verlauf[0]; return v.art === 'hinweis' && v.text.startsWith('Hinweis (wichtig): ');", "Teeküche"), "Verlauf: Hinweis eingetragen");
   await bild(b, "1-pc-projekt-band");
 
@@ -149,12 +149,12 @@ try {
 
   console.log("3. Handy, Werkstatt: Band im Tagesplan und im Projekt, „Gelesen“");
   let h = await handy(ctx, profil, 20);
-  pruefe(await app(h, "return a.werkstatt();"), "Tobias arbeitet ohne Preise");
+  pruefe(await app(h, "return a.werkstatt();"), "Felix arbeitet ohne Preise");
   const karte = h.locator(".card.tagesplan", { hasText: "Teeküche Praxis" });
   const bandH = karte.locator(".stand-band").first();
   await bandH.scrollIntoViewIfNeeded();
   pruefe(await bandH.isVisible() && (await bandH.innerText()).includes(TEXT), "Tagesplan: Band an der Karte der Teeküche");
-  pruefe(/heute 10:05 von Andreas Esser/.test(await bandH.innerText()), "Band nennt Zeit und Person");
+  pruefe(/heute 10:05 von Michael Berger/.test(await bandH.innerText()), "Band nennt Zeit und Person");
   pruefe(!(await bandH.locator("button", { hasText: "Erledigt" }).isVisible()), "Werkstatt kann den Hinweis des Büros nicht aufheben");
   pruefe(await karte.locator(".checkliste").count() >= 1, "Tagesplan: offene Checkliste an der Karte – " + (await karte.locator(".checkliste-kopf").first().innerText().catch(() => "")).replace(/\n/g, " "));
   const breit = await h.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
@@ -166,7 +166,7 @@ try {
   pruefe((await app(h, "return a.heuteZahl();")) >= 1, "Zahl am Navigationspunkt zählt den ungelesenen Hinweis mit");
   await bandH.locator("button", { hasText: "Gelesen" }).click();
   await ruhe(h);
-  pruefe(await app(h, "return !!" + A.slice(7) + ".hinweise[0].gelesen.b3;", "Teeküche"), "„Gelesen“ gespeichert für Tobias");
+  pruefe(await app(h, "return !!" + A.slice(7) + ".hinweise[0].gelesen.b3;", "Teeküche"), "„Gelesen“ gespeichert für Felix");
   pruefe(await bandH.isVisible() && await bandH.locator(".stand-ok").isVisible(), "Band bleibt stehen, zeigt „gelesen“");
   await app(h, "a.gehe('projekt', arg, 'material');", tk);
   await ruhe(h);
@@ -193,13 +193,13 @@ try {
   console.log("4. PC, Büro: sieht, wer gelesen hat; ungelesener Hinweis unter „Zu tun“; freie Aufgabe");
   b = await pc(ctx, profil, 40);
   const zeile = b.locator(".stand-todo", { hasText: "Schlüssel" });
-  pruefe(await zeile.isVisible(), "Heute › Zu tun: Hinweis von Tobias steht da, solange ungelesen");
+  pruefe(await zeile.isVisible(), "Heute › Zu tun: Hinweis von Felix steht da, solange ungelesen");
   await app(b, "a.gehe('projekt', arg, 'akte');", tk);
   await ruhe(b);
   await b.locator(".seite > .stand .stand-mehr").click();
   await ruhe(b);
   const baender = await b.locator(".seite > .stand .stand-band").allInnerTexts();
-  pruefe(baender.length === 2 && /Gelesen: Tobias Esser/.test(baender[1]), "Büro sieht am Band: „Gelesen: Tobias Esser“");
+  pruefe(baender.length === 2 && /Gelesen: Felix Wagner/.test(baender[1]), "Büro sieht am Band: „Gelesen: Felix Wagner“");
   await app(b, "a.gehe('start');");
   await ruhe(b);
   await zeile.locator("button", { hasText: "Gelesen" }).click();
@@ -210,7 +210,7 @@ try {
   await ruhe(b);
   await b.locator(".hinweis-eintrag", { hasText: "Gelb statt Grün" }).locator("button", { hasText: "Erledigt" }).click();
   await ruhe(b);
-  pruefe(await app(b, "const x = " + A.slice(7) + ".hinweise[0]; return !!x.aufgehoben && x.aufgehoben.wer === 'Andreas Esser';", "Teeküche"), "Hinweis aufgehoben (mit Zeit und Person)");
+  pruefe(await app(b, "const x = " + A.slice(7) + ".hinweise[0]; return !!x.aufgehoben && x.aufgehoben.wer === 'Michael Berger';", "Teeküche"), "Hinweis aufgehoben (mit Zeit und Person)");
   pruefe((await b.locator(".seite > .stand .stand-band").count()) === 1, "Band zeigt nur noch den geltenden Hinweis");
   // freie Aufgabe ohne Projekt
   await app(b, "a.gehe('start');");
@@ -218,20 +218,20 @@ try {
   const ak = b.locator(".aufgaben-karte");
   await ak.locator("button", { hasText: "Aufgabe" }).click();
   await ruhe(b);
-  pruefe(await app(b, "return a.dialog?.art === 'aufgabe' && a.dialog.daten.person === 'Andreas Esser' && a.dialog.daten.projektId === '';"), "Neue Aufgabe: Standard „ich“, ohne Projekt");
+  pruefe(await app(b, "return a.dialog?.art === 'aufgabe' && a.dialog.daten.person === 'Michael Berger' && a.dialog.daten.projektId === '';"), "Neue Aufgabe: Standard „ich“, ohne Projekt");
   await b.locator(".dialog textarea").fill("Muster bei Klöpfer abholen");
-  await b.locator(".dialog select").first().selectOption({ label: "Tobias Esser" });
+  await b.locator(".dialog select").first().selectOption({ label: "Felix Wagner" });
   await b.locator(".dialog .chip", { hasText: "Morgen" }).click();
   await bild(b, "6-pc-aufgabe-dialog");
   await b.locator(".dialog .btn.primary").click();
   await ruhe(b);
   const auf = await app(b, "return JSON.parse(JSON.stringify(a.db.aufgaben.find(x => x.text.startsWith('Muster bei')) || null));");
-  pruefe(auf && auf.art === "aufgabe" && auf.person === "Tobias Esser" && auf.frist === "2026-12-29" && !auf.projektId && auf.vonId === "b2", "Aufgabe gespeichert: Tobias, morgen, ohne Projekt");
-  pruefe(!(await ak.locator(".todo", { hasText: "Muster bei Klöpfer" }).count()), "Büro „Meine“: Aufgabe von Tobias steht nicht da");
+  pruefe(auf && auf.art === "aufgabe" && auf.person === "Felix Wagner" && auf.frist === "2026-12-29" && !auf.projektId && auf.vonId === "b2", "Aufgabe gespeichert: Felix, morgen, ohne Projekt");
+  pruefe(!(await ak.locator(".todo", { hasText: "Muster bei Klöpfer" }).count()), "Büro „Meine“: Aufgabe von Felix steht nicht da");
   await ak.locator(".umschalter button", { hasText: "Alle Personen" }).click();
   await ruhe(b);
   const az = ak.locator(".todo", { hasText: "Muster bei Klöpfer" });
-  pruefe(await az.isVisible() && /Tobias Esser/.test(await az.innerText()), "Büro „Alle Personen“: Aufgabe mit Zuweisung sichtbar");
+  pruefe(await az.isVisible() && /Felix Wagner/.test(await az.innerText()), "Büro „Alle Personen“: Aufgabe mit Zuweisung sichtbar");
   pruefe(/Tür rechts oben/.test(await ak.innerText()), "Mangel aus der Abnahme steht weiter in der Karte");
   await app(b, "a.gehe('projekt', arg, 'abnahme');", await app(b, A + ".id;", "Einbauschrank"));
   await ruhe(b);
@@ -246,12 +246,12 @@ try {
   const akH = h.locator(".aufgaben-karte");
   const meine = akH.locator(".todo", { hasText: "Muster bei Klöpfer" });
   await meine.scrollIntoViewIfNeeded();
-  pruefe(await meine.isVisible(), "Tobias sieht seine Aufgabe auf „Heute“");
+  pruefe(await meine.isVisible(), "Felix sieht seine Aufgabe auf „Heute“");
   pruefe(!(await akH.locator(".umschalter").isVisible()), "Werkstatt hat keinen Umschalter „Alle Personen“");
   await bild(h, "7-handy-aufgaben");
   await meine.locator(".haken").click();
   await ruhe(h);
-  pruefe(await app(h, "const x = a.db.aufgaben.find(x => x.text.startsWith('Muster bei')); return x.erledigt && x.erledigtAm === '2026-12-28' && x.erledigtVon === 'Tobias Esser';"), "Mit einem Tipp erledigt");
+  pruefe(await app(h, "const x = a.db.aufgaben.find(x => x.text.startsWith('Muster bei')); return x.erledigt && x.erledigtAm === '2026-12-28' && x.erledigtVon === 'Felix Wagner';"), "Mit einem Tipp erledigt");
   pruefe(/Erledigt \(1\)/.test(await akH.locator(".erledigt-klappe summary").innerText()), "Erledigte bleiben eingeklappt sichtbar: „Erledigt (1)“");
   pruefe(!(await akH.locator(".liste").first().locator(".todo", { hasText: "Muster bei Klöpfer" }).count()), "… und stehen nicht mehr bei den offenen");
   await zu(h);

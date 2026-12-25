@@ -3,6 +3,7 @@
 import * as R from "./rechnen.js";
 import * as E from "./erkennen.js";
 import * as P from "./planung.js";
+import * as S from "./stunden.js";
 
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -72,7 +73,15 @@ export function team() {
       this.route();
       if (!this.geraet.tour?.[b.id] && !this.assistent) this.tourStart();
     },
-    benutzerNeu() { this.db.benutzer.push({ id: id(), name: "", rolle: this.db.rollen.at(-2)?.id || this.db.rollen[0]?.id || "", wochenstunden: 40 }); },
+    benutzerNeu() {
+      // Die erste Person eines leeren Betriebs ist, wer gerade einrichtet: Büro-Rolle und Person dieses Geräts.
+      // Weitere Personen starten ohne Preise (erste Rolle ohne Preise, die nicht „nur Zeiten“ ist).
+      const erste = !this.db.benutzer.some((b) => b.name && b.name.trim()) && !this.ich();
+      const ohne = this.db.rollen.find((r) => !r.preise && !r.nurZeiten);
+      const b = { id: id(), name: "", rolle: (erste ? this.db.rollen.find((r) => r.preise) : ohne)?.id || this.db.rollen[0]?.id || "", wochenstunden: R.zahl(S.wochenSoll(S.regeln(this.db))) };
+      this.db.benutzer.push(b);
+      if (erste) { this.geraet.benutzerId = b.id; this.geraet.ansicht = "buero"; this.geraetSpeichern(); }
+    },
     benutzerLoeschen(b) {
       if (!confirm(`„${b.name || "Benutzer"}“ entfernen? Gebuchte Zeiten und Termine bleiben erhalten.`)) return;
       this.db.benutzer = this.db.benutzer.filter((x) => x.id !== b.id);
@@ -91,6 +100,7 @@ export function team() {
     uhrTitel(u) { const p = this.uhrProjekt(u); return p ? `${p.titel} · ${this.kundeName(p.kundeId)}` : "Ohne Auftrag"; },
     uhrProjekte() {
       const ende = this.db.status.at(-1);
+      if (this.nurZeiten()) return this.nzProjekte().filter((p) => p.status !== ende);
       return this.db.projekte.filter((p) => p.status !== ende).sort((a, b) => Number(this.db.status.indexOf(b.status) >= 2) - Number(this.db.status.indexOf(a.status) >= 2));
     },
     uhrStart(projektId = this.uhr.projektId, gruppe = this.uhr.gruppe) {
@@ -233,7 +243,7 @@ export function team() {
     assistentStart() { this.assistent = { weg: "neu", schritt: 0 }; },
     assistentSchritt() { return WEGE[this.assistent.weg][this.assistent.schritt]; },
     assistentAnzahl() { return WEGE[this.assistent.weg].length; },
-    assistentWeg(weg) { this.assistent.weg = weg; this.assistent.schritt = 1; },
+    assistentWeg(weg) { this.assistent.weg = weg; this.assistent.schritt = 1; if (weg === "neu" && !this.db.benutzer.length) this.benutzerNeu(); },
     assistentWeiter() {
       const s = this.assistentSchritt();
       if (s === "team" && !this.db.benutzer.some((b) => b.name.trim())) return this.melde("Bitte mindestens eine Person eintragen.");
@@ -242,7 +252,10 @@ export function team() {
       this.assistent.schritt = Math.min(this.assistent.schritt + 1, this.assistentAnzahl() - 1);
     },
     assistentZurueck() { this.assistent.schritt = Math.max(0, this.assistent.schritt - 1); },
-    assistentIch(b) { this.geraet.benutzerId = b.id; this.geraet.ansicht = this.rolle(b)?.preise === false ? "werkstatt" : "buero"; this.geraetSpeichern(); },
+    assistentIch(b) {
+      // Rolle mit Preisen und es gibt eine Büro-PIN (bestehender Betrieb): nur mit PIN, wie bei der Benutzerwahl
+      if (this.rolle(b)?.preise && this.db.pinHash && this.geraet.benutzerId !== b.id && this.werkstatt()) { this.dialog = { art: "pin", eingabe: "", benutzerId: b.id }; return; }
+      this.geraet.benutzerId = b.id; this.geraet.ansicht = this.rolle(b)?.preise === false ? "werkstatt" : "buero"; this.geraetSpeichern(); },
     assistentEnde(beispiel = false) {
       if (this.assistent?.weg === "neu" && this.assistentSchritt() === "fertig") this.db.meta.eingerichtet = true; // Überspringen lässt den Hinweis auf der Startseite stehen
       this.geraet.assistent = true;
@@ -272,6 +285,12 @@ export function team() {
         { icon: "check", titel: "Abnahme", text: "Nach der Montage im Projekt „Abnahme“: Kunde unterschreibt am Handy, Mängel mit Foto erfassen. Sie erscheinen als Aufgaben mit Frist.", link: "#/projekte" },
         { icon: "calendar", titel: "Kalender", text: "Hier stehen deine Termine und alles, was das ganze Team betrifft.", link: "#/kalender" },
       ];
+      const zeiten = [
+        { icon: "home", titel: "Dein Tag", text: "Die Startseite zeigt deine Termine und die Aufträge, bei denen du heute und morgen eingeplant bist, mit Adresse, Hinweisen und Unterlagen.", link: "#/start" },
+        { icon: "clock", titel: "Zeit und Feierabend", text: "„Zeit starten“ beim Auftrag, abends ein Tipp für den Feierabend. Dein Stundenkonto rechnet von selbst.", link: "#/stunden" },
+        { icon: "sonne", titel: "Urlaub", text: "Urlaub beantragst du unter „Urlaub“: Zeitraum wählen, fertig. Du siehst deinen Rest und wer schon fehlt. Das Büro entscheidet.", link: "#/urlaub" },
+      ];
+      if (this.nurZeiten()) return zeiten;
       return this.werkstatt() ? werkstatt : buero;
     },
     tourStart() { this.tour = { schritt: 0 }; },

@@ -2,6 +2,8 @@
 // Reine Funktionen, ohne Oberfläche.
 import { zahl, stueckZahl, freieMenge, zeileRechnen, projektRechnen, anfahrtRechnen, findeMaterial, findeLeistung } from "./rechnen.js";
 import { materialSollIst } from "./lager.js";
+import * as S from "./stunden.js";
+import * as U from "./urlaub.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -57,14 +59,69 @@ export function wochenplan(db, termine, mo, benutzer = null) {
   const tage = wochentage(mo, zahl(db.werte.arbeitstage) || 5);
   const rolle = rolleVon(db, benutzer);
   const alle = !benutzer || !rolle || rolle.kalender === "alle";
+  const R = S.regeln(db), wSoll = S.wochenSoll(R);
+  // Wer die Art einer Abwesenheit sieht: Rollen mit „Urlaub genehmigen“ (ohne Benutzer: Büro-Gerät) und die Person selbst
+  const wer = { ichId: benutzer?.id || "", alles: !benutzer || !rolle || kennzeichen(rolle).urlaubGenehmigen };
+  const feiertag = tage.map((tag) => U.betriebFrei(db, tag));
   const zeile = (name, b) => {
     const eigene = termine.filter((t) => (b ? t.person === b.name : !t.person));
-    const zellen = tage.map((tag) => { const ts = eigene.filter((t) => trifft(t, tag)); return { datum: tag, termine: ts, stunden: r2(ts.reduce((s, t) => s + terminStunden(db, t), 0)) }; });
-    const kapazitaet = b ? zahl(b.wochenstunden) : 0, geplant = r2(zellen.reduce((s, z) => s + z.stunden, 0));
-    return { name, benutzer: b, zellen, geplant, kapazitaet, frei: r2(kapazitaet - geplant), prozent: kapazitaet > 0 ? Math.round((geplant / kapazitaet) * 100) : 0 };
+    const zellen = tage.map((tag, i) => {
+      const ts = eigene.filter((t) => trifft(t, tag));
+      const a = b && !feiertag[i] ? U.abwesendAm(db, b, tag, wer) : null;
+      return { datum: tag, termine: ts, stunden: r2(ts.reduce((s, t) => s + terminStunden(db, t), 0)), feiertag: feiertag[i], abwesend: a };
+    });
+    // Kapazität: Wochenstunden der Person, anteilig gekürzt um Feiertage, Betriebsurlaub und genehmigte Abwesenheiten
+    const voll = b ? zahl(b.wochenstunden) : 0;
+    let fehlt = 0;
+    if (b && wSoll > 0) for (const z of zellen) {
+      if (!S.arbeitstag(R, b, z.datum) || !S.imBetrieb(b, z.datum)) continue;
+      const soll = S.sollTag(R, z.datum).stunden;
+      if (z.feiertag) fehlt += soll;
+      else if (z.abwesend?.status === "genehmigt") fehlt += z.abwesend.halb ? soll / 2 : soll;
+    }
+    const kapazitaet = b ? r2(Math.max(0, voll - (wSoll > 0 ? (fehlt / wSoll) * voll : 0))) : 0, geplant = r2(zellen.reduce((s, z) => s + z.stunden, 0));
+    return { name, benutzer: b, zellen, geplant, kapazitaet, kapazitaetVoll: voll, frei: r2(kapazitaet - geplant), prozent: kapazitaet > 0 ? Math.round((geplant / kapazitaet) * 100) : geplant > 0 ? 999 : 0 };
   };
-  const zeilen = (db.benutzer || []).filter((b) => alle || b.id === benutzer.id).map((b) => zeile(b.name, b));
-  return { tage, zeilen: [zeile("Ganzes Team", null), ...zeilen] };
+  const zeilen = (db.benutzer || []).filter((b) => (alle || b.id === benutzer.id) && tage.some((t) => S.imBetrieb(b, t))).map((b) => zeile(b.name, b));
+  return { tage, feiertage: feiertag, zeilen: [zeile("Ganzes Team", null), ...zeilen] };
+}
+/** Personen eines Termins, die an einem seiner Tage (genehmigt) fehlen: Namen für die Warnung beim Anlegen. */
+export function terminTrifftAbwesenheit(db, termin, namen) {
+  const bis = termin.bis && termin.bis > termin.datum ? termin.bis : termin.datum;
+  return (db.benutzer || []).filter((b) => namen.includes(b.name) && (db.abwesenheiten || []).some((a) => a.benutzerId === b.id && a.status === "genehmigt" && a.von <= bis && a.bis >= termin.datum && (a.tageListe || []).some((t) => t.datum >= termin.datum && t.datum <= bis))).map((b) => b.name);
+}
+
+// ---------- Rollen-Kennzeichen ----------
+/**
+ * Kennzeichen einer Rolle. Rollen von vor dem Urlaubskonto kennen die neuen Kennzeichen nicht: dann gilt, was
+ * bisher galt (wer Preise sieht, durfte alles). Bestehende Rollen werden dafür nicht umgeschrieben.
+ */
+export function kennzeichen(rolle) {
+  const voll = rolle?.preise === true;
+  return {
+    urlaubGenehmigen: typeof rolle?.urlaubGenehmigen === "boolean" ? rolle.urlaubGenehmigen : voll,
+    loeschen: typeof rolle?.loeschen === "boolean" ? rolle.loeschen : voll,
+    nurZeiten: rolle?.nurZeiten === true,
+  };
+}
+/** Darf die Rolle den Status frei setzen (auch zurück) und Projekte, Kunden, Bestellungen löschen? */
+export const darfLoeschen = (rolle) => kennzeichen(rolle).loeschen;
+/**
+ * Statuswechsel erlaubt? Mit dem Kennzeichen „löschen“ alles. Sonst nur die Schritte der Werkstatt: vorwärts, ab dem
+ * erteilten Auftrag, und nicht bis „Abgeschlossen“ (das macht das Büro mit der Schlussrechnung).
+ */
+export function statusErlaubt(db, rolle, von, nach) {
+  if (von === nach || darfLoeschen(rolle)) return true;
+  const i = db.status.indexOf(von), j = db.status.indexOf(nach);
+  return i >= 2 && j > i && j < db.status.length - 1;
+}
+/** Projekte des eigenen Tagesplans für Rollen „nur Zeiten“: Aufträge mit eigenem Termin heute oder morgen und der, auf den die eigene Uhr läuft. */
+export function eigeneProjektIds(db, benutzer, heute) {
+  const morgen = S.plusTage(heute, 1), ids = new Set();
+  if (!benutzer) return ids;
+  for (const t of db.termine || []) if (t.projektId && t.person === benutzer.name && t.datum <= morgen && (t.bis && t.bis > t.datum ? t.bis : t.datum) >= heute) ids.add(t.projektId);
+  for (const u of db.uhren || []) if (u.projektId && u.benutzerId === benutzer.id) ids.add(u.projektId);
+  return ids;
 }
 
 // ---------- Nachkalkulation ----------

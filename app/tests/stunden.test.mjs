@@ -1,9 +1,9 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { standard } from "../js/standard.js";
+import { standard, demoBenutzer } from "../js/standard.js";
 import * as S from "../js/stunden.js";
 
-const db0 = () => { const db = standard(); db.feierabende = []; db.stundenabschluesse = []; db.termine = []; return db; };
+const db0 = () => { const db = standard(); db.benutzer = demoBenutzer(); db.feierabende = []; db.stundenabschluesse = []; db.termine = []; return db; };
 const werker = (db) => db.benutzer.find((b) => b.id === "b3");
 const tag = (db, b, datum, x = {}) => { const e = { ...S.vorschlag(db, b, datum), ...x }; db.feierabende.push(e); return e; };
 
@@ -104,7 +104,7 @@ test("Monat, Saldo mit Übertrag, Bestätigung sperrt, Büro-Übersicht und CSV"
   assert.deepEqual(m.tage.filter((t) => t.fehlt).map((t) => t.datum), ["2026-12-07", "2026-12-03"]);
   assert.equal(S.saldo(db, b), 2.75);
   assert.equal(S.selbstAenderbar(db, b.id, "2026-12-01", "2026-12-08"), true);
-  db.stundenabschluesse.push(S.abschlussBauen(db, b, "2026-11", "2026-12-08", "Anton Rauscher", "2026-12-08T09:00:00Z"));
+  db.stundenabschluesse.push(S.abschlussBauen(db, b, "2026-11", "2026-12-08", "Karl Lindner", "2026-12-08T09:00:00Z"));
   assert.equal(db.stundenabschluesse[0].saldo, 5);
   assert.equal(S.gesperrt(db, b.id, "2026-11-30"), true);
   assert.equal(S.selbstAenderbar(db, b.id, "2026-11-30", "2026-12-08"), false);
@@ -112,8 +112,8 @@ test("Monat, Saldo mit Übertrag, Bestätigung sperrt, Büro-Übersicht und CSV"
   const team = S.teamMonat(db, "2026-12", "2026-12-08");
   assert.equal(team.find((x) => x.benutzer.id === b.id).saldo, 2.75);
   const csv = S.monatCsv(db, "2026-12", "2026-12-08");
-  assert.match(csv, /Tobias Esser;2026-12-01;Gearbeitet;07:00;17:00;45;9,25;8,50;0,75;Werkstatt;/);
-  assert.match(csv, /Tobias Esser;2026-12-03;fehlt/);
+  assert.match(csv, /Felix Wagner;2026-12-01;Gearbeitet;07:00;17:00;45;9,25;8,50;0,75;Werkstatt;/);
+  assert.match(csv, /Felix Wagner;2026-12-03;fehlt/);
   assert.match(csv, /Summe Monat;;;;;;-2,25/);
 });
 

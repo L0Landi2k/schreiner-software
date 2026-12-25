@@ -11,7 +11,7 @@ function csrf() { return (document.cookie.match(/(?:^|;\s*)csrftoken=([^;]+)/) |
 
 // Was eine Rolle ohne Verwalter-/Preisrecht überhaupt schicken darf (der Server prüft ohnehin; das hier vermeidet
 // nur sinnlose Versuche und Einträge im Protokoll)
-const OHNE_PREISE = new Set(["projekte", "materialien", "bestellungen", "zeiten", "uhren", "feierabende", "termine", "aufgaben", "lieferscheine", "belege", "_lagerbuch", "kundenupdates", "inventuren"]);
+const OHNE_PREISE = new Set(["projekte", "materialien", "bestellungen", "zeiten", "uhren", "feierabende", "termine", "aufgaben", "lieferscheine", "belege", "_lagerbuch", "kundenupdates", "inventuren", "abwesenheiten"]);
 function darfSenden(ich, l, s, neu) {
   if (l === "_einstellung" && /^postStand\./.test(s)) return false; // Abrufstand führt der Server selbst
   if (!ich || ich.verwalter) return true;

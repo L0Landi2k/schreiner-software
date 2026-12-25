@@ -186,6 +186,47 @@ export function postRegelnStandard() {
   };
 }
 
+/** Rollen als Vorschlag (Einstellungen › Team). Die Namen sind frei, es zählen nur die Kennzeichen. */
+export function rollenStandard() {
+  return [
+    { id: "leitung", name: "Büro und Leitung", preise: true, kalender: "alle", urlaubGenehmigen: true, loeschen: true, nurZeiten: false },
+    { id: "meister", name: "Meister", preise: true, kalender: "alle", urlaubGenehmigen: true, loeschen: true, nurZeiten: false },
+    { id: "werkstatt", name: "Werkstatt", preise: false, kalender: "eigene", urlaubGenehmigen: false, loeschen: false, nurZeiten: false },
+    { id: "monteur", name: "Montage", preise: false, kalender: "eigene", urlaubGenehmigen: false, loeschen: false, nurZeiten: false },
+    { id: "zeiten", name: "Nur Zeiten (Azubi, Aushilfe)", preise: false, kalender: "eigene", urlaubGenehmigen: false, loeschen: false, nurZeiten: true },
+  ];
+}
+/** Erfundene Personen für Demo und Tests (im echten Betrieb legt der Assistent das Team an). */
+export function demoBenutzer() {
+  return [
+    { id: "b1", name: "Karl Lindner", rolle: "leitung", wochenstunden: 40 },
+    { id: "b2", name: "Michael Berger", rolle: "meister", wochenstunden: 40 },
+    { id: "b3", name: "Felix Wagner", rolle: "werkstatt", wochenstunden: 40 },
+    { id: "b4", name: "Lukas Keller", rolle: "werkstatt", wochenstunden: 40 },
+    { id: "b5", name: "Peter Vogel", rolle: "werkstatt", wochenstunden: 40 },
+  ];
+}
+/**
+ * Urlaub und Abwesenheiten (Platzhalter, in der App unter Einstellungen › Team änderbar).
+ * Arten: `urlaub` = zählt aufs Urlaubskonto; `stunden` = Wirkung im Stundenkonto: "soll" (Tag gilt als erfüllt),
+ * "abbau" (Soll geht als Minus aufs Konto), "ohne" (kein Soll, z. B. unbezahlt); `antrag` = von jeder Person zu
+ * beantragen; `krank` = Krankmeldung (für Kollegen nie als „krank“ sichtbar).
+ */
+export function urlaubStandard() {
+  return {
+    anspruch: 30, // Urlaubstage je Jahr für Personen ohne eigenen Wert
+    verfall: "03-31", // Übertrag aus dem Vorjahr verfällt nach diesem Tag (MM-TT), leer = verfällt nicht
+    mindestbesetzung: 0, // Hinweis, wenn an einem Arbeitstag weniger Personen anwesend wären (0 = aus)
+    arten: [
+      { id: "urlaub", name: "Urlaub", urlaub: true, stunden: "soll", antrag: true },
+      { id: "abbau", name: "Überstunden abbauen", urlaub: false, stunden: "abbau", antrag: true },
+      { id: "unbezahlt", name: "Unbezahlt frei", urlaub: false, stunden: "ohne", antrag: true },
+      { id: "sonstiges", name: "Sonstiges", urlaub: false, stunden: "soll", antrag: true },
+      { id: "krank", name: "Krank", urlaub: false, stunden: "soll", antrag: false, krank: true },
+    ],
+  };
+}
+
 export const STANDARD_VERSION = 1;
 
 export function standard() {
@@ -265,20 +306,13 @@ export function standard() {
     // Textbausteine für E-Mails an Kunden (Einstellungen › Textbausteine), Platzhalter siehe textbausteine.js
     textbausteine: textbausteineStandard(),
     personen: [],
-    // Rollen steuern nur die Ansicht je Gerät (kein Passwortschutz): Preise sichtbar, alle Termine sichtbar
-    rollen: [
-      { id: "leitung", name: "Büro und Leitung", preise: true, kalender: "alle" },
-      { id: "meister", name: "Meister", preise: true, kalender: "alle" },
-      { id: "werkstatt", name: "Werkstatt", preise: false, kalender: "eigene" },
-      { id: "monteur", name: "Montage", preise: false, kalender: "eigene" },
-    ],
-    benutzer: [
-      { id: "b1", name: "Anton Rauscher", rolle: "leitung", wochenstunden: 40 },
-      { id: "b2", name: "Andreas Esser", rolle: "meister", wochenstunden: 40 },
-      { id: "b3", name: "Tobias Esser", rolle: "werkstatt", wochenstunden: 40 },
-      { id: "b4", name: "Raphael Frohnhöfer", rolle: "werkstatt", wochenstunden: 40 },
-      { id: "b5", name: "Gerhard Schlemmer", rolle: "werkstatt", wochenstunden: 40 },
-    ],
+    // Rollen steuern nur die Ansicht je Gerät (kein Passwortschutz). Kennzeichen: preise = Preise sichtbar,
+    // kalender = alle Termine oder nur eigene, urlaubGenehmigen = Anträge und Krankmeldungen entscheiden,
+    // loeschen = Status zurücksetzen und Projekte/Kunden/Bestellungen löschen, nurZeiten = sieht nur „Heute“ mit
+    // Stempeluhr, eigenes Stundenkonto, eigenen Urlaub und die Aufträge der eigenen Termine (Azubi, Aushilfe).
+    rollen: rollenStandard(),
+    // Personen legt der Betrieb im Einrichtungsassistenten an (keine Namen im öffentlichen Code)
+    benutzer: [],
     // Terminarten mit dem Richtwert, wie viele Stunden ein Termin am Tag bindet (für die Auslastung)
     terminarten: [
       { id: "t1", name: "Termin", stunden: 1 }, { id: "t2", name: "Aufmaß", stunden: 2 }, { id: "t3", name: "Beratung", stunden: 1 },
@@ -288,6 +322,8 @@ export function standard() {
     uhren: [],
     feierabende: [], // Überstundenkonto: ein Eintrag je Person und Tag (siehe stunden.js)
     stundenabschluesse: [], // vom Büro bestätigte Monate je Person
+    // Urlaub, Krank, Überstunden abbauen: { id, benutzerId, person, von, bis, halb, art, status, tage, tageListe, notiz, grund, entschiedenVon, zeit }
+    abwesenheiten: [],
     belege: [],
     aufgaben: [], // Aufgaben { id, art: "aufgabe"|"mangel", text, person ("" = alle), frist, projektId, foto, erledigt, checkliste? } – alte Einträge sind Mängel
     checklisten: checklistenStandard(), // Vorlagen, aus denen beim Statuswechsel Aufgaben am Projekt entstehen
@@ -417,6 +453,8 @@ export function standard() {
       // im Umkreis (Bildschirmpunkte) an vorhandene Ecken; glaetten = wie stark Zittern im Strich ignoriert wird
       skizze: { winkelToleranz: 10, fangAbstand: 24, glaetten: 14 },
       arbeitszeit: arbeitszeitStandard(),
+      // Urlaubsanspruch, Verfall des Übertrags, Arten von Abwesenheit, Mindestbesetzung (urlaub.js)
+      urlaub: urlaubStandard(),
       // Kunden über den Baufortschritt informieren (Etappen, Texte, Terminvorschläge), siehe kundeninfo.js
       kundenUpdates: kundenUpdatesStandard(),
       // Projektmappe: Arten der Dokumente, größte Datei, ab wann eine Datei nicht auf dem Gerät bleibt (dokumente.js)

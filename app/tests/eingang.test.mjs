@@ -393,8 +393,8 @@ test("Kunde: Antwort mit „Re:“ ist Kundenmail (Antwort nötig), Reklamation 
 
 test("Weiterleitung durch einen Kollegen („WG:“ im Text bzw. als angehängte Mail) wird dem Lieferanten zugeordnet", async () => {
   const db = betrieb();
-  const text = "Bitte buchen.\n\n-----Ursprüngliche Nachricht-----\nVon: Klöpfer Holz <rechnung@kloepfer.de>\nGesendet: Mittwoch, 2. Dezember 2026 08:15\nAn: Andreas Esser\nBetreff: Ihre Rechnung RE-2026-11873\n\nanbei Ihre Rechnung";
-  const e = verarbeiten(db, await mail({ von: "andreas.esser@schreinereirauscher.de", vonName: "Andreas Esser", betreff: "WG: Ihre Rechnung RE-2026-11873", text, anhaenge: [{ name: "r.pdf", bytes: pdf(rechnungZeilen()) }] }));
+  const text = "Bitte buchen.\n\n-----Ursprüngliche Nachricht-----\nVon: Klöpfer Holz <rechnung@kloepfer.de>\nGesendet: Mittwoch, 2. Dezember 2026 08:15\nAn: Michael Berger\nBetreff: Ihre Rechnung RE-2026-11873\n\nanbei Ihre Rechnung";
+  const e = verarbeiten(db, await mail({ von: "andreas.esser@schreinereirauscher.de", vonName: "Michael Berger", betreff: "WG: Ihre Rechnung RE-2026-11873", text, anhaenge: [{ name: "r.pdf", bytes: pdf(rechnungZeilen()) }] }));
   assert.deepEqual([e.mail.klasse, e.mail.stand, e.mail.lieferantId, e.mail.absenderOriginal], ["eingangsrechnung", "abgelegt", "kloepfer", "rechnung@kloepfer.de"]);
   const innen = `From: Seefelder <info@seefelder.net>\r\nSubject: Rechnung 555\r\nContent-Type: multipart/mixed; boundary=i\r\n\r\n--i\r\nContent-Type: text/plain\r\n\r\nAnbei Rechnung\r\n--i\r\nContent-Type: application/pdf; name=r.pdf\r\nContent-Transfer-Encoding: base64\r\n\r\n${Buffer.from(pdf(rechnungZeilen({ kopf: "Seefelder GmbH", nummer: "555", bank: "IBAN DE02 1203 0000 0000 2020 51" }))).toString("base64")}\r\n--i--\r\n`;
   const f = verarbeiten(db, await mail({ von: "anton@schreinereirauscher.de", betreff: "Fwd: Rechnung 555", text: "", anhaenge: [{ name: "Rechnung 555.eml", typ: "message/rfc822", bytes: textBytes(innen) }] }));
@@ -517,9 +517,9 @@ test("Umsortieren von Hand und Absenderregel merken", async () => {
   const e = verarbeiten(db, await mail({ von: "info@schreinerbedarf-sued.de", betreff: "Sortiment 2027", text: "Hallo" }));
   assert.equal(e.mail.stand, "pruefen");
   const m = db.post[0];
-  assert.ok(E.umsortieren(db, m, "lieferant", "Anton", "2026-12-10T12:00:00Z").ok);
+  assert.ok(E.umsortieren(db, m, "lieferant", "Karl", "2026-12-10T12:00:00Z").ok);
   assert.deepEqual([m.klasse, m.stufe, m.stand, m.pruefGruende.length], ["lieferant", "hand", "geprueft", 0]);
-  assert.equal(E.umsortieren(db, m, "quatsch", "Anton").ok, false);
+  assert.equal(E.umsortieren(db, m, "quatsch", "Karl").ok, false);
   const r = E.absenderRegelMerken(db, m, "lieferant");
   assert.deepEqual(r, { muster: "info@schreinerbedarf-sued.de", klasse: "lieferant", lieferantId: "", von: "hand" });
   E.absenderRegelMerken(db, m, "werbung");
@@ -585,18 +585,18 @@ test("Ordner: Baum mit Zählern, Inhalt, eigene Ordner, Beleg in anderen Monat v
   assert.ok(o.ok);
   assert.equal(E.ordnerAnlegen(db, "steuerberater", "eingangsrechnungen").ok, false);
   const b = db.belege[0];
-  assert.ok(E.verschieben(db, b, "o-st", "Anton", "2026-12-10T12:00:00Z").ok);
+  assert.ok(E.verschieben(db, b, "o-st", "Karl", "2026-12-10T12:00:00Z").ok);
   assert.equal(E.ablageOrt(db, b), "o-st");
   assert.equal(E.ordnerLoeschen(db, "o-st").ok, false); // nicht leer
   assert.ok(E.ordnerUmbenennen(db, "o-st", "Steuerbüro").ok);
   assert.equal(E.ordnerUmbenennen(db, "pruefen", "x").ok, false);
   // Beleg in anderen Monat: Ablagemonat ändert sich, Quelle „hand“
-  assert.ok(E.verschieben(db, { typ: "beleg", id: b.id }, "er-2026-10", "Anton", "2026-12-10T12:01:00Z").ok);
+  assert.ok(E.verschieben(db, { typ: "beleg", id: b.id }, "er-2026-10", "Karl", "2026-12-10T12:01:00Z").ok);
   assert.deepEqual([b.periode, b.periodeQuelle, b.ordnerId], ["2026-10", "hand", undefined]);
   assert.ok(E.ordnerLoeschen(db, "o-st").ok);
   // Mail in Klassenordner = umsortieren
   const m = db.post.find((x) => x.klasse === "kunde");
-  assert.ok(E.verschieben(db, m, "reklamationen", "Anton").ok);
+  assert.ok(E.verschieben(db, m, "reklamationen", "Karl").ok);
   assert.deepEqual([m.klasse, m.stufe], ["reklamation", "hand"]);
   assert.equal(E.verschieben(db, { typ: "rechnung", id: "r1" }, "er-2026-10").ok, false);
   assert.deepEqual(E.kontrolle(db, HEUTE), []);

@@ -73,7 +73,7 @@ try {
   const profil = "sttest" + Date.now();
   await h.goto(`${BASIS}/index.html?demo=1&profil=${profil}`);
   await bereit(h);
-  // Tobias (Werkstatt) an diesem Gerät, heute noch kein Eintrag, Uhr läuft seit 13:00 auf der Teeküche
+  // Felix (Werkstatt) an diesem Gerät, heute noch kein Eintrag, Uhr läuft seit 13:00 auf der Teeküche
   const pid = await app(h, `const b = a.db.benutzer.find(x => x.id === 'b3'); a.benutzerAnwenden(b); a.tour = null; a.db.feierabende = a.db.feierabende.filter(e => !(e.benutzerId === 'b3' && e.datum >= '2026-12-11'));
     a.db.feierabende.push({ ...a.db.feierabende.find(e => e.benutzerId === 'b3' && e.art === 'arbeit'), id: 'b3-2026-12-11', datum: '2026-12-11', beginn: '07:00', ende: '13:15', pause: 15, pauseRegel: 15, soll: 6, mittagAusgelassen: false });
     const p = a.db.projekte.find(x => x.titel === 'Teeküche Praxis');
@@ -114,7 +114,7 @@ try {
   await app(h, "a.benutzerAnwenden(a.db.benutzer.find(x => x.id === 'b4')); a.tour = null; a.gehe('start');");
   await ruhe(h);
   const offen = await app(h, "return a.feierabendOffen();");
-  pruefe(offen.join() === "2026-12-10,2026-12-11", "Raphael: Do und Fr vergessen, Wochenende zählt nicht " + JSON.stringify(offen));
+  pruefe(offen.join() === "2026-12-10,2026-12-11", "Lukas: Do und Fr vergessen, Wochenende zählt nicht " + JSON.stringify(offen));
   await h.evaluate(() => window.scrollTo(0, 0));
   await bild(h, "handy-nachtragen");
   await h.locator(".fa-tag").first().locator(".btn.tonal").click();
@@ -141,11 +141,11 @@ try {
   await app(page, "a.benutzerAnwenden(a.db.benutzer.find(x => x.id === 'b1')); a.tour = null; a.gehe('stunden');");
   await ruhe(page);
   const zeilen = await page.locator(".st-team tbody tr").count();
-  pruefe(zeilen === 5, "Team-Übersicht mit allen fünf Personen");
-  pruefe((await page.locator(".st-team tbody tr", { hasText: "Raphael" }).innerText()).includes("Tag"), "Fehlende Tage bei Raphael sichtbar");
+  pruefe(zeilen === 6, "Team-Übersicht mit allen sechs Personen");
+  pruefe((await page.locator(".st-team tbody tr", { hasText: "Lukas" }).innerText()).includes("Tag"), "Fehlende Tage bei Lukas sichtbar");
   await bild(page, "pc-team-uebersicht");
   const vorher = await app(page, "return a.stSaldo(a.db.benutzer.find(x => x.id === 'b3'));");
-  await page.locator(".st-team tbody tr", { hasText: "Tobias" }).click();
+  await page.locator(".st-team tbody tr", { hasText: "Felix" }).click();
   await ruhe(page);
   await bild(page, "pc-person");
   await page.locator(".btn", { hasText: "Korrektur oder Auszahlung" }).click();
@@ -159,14 +159,14 @@ try {
   page.once("dialog", (d) => d.accept());
   await page.locator(".btn.primary", { hasText: "Dezember bestätigen" }).click();
   await ruhe(page);
-  pruefe(await app(page, "return !!a.db.stundenabschluesse.find(x => x.id === 'b3-2026-12');"), "Monat für Tobias bestätigt");
+  pruefe(await app(page, "return !!a.db.stundenabschluesse.find(x => x.id === 'b3-2026-12');"), "Monat für Felix bestätigt");
   await app(page, "a.feierabendOeffnen('2026-12-10', a.db.benutzer.find(x => x.id === 'b3'));");
   pruefe(await app(page, "return a.dialog.darf === false;"), "Nach der Bestätigung ist der Tag auch fürs Büro gesperrt");
   await app(page, "a.dialog = null; a.stPersonWahl(null);");
   await ruhe(page);
   const [dl] = await Promise.all([page.waitForEvent("download"), page.locator(".btn", { hasText: "Tabelle für den Lohn" }).click()]);
   const csv = await (await import("node:fs/promises")).readFile(await dl.path(), "utf8");
-  pruefe(/Person;Datum;Art;Beginn;Feierabend/.test(csv) && /Raphael Frohnhöfer;2026-12-11;fehlt/.test(csv) && /Korrektur/.test(csv), "Tabelle für den Lohn mit Tagen, Lücken und Korrektur");
+  pruefe(/Person;Datum;Art;Beginn;Feierabend/.test(csv) && /Lukas Keller;2026-12-11;fehlt/.test(csv) && /Korrektur/.test(csv), "Tabelle für den Lohn mit Tagen, Lücken und Korrektur");
   await app(page, "a.gehe('einstellungen'); a.einstTab = 'team';");
   await ruhe(page);
   await page.locator(".card", { hasText: "Arbeitszeit und Stundenkonto" }).scrollIntoViewIfNeeded();

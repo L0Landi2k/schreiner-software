@@ -38,7 +38,7 @@ export function stundenkonto() {
     /** Heute ist Arbeitstag, noch kein Eintrag und der reguläre Feierabend ist nah (Einstellung fragenAb). */
     feierabendFragen() {
       const b = this.ich();
-      if (!b || !this.kontoAktiv(b) || this.meinFeierabend()) return false;
+      if (!b || !this.kontoAktiv(b) || this.meinFeierabend() || this.uaHeuteGemeldet()) return false;
       const R = this.azR(), h = this.stHeute();
       if (S.freiGrund(this.db, R, b, h)) return false;
       const ende = S.minuten(S.sollTag(R, h).ende), jetzt = new Date(this.jetzt || Date.now());
@@ -48,7 +48,7 @@ export function stundenkonto() {
     meinMonatSumme() { const b = this.ich(); return b ? S.monat(this.db, b, S.monatVon(this.stHeute()), this.stHeute()).summe : 0; },
     feierabendKurz(e) {
       if (!e) return "";
-      if (e.art !== "arbeit") return S.artName(e.art);
+      if (e.art !== "arbeit") return S.eintragName(e);
       return `Feierabend ${e.ende}${e.mittagAusgelassen ? ", Mittag ausgelassen" : ""}`;
     },
     stDiff(e) { return S.tagRechnen(e).diff; },
@@ -179,6 +179,8 @@ export function stundenkonto() {
     stOffene(b) { return S.offeneTage(this.db, b, this.stHeute()); },
     stTagOeffnen(b, t) {
       if (t.eintrag?.art === "korrektur") return this.stKorrekturOeffnen(b, t.eintrag);
+      // Tag aus einer genehmigten Abwesenheit: dort ansehen (und zurücknehmen), nicht als Feierabend überschreiben
+      if (t.eintrag?.virtuell) { const a = this.db.abwesenheiten.find((x) => x.id === t.eintrag.abwesenheitId); return a ? this.uaOeffnen(a) : null; }
       this.feierabendOeffnen(t.datum, b);
     },
     stAndererTag(b, datum) {

@@ -108,6 +108,7 @@ export function post(SCHLUESSEL) {
     },
     lieferscheinOeffnen(l) { this.dialog = { art: "lieferschein", daten: l }; },
     lieferscheinLoeschen(l) {
+      if (!this.darfLoeschen()) return this.melde("Lieferscheine löscht das Büro.");
       if (!confirm("Diesen Lieferschein löschen?" + (l.status === "zugeordnet" ? " Die Buchung wird zurückgenommen." : ""))) return;
       this.dialog = null;
       this.$nextTick(() => { this.lieferscheinZurueck(l); this.db.lieferscheine = this.db.lieferscheine.filter((x) => x.id !== l.id); });

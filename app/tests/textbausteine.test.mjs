@@ -15,7 +15,7 @@ const db = () => ({
 });
 const kunde = { anrede: "Herr", name: "Thomas Müller", email: "t.mueller@example.org" };
 const projekt = { id: "p1", nr: "K-2026-031", titel: "Einbauschrank Flur", betreff: "Einbauschrank im Flur", angebotNr: "A-2026-014", angebotDatum: "2026-12-03" };
-const ich = { name: "Andreas Esser", gruss: "Liebe Grüße" };
+const ich = { name: "Michael Berger", gruss: "Liebe Grüße" };
 
 test("Standard: jeder Anlass hat einen Baustein, alle mit Unterschrift, IDs eindeutig", () => {
   const l = textbausteineStandard();
@@ -34,12 +34,12 @@ test("Anrede aus dem Kundenstamm, eigene Briefanrede hat Vorrang", () => {
   assert.equal(anredeText(null), "Sehr geehrte Damen und Herren,");
 });
 
-test("Angebot senden: wie Andreas es schreibt, mit Name des Benutzers und eigener Grußformel", () => {
+test("Angebot senden: wie Michael es schreibt, mit Name des Benutzers und eigener Grußformel", () => {
   const b = textbausteineStandard().find((x) => x.anlass === "angebot");
   const m = bausteinFuellen(b, { db: db(), kunde, projekt, benutzer: ich, beleg: "Angebot A-2026-014", heute: "2026-12-11" });
   assert.equal(m.betreff, "Ihr Angebot A-2026-014: Einbauschrank im Flur");
   assert.match(m.text, /^Sehr geehrter Herr Müller,\n\nvielen Dank für Ihre Anfrage\. Im Anhang finden Sie unser Angebot A-2026-014 für „Einbauschrank im Flur“/);
-  assert.match(m.text, /jederzeit kontaktieren\.\n\nLiebe Grüße\n\nAndreas Esser\nSchreinerei Muster GmbH\nTel\. 089 123\nwww\.example\.org\n$/);
+  assert.match(m.text, /jederzeit kontaktieren\.\n\nLiebe Grüße\n\nMichael Berger\nSchreinerei Muster GmbH\nTel\. 089 123\nwww\.example\.org\n$/);
   assert.deepEqual(m.fehlt, []);
 });
 

@@ -59,6 +59,8 @@ const app = (page, f, arg) => page.evaluate(([f, arg]) => new Function("a", "arg
 const warteBis = (page, f, ms = 30000) => page.waitForFunction(new Function(`const a = window.Alpine && Alpine.$data(document.body); return !!(a && a.db && (${f}));`), null, { timeout: ms, polling: 100 });
 async function bereit(page) {
   await warteBis(page, "true");
+  // Gerät ohne gewählte Person startet mit der Benutzerwahl (ohne Preise): hier arbeitet das Büro
+  await app(page, "if (a.personFehlt() && a.geraet.ansicht !== 'werkstatt') a.benutzerAnwenden(a.db.benutzer.find(b => a.rolle(b)?.preise));");
   await app(page, "a.dialog = null; a.assistent = null; a.tour = null;");
 }
 const gespeichert = (page) => warteBis(page, "a.gespeichert && !a.gs.fehler");

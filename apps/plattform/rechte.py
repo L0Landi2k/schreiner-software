@@ -18,9 +18,24 @@ from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER, eintraege_vereinen, vereini
 SICHTBAR_OHNE_PREISE = {
     "kunden", "projekte", "bestellungen", "lieferscheine", "termine", "zeiten", "benutzer", "rollen", "terminarten",
     "uhren", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine", "textbausteine", "aufgaben",
-    "feierabende", "stundenabschluesse", "kundenupdates", "checklisten", "inventuren",
+    "feierabende", "stundenabschluesse", "kundenupdates", "checklisten", "inventuren", "abwesenheiten",
     EINSTELLUNG, NUMMER, LAGERBUCH,
 }
+# Rolle „nur Zeiten“ (Kennzeichen ``nurZeiten`` an der Rolle, z. B. Azubi oder Aushilfe): Stempeluhr, eigenes
+# Stundenkonto, eigener Urlaub, eigene Termine. Von Projekten kommen nur die der eigenen Termine an, und davon nur
+# Titel, Kunde/Adresse, Hinweise und Unterlagen ohne „nur Büro“ (siehe _nur_zeiten_lesbar). Keine Kundenliste, kein
+# Material, keine Bestellungen, kein Lager.
+SICHTBAR_NUR_ZEITEN = {
+    "benutzer", "rollen", "terminarten", "termine", "zeiten", "uhren", "feierabende", "stundenabschluesse",
+    "abwesenheiten", "projekte", "kunden", "aufgaben", EINSTELLUNG,
+}
+NUR_ZEITEN_PROJEKT = ("id", "nr", "titel", "kundeId", "status", "montageTermin", "hinweise", "geaendert")
+NUR_ZEITEN_KUNDE = ("id", "nr", "name", "firma", "strasse", "plz", "ort")
+# Abwesenheiten (app/js/urlaub.js): Was Kollegen von einer genehmigten Abwesenheit sehen – Zeitraum und zählende Tage,
+# nie Art, Grund oder Bemerkung („krank“ ist für Kollegen nur „abwesend“). Anträge anderer sehen sie gar nicht.
+ABWESENHEIT_FUER_ALLE = ("id", "benutzerId", "person", "von", "bis", "halb", "status", "tage", "tageListe")
+# Was nur die Entscheidung des Büros setzt (eine Person ohne das Recht „Urlaub genehmigen“ schreibt es nie)
+ABWESENHEIT_ENTSCHEIDUNG = ("tage", "tageListe", "artName", "urlaub", "stunden", "krank", "entschiedenVon", "entschieden", "grund")
 # Mail-Klassen, die Rollen ohne Preise nie bekommen (zweite Sperre, falls „post“ für sie einmal sichtbar wird)
 POST_KLASSEN_NUR_PREISE = {"eingangsrechnung", "mahnung", "zahlung", "lieferantenangebot"}
 # Einstellungen, die Rollen ohne Preise weder sehen noch ändern (Posteingang, DATEV, KI-Kosten)
@@ -61,7 +76,7 @@ FREI_OHNE_PREISE = {"aufgaben", "lieferscheine", LAGERBUCH}
 # Stundenkonto der Kollegen: Übertrag und Beginn des Kontos sieht ohne Preisrecht nur die Person selbst.
 # ``wochenstunden`` fehlt nur, wer ohnehin bloß die eigenen Termine sieht: Mit „alle Termine“ rechnet der Wochenplan
 # (app/js/planung.js, wochenplan) daraus die Auslastung jeder Person.
-PERSON_NUR_EIGEN = ("kontoStart", "kontoAb")
+PERSON_NUR_EIGEN = ("kontoStart", "kontoAb", "urlaub")  # ``urlaub`` = Anspruch und Übertrag der Person
 PERSON_NUR_PLANUNG = ("wochenstunden",)
 FELDER_OHNE_PREISE = {
     # ``hinweise`` (anlegen, „gelesen“ für sich selbst, eigene aufheben) und ``verlauf`` (Einträge mit Beträgen bleiben)
@@ -103,14 +118,26 @@ class Sicht:
     person_id: str
     person_name: str
     system: bool = False  # Server selbst (Mail-Abruf, Import), nie ein Gerät
+    urlaub_genehmigen: bool | None = None  # None = wie ``voll`` (Rollen von vor dem Urlaubskonto)
+    nur_zeiten: bool = False
+    # nur bei ``nur_zeiten``: Projekte der eigenen Termine und deren Kunden (siehe sicht_fuer)
+    eigene_projekte: frozenset = frozenset()
+    eigene_kunden: frozenset = frozenset()
 
     @property
     def voll(self):
         return self.verwalter or self.preise
 
     @property
+    def urlaub(self):
+        """Darf Urlaub genehmigen, Krankmeldungen eintragen und sieht die Art jeder Abwesenheit."""
+        return self.verwalter or (self.voll if self.urlaub_genehmigen is None else bool(self.urlaub_genehmigen))
+
+    @property
     def kennung(self):
-        return f"{int(self.verwalter)}{int(self.voll)}{int(self.alle_termine or self.verwalter)}:{self.person_id}"
+        # Zusatz nur, wenn er vom früheren Verhalten abweicht: bestehende Geräte laden nicht alle neu
+        zusatz = ("u" if self.urlaub != self.voll else "") + ("z" if self.nur_zeiten else "")
+        return f"{int(self.verwalter)}{int(self.voll)}{int(self.alle_termine or self.verwalter)}{zusatz}:{self.person_id}"
 
 
 def sicht_fuer(mitglied):
@@ -126,13 +153,46 @@ def sicht_fuer(mitglied):
         rolle = d.daten if d else None
     if mitglied.verwalter:
         return Sicht(True, True, True, mitglied.person_id, (person or {}).get("name", ""))
+    name = (person or {}).get("name", "")
+    nur_zeiten = bool(rolle and rolle.get("nurZeiten") is True)
+    genehmigen = rolle.get("urlaubGenehmigen") if rolle and isinstance(rolle.get("urlaubGenehmigen"), bool) else None
+    projekte, kunden = frozenset(), frozenset()
+    if nur_zeiten:
+        projekte = eigene_projekte(mitglied.betrieb, mitglied.person_id, name)
+        kunden = frozenset(
+            str(k) for k in Datensatz.objects.filter(betrieb=mitglied.betrieb, liste="projekte", schluessel__in=projekte, geloescht=False)
+            .values_list("daten__kundeId", flat=True) if k)
     return Sicht(
         verwalter=False,
-        preise=bool(rolle and rolle.get("preise") is True),
-        alle_termine=bool(rolle and rolle.get("kalender") == "alle"),
+        # „nur Zeiten“ geht vor: nie Preise, nie fremde Termine, nie genehmigen
+        preise=bool(rolle and rolle.get("preise") is True) and not nur_zeiten,
+        alle_termine=bool(rolle and rolle.get("kalender") == "alle") and not nur_zeiten,
         person_id=mitglied.person_id,
-        person_name=(person or {}).get("name", ""),
+        person_name=name,
+        urlaub_genehmigen=False if nur_zeiten else genehmigen,
+        nur_zeiten=nur_zeiten,
+        eigene_projekte=projekte,
+        eigene_kunden=kunden,
     )
+
+
+def eigene_projekte(betrieb, person_id, person_name, heute=None):
+    """Projekte, die eine Person mit der Rolle „nur Zeiten“ sieht: die ihrer eigenen Termine, die noch nicht vorbei
+    sind (ab gestern, Zeitzonen-Spielraum), und das, auf das ihre Uhr gerade läuft."""
+    from .models import Datensatz
+
+    ab = ((heute or datetime.date.today()) - datetime.timedelta(days=1)).isoformat()
+    ids = set()
+    for d in Datensatz.objects.filter(betrieb=betrieb, liste__in=("termine", "uhren"), geloescht=False).values_list("liste", "daten"):
+        liste, t = d
+        if not isinstance(t, dict) or not t.get("projektId"):
+            continue
+        if liste == "uhren":
+            if person_id and t.get("benutzerId") == person_id:
+                ids.add(str(t["projektId"]))
+        elif person_name and t.get("person") == person_name and str(t.get("bis") or t.get("datum") or "") >= ab:
+            ids.add(str(t["projektId"]))
+    return frozenset(ids)
 
 
 def _entfernen(obj, pfad):
@@ -172,8 +232,20 @@ def lesbar(sicht, liste, schluessel, daten):
         return None
     if liste in EIGENE_LISTEN and not sicht.alle_termine and daten is not None and not _eigen_oder_fuer_alle(sicht, liste, daten):
         return None
+    if liste == "abwesenheiten" and daten is not None and not sicht.urlaub:
+        if not isinstance(daten, dict):
+            return None
+        if ist_eigen(sicht, liste, daten):
+            return daten
+        if daten.get("status") != "genehmigt":
+            return None
+        return {k: daten[k] for k in ABWESENHEIT_FUER_ALLE if k in daten}
     if sicht.preise:
         return daten
+    if sicht.nur_zeiten:
+        daten = _nur_zeiten_lesbar(sicht, liste, schluessel, daten)
+        if daten is None or liste in ("projekte", "kunden"):
+            return daten
     if liste == "benutzer" and isinstance(daten, dict) and schluessel != sicht.person_id:
         weg = PERSON_NUR_EIGEN + (() if sicht.alle_termine else PERSON_NUR_PLANUNG)
         if any(k in daten for k in weg):
@@ -196,6 +268,29 @@ def lesbar(sicht, liste, schluessel, daten):
     if liste == "projekte" and isinstance(d.get("dokumente"), list):
         d["dokumente"] = [x for x in d["dokumente"] if not dokument_nur_buero(x)]
     return d
+
+
+def _nur_zeiten_lesbar(sicht, liste, schluessel, daten):
+    """Filter für die Rolle „nur Zeiten“ (vor den allgemeinen Regeln für Rollen ohne Preise)."""
+    if liste not in SICHTBAR_NUR_ZEITEN:
+        return None
+    if daten is None:
+        return None if liste in ("projekte", "kunden", "aufgaben") else daten
+    if liste == "projekte":
+        if schluessel not in sicht.eigene_projekte or not isinstance(daten, dict):
+            return None
+        d = {k: copy.deepcopy(daten[k]) for k in NUR_ZEITEN_PROJEKT if k in daten}
+        d["dokumente"] = [x for x in daten.get("dokumente") or [] if not dokument_nur_buero(x)]
+        # leere Listen, damit die Web-App mit dem Projekt rechnen kann, ohne dass Inhalte ankommen
+        d.update({"positionen": [], "verlauf": [], "tags": []})
+        return d
+    if liste == "kunden":
+        if schluessel not in sicht.eigene_kunden or not isinstance(daten, dict):
+            return None
+        return {k: daten[k] for k in NUR_ZEITEN_KUNDE if k in daten}
+    if liste == "aufgaben":
+        return daten if isinstance(daten, dict) and sicht.person_name and daten.get("person") == sicht.person_name else None
+    return daten
 
 
 def dokument_nur_buero(d):
@@ -319,6 +414,10 @@ def schreiben(sicht, liste, schluessel, alt, neu, gesperrt=None, selbst_angelegt
     """
     if liste in STUNDEN_LISTEN:
         return _stunden_schreiben(sicht, liste, schluessel, alt, neu, gesperrt or (lambda b, m: False))
+    if liste == "abwesenheiten":
+        return _abwesenheit_schreiben(sicht, alt, neu, gesperrt or (lambda b, m: False))
+    if sicht.nur_zeiten and liste not in EIGENE_LISTEN:
+        return _nur_zeiten_schreiben(sicht, liste, schluessel, alt, neu)
     if liste == EINSTELLUNG and schluessel in GEHEIM_EINSTELLUNG:
         raise Abgelehnt("Schlüssel und Passwörter werden nicht am Server gespeichert")
     if liste == EINSTELLUNG and schluessel.startswith(NUR_SERVER_EINSTELLUNG) and not sicht.system:
@@ -470,6 +569,74 @@ def _inventur_schreiben(sicht, alt, neu):
             gezaehlt[k] = {"menge": v.get("menge"), "buch": v.get("buch"), "wer": sicht.person_name or v.get("wer", ""),
                            "zeit": v.get("zeit", "")}
     return {**alt, "gezaehlt": gezaehlt}
+
+
+def _nur_zeiten_schreiben(sicht, liste, schluessel, alt, neu):
+    """Rolle „nur Zeiten“: außer Zeiten, Uhr, eigenen Terminen, Feierabend und Abwesenheiten (eigene Regeln) nur
+    Hinweise an den eigenen Projekten (lesen bestätigen, neue anlegen) und das Abhaken zugewiesener Aufgaben."""
+    if liste == "projekte" and alt is not None and neu is not None and schluessel in sicht.eigene_projekte:
+        aus = copy.deepcopy(alt)
+        if "hinweise" in neu or "hinweise" in alt:
+            aus["hinweise"] = _hinweise_schreiben(sicht, alt.get("hinweise"), neu.get("hinweise"))
+        return aus
+    if liste == "aufgaben" and alt is not None and neu is not None and sicht.person_name and alt.get("person") == sicht.person_name:
+        return {**alt, **{k: neu[k] for k in ("erledigt", "erledigtAm", "erledigtVon") if k in neu}}
+    raise Abgelehnt("Mit dieser Rolle lassen sich nur Zeiten, eigene Termine und Abwesenheiten eintragen")
+
+
+def _monate(von, bis):
+    """Monate „JJJJ-MM“ von ``von`` bis ``bis`` (ISO-Datum), höchstens fünf Jahre."""
+    try:
+        j, m = int(str(von)[:4]), int(str(von)[5:7])
+        ende = str(bis or von)[:7]
+    except ValueError:
+        return
+    for _ in range(60):
+        monat = f"{j:04d}-{m:02d}"
+        if monat > ende:
+            return
+        yield monat
+        j, m = (j + 1, 1) if m == 12 else (j, m + 1)
+
+
+def _abwesenheit_fest(d, gesperrt):
+    """Genehmigte Abwesenheit, die in einen vom Büro bestätigten Monat des Stundenkontos reicht."""
+    if not isinstance(d, dict) or d.get("status") != "genehmigt":
+        return False
+    return any(gesperrt(d.get("benutzerId") or "", m) for m in _monate(d.get("von"), d.get("bis")))
+
+
+def _abwesenheit_schreiben(sicht, alt, neu, gesperrt):
+    """Urlaub, Krank und andere Abwesenheiten (app/js/urlaub.js).
+
+    Genehmigtes zählt im Stundenkonto: In einem bestätigten Monat ändert daran niemand etwas, bevor das Büro die
+    Bestätigung aufhebt. Mit dem Recht „Urlaub genehmigen“ sonst alles. Ohne: eigene Anträge stellen, ändern und
+    zurückziehen; eigenes Genehmigtes nur zurücknehmen, solange es ganz in der Zukunft liegt (wird wieder Antrag).
+    Nie selbst genehmigen, ablehnen oder die festgehaltenen Tage setzen.
+    """
+    if alt is not None and neu is not None and _gleich(alt, neu):
+        return alt
+    if not sicht.system and (_abwesenheit_fest(alt, gesperrt) or _abwesenheit_fest(neu, gesperrt)):
+        raise Abgelehnt("Der Monat ist im Stundenkonto bestätigt. Erst die Bestätigung aufheben.")
+    if sicht.urlaub:
+        return neu
+    if alt is not None and not (sicht.person_id and alt.get("benutzerId") == sicht.person_id):
+        raise Abgelehnt("Nur eigene Abwesenheiten")
+    if alt is not None:
+        status = alt.get("status")
+        heute = datetime.date.today().isoformat()
+        if status == "genehmigt" and not str(alt.get("von") or "") > heute:
+            raise Abgelehnt("Genehmigtes, das schon begonnen hat, nimmt das Büro zurück")
+        if status not in ("beantragt", "genehmigt"):
+            raise Abgelehnt("Entschiedene Anträge ändert das Büro. Bitte einen neuen Antrag stellen.")
+    if neu is None:
+        if alt is not None and alt.get("status") != "beantragt":
+            raise Abgelehnt("Genehmigtes wird zurückgenommen, nicht gelöscht")
+        return None
+    if neu.get("status") not in ("beantragt", "storniert"):
+        raise Abgelehnt("Genehmigen und ablehnen kann nur das Büro")
+    aus = {k: v for k, v in neu.items() if k not in ABWESENHEIT_ENTSCHEIDUNG}
+    return {**aus, "benutzerId": sicht.person_id, "person": sicht.person_name or neu.get("person", "")}
 
 
 def _stunden_schreiben(sicht, liste, schluessel, alt, neu, gesperrt):

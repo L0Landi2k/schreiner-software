@@ -78,7 +78,7 @@ def verdacht(stand, sicht):
 
 
 def _werkstatt(alle_termine=False):
-    return rechte.Sicht(verwalter=False, preise=False, alle_termine=alle_termine, person_id="b3", person_name="Tobias Esser")
+    return rechte.Sicht(verwalter=False, preise=False, alle_termine=alle_termine, person_id="b3", person_name="Felix Wagner")
 
 
 def _standard():
@@ -118,7 +118,7 @@ def test_demo_betrieb_ohne_preise_fuer_die_werkstatt(alle_termine):
 def test_buero_sieht_die_preise_weiter():
     """Gegenprobe: Mit Preisrecht bleibt alles da (sonst prüft der Test oben nichts)."""
     stand = json.loads(DEMO.read_text(encoding="utf-8"))
-    buero = rechte.Sicht(verwalter=False, preise=True, alle_termine=True, person_id="b1", person_name="Anton Rauscher")
+    buero = rechte.Sicht(verwalter=False, preise=True, alle_termine=True, person_id="b1", person_name="Karl Lindner")
     alle = verdacht(stand, buero)
     assert {"materialien.preis", "werte.stundensatz", "werte.fahrtKmPreis", "projekte.rabatt", "projekte.auftragStand.netto",
             "projekte.positionen[].preisManuell", "bestellungen.zeilen[].preis", "leistungen.fremd",

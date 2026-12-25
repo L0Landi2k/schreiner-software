@@ -23,7 +23,9 @@ export const ARTEN = [
   { id: "krank", name: "Krank" },
   { id: "abbau", name: "Überstunden abgebaut" },
 ];
-export const artName = (id) => (id === "korrektur" ? "Korrektur" : id === "frei" ? "Frei" : ARTEN.find((a) => a.id === id)?.name || id);
+export const artName = (id) => (id === "korrektur" ? "Korrektur" : id === "frei" ? "Frei" : id === "unbezahlt" ? "Unbezahlt frei" : ARTEN.find((a) => a.id === id)?.name || id);
+/** Bezeichnung eines Eintrags: Tage aus einer genehmigten Abwesenheit tragen den Namen ihrer Art. */
+export const eintragName = (e) => e?.name || artName(e?.art);
 
 /** Regeln mit Startwerten aufgefüllt (fehlende Felder nach einem Update). */
 export function regeln(db) {
@@ -75,6 +77,10 @@ export function sollTag(R, datum) {
   const pause = pausenMinuten(R, datum, t.beginn, t.ende);
   return { an: true, beginn: t.beginn, ende: t.ende, pause, stunden: r2((e - b - pause) / 60) };
 }
+/** Arbeitstag der Person: Arbeitstag laut Regel und, falls je Person eingetragen (Teilzeit), einer ihrer Wochentage. */
+export const arbeitstag = (R, benutzer, datum) => sollTag(R, datum).an && (!Array.isArray(benutzer?.arbeitstage) || !benutzer.arbeitstage.length || benutzer.arbeitstage.includes(wochentag(datum)));
+/** Liegt der Tag in der Zeit, in der die Person im Betrieb ist (Eintritt/Austritt, beide einschließlich)? */
+export const imBetrieb = (benutzer, datum) => !(benutzer?.eintritt && datum < benutzer.eintritt) && !(benutzer?.austritt && datum > benutzer.austritt);
 export const wochenSoll = (R) => r2(R.tage.reduce((s, _t, i) => s + sollTag(R, plusTage("2026-12-07", i)).stunden, 0)); // 07.12.2026 = Montag
 
 // ---------- Feiertage ----------
@@ -114,7 +120,7 @@ export const FEIERTAG_NAMEN = [...feiertage(2026, "BY").values()];
  * Betriebsurlaub/Brückentag, Urlaub oder Krank im Kalender.
  */
 export function freiGrund(db, R, benutzer, datum) {
-  if (!sollTag(R, datum).an) return "kein Arbeitstag";
+  if (!arbeitstag(R, benutzer, datum) || !imBetrieb(benutzer, datum)) return "kein Arbeitstag";
   const ft = feiertage(Number(datum.slice(0, 4)), R.feiertage, R.feiertageAus || []).get(datum);
   if (ft) return ft;
   const frei = (R.freieTage || []).find((t) => t.datum && t.datum <= datum && (t.bis && t.bis > t.datum ? t.bis : t.datum) >= datum);
@@ -124,7 +130,40 @@ export function freiGrund(db, R, benutzer, datum) {
     const t = (db.termine || []).find((x) => x.person === benutzer.name && arten.includes(x.art) && x.datum <= datum && (x.bis && x.bis > x.datum ? x.bis : x.datum) >= datum);
     if (t) return t.art;
   }
+  const abw = benutzer?.id ? abwesenheitAm(db, benutzer.id, datum) : null;
+  if (abw && !abw.a.halb) return abw.a.artName || "Abwesend";
   return null;
+}
+
+// ---------- Genehmigte Abwesenheiten (db.abwesenheiten, siehe urlaub.js) ----------
+/** Genehmigte Abwesenheit einer Person an einem Tag, der dabei zählt (Arbeitstag, kein Feiertag): { a, tag } oder null. */
+export function abwesenheitAm(db, benutzerId, datum) {
+  for (const a of db.abwesenheiten || []) {
+    if (a.benutzerId !== benutzerId || a.status !== "genehmigt" || a.von > datum || a.bis < datum) continue;
+    const tag = (a.tageListe || []).find((t) => t.datum === datum);
+    if (tag) return { a, tag };
+  }
+  return null;
+}
+/** Art im Stundenkonto für einen Tag aus einer genehmigten Abwesenheit. */
+const abwArt = (a) => (a.krank ? "krank" : a.stunden === "abbau" ? "abbau" : a.stunden === "ohne" ? "unbezahlt" : a.urlaub ? "urlaub" : "frei");
+/**
+ * Ganze Tage aus genehmigten Abwesenheiten als Einträge des Stundenkontos (nicht gespeichert, bis einschließlich
+ * `bis`). Ein echter Eintrag am selben Tag geht vor. Halbe Tage ergeben keinen Eintrag: Die Person trägt ihren
+ * Feierabend ein, das Soll des Tages ist dann halbiert (siehe vorschlag).
+ */
+export function abwesenheitEintraege(db, benutzerId, bis = "9999-12-31", echte = null) {
+  const belegt = new Set((echte || (db.feierabende || []).filter((e) => e.benutzerId === benutzerId)).filter((e) => e.art !== "korrektur").map((e) => e.datum));
+  const out = [];
+  for (const a of db.abwesenheiten || []) {
+    if (a.benutzerId !== benutzerId || a.status !== "genehmigt" || a.halb) continue;
+    for (const t of a.tageListe || []) {
+      if (t.datum > bis || belegt.has(t.datum)) continue;
+      belegt.add(t.datum);
+      out.push({ id: `abw-${a.id}-${t.datum}`, benutzerId, person: a.person || "", datum: t.datum, art: abwArt(a), name: a.artName || "", soll: zahl(t.soll), notiz: "", virtuell: true, abwesenheitId: a.id });
+    }
+  }
+  return out;
 }
 
 // ---------- Ein Tag ----------
@@ -136,6 +175,7 @@ export function tagRechnen(e) {
   const soll = r2(zahl(e.soll));
   if (e.art === "korrektur") return { ist: 0, soll: 0, diff: r2(zahl(e.stunden)) };
   if (e.art === "urlaub" || e.art === "krank" || e.art === "frei") return { ist: soll, soll, diff: 0 };
+  if (e.art === "unbezahlt") return { ist: 0, soll: 0, diff: 0 };
   if (e.art === "abbau") return { ist: 0, soll, diff: r2(-soll) };
   const b = minuten(e.beginn), en = minuten(e.ende);
   if (b === null || en === null) return { ist: 0, soll, diff: 0 };
@@ -155,29 +195,41 @@ export function vorschlag(db, benutzer, datum) {
   const uhr = (db.uhren || []).find((u) => eigen(u) && lokalDatum(u.start) === datum);
   const zeiten = (db.zeiten || []).filter((z) => eigen(z) && z.datum === datum && z.projektId).sort((a, b) => String(b.bis || b.von || "").localeCompare(String(a.bis || a.von || "")));
   const projektId = uhr?.projektId || zeiten[0]?.projektId || "";
-  const beginn = s.beginn || R.tage.find((t) => t.an && t.beginn)?.beginn || "07:00", ende = frei ? "" : s.ende;
+  const beginn = s.beginn || R.tage.find((t) => t.an && t.beginn)?.beginn || "07:00";
+  // Halber Tag Urlaub o. Ä.: Soll halbiert, Feierabend entsprechend früher vorgeschlagen. „Überstunden abbauen“ lässt
+  // das Soll stehen, das Minus ergibt sich aus der kürzeren Anwesenheit.
+  const abw = abwesenheitAm(db, benutzer.id, datum), halb = !frei && !!abw?.a.halb && abw.a.stunden !== "abbau";
+  const soll = frei ? 0 : halb ? r2(s.stunden / 2) : s.stunden;
+  const ende = frei ? "" : halb ? uhrzeit(minuten(beginn) + Math.round((soll * 60) / (zahl(R.schritt) || 15)) * (zahl(R.schritt) || 15)) : s.ende;
   return {
     id: eintragId(benutzer.id, datum), benutzerId: benutzer.id, person: benutzer.name, datum, art: "arbeit",
     beginn, ende, pause: ende ? pausenMinuten(R, datum, beginn, ende) : 0, mittagAusgelassen: false,
-    soll: frei ? 0 : s.stunden, projektId, notiz: "",
+    soll, projektId, notiz: "",
   };
 }
 
 // ---------- Konto ----------
-const eigeneEintraege = (db, benutzerId) => (db.feierabende || []).filter((e) => e.benutzerId === benutzerId);
+const heuteLokal = () => lokalDatum(Date.now());
+/** Einträge einer Person: gespeicherte Feierabende und, bis einschließlich `bis`, die Tage aus genehmigten Abwesenheiten. */
+function eigeneEintraege(db, benutzerId, bis = "") {
+  const echte = (db.feierabende || []).filter((e) => e.benutzerId === benutzerId);
+  return bis ? [...echte, ...abwesenheitEintraege(db, benutzerId, bis, echte)] : echte;
+}
 
 /** Ab wann das Konto einer Person läuft: eingetragenes Startdatum, sonst ihr erster Eintrag. */
 export function kontoAb(db, benutzer) {
-  if (benutzer.kontoAb) return benutzer.kontoAb;
+  const spaeter = (d) => (d && benutzer.eintritt && benutzer.eintritt > d ? benutzer.eintritt : d); // nie vor dem Eintritt
+  if (benutzer.kontoAb) return spaeter(benutzer.kontoAb);
   const tage = eigeneEintraege(db, benutzer.id).filter((e) => e.art !== "korrektur").map((e) => e.datum).sort();
-  return tage[0] || "";
+  return spaeter(tage[0] || "");
 }
 export const nimmtTeil = (b) => !!b && b.ueberstunden !== false;
 
 /** Arbeitstage ohne Eintrag von `von` bis `bis` (beide einschließlich), ohne freie Tage. */
 export function fehlendeTage(db, benutzer, von, bis) {
   if (!von || !bis || von > bis) return [];
-  const R = regeln(db), da = new Set(eigeneEintraege(db, benutzer.id).map((e) => e.datum));
+  // Korrekturen (Auszahlung, Übertrag) sind kein Tageseintrag: Ein Tag mit Korrektur, aber ohne Feierabend, fehlt weiter
+  const R = regeln(db), da = new Set(eigeneEintraege(db, benutzer.id, bis).filter((e) => e.art !== "korrektur").map((e) => e.datum));
   const out = [];
   for (let d = von, n = 0; d <= bis && n < 400; d = plusTage(d, 1), n++) if (!da.has(d) && !freiGrund(db, R, benutzer, d)) out.push(d);
   return out;
@@ -191,9 +243,10 @@ export function offeneTage(db, benutzer, heute) {
 }
 
 /** Saldo einer Person (Übertrag + alle Abweichungen), wahlweise nur bis einschließlich `bis`. */
-export function saldo(db, benutzer, bis = "9999-12-31") {
+export function saldo(db, benutzer, bis = "9999-12-31", heute = heuteLokal()) {
   let s = zahl(benutzer.kontoStart);
-  for (const e of eigeneEintraege(db, benutzer.id)) if (e.datum <= bis) s += tagRechnen(e).diff;
+  // Tage aus Abwesenheiten zählen erst, wenn sie da sind (genehmigter Abbau nächste Woche mindert das Konto noch nicht)
+  for (const e of eigeneEintraege(db, benutzer.id, bis < heute ? bis : heute)) if (e.datum <= bis) s += tagRechnen(e).diff;
   return r2(s);
 }
 
@@ -210,7 +263,7 @@ export function selbstAenderbar(db, benutzerId, datum, heute) {
 export function monat(db, benutzer, monatText, heute) {
   const R = regeln(db), erster = monatText + "-01";
   const letzter = iso(new Date(Number(monatText.slice(0, 4)), Number(monatText.slice(5, 7)), 0, 12)); // Tag 0 des Folgemonats
-  const eintraege = eigeneEintraege(db, benutzer.id).filter((e) => monatVon(e.datum) === monatText);
+  const eintraege = eigeneEintraege(db, benutzer.id, heute).filter((e) => monatVon(e.datum) === monatText);
   const ab = kontoAb(db, benutzer);
   const tage = [];
   const ende = letzter < heute ? letzter : heute;
@@ -224,18 +277,27 @@ export function monat(db, benutzer, monatText, heute) {
   for (const e of eintraege.filter((x) => x.art === "korrektur")) tage.push({ datum: e.datum, eintrag: e, ...tagRechnen(e) });
   tage.sort((a, b) => b.datum.localeCompare(a.datum) || (a.eintrag?.art === "korrektur") - (b.eintrag?.art === "korrektur"));
   const summe = r2(eintraege.reduce((s, e) => s + tagRechnen(e).diff, 0));
-  const vorher = saldo(db, benutzer, plusTage(erster, -1));
+  const vorher = saldo(db, benutzer, plusTage(erster, -1), heute);
+  const zaehle = (art) => r2(eintraege.filter((e) => e.art === art).length + halbeTage(db, benutzer.id, monatText, heute, art) / 2);
   return {
     monat: monatText, tage, summe, vorher, nachher: r2(vorher + summe),
     fehlt: tage.filter((t) => t.fehlt).length,
     eingetragen: eintraege.filter((e) => e.art !== "korrektur").length,
+    urlaubstage: zaehle("urlaub"), kranktage: zaehle("krank"),
     abschluss: abschluss(db, benutzer.id, monatText),
   };
 }
 
+/** Anzahl halber Tage einer Art (Urlaub, Krank) aus genehmigten Abwesenheiten in einem Monat, bis heute. */
+function halbeTage(db, benutzerId, monatText, heute, art) {
+  let n = 0;
+  for (const a of db.abwesenheiten || []) if (a.benutzerId === benutzerId && a.status === "genehmigt" && a.halb && abwArt(a) === art) n += (a.tageListe || []).filter((t) => monatVon(t.datum) === monatText && t.datum <= heute).length;
+  return n;
+}
+
 /** Übersicht fürs Büro: je Person mit Konto der Monat und der Gesamtsaldo. */
 export function teamMonat(db, monatText, heute) {
-  return (db.benutzer || []).filter((b) => b.name && nimmtTeil(b)).map((b) => ({ benutzer: b, ...monat(db, b, monatText, heute), saldo: saldo(db, b) }));
+  return (db.benutzer || []).filter((b) => b.name && nimmtTeil(b)).map((b) => ({ benutzer: b, ...monat(db, b, monatText, heute), saldo: saldo(db, b, undefined, heute) }));
 }
 
 /** Datensatz für die Bestätigung eines Monats (Büro). Hält Summe und Saldo zum Zeitpunkt fest. */
@@ -260,14 +322,18 @@ export function dauerText(std) {
 export function monatCsv(db, monatText, heute, projektName = () => "") {
   const z = (n) => r2(n).toLocaleString("de-DE", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   const q = (s) => /[;"\n]/.test(String(s)) ? `"${String(s).replace(/"/g, '""')}"` : String(s ?? "");
-  const zeilen = [["Person", "Datum", "Art", "Beginn", "Feierabend", "Pause Min.", "Ist Std.", "Soll Std.", "Über-/Minusstunden", "Kommission", "Notiz"].join(";")];
+  const zeilen = [["Person", "Datum", "Art", "Beginn", "Feierabend", "Pause Min.", "Ist Std.", "Soll Std.", "Über-/Minusstunden", "Kommission", "Notiz", "Tage"].join(";")];
   for (const p of teamMonat(db, monatText, heute)) {
     for (const t of p.tage.slice().reverse()) {
       const e = t.eintrag;
       if (!e && !t.fehlt) continue;
-      zeilen.push([p.benutzer.name, t.datum, e ? artName(e.art) : "fehlt", e?.art === "arbeit" ? e.beginn : "", e?.art === "arbeit" ? e.ende : "", e?.art === "arbeit" ? zahl(e.pause) : "", z(t.ist), z(t.soll), z(t.diff), e ? (e.projektId ? projektName(e.projektId) : e.art === "arbeit" ? "Werkstatt" : "") : "", e?.notiz || ""].map(q).join(";"));
+      zeilen.push([p.benutzer.name, t.datum, e ? eintragName(e) : "fehlt", e?.art === "arbeit" ? e.beginn : "", e?.art === "arbeit" ? e.ende : "", e?.art === "arbeit" ? zahl(e.pause) : "", z(t.ist), z(t.soll), z(t.diff), e ? (e.projektId ? projektName(e.projektId) : e.art === "arbeit" ? "Werkstatt" : "") : "", e?.notiz || "", e && ["urlaub", "krank"].includes(e.art) ? "1" : ""].map(q).join(";"));
     }
-    zeilen.push([p.benutzer.name, "", "Summe Monat", "", "", "", "", "", z(p.summe), "", `Saldo Monatsende ${z(p.nachher)}`].map(q).join(";"));
+    zeilen.push([p.benutzer.name, "", "Summe Monat", "", "", "", "", "", z(p.summe), "", `Saldo Monatsende ${z(p.nachher)}`, ""].map(q).join(";"));
+    // Urlaubs- und Kranktage des Monats für den Lohn (halbe Tage als 0,5)
+    const tg = (n) => r2(n).toLocaleString("de-DE");
+    if (p.urlaubstage) zeilen.push([p.benutzer.name, "", "Urlaubstage", "", "", "", "", "", "", "", "", tg(p.urlaubstage)].map(q).join(";"));
+    if (p.kranktage) zeilen.push([p.benutzer.name, "", "Kranktage", "", "", "", "", "", "", "", "", tg(p.kranktage)].map(q).join(";"));
   }
   return "﻿" + zeilen.join("\r\n") + "\r\n";
 }
