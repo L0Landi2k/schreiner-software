@@ -14,6 +14,11 @@ export const zahl = (v) => {
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const pct = (v) => zahl(v) / 100;
 
+/** Stückzahl einer Position: ganze Stück, mindestens 1 (eine Regel für Kalkulation, Material und Nachkalkulation). */
+export const stueckZahl = (v) => Math.max(1, Math.round(zahl(v)) || 1);
+/** Menge einer Kalkulationszeile: nie negativ. */
+const mengeVon = (v) => Math.max(0, zahl(v));
+
 export function findeMaterial(db, id) {
   return db.materialien.find((m) => m.id === id) || null;
 }
@@ -46,7 +51,7 @@ export function materialPreis(db, material) {
 
 /** Eine Kalkulationszeile ausrechnen. Liefert Anteile für Material, Lohn, Fremdleistung und Minuten. */
 export function zeileRechnen(db, zeile) {
-  const menge = zahl(zeile.menge);
+  const menge = mengeVon(zeile.menge);
   const leer = { name: zeile.name || "", einheit: zeile.einheit || "", material: 0, lohn: 0, fremd: 0, minuten: 0, summe: 0, fehlt: false };
   if (zeile.typ === "material") {
     const m = findeMaterial(db, zeile.ref);
@@ -63,16 +68,23 @@ export function zeileRechnen(db, zeile) {
     return out;
   }
   // freie Zeile: Stunden und/oder Materialbetrag (Einkauf) von Hand
-  const w = db.werte;
-  const lohn = zahl(zeile.stunden) * zahl(w.stundensatz) * (menge || 1);
-  const material = zahl(zeile.betrag) * (1 + pct(w.materialzuschlag)) * (menge || 1);
-  return { ...leer, name: zeile.name || "Freie Zeile", einheit: zeile.einheit || "psch", lohn, material, minuten: zahl(zeile.stunden) * 60 * (menge || 1), summe: lohn + material };
+  // Ohne Angabe gilt Menge 1; eine eingetragene 0 zählt als 0. Negative Stunden gibt es nicht.
+  const w = db.werte, n = freieMenge(zeile), stunden = Math.max(0, zahl(zeile.stunden));
+  const lohn = stunden * zahl(w.stundensatz) * n;
+  const material = zahl(zeile.betrag) * (1 + pct(w.materialzuschlag)) * n;
+  return { ...leer, name: zeile.name || "Freie Zeile", einheit: zeile.einheit || "psch", lohn, material, minuten: stunden * 60 * n, summe: lohn + material };
+}
+
+/** Menge einer freien Zeile: leer = 1, sonst die eingetragene Menge (0 bleibt 0). */
+export function freieMenge(zeile) {
+  const m = zeile?.menge;
+  return m === undefined || m === null || m === "" ? 1 : mengeVon(m);
 }
 
 export function runden(db, betrag) {
   const schritt = zahl(db.werte.rundung);
   if (schritt <= 0) return r2(betrag);
-  return Math.ceil((betrag - 0.005) / schritt) * schritt;
+  return r2(Math.ceil((betrag - 0.005) / schritt) * schritt); // r2: Schritte wie 0,05 hinterlassen sonst Gleitkomma-Reste
 }
 
 /**
@@ -92,42 +104,89 @@ export function positionRechnen(db, pos, umlage = 0) {
   const selbstkosten = material + lohn + fremd;
   const gewinnBasis = w.gewinnImStundensatz ? material + fremd : selbstkosten;
   const gewinn = gewinnBasis * pct(w.gewinn);
-  const stueck = Math.max(1, zahl(pos.stueck) || 1);
+  const stueck = stueckZahl(pos.stueck);
   const manuell = pos.preisManuell !== null && pos.preisManuell !== undefined && pos.preisManuell !== "";
   const anteil = manuell ? 0 : zahl(umlage);
   const berechnet = runden(db, selbstkosten + gewinn + anteil);
-  const einzel = manuell ? zahl(pos.preisManuell) : berechnet;
+  const einzel = manuell ? r2(zahl(pos.preisManuell)) : berechnet; // Preis von Hand auf Cent: Gesamt = Einzel × Menge
   return { zeilen, material, kleinmaterial, lohn, fremd, minuten, stunden: minuten / 60, selbstkosten, gewinn, umlage: anteil, berechnet, manuell, einzel, stueck, gesamt: r2(einzel * stueck), stundenGesamt: (minuten / 60) * stueck };
+}
+
+/**
+ * Prüfwert für den Inhalt einer Position, soweit er den Preis bestimmt: Zeilen (Art, Verweis, Menge, Stunden,
+ * Betrag) und Preis von Hand, ohne Stückzahl, Texte und Maße. Ändern sich nur Stundensatz, Zuschläge, Leistungen
+ * oder Materialpreise, bleibt er gleich: So erkennt der Auftrag, ob die Position selbst geändert wurde.
+ */
+export function positionPruef(pos) {
+  const manuell = pos.preisManuell !== null && pos.preisManuell !== undefined && pos.preisManuell !== "";
+  const text = JSON.stringify([manuell ? r2(zahl(pos.preisManuell)) : null, (pos.zeilen || []).map((z) => (z.typ === "material" || z.typ === "leistung" ? [z.typ, z.ref || "", mengeVon(z.menge)] : ["frei", freieMenge(z), Math.max(0, zahl(z.stunden)), zahl(z.betrag)]))]);
+  let a = 0x811c9dc5, b = 0x1b873593; // zwei einfache 32-Bit-Prüfsummen (FNV-1a und eine zweite mit anderem Faktor)
+  for (let i = 0; i < text.length; i++) { const c = text.charCodeAt(i); a = Math.imul(a ^ c, 0x01000193); b = Math.imul(b ^ c, 0x85ebca6b) + i; }
+  return (a >>> 0).toString(36) + "-" + (b >>> 0).toString(36);
 }
 
 /**
  * Ein ganzes Projekt (Kommission) ausrechnen. Die An- und Abfahrt (projekt.anfahrt) ist keine eigene
  * Angebotsposition: Ihr Preis wird anteilig nach Positionswert auf die berechneten Positionen umgelegt.
- * Ausgenommen sind Positionen mit Preis von Hand und Nachträge. Nach dem Auftrag gilt die beim Auftrag
- * festgehaltene Umlage (auftragStand.umlage), damit sich beauftragte Preise nicht still verschieben.
+ * Ausgenommen sind Positionen mit Preis von Hand und Nachträge.
+ *
+ * Nach dem Auftrag steht der Verkaufspreis fest (auftragStand.fest, je Position Einzelpreis, Stückzahl, Preis ohne
+ * Anfahrt und Prüfwert des Inhalts): Geänderte Stundensätze, Zuschläge, Leistungen oder Materialpreise ändern ihn
+ * nicht mehr. Erst wenn die Position selbst geändert wird (Zeilen, Preis von Hand, Stückzahl), weicht ihr Preis
+ * vom Auftrag ab und wird als Nachtrag gemeldet. Kosten, Stunden und Material rechnen immer mit dem heutigen Stand.
+ * Je Position zusätzlich: `menge` (Menge im Beleg), `fest` (Preis laut Auftrag), `heuteGesamt` (mit heutigen Werten),
+ * `umlageBetrag` (An- und Abfahrt, die wirklich im Preis steckt), `mengeDelta` (nur die Stückzahl wurde geändert).
+ * Aufträge von vor dieser Regel (ohne `fest`) rechnen wie bisher mit der festgehaltenen Umlage je Stück.
  */
 export function projektRechnen(db, projekt) {
   const anfahrt = anfahrtRechnen(db, projekt.anfahrt);
   const roh = (projekt.positionen || []).map((p) => ({ p, r: positionRechnen(db, p) }));
-  const fest = projekt.auftragStand ? projekt.auftragStand.umlage || {} : null;
+  const st = projekt.auftragStand || null;
+  const fest = st ? st.umlage || {} : null, laut = st?.fest || null;
   const umlage = new Map();
   if (fest) {
-    for (const { p } of roh) if (zahl(fest[p.id])) umlage.set(p.id, zahl(fest[p.id]));
+    for (const { p, r } of roh) {
+      const u = zahl(fest[p.id]), f = laut?.[p.id];
+      // Die Anfahrt eines Auftrags ist ein fester Betrag je Position: Mehr Stück vervielfachen sie nicht.
+      if (u) umlage.set(p.id, f ? (u * stueckZahl(f.stueck)) / r.stueck : u);
+    }
   } else if (anfahrt.preis > 0) {
     const empfaenger = roh.filter(({ p, r }) => !r.manuell && !p.nachtrag && r.berechnet > 0);
     const basis = empfaenger.reduce((s, { r }) => s + r.berechnet * r.stueck, 0);
     for (const { p, r } of empfaenger) umlage.set(p.id, (anfahrt.preis * ((r.berechnet * r.stueck) / basis)) / r.stueck);
   }
-  const positionen = roh.map(({ p, r }) => ({ position: p, ...(umlage.has(p.id) ? positionRechnen(db, p, umlage.get(p.id)) : r) }));
+  const positionen = roh.map(({ p, r }) => {
+    const mit = umlage.has(p.id) ? positionRechnen(db, p, umlage.get(p.id)) : r;
+    const x = { position: p, ...mit, menge: mit.stueck, ohneUmlage: r.einzel, fest: false, heuteGesamt: mit.gesamt, umlageBetrag: r2(mit.gesamt - r.gesamt), mengeDelta: 0 };
+    const f = laut?.[p.id];
+    if (!f || p.nachtrag) return x;
+    const fStueck = stueckZahl(f.stueck), auftrag = r2(zahl(f.einzel) * fStueck), pruef = positionPruef(p), la = p.lautAuftrag;
+    const festUmlage = r2((zahl(f.einzel) - zahl(f.ohne)) * fStueck);
+    if (la) {
+      // Als Nachtrag ausgewiesen (oder Änderung nicht berechnet): Die Position steht im Beleg wie beauftragt.
+      // Wird sie danach noch einmal geändert, zählt nur der Unterschied zum damals anerkannten Stand.
+      const gleich = stueckZahl(la.stueck) === mit.stueck && la.pruef === pruef;
+      const nurMenge = !gleich && la.pruef === pruef && pruef === f.pruef;
+      const delta = gleich ? 0 : nurMenge ? (mit.stueck - stueckZahl(la.stueck)) * zahl(f.ohne) : mit.gesamt - zahl(la.wert);
+      const gesamt = r2(auftrag + delta);
+      return { ...x, fest: true, menge: fStueck, einzel: gleich ? r2(zahl(f.einzel)) : r2(gesamt / fStueck), gesamt, ohneUmlage: zahl(f.ohne), umlageBetrag: festUmlage, mengeDelta: nurMenge ? mit.stueck - stueckZahl(la.stueck) : 0 };
+    }
+    if (pruef !== f.pruef) return x; // Position selbst geändert: heutige Werte, Anfahrt bleibt der Betrag vom Auftrag
+    if (mit.stueck === fStueck) return { ...x, fest: true, einzel: r2(zahl(f.einzel)), gesamt: auftrag, ohneUmlage: zahl(f.ohne), umlageBetrag: festUmlage };
+    // Nur die Stückzahl geändert: jedes Stück mehr oder weniger zum beauftragten Stückpreis ohne Anfahrt
+    const gesamt = r2(auftrag + (mit.stueck - fStueck) * zahl(f.ohne));
+    return { ...x, fest: true, einzel: r2(gesamt / mit.stueck), gesamt, ohneUmlage: zahl(f.ohne), umlageBetrag: festUmlage, mengeDelta: mit.stueck - fStueck };
+  });
   const summe = positionen.reduce((s, p) => s + p.gesamt, 0);
   const rabatt = r2(summe * Math.min(1, Math.max(0, pct(projekt.rabatt))));
   const netto = r2(summe - rabatt);
   const mwst = r2(netto * pct(db.werte.mwst));
   const k = (f) => positionen.reduce((s, p) => s + p[f] * p.stueck, 0);
-  const verteilt = r2(k("umlage"));
+  // „verteilt“ ist, was nach der Preisrundung wirklich in den Positionspreisen steckt (nicht der gerechnete Anteil)
+  const verteilt = r2(positionen.reduce((s, p) => s + p.umlageBetrag, 0));
   return {
     positionen, summe: r2(summe), rabatt, netto, mwst, brutto: r2(netto + mwst), stunden: k("stunden"), material: k("material"), lohn: k("lohn"), fremd: k("fremd"), selbstkosten: k("selbstkosten"),
-    anfahrt: { ...anfahrt, verteilt, festgeschrieben: !!fest, nichtVerteilt: !fest && anfahrt.preis > 0 && verteilt === 0 && positionen.length > 0 },
+    anfahrt: { ...anfahrt, verteilt, festgeschrieben: !!fest, nichtVerteilt: !fest && anfahrt.preis > 0 && umlage.size === 0 && positionen.length > 0 },
   };
 }
 
@@ -316,12 +375,12 @@ export function entnommenMenge(projekt, materialId, bedarf) {
 export function materialBedarf(db, projekt) {
   const map = new Map();
   for (const pos of projekt.positionen || []) {
-    const stueck = Math.max(1, zahl(pos.stueck) || 1);
+    const stueck = stueckZahl(pos.stueck);
     for (const z of pos.zeilen || []) {
       if (z.typ !== "material") continue;
       const m = findeMaterial(db, z.ref);
       if (!m) continue;
-      map.set(m.id, (map.get(m.id) || 0) + zahl(z.menge) * stueck);
+      map.set(m.id, (map.get(m.id) || 0) + mengeVon(z.menge) * stueck);
     }
   }
   return [...map.entries()].map(([id, netto]) => {

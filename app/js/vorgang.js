@@ -7,6 +7,7 @@ import * as A from "./ablauf.js";
 import * as S from "./stunden.js";
 import { tabelleLesen } from "./tabelle.js";
 import { blattVon, blattLeer } from "./blatt.js";
+import { doppelteNummern } from "./abgleich.js";
 
 const heute = () => A.isoTag(new Date());
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
@@ -130,11 +131,20 @@ export function vorgang() {
 
     // ---------- Angebot senden, nachfassen, Ergebnis ----------
     angebotStand(p) { return A.angebotsStand(this.db, p, heute()); },
-    angebotSendenDialog(p) { this.angebotErstellen(p); this.dialog = { art: "angebotSenden", projekt: p }; },
-    angebotAlsGesendet(p) {
+    async angebotSendenDialog(p) { p = await this.angebotBereit(p); if (p) this.dialog = { art: "angebotSenden", projekt: p }; },
+    /** Nach einer Änderung noch einmal senden: neues Datum, die frühere Fassung bleibt in der Liste. */
+    angebotNeueFassung(p) { p.angebotDatum = heute(); return this.angebotSendenDialog(p); },
+    /**
+     * Angebot als gesendet vermerken und seinen Stand festhalten (p.angebotFassungen): Positionen, Preise, Texte,
+     * Firma. `stand` = was beim Erzeugen des PDFs in der Druckansicht stand (sonst der Stand von jetzt).
+     */
+    angebotAlsGesendet(p, wie = "", stand = null) {
       A.angebotGesendet(this.db, p, heute());
       if (A.phase(this.db, p) < 1) this.statusSetzen(p, this.db.status[1]);
-      this.verlauf(p, `Angebot ${p.angebotNr} gesendet, Wiedervorlage ${this.datum(p.angebotInfo.wiedervorlage)}`);
+      const f = { ...(stand && stand.art === "Angebot" && stand.nr === p.angebotNr ? JSON.parse(JSON.stringify(stand)) : this.angebotJetzt(p)), id: id(), gesendet: heute(), wie: wie || "" };
+      (p.angebotFassungen ||= []).push(f);
+      const n = p.angebotFassungen.length;
+      this.verlauf(p, `Angebot ${p.angebotNr}${n > 1 ? ` (${n}. Fassung)` : ""} über ${this.euro(f.brutto)} gesendet, Wiedervorlage ${this.datum(p.angebotInfo.wiedervorlage)}`);
       this.dialog = null;
       this.melde(`Gesendet. Wiedervorlage am ${this.datum(p.angebotInfo.wiedervorlage)}.`);
     },
@@ -170,14 +180,34 @@ export function vorgang() {
       this.verlauf(p, `${n} Nachtrags-Position${n === 1 ? "" : "en"} angelegt`);
       this.melde("Als Nachtrag ausgewiesen. Das Nachtragsangebot findest du unter Angebot.");
     },
+    /** Vor der Schlussrechnung: offene Abweichungen als Nachtrag ausweisen oder nicht berechnen, dann weiter zur Rechnung. */
+    abweichungKlaeren(p, wie) {
+      if (wie === "nachtrag") this.nachtragAusweisen(p);
+      else { const n = A.nachtragVerwerfen(this.db, p, heute()); if (n) this.verlauf(p, `${n} Änderung${n === 1 ? "" : "en"} seit dem Auftrag nicht berechnet`); }
+      this.dialog = null;
+      this.$nextTick(() => this.schlussErstellen(p));
+    },
     hatNachtrag(p) { return (p.positionen || []).some((x) => x.nachtrag); },
     /** Neue Position anhängen; nach Auftragserteilung automatisch als Nachtrag. */
     posHinzu(p, pos) { if (p.auftragStand) pos.nachtrag = heute(); p.positionen.push(pos); return pos; },
     nachtragZeigen(p) { this.druck = { art: "angebot", id: p.id, nachtrag: true }; },
-    druckPositionen() {
-      const p = this.druckProjekt;
-      if (!p) return null;
-      return this.druck.nachtrag ? { ...p, positionen: p.positionen.filter((x) => x.nachtrag) } : p;
+    // ---------- Doppelt vergebene Belegnummern (zwei Geräte ohne Verbindung) ----------
+    nummernDoppelt() { return this.werkstatt() ? [] : doppelteNummern(this.db); },
+    doppeltText(d) {
+      const wer = d.eintraege.map((e) => e.kunde).join(", ");
+      return d.art === "rechnung" ? `Rechnungsnummer ${d.nr} ist doppelt vergeben (${wer}). Eine der beiden stornieren und neu stellen.` : `Angebotsnummer ${d.nr} ist doppelt vergeben (${wer}). Eines der beiden Angebote braucht eine neue Nummer.`;
+    },
+    /** Dem später angelegten der beiden Angebote eine neue Nummer geben; gesendete Fassungen behalten die alte. */
+    async angebotNeuNummerieren(d) {
+      const pid = d.eintraege.at(-1)?.projektId;
+      if (!pid || !(await this.nummerVorbereiten("angebot"))) return;
+      const p = this.db.projekte.find((x) => x.id === pid);
+      if (!p) return;
+      const alt = p.angebotNr;
+      p.angebotNr = this.nummer("angebot");
+      this.verlauf(p, `Angebotsnummer ${alt} war doppelt vergeben: neue Nummer ${p.angebotNr}. Bitte dem Kunden eine neue Fassung senden.`);
+      this.melde(`„${p.titel}“ hat jetzt die Angebotsnummer ${p.angebotNr}.`);
+      this.gehe("projekt", p.id, "angebot");
     },
 
     // ---------- Bauteil-Bibliothek ----------
@@ -190,7 +220,7 @@ export function vorgang() {
     bibliothekOeffnen(p) { this.bausteinWahl = { suche: "", gruppe: "" }; this.dialog = { art: "bausteine", projekt: p, anzahl: {} }; },
     bausteinEinfuegen(p, b, stueck = 1) {
       const pos = this.posHinzu(p, A.positionAusBaustein(this.db, b, id));
-      pos.stueck = Math.max(1, R.zahl(stueck) || 1);
+      pos.stueck = R.stueckZahl(stueck);
       this.melde(`„${b.name}“ eingefügt${pos.nachtrag ? " (als Nachtrag)" : ""}.`);
     },
     alsBaustein(pos) {
@@ -491,7 +521,10 @@ export function vorgang() {
       this.db.firma.name = "Schreinerei Muster (Demo)";
       this.db.firma.zusatz = "Demo-Betrieb mit erfundenen Daten";
       this.db.firma.logoUrl = "";
-      for (const f of ["strasse", "telefon", "fax", "email", "web", "ustid", "register", "inhaber", "kammer"]) this.db.firma[f] = { strasse: "Werkstattweg 1", telefon: "089 000000", email: "demo@example.org" }[f] || "";
+      // Erfundene Bankverbindung und Steuernummer, damit im Demo-Betrieb Rechnungen gestellt werden können
+      for (const f of ["strasse", "telefon", "fax", "email", "web", "ustid", "register", "inhaber", "kammer", "steuernr", "bank", "iban", "bic"]) this.db.firma[f] = { strasse: "Werkstattweg 1", telefon: "089 000000", email: "demo@example.org", steuernr: "000/000/00000 (Demo)", bank: "Musterbank (Demo)", iban: "DE00 0000 0000 0000 0000 00" }[f] || "";
+      // Gesendete Angebote der Demo mit festgehaltener Fassung (erst hier: mit den Firmendaten der Demo)
+      for (const p of [p2, p5]) p.angebotFassungen = [{ ...this.angebotJetzt(p), id: id(), gesendet: p.angebotInfo.gesendet, wie: "" }];
       this.melde("Demo-Betrieb geladen.");
     },
   };

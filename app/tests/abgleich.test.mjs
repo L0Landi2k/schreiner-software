@@ -300,3 +300,65 @@ test("Projektverlauf: Einträge von zwei Geräten bleiben beide, neueste zuerst"
   a.sync(datei, 200); b.sync(datei, 210); a.sync(datei, 220);
   for (const g of [a, b]) assert.deepEqual(g.db.projekte[0].verlauf.map((v) => v.text), ["Tobias: 2 Std. gebucht", "Status: Auftrag", "Projekt angelegt"]);
 });
+
+// ---------- Doppelte Nummern ----------
+import { nummernBereinigen, doppelteNummern } from "../js/abgleich.js";
+const idZeit = (t, rest = "aaaaa") => t.toString(36) + rest; // IDs der App: Zeit zur Basis 36 + Zufall
+
+test("Doppelte Nummern: später angelegte Projekte, Kunden und Bestellungen bekommen die nächste freie Nummer", () => {
+  const t = Date.parse("2026-12-01T10:00:00Z");
+  const stand = {
+    nummern: { kunde: 10002, projekt: 4, bestellung: 7, angebot: 3, rechnung: 1 },
+    kunden: [{ id: idZeit(t + 5000), nr: "10002", name: "Später" }, { id: idZeit(t), nr: "10002", name: "Früher" }, { id: "k1", nr: "10001", name: "Alt" }],
+    projekte: [{ id: idZeit(t + 9000), nr: "2026-004", titel: "B", _g: 5 }, { id: idZeit(t + 1000), nr: "2026-004", titel: "A", _g: 9 }, { id: "p1", nr: "2026-003", titel: "C" }],
+    bestellungen: [{ id: idZeit(t), nr: "BE-2026-0007", projektId: "x" }, { id: idZeit(t + 1), nr: "BE-2026-0007", projektId: "y" }],
+    rechnungen: [],
+  };
+  const a = nummernBereinigen(stand);
+  assert.deepEqual(a.map((x) => [x.liste, x.alt, x.neu]), [["kunden", "10002", "10003"], ["projekte", "2026-004", "2026-005"], ["bestellungen", "BE-2026-0007", "BE-2026-0008"]]);
+  assert.deepEqual(stand.kunden.map((k) => [k.name, k.nr]), [["Später", "10003"], ["Früher", "10002"], ["Alt", "10001"]]);
+  assert.deepEqual(stand.projekte.map((p) => [p.titel, p.nr, p._g]), [["B", "2026-005", 6], ["A", "2026-004", 9], ["C", "2026-003", undefined]]);
+  assert.deepEqual(stand.nummern, { kunde: 10003, projekt: 5, bestellung: 8, angebot: 3, rechnung: 1 });
+  assert.deepEqual(nummernBereinigen(stand), [], "danach ist nichts mehr zu tun");
+});
+
+test("Doppelte Nummern: Projekt mit Rechnung behält die Nummer; Rechnungen werden nie geändert, sondern gemeldet", () => {
+  const t = Date.parse("2026-12-01T10:00:00Z");
+  const frueh = idZeit(t), spaet = idZeit(t + 60000);
+  const stand = {
+    nummern: { projekt: 4, rechnung: 1, angebot: 2 },
+    kunden: [{ id: "ka", nr: "1", name: "Kunde A" }, { id: "kb", nr: "2", name: "Kunde B" }],
+    projekte: [{ id: frueh, nr: "2026-004", kundeId: "ka", titel: "ohne Rechnung", angebotNr: "AN-2026-0002" }, { id: spaet, nr: "2026-004", kundeId: "kb", titel: "mit Rechnung", angebotNr: "AN-2026-0002", angebotInfo: { gesendet: "2026-12-01" } }],
+    rechnungen: [{ id: idZeit(t + 1), nr: "RE-2026-0001", projektId: spaet, projektNr: "2026-004", kunde: { name: "Kunde B" } }, { id: idZeit(t), nr: "RE-2026-0001", projektId: "anders", kunde: { name: "Kunde A" } }],
+  };
+  const vorher = JSON.stringify(stand.rechnungen);
+  nummernBereinigen(stand);
+  assert.deepEqual(stand.projekte.map((p) => [p.titel, p.nr, p.angebotNr]), [["ohne Rechnung", "2026-005", "AN-2026-0003"], ["mit Rechnung", "2026-004", "AN-2026-0002"]], "gedruckte Kommission und gesendetes Angebot bleiben");
+  assert.equal(JSON.stringify(stand.rechnungen), vorher, "Rechnungen bleiben unverändert");
+  assert.deepEqual(doppelteNummern(stand), [{ art: "rechnung", nr: "RE-2026-0001", eintraege: [{ id: idZeit(t), projektId: "anders", kunde: "Kunde A" }, { id: idZeit(t + 1), projektId: spaet, kunde: "Kunde B" }] }]);
+  stand.rechnungen[0].storniert = true;
+  assert.deepEqual(doppelteNummern(stand), [], "nach dem Storno einer der beiden ist es keine Doppelung mehr");
+  // zwei gesendete Angebote mit derselben Nummer: nicht ändern, melden
+  stand.projekte[0].angebotNr = "AN-2026-0002"; stand.projekte[0].angebotFassungen = [{ id: "f" }];
+  assert.deepEqual(nummernBereinigen(stand), []);
+  assert.deepEqual(doppelteNummern(stand).map((d) => [d.art, d.nr, d.eintraege.map((e) => e.kunde)]), [["angebot", "AN-2026-0002", ["Kunde A", "Kunde B"]]]);
+});
+
+test("Doppelte Nummern: zwei Geräte ohne Verbindung, nach dem Abgleich entscheiden beide gleich", () => {
+  const a = geraet(neu()), b = geraet(neu()), datei = { inhalt: null };
+  a.sync(datei, 1000); b.sync(datei, 1100);
+  const t = Date.parse("2026-12-01T10:00:00Z");
+  const anlegen = (g, zeit, name) => { const n = (g.db.nummern.projekt = (g.db.nummern.projekt || 0) + 1); g.db.projekte.push({ id: idZeit(zeit, name), nr: `2026-${String(n).padStart(3, "0")}`, titel: name, positionen: [] }); };
+  anlegen(a, t, "vonaa"); anlegen(b, t + 500, "vonbb");
+  assert.equal(a.db.projekte.at(-1).nr, b.db.projekte.at(-1).nr, "beide vergeben dieselbe Nummer");
+  a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200); b.sync(datei, 2300);
+  const nr = (g) => Object.fromEntries(g.db.projekte.map((p) => [p.titel, p.nr]));
+  assert.deepEqual(nr(a), nr(b));
+  assert.notEqual(nr(a).vonaa, nr(a).vonbb);
+  assert.equal(nr(a).vonaa, "2026-001", "das früher angelegte Projekt behält die Nummer");
+  assert.equal(nr(a).vonbb, "2026-002");
+  assert.equal(a.db.nummern.projekt, 2);
+  const ruhe = kanon(datei.inhalt);
+  a.sync(datei, 3000); b.sync(datei, 3100);
+  assert.equal(kanon(datei.inhalt), ruhe, "danach schreibt niemand mehr");
+});
