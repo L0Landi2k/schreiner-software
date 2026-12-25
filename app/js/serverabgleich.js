@@ -40,7 +40,7 @@ export function zerlegen(db) {
   return out;
 }
 
-const saat = (l, s, d, texte) => (l === EINSTELLUNG ? (s.startsWith("texte.") && istStandardSaat("texte", s.slice(6), d?.w)) || ((s === "regeln.arbeitszeit" || s === "regeln.kundenUpdates") && istStandardSaat("regeln", s.slice(7), d?.w)) : istStandardSaat(l, s, d, texte));
+const saat = (l, s, d, texte) => (l === EINSTELLUNG ? (s.startsWith("texte.") && istStandardSaat("texte", s.slice(6), d?.w)) || ((s === "regeln.arbeitszeit" || s === "regeln.kundenUpdates" || s === "regeln.dokumente") && istStandardSaat("regeln", s.slice(7), d?.w)) : istStandardSaat(l, s, d, texte));
 /** Zeitpunkt für Startwerte: älter als jede echte Änderung (der Server ersetzt 0 durch „jetzt“, darum 1). */
 export const SAAT_ZEIT = 1;
 

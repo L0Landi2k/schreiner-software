@@ -329,12 +329,40 @@ def datei(request, pk):
 # „dok:d<sha256, 40 Zeichen>“, der Inhalt liegt hier. Fotos (Aufmaß, Abnahme, Mängel) lesen und schicken alle
 # Mitglieder des Betriebs. Belegdateien (Eingangsrechnungen, Quittungen) darf jeder abgeben, lesen nur Rollen mit
 # Preisrecht – wie bei den Mail-Anhängen (``Datei.nur_preise``).
+# Dokumente der Projektmappe („pdok“, app/js/dokumente.js: Pläne, Fotos, abgelegte Belege) darf jeder abgeben. Lesen
+# richtet sich nach dem Eintrag in ``projekt.dokumente``: Rollen ohne Preise bekommen die Datei nur, wenn ein Projekt
+# sie mit ``nurBuero: false`` führt und kein Eintrag sie als „nur Büro“ kennzeichnet – auch nicht über eine geratene
+# Kennung. Die größte Datei kommt aus ``regeln.dokumente.maxMb`` (in der App pflegbar), höchstens ``max`` hier.
 ABLAGE = {
+    "pdok": {"max": 45 * 1024 * 1024, "nur_preise": False,
+             "typen": {"application/pdf", "image/jpeg", "image/png", "image/webp", "image/gif"}},
     "foto": {"max": 15 * 1024 * 1024, "typen": {"image/jpeg", "image/png", "image/webp", "image/gif"}, "nur_preise": False},
     "dok": {"max": 25 * 1024 * 1024, "nur_preise": True,
             "typen": {"application/pdf", "application/xml", "image/jpeg", "image/png", "image/webp", "image/gif", "image/tiff", "image/heic"}},
 }
 ABLAGE_KENNUNG = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
+
+
+def projektdokument_lesbar(betrieb, kennung):
+    """Ob eine Rolle ohne Preise die Datei ``pdok:<kennung>`` lesen darf (siehe Kommentar an ``ABLAGE``)."""
+    ref = f"pdok:{kennung}"
+    frei = False
+    for daten in Datensatz.objects.filter(betrieb=betrieb, liste="projekte", geloescht=False,
+                                          daten__dokumente__contains=[{"datei": ref}]).values_list("daten", flat=True):
+        for d in (daten or {}).get("dokumente") or []:
+            if isinstance(d, dict) and d.get("datei") == ref:
+                if rechte.dokument_nur_buero(d) or d.get("geloescht"):
+                    return False
+                frei = True
+    return frei
+
+
+def _ablage_max(betrieb, art, regel):
+    if art != "pdok":
+        return regel["max"]
+    r = abgleich.einstellung_lesen(betrieb, "regeln.dokumente", {})
+    mb = _zahl((r or {}).get("maxMb") if isinstance(r, dict) else None, 1) or 20
+    return min(regel["max"], mb * 1024 * 1024)
 
 
 @require_http_methods(["GET", "PUT"])
@@ -354,9 +382,12 @@ def ablage(request, art, kennung):
     if request.method == "GET":
         if not d or (d.nur_preise and not request.sicht.voll):
             raise Http404
+        if art == "pdok" and not request.sicht.voll and not projektdokument_lesbar(b, kennung):
+            raise Http404
         return _datei_antwort(d)
     if d:
         return JsonResponse({"ok": True, "vorhanden": True})
+    regel = {**regel, "max": _ablage_max(b, art, regel)}
     mb = regel["max"] // (1024 * 1024)
     if (_zahl(request.META.get("CONTENT_LENGTH") or 0) or 0) > regel["max"]:
         return fehler(f"Die Datei ist zu groß (höchstens {mb} MB).", 413)
@@ -367,7 +398,7 @@ def ablage(request, art, kennung):
         return fehler(f"Die Datei ist zu groß (höchstens {mb} MB).", 413)
     typ, endung, _grund, _extra = inhalt_erkennen(inhalt)
     if typ not in regel["typen"]:
-        return fehler("Dieser Dateityp wird nicht angenommen (Fotos: JPEG, PNG, WEBP; Belege: PDF, XML, Bild).", 415)
+        return fehler("Dieser Dateityp wird nicht angenommen (Fotos: JPEG, PNG, WEBP; Belege: PDF, XML, Bild; Dokumente am Projekt: PDF, Bild).", 415)
     sha = hashlib.sha256(inhalt).hexdigest()
     if art == "dok" and kennung != "d" + sha[:40]:
         return fehler("Die Kennung passt nicht zum Inhalt der Datei.")

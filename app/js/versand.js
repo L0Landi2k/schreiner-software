@@ -4,6 +4,7 @@
 // Nur Methoden, keine Getter.
 import { pdfAusPapier } from "./pdf.js";
 import * as TB from "./textbausteine.js";
+import { letzteFassung } from "./belege.js";
 
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
 const bytesB64 = (b) => { let s = ""; for (let i = 0; i < b.length; i += 0x8000) s += String.fromCharCode.apply(null, b.subarray(i, i + 0x8000)); return btoa(s); };
@@ -139,6 +140,8 @@ export function versand() {
       try {
         const x = await this.pdfAusDruck();
         this.dateiLaden(x.blob, x.name);
+        // Festgeschriebene Belege (Rechnung, gesendete Angebotsfassung, unterschriebene Abnahme) auch in die Projektmappe
+        this.dokBelegAblegen?.(x.info, x.blob, this.druck?.fassung || "");
       } catch (e) { this.melde("PDF konnte nicht erzeugt werden: " + (e.message || e)); }
       finally { this.pdfLaeuft = false; }
     },
@@ -380,14 +383,17 @@ export function versand() {
       const d = this.dialog;
       const anlass = this.db.textbausteine.find((b) => b.id === d?.bausteinId)?.anlass;
       const p = this.db.projekte.find((x) => x.id === info.projekt?.id) || null;
+      // Genau das gesendete PDF kommt als Dokument in die Projektmappe (mappe.js), je Rechnung/Fassung einmal
+      const beleg = d?.art === "versand" ? (d.anhaenge || []).find((a) => a.beleg)?.blob : null;
       this.dialog = null;
       if (!sicher) return;
       if (info.kundenUpdateId) this.kuGesendet?.(info.kundenUpdateId, wie);
       if (info.art === "angebot" && p && !this.druck?.nachtrag && info.stand?.art !== "Nachtragsangebot") {
         this.druck = null;
         // Eine schon festgehaltene Fassung noch einmal geschickt: nur vermerken, keine neue Fassung
-        if (info.fassungId && (p.angebotFassungen || []).some((f) => f.id === info.fassungId)) { this.verlauf(p, `${info.titel} erneut gesendet ${wie}`); this.melde("Erneut gesendet."); return; }
+        if (info.fassungId && (p.angebotFassungen || []).some((f) => f.id === info.fassungId)) { this.verlauf(p, `${info.titel} erneut gesendet ${wie}`); this.melde("Erneut gesendet."); this.dokBelegAblegen?.(info, beleg, info.fassungId); return; }
         this.angebotAlsGesendet(p, wie, info.stand);
+        this.dokBelegAblegen?.(info, beleg, letzteFassung(p)?.id || "");
         return;
       }
       // Nachfassen auch, wenn aus „E-Mail an Kunden“ der Nachfass-Baustein gewählt wurde
@@ -401,6 +407,7 @@ export function versand() {
         m.antwort = { ...(m.antwort || {}), am: m.antwort?.am || zeit, wie: "mail" };
         (m.nachweis ||= []).push({ zeit, wer: this.ich()?.name || "Gerät", was: `beantwortet ${wie}` });
       }
+      if (beleg) this.dokBelegAblegen?.(info, beleg);
       const name = info.art === "mail" ? "Antwort" : info.titel === "E-Mail" ? (TB.ANLAESSE.find((a) => a.id === (anlass || info.anlass))?.name || "E-Mail") : info.titel;
       if (p) this.verlauf(p, `${name} gesendet ${wie}`);
     },

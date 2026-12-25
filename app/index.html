@@ -399,6 +399,8 @@
                       <button class="btn primary" x-show="meineUhr()?.projektId === x.p.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button>
                       <a class="btn" :href="'#/projekt/' + x.p.id + '/material'"><svg class="icon"><use href="#i-package"/></svg>Material</a>
                       <a class="btn" x-show="x.montage" :href="'#/projekt/' + x.p.id + '/abnahme'"><svg class="icon"><use href="#i-check"/></svg>Abnahme</a>
+                      <button class="btn" @click="dokUnterlagen(x.p)"><svg class="icon"><use href="#i-folder"/></svg>Unterlagen<i class="dok-zahl" x-show="dokAlle(x.p).length" x-text="dokAlle(x.p).length"></i></button>
+                      <label class="btn" :class="{ laedt: dokLaeuft }" title="Foto zum Auftrag ablegen"><svg class="icon"><use href="#i-camera"/></svg>Foto<input type="file" accept="image/*" capture="environment" hidden @change="dokHochladen(x.p, $event)"></label>
                       <button class="btn" @click="hinweisNeu(x.p)"><svg class="icon"><use href="#i-alert"/></svg>Hinweis</button>
                       <button class="btn" x-show="kuAn(x.p) && x.p.kundeId && !x.montage" @click="kuFotoStart(x.p)"><svg class="icon"><use href="#i-camera"/></svg>Foto für Kunden<i class="tab-zahl" x-show="kuMeineOffen(x.p).length" x-text="kuMeineOffen(x.p).length" title="beim Büro zur Freigabe"></i></button>
                     </div>
@@ -765,8 +767,8 @@
         </template>
 
         <div class="tabs">
-          <template x-for="t in [['aufmass', 'Aufmaß'], ['kalkulation', 'Kalkulation', 1], ['angebot', 'Angebot', 1], ['material', 'Material'], ['zeiten', 'Zeiten'], ['abnahme', 'Abnahme'], ['rechnung', 'Rechnung', 1], ['nachkalkulation', 'Nachkalkulation', 1], ['akte', 'Akte']].filter(t => !(werkstatt() && t[2]))" :key="t[0]">
-            <a class="tab" :class="{ an: tab === t[0] }" :href="'#/projekt/' + projekt.id + '/' + t[0]"><span x-text="t[1]"></span><i class="tab-zahl" x-show="t[0] === 'aufmass' && (projekt.aufmass || []).length" x-text="(projekt.aufmass || []).length"></i><i class="tab-zahl warn" x-show="t[0] === 'abnahme' && maengelVon(projekt).filter(a => !a.erledigt).length" x-text="maengelVon(projekt).filter(a => !a.erledigt).length"></i><i class="tab-zahl warn" x-show="t[0] === 'akte' && aufgabenVon(projekt).filter(a => !a.erledigt && !istMangel(a)).length" x-text="aufgabenVon(projekt).filter(a => !a.erledigt && !istMangel(a)).length"></i></a>
+          <template x-for="t in [['aufmass', 'Aufmaß'], ['kalkulation', 'Kalkulation', 1], ['angebot', 'Angebot', 1], ['material', 'Material'], ['zeiten', 'Zeiten'], ['abnahme', 'Abnahme'], ['rechnung', 'Rechnung', 1], ['nachkalkulation', 'Nachkalkulation', 1], ['dokumente', 'Dokumente'], ['akte', 'Akte']].filter(t => !(werkstatt() && t[2]))" :key="t[0]">
+            <a class="tab" :class="{ an: tab === t[0] }" :href="'#/projekt/' + projekt.id + '/' + t[0]"><span x-text="t[1]"></span><i class="tab-zahl" x-show="t[0] === 'aufmass' && (projekt.aufmass || []).length" x-text="(projekt.aufmass || []).length"></i><i class="tab-zahl warn" x-show="t[0] === 'abnahme' && maengelVon(projekt).filter(a => !a.erledigt).length" x-text="maengelVon(projekt).filter(a => !a.erledigt).length"></i><i class="tab-zahl" x-show="t[0] === 'dokumente' && dokAlle(projekt).length" x-text="dokAlle(projekt).length"></i><i class="tab-zahl warn" x-show="t[0] === 'akte' && aufgabenVon(projekt).filter(a => !a.erledigt && !istMangel(a)).length" x-text="aufgabenVon(projekt).filter(a => !a.erledigt && !istMangel(a)).length"></i></a>
           </template>
         </div>
 
@@ -1194,6 +1196,37 @@
           </div>
         </div>
 
+        <!-- Dokumente (Projektmappe) -->
+        <div x-show="tab === 'dokumente'" class="stapel">
+          <div class="reihe zwischen dok-kopf">
+            <p class="sub">Pläne, Fotos und Unterlagen zu diesem Auftrag, für alle am Projekt.<span class="nur-buero"> Angebote, Rechnungen und Verträge sieht nur das Büro.</span> <span x-text="dokMaxText() + '.'"></span></p>
+            <div class="reihe">
+              <label class="btn" :class="{ laedt: dokLaeuft }"><svg class="icon"><use href="#i-camera"/></svg>Foto<input type="file" accept="image/*" capture="environment" hidden @change="dokHochladen(projekt, $event)"></label>
+              <label class="btn primary" :class="{ laedt: dokLaeuft }"><svg class="icon"><use href="#i-upload"/></svg>Hochladen<input type="file" accept="application/pdf,image/*" multiple hidden data-dok-upload @change="dokHochladen(projekt, $event)"></label>
+            </div>
+          </div>
+          <div class="chips schmal" x-show="dokFilterWahl(projekt).length > 1"><template x-for="f in dokFilterWahl(projekt)" :key="f.id"><button class="chip" :class="{ an: dokFilter === f.id }" @click="dokFilter = f.id" x-text="f.name + ' ' + f.zahl"></button></template></div>
+          <div class="card" x-show="dokFilter !== '@fotos'">
+            <div class="liste">
+              <template x-for="d in dokListe(projekt)" :key="d.id">
+                <div class="liste-zeile dok-zeile">
+                  <button class="ku-daumen" @click="dokOeffnen(d)" :aria-label="'Öffnen: ' + d.name"><img x-show="dokIstBild(d)" :src="tab === 'dokumente' && dokIstBild(d) ? fotoSrc(d.datei) : ''" alt=""><svg class="icon" x-show="!dokIstBild(d)"><use href="#i-file"/></svg></button>
+                  <button class="dok-text" @click="dokOeffnen(d)"><b x-text="d.name"></b><small x-text="dokUnter(d)"></small></button>
+                  <span class="badge dok-buero" x-show="d.nurBuero" title="Werkstatt und Montage sehen dieses Dokument nicht"><svg class="icon"><use href="#i-lock"/></svg>nur Büro</span>
+                  <button class="btn icon-btn klein ghost" x-show="dokDarf(d)" @click="dokBearbeiten(projekt, d)" aria-label="Umbenennen, Art ändern oder löschen" title="Umbenennen, Art ändern oder löschen"><svg class="icon"><use href="#i-stift"/></svg></button>
+                </div>
+              </template>
+              <div class="leer" x-show="!dokListe(projekt).length" x-text="dokFilter ? 'Keine Dokumente dieser Art.' : 'Noch keine Dokumente. Pläne als PDF hochladen oder gleich mit dem Handy fotografieren: Dann holt sich jeder am Projekt die Unterlagen selbst.'"></div>
+            </div>
+          </div>
+          <div class="card" x-show="dokFilter === '@fotos'">
+            <div class="card-head"><div><h2>Fotos aus dem Projekt</h2><small class="dim">Aus Aufmaß, Hinweisen, Abnahme und Kunden-Updates. Sie bleiben dort, wo sie aufgenommen wurden.</small></div></div>
+            <div class="card-body"><template x-if="tab === 'dokumente' && dokFilter === '@fotos'"><div class="dok-fotos">
+                <template x-for="f in dokFotos(projekt)" :key="f.ref"><button class="dok-foto" @click="fotoZeigen(f.ref)"><img :src="fotoSrc(f.ref)" alt="" loading="lazy"><small x-text="f.woher"></small></button></template>
+              </div></template></div>
+          </div>
+        </div>
+
         <!-- Akte -->
         <div x-show="tab === 'akte'" class="spalten">
           <div class="stapel">
@@ -1271,6 +1304,15 @@
             <div class="card-body reihe" x-show="kuAn(projekt) && projekt.kundeId">
               <button class="btn klein" @click="kuFotoStart(projekt)"><svg class="icon"><use href="#i-camera"/></svg>Foto für Kunden</button>
               <button class="btn klein tonal nur-buero" @click="kuPruefen('', projekt.id)"><svg class="icon"><use href="#i-send"/></svg>Update ohne Foto</button>
+            </div>
+          </div>
+          <div class="card nur-buero" x-show="!werkstatt()">
+            <div class="card-head"><div><h2>Mails</h2><small class="dim">Aus dem Posteingang: diesem Projekt oder, ohne Projekt, dem Kunden zugeordnet.</small></div><span class="badge" x-show="dokMails(projekt).length" x-text="dokMails(projekt).length"></span></div>
+            <div class="liste">
+              <template x-for="m in dokMails(projekt).slice(0, 30)" :key="m.id">
+                <button class="liste-zeile kompakt akte-mail" @click="pfMailZeigen(m.id)"><svg class="icon dim"><use href="#i-mail"/></svg><div><b x-text="m.betreff"></b><small x-text="[datum(m.datum), m.von, m.nurKunde ? 'zum Kunden' : ''].filter(Boolean).join(' · ')"></small></div><span class="rechts dim" x-show="m.anhaenge" :title="m.anhaenge + (m.anhaenge === 1 ? ' Anhang' : ' Anhänge')"><svg class="icon"><use href="#i-clip"/></svg></span></button>
+              </template>
+              <div class="leer" x-show="!dokMails(projekt).length">Noch keine Mails. Im Posteingang legt „Projekt zuordnen“ jede Mail hierher.</div>
             </div>
           </div>
           <div class="card">
@@ -1897,6 +1939,8 @@
                               <svg class="icon"><use href="#i-file"/></svg>
                               <div class="wachsen"><b x-text="a.name"></b><small x-text="pfGroesse(a.groesse) + (a.grund ? ' · ' + a.grund : '') + ((a.kinder || []).length ? ' · ' + a.kinder.length + ' Dateien darin' : '')"></small></div>
                               <span class="badge" :class="pfAnhangKlasse(a)" x-text="pfAnhangStand(a)"></span>
+                              <button class="btn icon-btn klein ghost" x-show="anhangAblegbar(a) && !anhangAbgelegt(m, a)" @click="anhangZumProjekt(m, a)" :aria-label="'Zum Projekt ablegen: ' + a.name" title="Zum Projekt ablegen"><svg class="icon"><use href="#i-folder-in"/></svg></button>
+                              <span class="badge ok" x-show="anhangAbgelegt(m, a)" title="Liegt als Dokument am Projekt">am Projekt</span>
                               <button class="btn icon-btn klein ghost" x-show="!a.inline" @click="anhangOeffnen(m, a)" :aria-label="'Öffnen: ' + a.name"><svg class="icon"><use href="#i-download"/></svg></button>
                             </div>
                           </template>
@@ -1946,6 +1990,7 @@
                             <span class="klein-text dim" x-show="!m.kundeId && !m.projektId && !m.lieferantId && !m.lieferscheinId">noch nichts</span>
                           </div>
                           <div class="reihe">
+                            <button class="btn klein tonal" @click="mailProjektDialog(m)"><svg class="icon"><use href="#i-folder-in"/></svg><span x-text="m.projektId && db.projekte.some(p => p.id === m.projektId) ? 'Projekt ändern' : 'Projekt zuordnen'"></span></button>
                             <button class="btn klein tonal" x-show="['kundenanfrage', 'kunde'].includes(m.klasse) && !m.kundeId" @click="pfKundeAnlegen(m)"><svg class="icon"><use href="#i-plus"/></svg>Kunde und Projekt anlegen</button>
                             <button class="btn klein tonal" x-show="['eingangsrechnung', 'mahnung', 'lieferant', 'lieferschein', 'auftragsbestaetigung', 'lieferantenangebot'].includes(m.klasse) && !m.lieferantId" @click="pfLieferantAnlegen(m, d.belege?.[0])"><svg class="icon"><use href="#i-plus"/></svg>Lieferant anlegen</button>
                           </div>
@@ -2222,7 +2267,7 @@
       <section class="seite">
         <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div><div class="kopf-aktion" x-show="db.firma.checkliste"><a class="btn" :href="db.firma.checkliste" target="_blank" rel="noopener"><svg class="icon"><use href="#i-check"/></svg>Checkliste bis zum Live-Gang</a></div></header>
         <div class="tabs">
-          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['bausteine', 'Textbausteine'], ['kundenupdates', 'Kunden-Updates'], ['checklisten', 'Checklisten'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
+          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['bausteine', 'Textbausteine'], ['kundenupdates', 'Kunden-Updates'], ['checklisten', 'Checklisten'], ['dokumente', 'Dokumente'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]; if (t[0] === 'zugaenge') verwLaden(); if (t[0] === 'protokoll') verwProtokoll()" x-text="t[1]"></button>
           </template>
         </div>
@@ -2377,6 +2422,23 @@
             </div>
           </div>
           <div class="card"><div class="card-body"><p class="klein-text dim">Gute Bilder wirken, schlechte schaden: Unscharfe, dunkle oder unaufgeräumte Fotos lieber nicht senden. Updates gehören zum Auftrag und gehen nur an Kunden mit Projekt. Wer keine möchte, wird am Projekt ausgeschaltet. Lieber drei verlässliche Meldungen als viele, die dann ausbleiben.</p></div></div>
+        </div>
+
+        <div x-show="einstTab === 'dokumente'" class="stapel schmal-spalte" :inert="srvNurLesen()" x-data="{ get R() { return db.regeln.dokumente } }">
+          <div class="card">
+            <div class="card-head"><div><h2>Dokumente am Projekt</h2><small class="dim">Arten für Pläne, Fotos und Unterlagen in der Projektmappe. „Nur Büro“: Werkstatt und Montage sehen Dokumente dieser Art nicht (Angebote, Rechnungen, Verträge).</small></div><button class="btn klein tonal" @click="dokArtNeu()"><svg class="icon"><use href="#i-plus"/></svg>Art</button></div>
+            <div class="liste">
+              <template x-for="a in R.arten" :key="a.id">
+                <div class="liste-zeile kompakt dok-art"><input class="wachsen" x-model="a.name" aria-label="Name der Art"><label class="schalter"><input type="checkbox" x-model="a.nurBuero"><i></i><span>nur Büro</span></label><button class="btn icon-btn ghost klein" @click="dokArtWeg(a)" aria-label="Art entfernen"><svg class="icon"><use href="#i-trash"/></svg></button></div>
+              </template>
+            </div>
+            <div class="card-body felder zwei">
+              <label class="feld"><span>Größte Datei</span><div class="mit-einheit"><input type="number" min="1" step="1" x-model.number="R.maxMb"><em>MB</em></div></label>
+              <label class="feld"><span>Auf dem Gerät behalten bis</span><div class="mit-einheit"><input type="number" min="0" step="1" x-model.number="R.geraetMb"><em>MB</em></div></label>
+              <p class="klein-text dim ganz">Bilder werden wie Fotos verkleinert, PDF bleiben im Original. Größere Dateien liegen nach dem Hochladen nur im Team bzw. am Server und werden beim Öffnen geholt; so bleibt der Speicher der Handys frei.</p>
+            </div>
+          </div>
+          <div class="reihe"><span class="wachsen"></span><button class="btn klein ghost" @click="dokArtenStartwerte()">Vorschläge wiederherstellen</button></div>
         </div>
 
         <div x-show="einstTab === 'checklisten'" class="stapel schmal-spalte" :inert="srvNurLesen()">
@@ -3766,6 +3828,57 @@
         <label class="feld"><span>Notiz</span><textarea rows="3" x-model="dialog.daten.notiz" placeholder="Steckdosen, Sockelleisten, Schrägen, Besonderheiten"></textarea></label>
       </div>
       <div class="dialog-fuss"><button class="btn ghost gefahr" x-show="!dialog.neu" @click="aufmassLoeschen(dialog.projekt, dialog.daten)">Löschen</button><span class="wachsen"></span><button class="btn ghost" x-show="!dialog.neu" @click="aufmassDrucken(dialog.projekt, dialog.daten)"><svg class="icon"><use href="#i-printer"/></svg>Drucken</button><button class="btn nur-buero" x-show="!dialog.neu" @click="const p = dialog.projekt, a = dialog.daten; dialog = null; aufmassKalkulieren(p, a)">Kalkulieren</button><button class="btn primary" @click="aufmassSpeichern()">Speichern</button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'unterlagen'">
+    <div class="dialog dok-dialog" role="dialog" aria-modal="true" aria-label="Unterlagen" x-data="{ get p() { return dokUnterlagenProjekt() || {} } }">
+      <div class="dialog-kopf"><div><h2>Unterlagen</h2><small class="dim" x-text="[p.nr, p.titel].filter(Boolean).join(' · ')"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt">
+        <div class="liste">
+          <template x-for="d in dokAlle(p)" :key="d.id">
+                <div class="liste-zeile dok-zeile">
+                  <button class="ku-daumen" @click="dokOeffnen(d)" :aria-label="'Öffnen: ' + d.name"><img x-show="dokIstBild(d)" :src="dokIstBild(d) ? fotoSrc(d.datei) : ''" alt=""><svg class="icon" x-show="!dokIstBild(d)"><use href="#i-file"/></svg></button>
+                  <button class="dok-text" @click="dokOeffnen(d)"><b x-text="d.name"></b><small x-text="dokUnter(d)"></small></button>
+                  <span class="badge dok-buero" x-show="d.nurBuero" title="Werkstatt und Montage sehen dieses Dokument nicht"><svg class="icon"><use href="#i-lock"/></svg>nur Büro</span>
+                  <button class="btn icon-btn klein ghost" x-show="dokDarf(d)" @click="dokBearbeiten(p, d)" aria-label="Umbenennen, Art ändern oder löschen" title="Umbenennen, Art ändern oder löschen"><svg class="icon"><use href="#i-stift"/></svg></button>
+                </div>
+          </template>
+          <div class="leer" x-show="!dokAlle(p).length">Zu diesem Auftrag liegen noch keine Unterlagen. Ein Foto kannst du gleich hier ablegen.</div>
+        </div>
+        <div class="dok-dialog-fotos" x-show="dokFotos(p).length"><h3 class="pf-h">Fotos aus dem Projekt</h3><div class="dok-fotos">
+                <template x-for="f in dokFotos(p)" :key="f.ref"><button class="dok-foto" @click="fotoZeigen(f.ref)"><img :src="fotoSrc(f.ref)" alt="" loading="lazy"><small x-text="f.woher"></small></button></template>
+              </div></div>
+      </div>
+      <div class="dialog-fuss"><a class="btn ghost" :href="'#/projekt/' + p.id + '/dokumente'">Im Projekt öffnen</a><span class="wachsen"></span><label class="btn primary" :class="{ laedt: dokLaeuft }"><svg class="icon"><use href="#i-camera"/></svg>Foto<input type="file" accept="image/*" capture="environment" hidden @change="dokHochladen(p, $event)"></label></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'dokument'">
+    <div class="dialog schmal-mittel" role="dialog" aria-modal="true" aria-label="Dokument">
+      <div class="dialog-kopf"><div><h2>Dokument</h2><small class="dim" x-text="dokUnter({ wer: dialog.wer, zeit: dialog.zeit, groesse: dialog.groesse, art: dialog.daten.art })"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt felder">
+        <label class="feld ganz"><span>Name</span><input x-model="dialog.daten.name" @keydown.enter.prevent="dokSpeichern()"></label>
+        <label class="feld ganz"><span>Art</span><select :value="dialog.daten.art" @change="dokDialogArt($event.target.value)"><template x-for="a in dokArten()" :key="a.id"><option :value="a.id" :selected="a.id === dialog.daten.art" x-text="a.name"></option></template></select></label>
+        <label class="schalter ganz nur-buero"><input type="checkbox" x-model="dialog.daten.nurBuero"><i></i><span>Nur Büro<small class="dim">Werkstatt und Montage sehen das Dokument dann nicht</small></span></label>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" @click="dokLoeschen()"><svg class="icon"><use href="#i-trash"/></svg>Löschen</button><span class="wachsen"></span><button class="btn primary" @click="dokSpeichern()">Speichern</button></div>
+    </div>
+  </template>
+
+  <template x-if="dialog?.art === 'mailProjekt'">
+    <div class="dialog schmal-mittel" role="dialog" aria-modal="true" aria-label="Projekt zuordnen">
+      <div class="dialog-kopf"><div><h2>Projekt zuordnen</h2><small class="dim" x-text="dialog.betreff"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt mail-projekt">
+        <input type="search" x-model="dialog.suche" placeholder="Suchen: Kunde, Titel oder Kommission" aria-label="Projekt suchen">
+        <div class="liste">
+          <template x-for="x in mailProjektWahl()" :key="x.id">
+            <button class="liste-zeile kompakt" :class="{ an: mailProjektMail()?.projektId === x.id }" @click="mailProjektSetzen(x.id)"><div><b x-text="x.nr + ' · ' + x.titel"></b><small x-text="[x.kunde, x.status].filter(Boolean).join(' · ')"></small></div><svg class="icon" x-show="mailProjektMail()?.projektId === x.id"><use href="#i-check"/></svg></button>
+          </template>
+          <div class="leer" x-show="!mailProjektWahl().length">Kein Projekt gefunden.</div>
+        </div>
+      </div>
+      <div class="dialog-fuss"><button class="btn ghost" x-show="mailProjektMail()?.projektId" @click="mailProjektSetzen('')">Zuordnung aufheben</button><span class="wachsen"></span><button class="btn" @click="dialog = null">Abbrechen</button></div>
     </div>
   </template>
 
