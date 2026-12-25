@@ -285,7 +285,12 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
       const personen = d.neu || p ? this.terminPersonen() : [];
       const je = (extra = {}) => (personen.length > 1 ? personen.map((person) => ({ ...d.daten, ...extra, id: id(), person })) : [{ ...d.daten, ...extra }]);
       if (p) { p.montageTermin = d.daten.datum; this.verlauf(p, `Montage geplant am ${this.datum(d.daten.datum)}${personen.length ? " mit " + personen.join(", ") : ""}`); if (d.daten.person || d.daten.bis) this.db.termine.push(...je({ art: "Montage" })); }
-      else if (d.neu) this.db.termine.push(...je());
+      else if (d.neu) {
+        this.db.termine.push(...je());
+        // Montage im Kalender angelegt: Das Projekt kennt damit seinen Montagetermin (sonst fragt es weiter danach)
+        const pm = d.daten.art === "Montage" ? this.db.projekte.find((x) => x.id === d.daten.projektId) : null;
+        if (pm && !pm.montageTermin) { pm.montageTermin = d.daten.datum; this.verlauf(pm, `Montage geplant am ${this.datum(d.daten.datum)}${personen.length ? " mit " + personen.join(", ") : ""}`); }
+      }
       if (d.neu && personen.length > 1) this.melde(`${personen.length} Personen eingeplant.`);
       this.dialog = null;
     },
@@ -293,7 +298,9 @@ export function erweiterung(SCHLUESSEL, PROFIL) {
     terminLoeschen(t) { this.db.termine = this.db.termine.filter((x) => x.id !== t.id); this.dialog = null; },
     alleTermine() {
       const ende = this.db.status.at(-1);
-      const montagen = this.db.projekte.filter((p) => p.montageTermin && p.status !== ende).map((p) => ({ id: "m" + p.id, fest: true, datum: p.montageTermin, zeit: "", titel: "Montage: " + p.titel, art: "Montage", person: "", projektId: p.id }));
+      // Steht die Montage schon als Termin mit Personen im Kalender, braucht es den Eintrag „Ganzes Team“ nicht noch einmal
+      const geplant = (p) => this.db.termine.some((t) => t.projektId === p.id && t.art === "Montage" && t.datum <= p.montageTermin && (t.bis || t.datum) >= p.montageTermin);
+      const montagen = this.db.projekte.filter((p) => p.montageTermin && p.status !== ende && !geplant(p)).map((p) => ({ id: "m" + p.id, fest: true, datum: p.montageTermin, zeit: "", titel: "Montage: " + p.titel, art: "Montage", person: "", projektId: p.id }));
       return [...montagen, ...this.db.termine].sort((a, b) => (a.datum + (a.zeit || "")).localeCompare(b.datum + (b.zeit || "")));
     },
     kalenderTage() {

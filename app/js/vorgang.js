@@ -148,12 +148,14 @@ export function vorgang() {
       this.melde(`Vermerkt. Nächste Wiedervorlage am ${this.datum(p.angebotInfo.wiedervorlage)}.`);
       this.dialog = null;
     },
-    auftragErteilt(p) {
+    /** Kunde hat beauftragt. `bestaetigen`: gleich danach die fertige Auftragsbestätigung als Mail öffnen. */
+    auftragErteilt(p, bestaetigen = false) {
       p.angebotInfo = { ...(p.angebotInfo || {}), ergebnis: "angenommen", angenommen: heute() };
       if (A.phase(this.db, p) < 2) this.statusSetzen(p, this.db.status[2]);
       this.dialog = null;
-      this.melde("Auftrag erteilt. Als Nächstes: Material bestellen.");
+      this.melde("Auftrag erteilt. Der nächste Schritt steht oben im Projekt.");
       this.gehe("projekt", p.id, "material");
+      if (bestaetigen) setTimeout(() => this.kundeMailen({ projekt: p, anlass: "auftrag" }), 120); // nach dem Seitenwechsel, der offene Fenster schließt
     },
     angebotAbgelehnt(p, grund) {
       p.angebotInfo = { ...(p.angebotInfo || {}), ergebnis: "abgelehnt", grund: grund || "" };

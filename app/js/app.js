@@ -197,6 +197,20 @@ document.addEventListener("alpine:init", () => {
       if (DEMO && !this.db.post.length) setTimeout(() => this.postTestlauf({ still: true }), 400);
       this.route();
       window.addEventListener("hashchange", () => this.route());
+      // Zurück-Taste (vor allem am Handy): ein offenes Fenster schließt sich, die Seite bleibt stehen.
+      // Dazu bekommt jedes Fenster einen eigenen Verlaufseintrag mit derselben Adresse.
+      let fensterOffen = false;
+      this.$watch("dialog", (d) => {
+        const offen = !!d;
+        if (offen === fensterOffen) return;
+        fensterOffen = offen;
+        if (offen) history.pushState({ fenster: true }, "");
+        else if (history.state?.fenster) history.back(); // per Knopf geschlossen und nicht weitergegangen: Eintrag wieder wegnehmen
+      });
+      window.addEventListener("popstate", (ev) => {
+        if (this.dialog) { fensterOffen = false; this.dialogSchliessen(); if (this.dialog) { fensterOffen = true; history.pushState({ fenster: true }, ""); } } // Rückfrage verneint: Fenster bleibt
+        else if (ev.state?.fenster) history.back(); // liegengebliebener Eintrag eines längst geschlossenen Fensters
+      });
       let timer = null;
       Alpine.effect(() => {
         const text = JSON.stringify(this.db);
@@ -317,8 +331,11 @@ document.addEventListener("alpine:init", () => {
       const sp = this.sp;
       sp.typId = tid;
       sp.auto = true;
+      // Oberfläche, die der vorige Möbeltyp von selbst gesetzt hat (z. B. Tisch geölt), geht nicht auf den nächsten über
+      if (sp.oberflaecheAuto && sp.oberflaeche === sp.oberflaecheAuto) sp.oberflaeche = "";
+      sp.oberflaecheAuto = "";
       if (t.tiefe) sp.tiefe = t.tiefe;
-      if (t.art === "platte") { sp.korpusMat = t.material || sp.korpusMat; sp.oberflaeche = t.oberflaeche || ""; sp.frontMat = ""; }
+      if (t.art === "platte") { sp.korpusMat = t.material || sp.korpusMat; sp.oberflaeche = t.oberflaeche || ""; sp.oberflaecheAuto = sp.oberflaeche; sp.frontMat = ""; }
       else if (t.art === "korpus") {
         const m = this.material(sp.korpusMat);
         if (!m || m.art !== "Platte") sp.korpusMat = this.db.regeln.standardKorpus;
@@ -375,6 +392,9 @@ document.addEventListener("alpine:init", () => {
       return { id: id(), titel: this.spTitel(), beschreibung: this.spBeschreibung(), stueck: Math.max(1, R.zahl(this.sp.stueck) || 1), preisManuell: null, eingabe, zeilen: this.spZeilen.map((z) => ({ id: id(), ...z })) };
     },
     spUebernehmen() {
+      // Doppelklick: Der zweite Klick käme nach dem Zurücksetzen und würde ein zweites Projekt anlegen
+      if (Date.now() - (this._spKlick || 0) < 1200) return;
+      this._spKlick = Date.now();
       let p = this.db.projekte.find((x) => x.id === this.spZiel);
       const neu = !p;
       if (!p) {

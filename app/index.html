@@ -185,7 +185,7 @@
           <div class="card-body reihe zwischen"><span><b>Demo-Betrieb.</b> Alle Kunden und Aufträge sind erfunden. Probier alles aus, es geht nichts kaputt.</span><span class="reihe"><button class="btn klein" @click="tourStart()">5-Minuten-Einführung</button><button class="btn klein ghost" @click="demoZuruecksetzen()">Demo zurücksetzen</button></span></div>
         </div>
         <header class="kopf">
-          <div><h1 x-text="'Guten ' + (new Date().getHours() < 11 ? 'Morgen' : new Date().getHours() < 18 ? 'Tag' : 'Abend') + (ich() ? ', ' + ich().name.split(' ')[0] : '')"></h1><p class="sub" x-text="new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (zeigeTagesplan() ? ' · Tagesplan' : (heuteZahl() ? ' · ' + heuteZahl() + ' Dinge zu tun' : ' · Alles erledigt'))"></p></div>
+          <div><h1 x-text="'Guten ' + (new Date().getHours() < 11 ? 'Morgen' : new Date().getHours() < 18 ? 'Tag' : 'Abend') + (ich() ? ', ' + ich().name.split(' ')[0] : '')"></h1><p class="sub" x-text="new Date().toLocaleDateString('de-DE', { weekday: 'long', day: 'numeric', month: 'long' }) + (zeigeTagesplan() ? ' · Tagesplan' : (heuteZahl() ? ' · ' + (heuteZahl() === 1 ? 'eine Sache zu tun' : heuteZahl() + ' Dinge zu tun') : ' · Alles erledigt'))"></p></div>
           <div class="kopf-aktion">
             <div class="umschalter nur-buero" role="tablist" aria-label="Ansicht"><button :class="{ an: heuteAnsicht !== 'werkstatt' }" @click="heuteAnsicht = ''">Büro</button><button :class="{ an: heuteAnsicht === 'werkstatt' }" @click="heuteAnsicht = 'werkstatt'">Werkstatt</button></div>
             <button class="btn nur-buero nur-breit" @click="projektNeu()"><svg class="icon"><use href="#i-plus"/></svg>Neue Anfrage</button>
@@ -631,10 +631,10 @@
               <button class="link" x-show="!projekt.kundeId" @click="kundeNeu(projekt)">+ Neuer Kunde</button>
             </div>
           </div>
-          <div class="projekt-rechts"><div class="summe-kopf nur-buero"><small>Netto</small><b x-text="euro(rech(projekt).netto)"></b></div>
+          <div class="projekt-rechts"><div class="summe-kopf nur-buero"><small>Netto</small><b x-text="euro(rech(projekt).netto)"></b></div><div class="reihe kopf-knoepfe">
             <button class="btn klein nur-buero" x-show="projekt.status !== db.status.at(-1)" @click="projektEinplanen(projekt)" title="Leute für diesen Auftrag im Kalender einplanen"><svg class="icon"><use href="#i-calendar"/></svg>Einplanen</button>
             <button class="btn klein" x-show="meineUhr()?.projektId !== projekt.id && projekt.status !== db.status.at(-1)" @click="uhrStart(projekt.id, uhr.gruppe)"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
-            <button class="btn klein primary" x-show="meineUhr()?.projektId === projekt.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button></div>
+            <button class="btn klein primary" x-show="meineUhr()?.projektId === projekt.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button></div></div>
         </header>
 
         <div class="phasen">
@@ -3336,6 +3336,7 @@
         <div class="reihe">
           <button class="btn primary gross wachsen" @click="auftragErteilt(p)"><svg class="icon"><use href="#i-check"/></svg>Kunde hat beauftragt</button>
         </div>
+        <button class="btn voll" x-show="kunde(p.kundeId)?.email" @click="auftragErteilt(p, true)"><svg class="icon"><use href="#i-mail"/></svg>Beauftragt, und Auftragsbestätigung senden</button>
         <div class="reihe absage">
           <input class="wachsen" x-model="dialog.grund" placeholder="Grund bei Absage (z. B. zu teuer, später)" aria-label="Grund der Absage">
           <button class="btn ghost gefahr" @click="angebotAbgelehnt(p, dialog.grund)">Abgelehnt</button>
