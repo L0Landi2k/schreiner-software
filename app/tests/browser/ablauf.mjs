@@ -109,6 +109,9 @@ try {
   pruefe((await schritt(page)) === "Auf Antwort des Kunden warten", "Nach dem Senden: auf Antwort warten");
 
   console.log("3. Auftrag, Material aus dem Lager, Fertigung");
+  // Der Bestand der Demo ist für die laufenden Aufträge reserviert. Damit dieser Auftrag ganz aus dem Lager kommt,
+  // liegt vorher genug frei verfügbare Ware da (Wareneingang, im Lagerbuch).
+  await app(page, "for (const b of a.bedarf(a.projekt)) if (b.bestellen > 0) a.buchen(b.material, b.bestellen, 'Wareneingang');");
   await klick(page, "Antwort eintragen");
   await klick(page, "Kunde hat beauftragt", true);
   pruefe((await schritt(page)) === "Material aus dem Lager nehmen", "Lagerware: ein Schritt, kein Widerspruch zur Tabelle");

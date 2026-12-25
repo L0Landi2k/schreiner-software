@@ -11,7 +11,7 @@ LISTEN = [
     "kunden", "projekte", "bestellungen", "rechnungen", "lieferscheine", "post", "termine", "zeiten", "benutzer",
     "rollen", "terminarten", "uhren", "belege", "materialien", "leistungen", "lieferanten", "moebeltypen", "bausteine",
     "textbausteine", "aufgaben", "preisquellen", "preisabrufe", "ordner", "feierabende", "stundenabschluesse",
-    "kundenupdates", "checklisten",
+    "kundenupdates", "checklisten", "inventuren",
 ]
 # Einstellungsobjekte, feldweise als ``_einstellung`` „objekt.feld“ abgelegt (wie OBJEKTE in app/js/abgleich.js;
 # ``ki`` nur am Server, siehe SERVER_OBJEKTE in app/js/serverabgleich.js)
@@ -180,6 +180,56 @@ def mischen(b, l, f, l_gewinnt=True):
 def mischen_datensatz(basis, eingehend, server, eingehend_neuer=True):
     """Datensatz zusammenführen; basis darf None sein (unbekannt)."""
     return mischen(_FEHLT if basis is None else basis, eingehend, server, eingehend_neuer)
+
+
+def _ist_zahl(v):
+    if isinstance(v, bool) or v is None or v == "":
+        return False
+    try:
+        return float(v) == float(v) and abs(float(v)) != float("inf")
+    except (TypeError, ValueError):
+        return False
+
+
+def _r3(n):
+    r = round(n * 1000) / 1000
+    return int(r) if r == int(r) else r
+
+
+def lager_mischen(liste, b, l, f, m, zeit=""):
+    """Mengen im Lager zusammenführen, wenn zwei Geräte gleichzeitig gebucht haben (wie ``lagerMischen`` in
+    app/js/abgleich.js). Material: Bestand = Basis + beide Änderungen; ginge er unter 0, bleibt er bei 0 mit Vermerk
+    „Bestand prüfen“. Projekt: ``entnahme`` je Material = Basis + beide Änderungen, ``entnommen`` fällt nie zurück.
+    b = gemeinsamer Stand, l/f = eingehend/Server, m = feldweise zusammengeführter Datensatz (wird verändert)."""
+    if not (_obj(l) and _obj(f) and _obj(m)):
+        return m
+    if liste == "materialien" and _obj(b) and all(_ist_zahl(s.get("bestand")) for s in (b, l, f)):
+        bb, lb, fb = float(b["bestand"]), float(l["bestand"]), float(f["bestand"])
+        if lb != bb and fb != bb:
+            summe = _r3(lb + fb - bb)
+            m["bestand"] = max(0, summe)
+            if summe < -0.0005:
+                m["bestandPruefen"] = {"zeit": zeit, "wer": "", "text": "Zwei Geräte haben gleichzeitig gebucht: "
+                                       + str(-summe).replace(".", ",") + " mehr entnommen, als im Bestand war"}
+    if liste == "projekte" and (_obj(l.get("entnahme")) or _obj(f.get("entnahme"))):
+        le = l["entnahme"] if _obj(l.get("entnahme")) else {}
+        fe = f["entnahme"] if _obj(f.get("entnahme")) else {}
+        # Basis ohne Entnahme = bisher 0; nur ältere Aufträge ("entnommen" ohne Mengen) haben keinen gemeinsamen Stand
+        be = None
+        if _obj(b):
+            be = b["entnahme"] if _obj(b.get("entnahme")) else (None if b.get("entnommen") else {})
+
+        def z(v):
+            return float(v) if _ist_zahl(v) else 0.0
+
+        aus = {}
+        for k in list(dict.fromkeys([*le.keys(), *fe.keys()])):
+            lv, fv = z(le.get(k)), z(fe.get(k))
+            aus[k] = max(0, _r3(lv + fv - z(be.get(k)))) if be is not None else _r3(max(lv, fv))
+        m["entnahme"] = aus
+        if l.get("entnommen") or f.get("entnommen"):
+            m["entnommen"] = True
+    return m
 
 
 def lagerbuch_schluessel(e):
