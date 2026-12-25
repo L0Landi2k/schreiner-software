@@ -96,7 +96,7 @@ export function vorgang() {
     termineMorgen() { const m = A.plusTage(heute(), 1); return this.termineSichtbar().filter((t) => t.datum <= m && (t.bis || t.datum) >= m); },
     /** Offene Aufgaben, wie die Karte „Aufgaben“ sie dieser Person zeigt (eigene und die für alle; Büro auf Wunsch alle). */
     offeneAufgaben() { return this.aufgabenKarte().offen; },
-    ueberfaellige() { return this.db.rechnungen.filter((r) => this.rechnungStatus(r) === "überfällig"); },
+    ueberfaellige() { return this.werkstatt() ? [] : this.db.rechnungen.filter((r) => this.rechnungStatus(r) === "überfällig"); },
     heuteZahl() { return this.heuteListe().length + this.offeneAufgaben().length + this.hinweiseOffen().length + this.ueberfaellige().length + (this.kuFaellig?.().length || 0); },
     zeigeTagesplan() { return this.werkstatt() || this.heuteAnsicht === "werkstatt"; },
 

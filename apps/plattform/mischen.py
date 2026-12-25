@@ -98,6 +98,27 @@ def dokumente_mischen(b, l, f, l_gewinnt=True):
     return out
 
 
+def eintraege_vereinen(bestand, eingehend):
+    """Listen, an die nur angehängt wird (``rechnung.zahlungen``, ``rechnung.mahnungen``): Vereinigung über die id.
+    Aus bloßem Fehlen wird nie auf Löschen geschlossen; gelöscht ist, was den Vermerk ``geloescht`` trägt (der
+    frühere gilt). Ein vorhandener Eintrag wird nie überschrieben, nur durch seinen Löschvermerk ersetzt.
+    Wie ``eintraegeVereinen`` in app/js/abgleich.js (dort entscheidet bei zwei verschiedenen Fassungen der Inhalt)."""
+    def liste(x):
+        return [e for e in x if _obj(e) and e.get("id") is not None] if isinstance(x, list) else []
+
+    aus = {}
+    for e in [*liste(bestand), *liste(eingehend)]:
+        v = aus.get(e["id"])
+        if v is None:
+            aus[e["id"]] = e
+        elif e.get("geloescht") or v.get("geloescht"):
+            if e.get("geloescht") and v.get("geloescht"):
+                aus[e["id"]] = v if str(v["geloescht"]) <= str(e["geloescht"]) else e
+            else:
+                aus[e["id"]] = e if e.get("geloescht") else v
+    return sorted(aus.values(), key=lambda e: (str(e.get("datum") or ""), str(e.get("zeit") or e.get("geloescht") or ""), str(e["id"])))
+
+
 def mischen(b, l, f, l_gewinnt=True):
     """b = gemeinsamer Stand, l = eingehende Änderung, f = Stand am Server. Fehlender Wert: ``_FEHLT``/None für b."""
     if gleich(l, f):

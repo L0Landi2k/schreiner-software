@@ -290,8 +290,11 @@
                       <button class="btn klein tonal" @click="schrittAusfuehren(x.p, x.s)" x-text="schrittKnopf(x.s)"></button>
                     </div>
                   </template>
-                  <template x-for="r in ueberfaellige()" :key="r.id">
-                    <div class="todo"><button class="todo-text" @click="rechnungOeffnen(r)"><b>Zahlung anmahnen</b><small x-text="r.nr + ' · ' + (r.kunde?.name || r.kunde?.firma || '') + ' · fällig seit ' + datum(r.faelligAm) + ' · ' + euro(r.brutto)"></small></button><button class="btn klein" @click="rechnungOeffnen(r)">Öffnen</button></div>
+                  <template x-if="zlHeute()">
+                    <div class="todo zl-heute nur-buero"><button class="todo-text" @click="zlZuPosten()"><b><span x-text="zlHeute().text"></span> <span class="betrag" x-text="'(' + euro(zlHeute().betrag) + ')'"></span></b><small x-text="zlHeute().mahnen ? (zlHeute().mahnen === 1 ? 'Für eine davon ist eine Mahnung fällig' : 'Für ' + zlHeute().mahnen + ' davon ist eine Mahnung fällig') : 'Alle offenen Posten ansehen'"></small></button><button class="btn klein tonal" @click="zlZuPosten()">Offene Posten</button></div>
+                  </template>
+                  <template x-for="x in zlHeuteListe()" :key="x.id">
+                    <div class="todo zl-todo nur-buero"><button class="todo-text" @click="rechnungOeffnen(x.r)"><b x-text="x.vorschlag?.faellig ? x.vorschlag.name + ' fällig' : x.sperre ? 'Überfällig, nicht mahnen' : 'Zahlung überfällig'"></b><small><span x-text="x.nr + ' · ' + x.kunde + ' · seit ' + x.tageUeber + (x.tageUeber === 1 ? ' Tag' : ' Tagen') + ' · offen '"></span><span class="betrag" x-text="euro(x.offen)"></span></small></button><span class="zl-knopfreihe"><button class="btn klein" @click="zlHeuteBezahlt(x.r)">Heute bezahlt</button><button class="btn klein ghost" @click="zlTeil(x.r)">Teilzahlung …</button><button class="btn klein tonal" x-show="x.vorschlag?.faellig" @click="zlMahnen(x.r)">Mahnen</button></span></div>
                   </template>
                   <template x-for="q in preiseFaellig()" :key="q.id">
                     <div class="todo"><button class="todo-text" @click="preiseOeffnen()"><b x-text="'Preise von ' + lieferantName(q.lieferantId) + ' aktualisieren'"></b><small x-text="preisAlter(q) + ' · ' + (q.hinweis || 'Preisdatei einlesen')"></small></button><button class="btn klein tonal" @click="preiseOeffnen()">Aktualisieren</button></div>
@@ -1202,14 +1205,17 @@
                 <button class="btn" :class="{ laedt: nrLaeuft === 'rechnung' }" @click="abschlagErstellen(projekt)" :disabled="hatSchluss(projekt) || !!nrLaeuft">Abschlagsrechnung</button>
                 <button class="btn primary" :class="{ laedt: nrLaeuft === 'rechnung' }" @click="schlussErstellen(projekt)" :disabled="hatSchluss(projekt) || !!nrLaeuft" x-text="abschlaegeVon(projekt).length ? 'Schlussrechnung stellen' : 'Rechnung über alles stellen'"></button>
               </div>
-              <p class="klein-text">Abschlagsrechnungen tragen kein Leistungsdatum, sondern den Hinweis „Abschlag auf noch zu erbringende Leistung“. Eine erstellte Rechnung ist festgeschrieben (auch Firmendaten und Texte) und kann nur storniert werden. Für Geschäftskunden mit E-Rechnungspflicht bitte die Vorgabe des Steuerberaters beachten.</p>
+              <p class="klein-text">Abschlagsrechnungen tragen kein Leistungsdatum, sondern den Hinweis „Abschlag auf noch zu erbringende Leistung“. Eine erstellte Rechnung ist festgeschrieben (auch Firmendaten und Texte) und kann nur storniert werden. Ob der Kunde eine E-Rechnung (ZUGFeRD, XRechnung) bekommt, steht am Kunden; beim Senden hängt die richtige Datei an.</p>
             </div>
           </div>
           <div class="card" x-show="rechnungenVon(projekt).length">
             <div class="card-head"><h2>Rechnungen zu diesem Projekt</h2></div>
             <div class="liste">
               <template x-for="r in rechnungenVon(projekt)" :key="r.id">
-                <button class="liste-zeile" @click="rechnungOeffnen(r)"><div><b x-text="r.nr + ' · ' + r.art"></b><small x-text="datum(r.datum) + (r.stornoVon ? ' · Storno zu ' + r.stornoVon : '')"></small></div><div class="rechts"><span class="badge" :class="'r-' + rechnungStatus(r)" x-text="rechnungStatus(r)"></span><b class="betrag" x-text="euro(r.brutto)"></b></div></button>
+                <div class="zl-zeile">
+                  <button class="liste-zeile" @click="rechnungOeffnen(r)"><div><b x-text="r.nr + ' · ' + r.art"></b><small x-text="datum(r.datum) + (r.stornoVon ? ' · Storno zu ' + r.stornoVon : '') + (zlUnter(r) ? ' · ' + zlUnter(r) : '')"></small></div><div class="rechts"><span class="badge" :class="'r-' + rechnungStatus(r)" x-text="rechnungStatus(r)"></span><b class="betrag" x-text="euro(r.brutto)"></b></div></button>
+                  <div class="zl-aktion nur-buero" x-show="rechnungOffen(r)"><button class="btn klein tonal" @click="zlHeuteBezahlt(r)">Heute bezahlt</button><button class="btn klein" @click="zlTeil(r)">Teilzahlung …</button></div>
+                </div>
               </template>
             </div>
           </div>
@@ -1681,20 +1687,102 @@
     <template x-if="seite === 'rechnungen'">
       <section class="seite">
         <header class="kopf">
-          <div><h1>Rechnungen</h1><p class="sub">Offen: <span x-text="euro(offeneSumme())"></span>. Neue Rechnungen entstehen im Projekt unter „Rechnung“.</p></div>
+          <div><h1>Rechnungen</h1><p class="sub">Offen: <span class="betrag" x-text="euro(offeneSumme())"></span>. Neue Rechnungen entstehen im Projekt unter „Rechnung“.</p></div>
           <div class="kopf-aktion nur-buero"><button class="btn" @click="datevDialog('ausgang')" title="Buchungsstapel und Belege eines Monats für den Steuerberater"><svg class="icon"><use href="#i-download"/></svg>Für den Steuerberater</button></div>
         </header>
-        <div class="card">
+        <div class="tabs nur-buero">
+          <a class="tab" :class="{ an: zl.ansicht === 'alle' }" href="#/rechnungen">Alle</a>
+          <a class="tab" :class="{ an: zl.ansicht === 'offen' }" href="#/rechnungen/offen">Offene Posten<i class="tab-zahl" :class="{ warn: zlSummen().anzahlUeber }" x-show="zlSummen().anzahl" x-text="zlSummen().anzahl"></i></a>
+          <a class="tab" :class="{ an: zl.ansicht === 'buch' }" href="#/rechnungen/buch">Ausgangsbuch</a>
+        </div>
+
+        <div class="card" x-show="zl.ansicht === 'alle' || werkstatt()">
           <div class="liste">
             <template x-for="r in db.rechnungen" :key="r.id">
-              <button class="liste-zeile" @click="rechnungOeffnen(r)">
-                <div><b x-text="r.nr + ' · ' + (r.kunde?.name || r.kunde?.firma || 'ohne Kunde')"></b><small x-text="r.art + ' · ' + datum(r.datum) + ' · Projekt ' + r.projektNr + ' ' + r.betreff"></small></div>
-                <div class="rechts"><span class="badge" :class="'r-' + rechnungStatus(r)" x-text="rechnungStatus(r)"></span><b class="betrag" x-text="euro(r.brutto)"></b><svg class="icon dim"><use href="#i-chevron"/></svg></div>
-              </button>
+              <div class="zl-zeile">
+                <button class="liste-zeile" @click="rechnungOeffnen(r)">
+                  <div><b x-text="r.nr + ' · ' + (r.kunde?.name || r.kunde?.firma || 'ohne Kunde')"></b><small x-text="r.art + ' · ' + datum(r.datum) + ' · Projekt ' + r.projektNr + ' ' + r.betreff + (zlUnter(r) ? ' · ' + zlUnter(r) : '')"></small></div>
+                  <div class="rechts"><span class="badge" :class="'r-' + rechnungStatus(r)" x-text="rechnungStatus(r)"></span><b class="betrag" x-text="euro(r.brutto)"></b><svg class="icon dim"><use href="#i-chevron"/></svg></div>
+                </button>
+                <div class="zl-aktion nur-buero" x-show="rechnungOffen(r)"><button class="btn klein tonal" @click="zlHeuteBezahlt(r)">Heute bezahlt</button><button class="btn klein" @click="zlTeil(r)">Teilzahlung …</button></div>
+              </div>
             </template>
             <div class="leer" x-show="!db.rechnungen.length">Noch keine Rechnungen.</div>
           </div>
         </div>
+
+        <!-- Offene Posten -->
+        <template x-if="zl.ansicht === 'offen' && !werkstatt()">
+          <div class="stapel">
+            <div class="kennzahlen zl-kz">
+              <div><small>Offen</small><b class="betrag" x-text="euro(zlSummen().offen)"></b><small x-text="zlSummen().anzahl + (zlSummen().anzahl === 1 ? ' Rechnung' : ' Rechnungen')"></small></div>
+              <div><small>Davon überfällig</small><b class="betrag" x-text="euro(zlSummen().ueberfaellig)"></b><small x-text="zlSummen().anzahlUeber + (zlSummen().anzahlUeber === 1 ? ' Rechnung' : ' Rechnungen')"></small></div>
+              <div><small>Mahnung fällig</small><b x-text="zlSummen().mahnen"></b><small>Vorschlag, gesendet wird nie von allein</small></div>
+            </div>
+            <div class="reihe zwischen zl-leiste">
+              <div class="chips schmal"><template x-for="f in zlFilterWahl()" :key="f.id"><button class="chip" :class="{ an: zl.filter === f.id }" @click="zl.filter = f.id" x-text="f.name + ' ' + f.zahl"></button></template></div>
+              <div class="reihe"><label class="zl-sort"><span class="dim">Sortiert nach</span><select x-model="zl.sort" aria-label="Sortierung"><option value="faellig">Fälligkeit</option><option value="offen">Betrag</option><option value="kunde">Kunde</option><option value="nr">Nummer</option></select></label><button class="btn klein" @click="zlCsv('offen')" :disabled="!zlPosten().length"><svg class="icon"><use href="#i-download"/></svg>CSV</button></div>
+            </div>
+            <div class="card">
+              <div class="tabelle-rahmen">
+                <table class="tabelle zl-tabelle">
+                  <thead><tr><th>Rechnung</th><th>Kunde</th><th>Projekt</th><th>Datum</th><th>Fällig am</th><th class="r" title="Tage überfällig">Tage</th><th class="r">Offen</th><th>Mahnstufe</th><th></th></tr></thead>
+                  <tbody>
+                    <template x-for="x in zlPosten()" :key="x.id">
+                      <tr>
+                        <td class="zl-nr"><button class="link links" @click="rechnungOeffnen(x.r)"><b x-text="x.nr"></b></button><small class="dim" x-text="x.art"></small></td>
+                        <td class="zl-kunde" x-text="x.kunde"></td>
+                        <td data-t="Projekt" class="zl-projekt"><a class="link" :href="'#/projekt/' + x.projektId + '/rechnung'" x-text="x.projektNr"></a> <small class="dim" x-text="x.betreff"></small></td>
+                        <td data-t="Rechnung vom" x-text="datum(x.datum)"></td>
+                        <td data-t="Fällig am" x-text="datum(x.faelligAm)"></td>
+                        <td class="r" data-t="Tage überfällig"><span :class="{ 'zl-ueber': x.tageUeber }" x-text="x.tageUeber || '–'"></span></td>
+                        <td class="r zl-offen"><b class="betrag" x-text="euro(x.offen)"></b><small class="dim" x-show="x.gezahlt || x.gebuehren" x-text="x.gebuehren ? 'mit ' + euro(x.gebuehren) + ' Mahngebühr' : 'von ' + euro(x.brutto)"></small></td>
+                        <td data-t="Mahnstufe"><span class="badge" :class="x.mahnstufe ? 'warn' : ''" x-show="x.mahnstufe" x-text="x.mahnName"></span><span class="dim" x-show="!x.mahnstufe && !x.sperre">–</span><small class="dim" x-show="x.mahnstufe" x-text="'Frist ' + datum(x.frist)"></small><small class="zl-sperre" x-show="x.sperre" x-text="'Nicht mahnen: ' + x.sperre"></small></td>
+                        <td class="zl-knoepfe"><div class="reihe eng"><button class="btn klein tonal" x-show="x.vorschlag?.faellig" @click="zlMahnen(x.r)" x-text="x.vorschlag?.name || 'Mahnen'"></button><button class="btn klein" @click="zlHeuteBezahlt(x.r)">Heute bezahlt</button><button class="btn klein ghost zl-nur-schmal" @click="zlTeil(x.r)">Teilzahlung …</button></div></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                  <tfoot x-show="zlPosten().length"><tr><td colspan="6" x-text="zlPosten().length + (zlPosten().length === 1 ? ' Rechnung' : ' Rechnungen')"></td><td class="r"><b class="betrag" x-text="euro(zlPosten().reduce((s, x) => s + x.offen, 0))"></b></td><td colspan="2"></td></tr></tfoot>
+                </table>
+              </div>
+              <div class="leer" x-show="!zlPosten().length" x-text="zl.filter === 'alle' ? 'Keine offenen Rechnungen.' : 'Keine Rechnung in dieser Auswahl.'"></div>
+            </div>
+          </div>
+        </template>
+
+        <!-- Rechnungsausgangsbuch -->
+        <template x-if="zl.ansicht === 'buch' && !werkstatt()">
+          <div class="stapel" x-data="{ get b() { return zlBuch() } }">
+            <div class="reihe zwischen zl-leiste">
+              <label class="zl-sort"><span class="dim">Zeitraum</span><select x-model="zl.zeit" aria-label="Zeitraum"><template x-for="z in zlZeitWahl()" :key="z.id"><option :value="z.id" :selected="z.id === zl.zeit" x-text="z.name"></option></template></select></label>
+              <button class="btn klein" @click="zlCsv('buch')" :disabled="!b.zeilen.length"><svg class="icon"><use href="#i-download"/></svg>CSV</button>
+            </div>
+            <div class="card">
+              <div class="tabelle-rahmen">
+                <table class="tabelle zl-tabelle zl-buch">
+                  <thead><tr><th>Nummer</th><th>Datum</th><th>Kunde</th><th class="r">Netto</th><th class="r">USt</th><th class="r">Brutto</th><th>Bezahlt am</th><th class="r">Offen</th></tr></thead>
+                  <tbody>
+                    <template x-for="z in b.zeilen" :key="z.id">
+                      <tr :class="{ 'zl-storno': z.storniert || z.stornoVon }">
+                        <td class="zl-nr"><button class="link links" @click="rechnungOeffnen(z.r)"><b x-text="z.nr"></b></button><small class="dim" x-text="z.art + (z.stornoVon ? ' zu ' + z.stornoVon : z.storniert ? ' · storniert' : '')"></small></td>
+                        <td data-t="Datum" x-text="datum(z.datum)"></td>
+                        <td class="zl-kunde" x-text="z.kunde"></td>
+                        <td class="r betrag" data-t="Netto" x-text="euro(z.netto)"></td>
+                        <td class="r betrag" data-t="USt" x-text="euro(z.ust)"></td>
+                        <td class="r betrag zl-offen" data-t="Brutto"><b x-text="euro(z.brutto)"></b></td>
+                        <td data-t="Bezahlt am" x-text="z.bezahltAm ? datum(z.bezahltAm) : '–'"></td>
+                        <td class="r betrag" data-t="Offen" x-text="z.offen ? euro(z.offen) : '–'"></td>
+                      </tr>
+                    </template>
+                  </tbody>
+                  <tfoot x-show="b.zeilen.length"><tr><td colspan="3" x-text="b.summen.anzahl + (b.summen.anzahl === 1 ? ' Rechnung' : ' Rechnungen')"></td><td class="r betrag" data-t="Netto" x-text="euro(b.summen.netto)"></td><td class="r betrag" data-t="USt" x-text="euro(b.summen.ust)"></td><td class="r betrag" data-t="Brutto" x-text="euro(b.summen.brutto)"></td><td></td><td class="r betrag" data-t="Offen" x-text="euro(b.summen.offen)"></td></tr></tfoot>
+                </table>
+              </div>
+              <div class="leer" x-show="!b.zeilen.length">Keine Rechnung in diesem Zeitraum.</div>
+            </div>
+            <p class="klein-text">Alle Rechnungen nach Nummer, auch stornierte und Stornorechnungen (mit negativem Betrag). Für den Steuerberater gibt es oben den DATEV-Export.</p>
+          </div>
+        </template>
       </section>
     </template>
 
@@ -2362,11 +2450,11 @@
       <section class="seite">
         <header class="kopf"><div><h1>Einstellungen</h1><p class="sub">Firma, Texte, Lieferanten und Datensicherung.</p></div><div class="kopf-aktion" x-show="db.firma.checkliste"><a class="btn" :href="db.firma.checkliste" target="_blank" rel="noopener"><svg class="icon"><use href="#i-check"/></svg>Checkliste bis zum Live-Gang</a></div></header>
         <div class="tabs">
-          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['bausteine', 'Textbausteine'], ['kundenupdates', 'Kunden-Updates'], ['checklisten', 'Checklisten'], ['dokumente', 'Dokumente'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
+          <template x-for="t in [['firma', 'Firma'], ['texte', 'Texte'], ['bausteine', 'Textbausteine'], ['kundenupdates', 'Kunden-Updates'], ['checklisten', 'Checklisten'], ['dokumente', 'Dokumente'], ['lieferanten', 'Lieferanten'], ['team', 'Team'], ...(srv.ich?.verwalter ? [['zugaenge', 'Zugänge'], ['protokoll', 'Protokoll']] : []), ['outlook', srv.aktiv ? 'E-Mail' : 'Microsoft 365'], ['posteingang', 'Posteingang'], ['ki', 'KI'], ['zahlungen', 'Zahlungen'], ['datev', 'DATEV'], ['daten', 'Daten']]" :key="t[0]">
             <button class="tab" :class="{ an: einstTab === t[0] }" @click="einstTab = t[0]; if (t[0] === 'zugaenge') verwLaden(); if (t[0] === 'protokoll') verwProtokoll()" x-text="t[1]"></button>
           </template>
         </div>
-        <p class="hinweis-zeile neutral" x-show="srvNurLesen() && ['firma', 'team', 'outlook', 'datev', 'ki'].includes(einstTab)"><b>Zum Teil nur zum Ansehen.</b><span x-text="{ firma: 'Nur Verwalter können die Firmendaten ändern.', team: 'Nur Verwalter können Benutzer, Rollen und die Arbeitszeit ändern.', outlook: 'Nur Verwalter können die Kennungen und Schalter für Microsoft 365 ändern. Anmelden kannst du dich selbst.', datev: 'Nur Verwalter können die DATEV-Angaben ändern.', ki: 'Nur Verwalter können die KI-Einstellungen ändern.' }[einstTab]"></span></p>
+        <p class="hinweis-zeile neutral" x-show="srvNurLesen() && ['firma', 'team', 'outlook', 'datev', 'ki', 'zahlungen'].includes(einstTab)"><b>Zum Teil nur zum Ansehen.</b><span x-text="{ zahlungen: 'Nur Verwalter können Zahlungsarten, Mahnstufen und den Standard für E-Rechnungen ändern.', firma: 'Nur Verwalter können die Firmendaten ändern.', team: 'Nur Verwalter können Benutzer, Rollen und die Arbeitszeit ändern.', outlook: 'Nur Verwalter können die Kennungen und Schalter für Microsoft 365 ändern. Anmelden kannst du dich selbst.', datev: 'Nur Verwalter können die DATEV-Angaben ändern.', ki: 'Nur Verwalter können die KI-Einstellungen ändern.' }[einstTab]"></span></p>
 
         <div x-show="einstTab === 'firma'" class="stapel schmal-spalte" :inert="srvNurLesen()">
           <div class="card">
@@ -3024,6 +3112,52 @@
           </div>
         </div>
 
+        <div x-show="einstTab === 'zahlungen'" class="stapel schmal-spalte">
+          <div class="card" :inert="srvNurLesen()">
+            <div class="card-head"><div><h2>Zahlungen</h2><small class="dim">Zahlungseingänge stehen an der Rechnung; die Rechnung selbst bleibt unverändert.</small></div></div>
+            <div class="card-body felder zwei">
+              <label class="feld ganz"><span>Zahlungsarten <small class="dim">mit Komma getrennt; „Skonto“ zählt als Nachlass</small></span><input :value="(db.regeln.zahlung.arten || []).join(', ')" @change="db.regeln.zahlung.arten = [...new Set($event.target.value.split(',').map(x => x.trim()).filter(Boolean))]"></label>
+              <label class="feld"><span>Als bezahlt gilt bis zu einem Rest von</span><span class="mit-einheit"><input type="number" min="0" step="0.01" x-model.number="db.regeln.zahlung.toleranz"><em>€</em></span></label>
+              <div class="feld"></div>
+              <label class="feld"><span>Skonto <small class="dim">0 = kein Skonto</small></span><span class="mit-einheit"><input type="number" min="0" max="100" step="0.1" x-model.number="db.regeln.zahlung.skontoProzent"><em>%</em></span></label>
+              <label class="feld"><span>Skonto bei Zahlung innerhalb von</span><span class="mit-einheit"><input type="number" min="0" step="1" x-model.number="db.regeln.zahlung.skontoTage"><em>Tagen</em></span></label>
+              <p class="klein-text ganz">Skonto gilt für Rechnungen, die ab jetzt entstehen: Es steht dann fest auf der Rechnung. Innerhalb der Frist bietet die Rechnung „Rest als Skonto ausbuchen“ an.</p>
+            </div>
+          </div>
+          <div class="card" :inert="srvNurLesen()">
+            <div class="card-head"><div><h2>Mahnstufen</h2><small class="dim">Die App schlägt vor, gesendet wird erst nach deinem Blick aufs Schreiben.</small></div><button class="btn klein" @click="zlStufeNeu()"><svg class="icon"><use href="#i-plus"/></svg>Stufe</button></div>
+            <div class="card-body stapel">
+              <template x-for="(st, i) in db.regeln.mahnung.stufen" :key="st.id">
+                <div class="zl-stufe">
+                  <div class="reihe zwischen"><b x-text="(i + 1) + '. Stufe'"></b><button class="btn icon-btn ghost klein" @click="zlStufeWeg(i)" aria-label="Stufe entfernen"><svg class="icon"><use href="#i-trash"/></svg></button></div>
+                  <div class="felder zwei">
+                    <label class="feld"><span>Name im Schreiben</span><input x-model="st.name"></label>
+                    <label class="feld"><span>Mail-Textbaustein</span><select x-model="st.baustein"><option value="" :selected="!st.baustein">–</option><template x-for="b in zlBausteineMahnung()" :key="b.id"><option :value="b.id" :selected="b.id === st.baustein" x-text="b.name"></option></template></select></label>
+                    <label class="feld"><span x-text="i === 0 ? 'Vorschlagen nach Fälligkeit' : 'Vorschlagen nach Ablauf der letzten Frist'"></span><span class="mit-einheit"><input type="number" min="0" step="1" x-model.number="st.nachTagen"><em>Tage</em></span></label>
+                    <label class="feld"><span>Neue Zahlungsfrist</span><span class="mit-einheit"><input type="number" min="0" step="1" x-model.number="st.fristTage"><em>Tage</em></span></label>
+                    <label class="feld"><span>Mahngebühr</span><span class="mit-einheit"><input type="number" min="0" step="0.01" x-model.number="st.gebuehr"><em>€</em></span></label>
+                    <div class="feld"></div>
+                    <label class="feld ganz"><span>Text im Schreiben <small class="dim">nach der Anrede; {rechnung} {rechnungDatum} {faellig} {offen} {frist} {gebuehr}</small></span><textarea rows="4" x-model="st.text"></textarea></label>
+                  </div>
+                </div>
+              </template>
+              <div class="felder zwei">
+                <label class="feld"><span>Hinweis auf Verzug ab Stufe <small class="dim">0 = nie</small></span><input type="number" min="0" step="1" x-model.number="db.regeln.mahnung.verzugAb"></label>
+                <label class="feld ganz"><span>Hinweis auf Verzug</span><textarea rows="2" x-model="db.regeln.mahnung.verzug"></textarea></label>
+              </div>
+              <p class="klein-text">Die Mahngebühr steht als eigene Zeile im Schreiben und erhöht den offenen Betrag. Höhe und Fristen bitte mit Steuerberater oder Anwalt abstimmen.</p>
+            </div>
+          </div>
+          <div class="card" :inert="srvNurLesen()">
+            <div class="card-head"><div><h2>E-Rechnung</h2><small class="dim">Was Kunden bekommen, bei denen nichts anderes eingetragen ist</small></div></div>
+            <div class="card-body felder zwei">
+              <label class="feld"><span>Geschäftskunden <small class="dim">Kunde mit Firma</small></span><select x-model="db.regeln.erechnung.geschaeft"><template x-for="f in erFormate()" :key="f[0]"><option :value="f[0]" :selected="db.regeln.erechnung.geschaeft === f[0]" x-text="f[1]"></option></template></select></label>
+              <label class="feld"><span>Privatkunden</span><select x-model="db.regeln.erechnung.privat"><template x-for="f in erFormate()" :key="f[0]"><option :value="f[0]" :selected="db.regeln.erechnung.privat === f[0]" x-text="f[1]"></option></template></select></label>
+              <p class="klein-text ganz">ZUGFeRD: ein PDF, in dem die Rechnung zusätzlich als XML steckt (Profil EN 16931). XRechnung: die XML ist die Rechnung, Behörden verlangen dazu die Leitweg-ID am Kunden. <span x-text="srv.aktiv ? 'Der Server bettet die XML ins PDF ein.' : 'Ohne Server ist das PDF kein geprüftes PDF/A-3; darum hängt die XML beim Senden zusätzlich als eigene Datei an.'"></span> Die Dateien sind gegen das Schema geprüft, aber nicht mit dem amtlichen Prüfwerkzeug (KoSIT) und nicht vom Steuerberater abgenommen.</p>
+            </div>
+          </div>
+        </div>
+
         <div x-show="einstTab === 'datev'" class="stapel schmal-spalte">
           <div class="card hinweis"><div class="card-body"><b>Mit dem Steuerberater abstimmen.</b> Der Export folgt dem DATEV-Format, ist aber nicht von DATEV zertifiziert. Bitte alle Angaben mit der Kanzlei klären und vor dem ersten echten Einsatz einen Probestapel einlesen lassen.</div></div>
           <div class="card">
@@ -3036,6 +3170,7 @@
               <label class="feld"><span>Sachkontenlänge</span><input type="number" min="4" max="8" x-model.number="db.datev.sachkontenlaenge"></label>
               <label class="feld"><span>Standard-Aufwandskonto</span><input x-model="db.datev.aufwandskonto" inputmode="numeric"></label>
               <label class="feld"><span>Erster Debitor</span><input type="number" x-model.number="db.datev.debitorStart"></label>
+              <label class="feld"><span>Sammeldebitor <small class="dim">für Kunden ohne eigene Nummer</small></span><input x-model="db.datev.sammeldebitor" inputmode="numeric" placeholder="leer = keiner"></label>
               <label class="feld"><span>Erster Kreditor</span><input type="number" x-model.number="db.datev.kreditorStart"></label>
               <label class="feld"><span>Diktatkürzel</span><input x-model="db.datev.diktatkuerzel" maxlength="2"></label>
               <label class="feld"><span>Herkunft</span><input x-model="db.datev.herkunft" maxlength="2"></label>
@@ -3361,6 +3496,16 @@
         <label class="feld"><span>E-Mail</span><input type="email" x-model="dialog.daten.email"></label>
         <label class="feld ganz"><span>Briefanrede <small class="dim">leer = automatisch</small></span><input x-model="dialog.daten.briefanrede" :placeholder="anrede(null, { ...dialog?.daten, briefanrede: '' })"></label>
         <label class="feld ganz"><span>Notiz</span><textarea rows="2" x-model="dialog.daten.notiz"></textarea></label>
+        <div class="feld ganz nur-buero zl-kundenfeld">
+          <span>Rechnung und Mahnung</span>
+          <div class="felder zwei">
+            <label class="feld"><span>Rechnung als E-Rechnung</span><select x-model="dialog.daten.erechnung"><option value="" :selected="!dialog.daten.erechnung" x-text="'Standard (' + erFormatName(erFormat({ kunde: { ...dialog.daten, erechnung: '' } })) + ')'"></option><template x-for="f in erFormate()" :key="f[0]"><option :value="f[0]" :selected="dialog.daten.erechnung === f[0]" x-text="f[1]"></option></template></select></label>
+            <label class="feld"><span>Leitweg-ID <small class="dim">nur Behörden</small></span><input x-model="dialog.daten.leitwegId" placeholder="z. B. 09-123456-12"></label>
+            <label class="feld"><span>USt-IdNr. des Kunden</span><input x-model="dialog.daten.ustid" placeholder="optional"></label>
+            <label class="feld"><span>Debitorennummer <small class="dim">DATEV</small></span><input x-model="dialog.daten.debitor" inputmode="numeric" :placeholder="'leer = ' + (db.datev.sammeldebitor ? 'Sammeldebitor ' + db.datev.sammeldebitor : 'Kundennummer')"></label>
+            <label class="feld ganz"><span>Nicht mahnen <small class="dim">Grund eintragen = Mahnsperre für diesen Kunden</small></span><input x-model="dialog.daten.mahnsperre" placeholder="leer = Mahnungen werden vorgeschlagen"></label>
+          </div>
+        </div>
         <div class="feld ganz" x-show="!dialog.neu && kundenProjekte(dialog?.daten || {}).length"><span>Projekte</span>
           <div class="liste rand"><template x-for="p in kundenProjekte(dialog?.daten || {})" :key="p.id"><a class="liste-zeile" :href="'#/projekt/' + p.id"><div><b x-text="p.titel"></b><small x-text="p.nr + ' · ' + p.status"></small></div><b class="betrag" x-text="euro0(rech(p).netto)"></b></a></template></div>
         </div>
@@ -3454,6 +3599,11 @@
               <div><small>Zeitraum</small><b x-text="datum(v.von) + ' – ' + datum(v.bis)"></b></div>
               <div><small>Belege</small><b x-text="v.belege"></b><small x-text="v.zeilen + ' Buchungszeilen'"></small></div>
               <div><small>Summe brutto</small><b class="betrag" x-text="euro(v.summe)"></b></div>
+            </div>
+            <div class="hinweis-zeile neutral zl-debitor" x-show="o.art === 'ausgang' && zlDebitorFehlt().length">
+              <b x-text="zlDebitorFehlt().length === 1 ? 'Ein Kunde ohne Debitorennummer.' : zlDebitorFehlt().length + ' Kunden ohne Debitorennummer.'"></b>
+              <span x-text="'Die Kundennummern liegen nicht im Debitorenbereich ab ' + db.datev.debitorStart + '. Zwei Wege: jedem Kunden eine Debitorennummer geben' + (zlDebitorVorschlag() ? ' (nächste freie: ' + zlDebitorVorschlag() + ', am Kunden änderbar)' : '') + ' oder in Einstellungen › DATEV einen Sammeldebitor eintragen. Bitte mit der Kanzlei abstimmen.'"></span>
+              <span class="reihe"><button class="btn klein tonal" @click="zlDebitorenVergeben()">Debitorennummern vergeben</button><button class="btn klein" @click="dialog = null; einstTab = 'datev'; gehe('einstellungen')">Sammeldebitor eintragen</button></span>
             </div>
             <div class="hinweis-zeile warnung" x-show="v.fehler.length">
               <b x-text="v.fehler.length + (v.fehler.length === 1 ? ' Fehler – bitte beheben' : ' Fehler – bitte beheben')"></b>
@@ -3563,20 +3713,79 @@
   </template>
 
   <template x-if="dialog?.art === 'rechnung'">
-    <div class="dialog" role="dialog" aria-modal="true">
-      <div class="dialog-kopf"><div><h2 x-text="dialog.daten.art + ' ' + dialog.daten.nr"></h2><small class="dim" x-text="datum(dialog.daten.datum) + ' · Projekt ' + dialog.daten.projektNr + ' ' + dialog.daten.betreff"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
-      <div class="dialog-inhalt">
+    <div class="dialog" role="dialog" aria-modal="true" x-data="{ get r() { return dialog?.daten || {} }, get st() { return zlStand(dialog?.daten || {}) } }">
+      <div class="dialog-kopf"><div><h2 x-text="r.art + ' ' + r.nr"></h2><small class="dim" x-text="datum(r.datum) + ' · Projekt ' + r.projektNr + ' ' + r.betreff"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+      <div class="dialog-inhalt stapel">
         <dl class="werte gross">
-          <div><dt>Kunde</dt><dd x-text="dialog.daten.kunde?.name || dialog.daten.kunde?.firma || '–'"></dd></div>
-          <div><dt>Netto</dt><dd x-text="euro(dialog.daten.restNetto)"></dd></div>
-          <div><dt x-text="'MwSt. ' + fmt(dialog.daten.mwstSatz) + ' %'"></dt><dd x-text="euro(dialog.daten.mwst)"></dd></div>
-          <div class="linie fett"><dt>Rechnungsbetrag</dt><dd x-text="euro(dialog.daten.brutto)"></dd></div>
-          <div><dt>Fällig am</dt><dd x-text="datum(dialog.daten.faelligAm)"></dd></div>
-          <div><dt>Status</dt><dd><span class="badge" :class="'r-' + rechnungStatus(dialog.daten)" x-text="rechnungStatus(dialog.daten)"></span></dd></div>
+          <div><dt>Kunde</dt><dd x-text="r.kunde?.name || r.kunde?.firma || '–'"></dd></div>
+          <div><dt>Netto</dt><dd x-text="euro(r.restNetto)"></dd></div>
+          <div><dt x-text="'MwSt. ' + fmt(r.mwstSatz) + ' %'"></dt><dd x-text="euro(r.mwst)"></dd></div>
+          <div class="linie fett"><dt>Rechnungsbetrag</dt><dd x-text="euro(r.brutto)"></dd></div>
+          <template x-if="st.zaehlt && st.gebuehren"><div><dt>Mahngebühren</dt><dd x-text="euro(st.gebuehren)"></dd></div></template>
+          <template x-if="st.zaehlt && st.gezahlt"><div><dt>Bezahlt</dt><dd x-text="'− ' + euro(st.gezahlt)"></dd></div></template>
+          <template x-if="st.zaehlt && st.skonto"><div><dt>Skonto</dt><dd x-text="'− ' + euro(st.skonto)"></dd></div></template>
+          <template x-if="st.zaehlt"><div class="fett zl-offen-zeile"><dt>Offen</dt><dd x-text="euro(st.offen)"></dd></div></template>
+          <div><dt>Fällig am</dt><dd x-text="datum(r.faelligAm)"></dd></div>
+          <div><dt>Status</dt><dd><span class="badge" :class="'r-' + rechnungStatus(r)" x-text="rechnungStatus(r)"></span></dd></div>
         </dl>
-        <label class="feld" x-show="dialog.daten.art !== 'Stornorechnung' && !dialog.daten.storniert"><span>Bezahlt am</span><input type="date" :min="dialog.daten.datum" :value="dialog.daten.bezahltAm" @change="if (!bezahltSetzen(dialog.daten, $event.target.value)) $event.target.value = dialog.daten.bezahltAm || ''"></label>
+
+        <template x-if="st.zaehlt || zlZahlungen(r).length">
+          <div class="zl-block">
+            <h3>Zahlungen</h3>
+            <div class="liste rand" x-show="zlZahlungen(r).length || zlAlt(r)">
+              <template x-for="z in zlZahlungen(r)" :key="z.id">
+                <div class="zl-zahlung"><div><b x-text="datum(z.datum) + ' · ' + z.art"></b><small class="dim" x-text="[z.notiz, z.wer].filter(Boolean).join(' · ')"></small></div><b x-text="euro(z.betrag)"></b><button class="btn icon-btn ghost klein" @click="zlLoeschen(r, z)" aria-label="Zahlung löschen" title="Zahlung löschen"><svg class="icon"><use href="#i-trash"/></svg></button></div>
+              </template>
+              <div class="zl-zahlung" x-show="zlAlt(r)"><div><b x-text="'Bezahlt am ' + datum(r.bezahltAm)"></b><small class="dim">ohne einzelne Zahlungen vermerkt</small></div><b x-text="euro(r.brutto)"></b><button class="btn klein ghost" @click="zlAltZurueck(r)">Zurücknehmen</button></div>
+            </div>
+            <p class="klein-text" x-show="st.guthaben" x-text="'Überzahlt um ' + euro(st.guthaben) + '. Bitte mit dem Kunden klären (Erstattung oder Verrechnung).'"></p>
+            <div x-show="!st.ausgeglichen" class="stapel eng">
+              <div class="reihe umbruch">
+                <button class="btn tonal" @click="zlHeuteBezahlt(r)">Heute bezahlt</button>
+                <button class="btn" :class="{ an: dialog?.teil }" @click="zlTeilAuf()">Teilzahlung …</button>
+                <button class="btn" x-show="zlSkonto(r)" @click="zlSkontoBuchen(r)" x-text="zlSkonto(r) ? 'Rest ' + euro(zlSkonto(r).betrag) + ' als Skonto ausbuchen' : ''"></button>
+              </div>
+              <template x-if="dialog?.teil">
+                <div class="zl-teil">
+                  <div class="felder zwei">
+                    <label class="feld"><span>Betrag</span><span class="mit-einheit"><input type="number" step="0.01" min="0" inputmode="decimal" x-model.number="dialog.teil.betrag" x-init="$nextTick(() => $el.select())"><em>€</em></span></label>
+                    <label class="feld"><span>Eingang am</span><input type="date" :min="r.datum" x-model="dialog.teil.datum"></label>
+                    <label class="feld"><span>Zahlungsart</span><select x-model="dialog.teil.zahlart"><template x-for="a in zlArten()" :key="a"><option :value="a" :selected="a === dialog?.teil?.zahlart" x-text="a"></option></template></select></label>
+                    <label class="feld"><span>Notiz</span><input x-model="dialog.teil.notiz" placeholder="z. B. Kontoauszug 12"></label>
+                  </div>
+                  <div class="reihe"><span class="wachsen"></span><button class="btn tonal" @click="zlTeilBuchen()">Zahlung buchen</button></div>
+                </div>
+              </template>
+              <label class="feld" x-show="!dialog?.teil"><span>Bezahlt am <small class="dim">ganzer offener Betrag an einem anderen Tag</small></span><input type="date" :min="r.datum" :value="r.bezahltAm" @change="if (!bezahltSetzen(r, $event.target.value)) $event.target.value = r.bezahltAm || ''"></label>
+            </div>
+          </div>
+        </template>
+
+        <template x-if="st.zaehlt && (zlMahnungen(r).length || st.tageUeber || r.mahnsperre)">
+          <div class="zl-block">
+            <h3>Mahnungen</h3>
+            <div class="liste rand" x-show="zlMahnungen(r).length">
+              <template x-for="m in zlMahnungen(r)" :key="m.id">
+                <button class="liste-zeile" @click="zlMahnungZeigen(r, m)"><div><b x-text="m.name + ' vom ' + datum(m.datum)"></b><small x-text="'Frist ' + datum(m.frist) + (m.gebuehr ? ' · Mahngebühr ' + euro(m.gebuehr) : '') + (m.wer ? ' · ' + m.wer : '')"></small></div><svg class="icon dim"><use href="#i-chevron"/></svg></button>
+              </template>
+            </div>
+            <div x-show="!st.ausgeglichen" class="stapel eng">
+              <p class="klein-text" x-show="zlVorschlag(r) && !st.sperre" x-text="zlVorschlag(r) ? (zlVorschlag(r).faellig ? 'Vorschlag: ' + zlVorschlag(r).name + ' verschicken.' : zlVorschlag(r).name + ' wird ab ' + datum(zlVorschlag(r).ab) + ' vorgeschlagen.') : ''"></p>
+              <p class="klein-text" x-show="!zlVorschlag(r)">Die letzte Mahnstufe ist erreicht.</p>
+              <p class="klein-text zl-sperre" x-show="st.sperre && !r.mahnsperre" x-text="'Nicht mahnen – ' + st.sperre"></p>
+              <label class="schalter"><input type="checkbox" :checked="!!r.mahnsperre" @change="zlSperreSetzen(r, $event.target.checked, '')"><i></i><span>Diese Rechnung nicht mahnen</span></label>
+              <label class="feld" x-show="r.mahnsperre"><span>Grund</span><input :value="r.mahnsperre?.grund || ''" @change="zlSperreSetzen(r, true, $event.target.value)" placeholder="z. B. Reklamation offen, Ratenzahlung vereinbart"></label>
+              <div class="reihe" x-show="zlVorschlag(r) && st.tageUeber && !st.sperre"><button class="btn tonal" @click="zlMahnen(r)"><svg class="icon"><use href="#i-mail"/></svg><span x-text="(zlVorschlag(r)?.name || 'Mahnung') + ' vorbereiten'"></span></button></div>
+            </div>
+          </div>
+        </template>
+
+        <div class="zl-block">
+          <h3>E-Rechnung</h3>
+          <div class="reihe zwischen umbruch"><span class="klein-text" x-text="erFormat(r) === 'aus' ? 'Dieser Kunde bekommt das PDF. Die XML gibt es trotzdem zum Herunterladen.' : 'Dieser Kunde bekommt ' + erFormatName(erFormat(r)) + '.'"></span><button class="btn klein" @click="erHerunterladen(r)"><svg class="icon"><use href="#i-download"/></svg>E-Rechnung (XML)</button></div>
+        </div>
       </div>
-      <div class="dialog-fuss"><button class="btn ghost gefahr" :class="{ laedt: nrLaeuft === 'rechnung' }" x-show="dialog.daten.art !== 'Stornorechnung' && !dialog.daten.storniert" @click="rechnungStornieren(dialog.daten)">Stornieren</button><span class="wachsen"></span><button class="btn" @click="gehe('projekt', dialog.daten.projektId, 'rechnung')">Zum Projekt</button><button class="btn primary" @click="rechnungDrucken(dialog.daten)"><svg class="icon"><use href="#i-printer"/></svg>Ansehen und drucken</button></div>
+      <div class="dialog-fuss"><button class="btn ghost gefahr" :class="{ laedt: nrLaeuft === 'rechnung' }" x-show="r.art !== 'Stornorechnung' && !r.storniert" @click="rechnungStornieren(r)">Stornieren</button><span class="wachsen"></span><button class="btn" @click="gehe('projekt', r.projektId, 'rechnung')">Zum Projekt</button><button class="btn primary" @click="rechnungDrucken(r)"><svg class="icon"><use href="#i-printer"/></svg>Ansehen und drucken</button></div>
     </div>
   </template>
 
@@ -3740,7 +3949,7 @@
         <p class="hinweis-zeile ganz" x-show="dialog.fehlt.length"><svg class="icon"><use href="#i-alert"/></svg><span x-text="'Noch nicht ausgefüllt: ' + dialog.fehlt.join(', ') + '. Bitte im Text ergänzen oder beim Kunden bzw. Projekt nachtragen.'"></span></p>
         <div class="anhaenge ganz">
           <template x-for="(a, i) in dialog.anhaenge" :key="i">
-            <div class="anhang"><svg class="icon"><use href="#i-file"/></svg><span x-text="a.name"></span><small class="dim" x-text="Math.max(1, Math.round((a.blob?.size || 0) / 1024)) + ' KB'"></small><button class="link" @click="pdfHerunterladen(a.blob, a.name)">ansehen</button><button class="btn icon-btn ghost klein" x-show="!a.beleg" @click="dialog.anhaenge.splice(i, 1)" aria-label="Anhang entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div>
+            <div class="anhang"><svg class="icon"><use href="#i-file"/></svg><span x-text="a.name"></span><small class="dim" x-text="Math.max(1, Math.round((a.blob?.size || 0) / 1024)) + ' KB'"></small><button class="link" @click="pdfHerunterladen(a.blob, a.name)">ansehen</button><small class="dim zl-anhang-hinweis" x-show="a.hinweis" x-text="a.hinweis"></small><button class="btn icon-btn ghost klein" x-show="!a.beleg && !a.fest" @click="dialog.anhaenge.splice(i, 1)" aria-label="Anhang entfernen"><svg class="icon"><use href="#i-x"/></svg></button></div>
           </template>
           <label class="link anhang-dazu"><svg class="icon"><use href="#i-clip"/></svg>Datei anhängen<input type="file" multiple hidden @change="mailAnhangDazu($event)"></label>
         </div>
@@ -4333,6 +4542,14 @@
     <button class="btn" x-show="!lgDruck()" :class="{ laedt: pdfLaeuft }" @click="pdfHerunterladen()" :disabled="pdfLaeuft || aufmassBildFehlt()"><svg class="icon"><use href="#i-download"/></svg>PDF</button>
     <button class="btn primary" :class="{ laedt: pdfLaeuft }" @click="versandStart()" :disabled="pdfLaeuft || aufmassBildFehlt()" x-show="!lgDruck() && (!werkstatt() || druckAbnahme() || druckAufmass())"><svg class="icon"><use href="#i-mail"/></svg><span x-text="pdfLaeuft ? 'PDF wird erstellt …' : 'Per E-Mail senden'"></span></button>
   </div>
+  <template x-if="druckMahnung()?.entwurf">
+    <div class="zl-mahnleiste">
+      <span><b>Entwurf.</b> Vermerkt wird die Mahnstufe erst, wenn du das Schreiben sendest oder als verschickt vermerkst.</span>
+      <label class="feld"><span>Neue Frist</span><input type="date" x-model="druck.frist"></label>
+      <label class="feld"><span>Mahngebühr</span><span class="mit-einheit"><input type="number" min="0" step="0.01" inputmode="decimal" x-model.number="druck.gebuehr"><em>€</em></span></label>
+      <button class="btn" :class="{ laedt: pdfLaeuft }" :disabled="pdfLaeuft" @click="zlMahnungPost()">Per Post verschickt</button>
+    </div>
+  </template>
   <template x-if="druck?.art === 'etiketten'">
     <article class="papier etiketten">
       <template x-for="m in druckEtiketten()" :key="m.id">
@@ -4485,9 +4702,42 @@
             <div class="gesamt"><dt>Rechnungsbetrag</dt><dd x-text="euro(r.brutto)"></dd></div>
           </dl>
           <p x-show="s.abschlagHinweis" x-text="s.abschlagHinweis"></p>
+          <p x-show="s.skonto" x-text="s.skonto"></p>
           <p x-show="s.texte.hinweis" x-text="s.texte.hinweis"></p>
           <p x-show="s.texte.schluss" x-text="s.texte.schluss"></p>
           <p class="gruss"><span x-text="s.texte.gruss"></span><br><br><span x-text="druckFirmaZeilen().name"></span></p>
+        </div>
+      </template>
+
+      <!-- Mahnschreiben (liest nur die festgeschriebene Rechnung) -->
+      <template x-if="druckMahnung()">
+        <div x-data="{ get x() { return druckMahnung() } }">
+          <div class="brief-oben">
+            <address>
+              <small x-text="druckFirmaZeilen().absender"></small>
+              <template x-if="x.r.kunde"><div><span x-text="x.r.kunde.firma"></span><span x-text="[x.r.kunde.anrede, x.r.kunde.name].filter(Boolean).join(' ')"></span><span x-text="x.r.kunde.strasse"></span><span x-text="[x.r.kunde.plz, x.r.kunde.ort].filter(Boolean).join(' ')"></span></div></template>
+            </address>
+            <dl class="brief-daten">
+              <div><dt>Datum</dt><dd x-text="datum(x.m.datum)"></dd></div>
+              <div><dt>Rechnungsnr.</dt><dd x-text="x.r.nr"></dd></div>
+              <div><dt>Rechnungsdatum</dt><dd x-text="datum(x.r.datum)"></dd></div>
+              <div><dt>Kommission</dt><dd x-text="x.r.projektNr"></dd></div>
+              <template x-if="x.r.kunde?.nr"><div><dt>Kundennr.</dt><dd x-text="x.r.kunde.nr"></dd></div></template>
+            </dl>
+          </div>
+          <h1 x-text="x.sicht.titel"></h1>
+          <p x-text="anrede(null, x.r.kunde || {})"></p>
+          <template x-for="(t, i) in String(x.m.text || '').split(/\n{2,}/).filter(Boolean)" :key="i"><p x-text="t"></p></template>
+          <table class="brief-tabelle">
+            <thead><tr><th>Posten</th><th class="r">Betrag</th></tr></thead>
+            <tbody><template x-for="(z, i) in x.sicht.zeilen" :key="i"><tr><td x-text="z.text"></td><td class="r" x-text="(z.betrag < 0 ? '− ' : '') + euro(Math.abs(z.betrag))"></td></tr></template></tbody>
+          </table>
+          <dl class="brief-summe">
+            <div class="gesamt"><dt>Offener Betrag</dt><dd x-text="euro(x.sicht.offen)"></dd></div>
+          </dl>
+          <p x-text="'Bitte überweisen Sie den offenen Betrag bis zum ' + datum(x.m.frist) + ' unter Angabe der Rechnungsnummer ' + x.r.nr + '. Unsere Bankverbindung finden Sie unten auf diesem Schreiben.'"></p>
+          <p x-show="x.m.verzug" x-text="x.m.verzug"></p>
+          <p class="gruss"><span x-text="x.gruss"></span><br><br><span x-text="druckFirmaZeilen().name"></span></p>
         </div>
       </template>
 

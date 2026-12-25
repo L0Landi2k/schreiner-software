@@ -91,6 +91,10 @@ Im Datenstand steht nur der Verweis (`foto:<id>`, `dok:d<sha256, 40 Zeichen>`), 
   Bei `dok` muss die Kennung zum Inhalt passen. Was unter einer Kennung liegt, wird nie überschrieben.
 - `GET` derselben Adresse: Fotos für alle Mitglieder des Betriebs, Belegdateien nur mit Preisrecht (wie Mail-Anhänge,
   `Datei.nur_preise`). Abgeben darf eine Belegdatei jeder (Quittung aus der Werkstatt).
+- `POST /api/v1/erechnung/pdf` (nur mit Preisrecht): `{ pdf (base64), xml, titel }` → `{ pdf }` mit eingebetteter
+  `factur-x.xml`. Die XML wird gegen das Schema EN 16931 geprüft, gespeichert wird nichts (`docs/E-RECHNUNG.md`).
+- Rechnungen sind festgeschrieben; anhängen dürfen Geräte nur Zahlungen, Mahnungen und den DATEV-Vermerk
+  (`rechte.RECHNUNG_ANHAENGE`, `docs/ZAHLUNGEN.md`).
 - Dokumente der Projektmappe (`/ablage/pdok/<id>`, Verweis `pdok:<id>`, siehe `docs/PROJEKTMAPPE.md`): PDF und Bilder,
   größte Datei aus `regeln.dokumente.maxMb` (höchstens 45 MB). Abgeben darf jeder. Lesen richtet sich nach dem Eintrag in
   `projekt.dokumente`: Rollen ohne Preise bekommen die Datei nur, wenn ein Projekt sie mit `nurBuero: false` führt und
