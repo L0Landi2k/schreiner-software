@@ -1,6 +1,6 @@
 // Planung: Benutzer und Rollen, Stempeluhr, Wochenplanung (Kapazität) und Nachkalkulation.
 // Reine Funktionen, ohne Oberfläche.
-import { zahl, zeileRechnen, projektRechnen, anfahrtRechnen, findeMaterial, findeLeistung } from "./rechnen.js";
+import { zahl, stueckZahl, freieMenge, zeileRechnen, projektRechnen, anfahrtRechnen, findeMaterial, findeLeistung } from "./rechnen.js";
 
 const r2 = (n) => Math.round((n + Number.EPSILON) * 100) / 100;
 const iso = (d) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -78,7 +78,7 @@ export function nachkalkulation(db, p) {
   for (const name of db.leistungsgruppen || []) g(name);
   let materialSoll = 0, fremd = 0, lohnSoll = 0;
   for (const pos of p.positionen || []) {
-    const n = zahl(pos.stueck) || 1;
+    const n = stueckZahl(pos.stueck);
     for (const z of pos.zeilen || []) {
       const r = zeileRechnen(db, z);
       if (z.typ === "material") { const m = findeMaterial(db, z.ref); if (m) materialSoll += zahl(z.menge) * zahl(m.preis) * (1 + zahl(m.verschnitt) / 100) * n; continue; }
@@ -87,7 +87,7 @@ export function nachkalkulation(db, p) {
       lohnSoll += r.lohn * n;
       fremd += r.fremd * n;
       if (z.typ === "leistung") materialSoll += (r.material / (1 + zahl(w.materialzuschlag) / 100)) * n; // Verbrauchsmaterial der Leistung
-      else materialSoll += zahl(z.betrag) * (zahl(z.menge) || 1) * n;
+      else materialSoll += zahl(z.betrag) * freieMenge(z) * n;
     }
   }
   // An- und Abfahrt: Fahrzeit zählt zur Montage, km-Kosten wie Fremdkosten

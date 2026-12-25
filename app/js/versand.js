@@ -71,9 +71,9 @@ export function versand() {
     belegInfo() {
       const d = this.druck || {};
       if (d.art === "angebot") {
-        const p = this.druckProjekt, k = this.kunde(p?.kundeId);
-        const titel = `${d.nachtrag ? "Nachtragsangebot" : "Angebot"} ${p.angebotNr}${d.nachtrag ? "-N" : ""}`;
-        return { art: "angebot", anlass: "angebot", projekt: p, kunde: k, titel, an: k?.email || "", betrag: this.rech(p).brutto, gueltigBis: this.gueltigBis(p) };
+        // Genau das, was in der Druckansicht steht (festgehaltene Fassung oder Stand von jetzt), gehört zur Mail
+        const p = this.druckProjekt, k = this.kunde(p?.kundeId), a = JSON.parse(JSON.stringify(this.druckAngebot()));
+        return { art: "angebot", anlass: "angebot", projekt: p, kunde: k, titel: `${a.art} ${a.nr}`, an: k?.email || "", betrag: a.brutto, gueltigBis: this.datum(a.gueltigBis), stand: a, fassungId: d.fassung || "" };
       }
       if (d.art === "rechnung") {
         const r = this.druckRechnung(), p = this.db.projekte.find((x) => x.id === r.projektId), k = r.kunde || this.kunde(p?.kundeId);
@@ -159,7 +159,7 @@ export function versand() {
       finally { this.pdfLaeuft = false; }
     },
     /** Aus dem Projekt heraus: Angebot öffnen und gleich den Versand vorbereiten. */
-    async angebotPerMail(p) { this.dialog = null; this.angebotZeigen(p); await this.versandStart(); },
+    async angebotPerMail(p) { this.dialog = null; await this.angebotZeigen(p); if (this.druck?.art === "angebot") await this.versandStart(); },
     /** Mail an den Kunden ohne Beleg (Nachfassen, Auftragsbestätigung, Termin, frei). */
     kundeMailen({ kunde, projekt, anlass = "allgemein", termin = null } = {}) {
       const k = kunde || this.kunde(projekt?.kundeId);
@@ -223,7 +223,7 @@ export function versand() {
     async mailMerken(d, nochmal = false) {
       try {
         const i = d.info;
-        const ref = { art: i.art, anlass: i.anlass, titel: i.titel, betrag: i.betrag, gueltigBis: i.gueltigBis, termin: i.termin || null, projektId: i.projekt?.id || "", rechnungId: i.rechnung?.id || "", mailId: i.mail?.id || "", kundeId: i.kunde?.id || "", kunde: i.kunde?.id ? null : i.kunde || null, nachtrag: !!this.druck?.nachtrag, extra: i.extra || null, kundenUpdateId: i.kundenUpdateId || "" };
+        const ref = { art: i.art, anlass: i.anlass, titel: i.titel, betrag: i.betrag, gueltigBis: i.gueltigBis, termin: i.termin || null, projektId: i.projekt?.id || "", rechnungId: i.rechnung?.id || "", mailId: i.mail?.id || "", kundeId: i.kunde?.id || "", kunde: i.kunde?.id ? null : i.kunde || null, nachtrag: !!this.druck?.nachtrag, extra: i.extra || null, kundenUpdateId: i.kundenUpdateId || "", stand: i.stand || null, fassungId: i.fassungId || "" };
         const anh = await Promise.all(d.anhaenge.map(async (a) => ({ name: a.name, typ: a.blob.type, beleg: !!a.beleg, b64: bytesB64(new Uint8Array(await a.blob.arrayBuffer())) })));
         const daten = { ref, an: d.an, cc: d.cc, betreff: d.betreff, text: d.text, bausteinId: d.bausteinId, nochmal };
         try { sessionStorage.setItem(MAIL_MERK, JSON.stringify({ ...daten, anh })); return true; }
@@ -244,7 +244,7 @@ export function versand() {
       sessionStorage.removeItem(MAIL_MERK);
       if (!m) return;
       const r = m.ref, p = this.db.projekte.find((x) => x.id === r.projektId) || null;
-      const info = { art: r.art, anlass: r.anlass, titel: r.titel, betrag: r.betrag, gueltigBis: r.gueltigBis, termin: r.termin, projekt: p, rechnung: this.db.rechnungen.find((x) => x.id === r.rechnungId) || null, mail: this.db.post.find((x) => x.id === r.mailId) || null, kunde: this.kunde(r.kundeId) || r.kunde || null, extra: r.extra || null, kundenUpdateId: r.kundenUpdateId || "" };
+      const info = { art: r.art, anlass: r.anlass, titel: r.titel, betrag: r.betrag, gueltigBis: r.gueltigBis, termin: r.termin, projekt: p, rechnung: this.db.rechnungen.find((x) => x.id === r.rechnungId) || null, mail: this.db.post.find((x) => x.id === r.mailId) || null, kunde: this.kunde(r.kundeId) || r.kunde || null, extra: r.extra || null, kundenUpdateId: r.kundenUpdateId || "", stand: r.stand || null, fassungId: r.fassungId || "" };
       const anh = (m.anh || []).map((a) => ({ name: a.name, beleg: a.beleg, blob: new Blob([Uint8Array.from(atob(a.b64), (c) => c.charCodeAt(0))], { type: a.typ }) }));
       this.mailOeffnen(info, anh);
       Object.assign(this.dialog, { an: m.an, cc: m.cc || "", betreff: m.betreff, text: m.text, bausteinId: m.bausteinId, bausteinIdVorher: m.bausteinId, geaendert: true, fehlt: [], nochmal: !!m.nochmal });
@@ -383,7 +383,13 @@ export function versand() {
       this.dialog = null;
       if (!sicher) return;
       if (info.kundenUpdateId) this.kuGesendet?.(info.kundenUpdateId, wie);
-      if (info.art === "angebot" && p && !this.druck?.nachtrag) { this.druck = null; this.angebotAlsGesendet(p); return; }
+      if (info.art === "angebot" && p && !this.druck?.nachtrag && info.stand?.art !== "Nachtragsangebot") {
+        this.druck = null;
+        // Eine schon festgehaltene Fassung noch einmal geschickt: nur vermerken, keine neue Fassung
+        if (info.fassungId && (p.angebotFassungen || []).some((f) => f.id === info.fassungId)) { this.verlauf(p, `${info.titel} erneut gesendet ${wie}`); this.melde("Erneut gesendet."); return; }
+        this.angebotAlsGesendet(p, wie, info.stand);
+        return;
+      }
       // Nachfassen auch, wenn aus „E-Mail an Kunden“ der Nachfass-Baustein gewählt wurde
       const allgemein = !["mail", "rechnung", "angebot", "abnahme", "bestellung", "fortschritt"].includes(info.art);
       if ((info.art === "nachfassen" || (allgemein && anlass === "nachfassen")) && p?.angebotInfo?.gesendet) { this.nachgefasstVermerken(p, "per E-Mail"); return; }

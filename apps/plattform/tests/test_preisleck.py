@@ -109,6 +109,8 @@ def test_startwerte_der_web_app_ohne_preise_fuer_die_werkstatt(alle_termine):
 def test_demo_betrieb_ohne_preise_fuer_die_werkstatt(alle_termine):
     stand = json.loads(DEMO.read_text(encoding="utf-8"))
     assert any(p.get("auftragStand") for p in stand["projekte"]) and stand["bestellungen"] and stand["kunden"]
+    # Belege festschreiben: Der Demo-Stand enthält gesendete Angebots-Fassungen und eingefrorene Auftragspreise
+    assert any(p.get("angebotFassungen") for p in stand["projekte"]) and any((p.get("auftragStand") or {}).get("fest") for p in stand["projekte"])
     rest = verdacht(stand, _werkstatt(alle_termine)) - set(KEIN_PREIS)
     assert not rest, f"Diese Felder erreichen die Werkstatt und klingen nach Geld: {sorted(rest)}. In rechte.PREIS_PFADE/PREIS_WERTE aufnehmen oder in KEIN_PREIS begründen."
 
@@ -119,4 +121,13 @@ def test_buero_sieht_die_preise_weiter():
     buero = rechte.Sicht(verwalter=False, preise=True, alle_termine=True, person_id="b1", person_name="Anton Rauscher")
     alle = verdacht(stand, buero)
     assert {"materialien.preis", "werte.stundensatz", "werte.fahrtKmPreis", "projekte.rabatt", "projekte.auftragStand.netto",
-            "projekte.positionen[].preisManuell", "bestellungen.zeilen[].preis", "leistungen.fremd"} <= alle
+            "projekte.positionen[].preisManuell", "bestellungen.zeilen[].preis", "leistungen.fremd",
+            "projekte.angebotFassungen[].brutto", "projekte.angebotFassungen[].positionen[].einzel"} <= alle
+
+
+def test_angebots_fassung_und_anerkannter_stand_erreichen_die_werkstatt_nicht():
+    """Gesendete Angebote (mit Preisen) und der beim Nachtrag anerkannte Wert einer Position bleiben im Büro."""
+    projekt = {"id": "p1", "nr": "2026-001", "titel": "Schrank", "angebotFassungen": [{"id": "f1", "brutto": 1190, "positionen": [{"titel": "Schrank", "einzel": 1000}]}],
+               "positionen": [{"id": "a", "titel": "Schrank", "stueck": 3, "lautAuftrag": {"stueck": 3, "pruef": "x", "wert": 3000}}]}
+    d = rechte.lesbar(_werkstatt(), "projekte", "p1", projekt)
+    assert "angebotFassungen" not in d and "lautAuftrag" not in d["positionen"][0] and d["positionen"][0]["stueck"] == 3
