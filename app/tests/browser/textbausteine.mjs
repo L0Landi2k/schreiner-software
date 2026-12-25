@@ -136,7 +136,7 @@ try {
   console.log("3. Outlook nachgestellt: senden, antworten, Entwurf");
   await app(page, `Object.assign(a.db.outlook, { clientId: '11111111-2222-3333-4444-555555555555', tenantId: 'test-tenant', senden: true, entwuerfe: true });
 `);
-  await page.evaluate((t) => { for (const k of Object.keys(localStorage)) if (/^schreiner-plattform-v1-tbtest\d+$/.test(k)) sessionStorage.setItem(k + "-outlook", JSON.stringify({ zugriff: t, neu: "r", bis: Date.now() + 3600e3, zwecke: ["mail", "senden"] })); }, jwt({ scp: "Mail.Read Mail.Send Mail.ReadWrite" }));
+  await page.evaluate((t) => { for (const k of Object.keys(localStorage).map((x) => x.replace(/-ort$/, ""))) if (/^schreiner-plattform-v1-tbtest\d+$/.test(k)) sessionStorage.setItem(k + "-outlook", JSON.stringify({ zugriff: t, neu: "r", bis: Date.now() + 3600e3, zwecke: ["mail", "senden"] })); }, jwt({ scp: "Mail.Read Mail.Send Mail.ReadWrite" }));
   // Nachfassen: ohne Anhang, über Outlook
   await app(page, "const p = a.db.projekte.find(x => x.id === arg); a.nachfassMail(p);", pid);
   d = await mailDialog(page);

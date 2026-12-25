@@ -1,5 +1,5 @@
-// Oberfläche der Schreiner-Plattform (Alpine.js). Alle Daten liegen im Browser (localStorage)
-// und werden über „Einstellungen → Daten“ als Datei gesichert oder auf ein anderes Gerät übertragen.
+// Oberfläche der Schreiner-Plattform (Alpine.js). Alle Daten liegen im Browser (Gerätespeicher: IndexedDB,
+// siehe speicher.js) und werden über „Einstellungen → Daten“ als Datei gesichert oder auf ein anderes Gerät übertragen.
 import { standard, postRegelnStandard, lieferantZusatz } from "./standard.js";
 import { datevStandard } from "./datev.js";
 import { textbausteineErgaenzen, anredeText } from "./textbausteine.js";
@@ -19,6 +19,7 @@ import { server } from "./server.js";
 import { anfahrt } from "./anfahrt.js";
 import { aufmassWerkzeug } from "./aufmass.js";
 import { stundenkonto } from "./stundenkonto.js";
+import { speicherOeffnen, geraetespeicher } from "./speicher.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -91,14 +92,32 @@ function postErgaenzen(d, s) {
     delete m.art;
   }
 }
-function laden() {
-  try {
-    const roh = localStorage.getItem(SCHLUESSEL);
-    if (roh) return ergaenzen(JSON.parse(roh));
-  } catch (e) { console.warn("Gespeicherte Daten nicht lesbar", e); }
+// Der Datenstand wird asynchron aus dem Gerätespeicher geladen. Bis dahin startet die Oberfläche nicht: Es wird
+// nichts angezeigt und nichts gespeichert, was den echten Stand überschreiben könnte (siehe Start am Dateiende).
+let START = null;
+const startBereit = speicherOeffnen(SCHLUESSEL, PROFIL).catch((e) => ({ gesperrt: "Der Gerätespeicher ließ sich nicht öffnen (" + String(e?.message || e).slice(0, 100) + "). Bitte die Seite neu laden." }));
+function neuerStand() {
   const d = standard();
   d.meta.erstellt = new Date().toISOString();
   return d;
+}
+/** Start nicht möglich: nichts von der Plattform zeigen, nichts speichern. Ohne Alpine, mit einfachen Mitteln. */
+function startFehler(sp) {
+  const el = (art, text, klasse = "") => { const e = document.createElement(art); e.textContent = text; e.className = klasse; return e; };
+  const knopf = (text, klasse, f) => { const b = el("button", text, "btn " + klasse); b.onclick = f; return b; };
+  const reihe = el("div", "", "reihe");
+  reihe.append(knopf("Seite neu laden", "primary", () => location.reload()));
+  const innen = el("div", "", "card-body stapel");
+  innen.append(el("h1", "Die Plattform kann gerade nicht starten"), el("p", sp.gesperrt));
+  if (sp.rohtext) {
+    innen.append(el("p", "Es wurde nichts überschrieben. Du kannst die gespeicherten Daten als Datei sichern und an den Betreuer der Plattform geben."));
+    reihe.append(knopf("Gespeicherte Daten als Datei sichern", "", () => herunterladen(`schreiner-plattform_rohdaten_${heute()}.json`, sp.rohtext, "application/json")));
+  }
+  innen.append(reihe);
+  const karte = el("div", "", "card"), h = el("div", "", "start-fehler");
+  karte.append(innen); h.append(karte); h.setAttribute("role", "alert");
+  document.body.append(h);
+  document.body.classList.add("start-gesperrt");
 }
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
@@ -128,9 +147,23 @@ const SEITEN = [
 ];
 
 document.addEventListener("alpine:init", () => {
+  // Alpine startet, bevor der Stand geladen ist: die Wurzel so lange herausnehmen und erst danach aufbauen.
+  const wurzel = document.body.getAttribute("x-data") || "app";
+  document.body.removeAttribute("x-data");
+  startBereit.then((sp) => {
+    if (!sp.gesperrt) {
+      try { sp.db = sp.daten ? ergaenzen(sp.daten) : neuerStand(); sp.daten = null; }
+      catch (e) { console.warn("Gespeicherte Daten nicht lesbar", e); sp = { gesperrt: "Der gespeicherte Datenstand dieses Geräts ist nicht lesbar.", rohtext: sp.text || "" }; }
+    }
+    if (sp.gesperrt) return startFehler(sp);
+    START = sp;
+    Alpine.mutateDom(() => document.body.setAttribute("x-data", wurzel));
+    Alpine.initTree(document.body);
+  });
   Alpine.data("zeichnen", zeichnen);
   Alpine.data("app", () => ({
-    ...erweiterung(SCHLUESSEL, PROFIL),
+    ...geraetespeicher(START, SCHLUESSEL, { ergaenzen, verdichten: (db) => EG.verdichten(db, heute()) }),
+    ...erweiterung(SCHLUESSEL, PROFIL, START.basis),
     ...post(SCHLUESSEL),
     ...postfach(SCHLUESSEL, PROFIL),
     ...team(),
@@ -139,7 +172,7 @@ document.addEventListener("alpine:init", () => {
     ...fotos(PROFIL),
     ...versand(),
     ...lieferpreise(),
-    ...server(SCHLUESSEL),
+    ...server(SCHLUESSEL, START.server),
     ...anfahrt(SCHLUESSEL),
     ...aufmassWerkzeug(),
     ...stundenkonto(),
@@ -155,9 +188,9 @@ document.addEventListener("alpine:init", () => {
     kundeFilter: "",
     sucheText: "",
     neuerTag: "",
-    db: laden(),
+    db: START.db,
     geraet: (() => { try { return { ansicht: "buero", ...JSON.parse(localStorage.getItem(GERAET) || "{}") }; } catch { return { ansicht: "buero" }; } })(),
-    team: { unterstuetzt: false, verbunden: false, brauchtFreigabe: false, anmelden: false, art: "", name: "", zeit: null, status: "", fehler: "" },
+    team: { unterstuetzt: false, verbunden: false, brauchtFreigabe: false, anmelden: false, art: "", name: "", zeit: null, status: "", fehler: "", defekt: false },
     neueRechnung: { prozent: 40, leistungsdatum: "" },
     kalenderAlle: false,
     logoOk: false,
@@ -197,14 +230,12 @@ document.addEventListener("alpine:init", () => {
       if (DEMO && !this.db.post.length) setTimeout(() => this.postTestlauf({ still: true }), 400);
       this.route();
       window.addEventListener("hashchange", () => this.route());
-      let timer = null;
+      this.gsStart();
       Alpine.effect(() => {
         const text = JSON.stringify(this.db);
         this.dbStand++; // Zähler für Ansichten, die mit dem rohen Datenstand rechnen (Posteingang)
-        this.gespeichert = false;
         this.speicherZeichen = text.length;
-        clearTimeout(timer);
-        timer = setTimeout(() => { if (this.jetztSpeichern(text)) this.teamAnstossen(); }, 250);
+        this.gsGeaendert(text); // entprellt in den Gerätespeicher, danach Teamabgleich anstoßen (speicher.js)
       });
       window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));
       this.neueRechnung.prozent = this.db.werte.abschlagProzent;
@@ -229,25 +260,6 @@ document.addEventListener("alpine:init", () => {
         bild.src = quelle;
       });
     },
-
-    /**
-     * Datenstand sofort speichern. Liefert false, wenn der Gerätespeicher voll ist: dann einmal verdichten (alte
-     * Werbung/Mails auf Kopfdaten) und erneut versuchen; bleibt es voll, steht ein dauerhafter Hinweis oben.
-     */
-    jetztSpeichern(text) {
-      const schreiben = (t) => { localStorage.setItem(SCHLUESSEL, t); this.gespeichert = true; this.pf.speicherFehler = ""; return true; };
-      try { return schreiben(text ?? JSON.stringify(this.db)); }
-      catch (e) {
-        try { if (EG.verdichten(this.db, heute()) > 0) return schreiben(JSON.stringify(this.db)); } catch { /* bleibt voll */ }
-        this.gespeichert = false;
-        const t = "Der Speicher dieses Geräts ist voll: Die letzten Änderungen sind NICHT gesichert. Bitte sofort eine Sicherung herunterladen und alte Fotos entfernen.";
-        if (this.pf.speicherFehler !== t) this.melde(t);
-        this.pf.speicherFehler = t;
-        return false;
-      }
-    },
-    /** Anteil am üblichen Browser-Speicher (rund 5 Mio. Zeichen) für den Hinweis. */
-    speicherAnteil() { return Math.round((this.speicherZeichen / 5e6) * 100); },
 
     // ---------- Navigation ----------
     route() {

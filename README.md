@@ -52,7 +52,7 @@ Rechnungen und Quittungen; sie werden gelesen und dem Projekt zugeordnet (brauch
 Rollen sind ein Sichtschutz je Gerät, kein Passwortschutz.
 
 **Daten und Datenschutz:** Kunden, Projekte, Lager und ein optionaler KI-Schlüssel liegen nur im Browser des
-jeweiligen Geräts (localStorage), niemals in diesem öffentlichen Repository. Sicherung und Übertragung auf ein
+jeweiligen Geräts (IndexedDB des Browsers), niemals in diesem öffentlichen Repository. Sicherung und Übertragung auf ein
 anderes Gerät über *Einstellungen → Daten*. Der KI-Schlüssel wird nicht in die Sicherungsdatei geschrieben.
 
 **Entwickeln und prüfen:**
