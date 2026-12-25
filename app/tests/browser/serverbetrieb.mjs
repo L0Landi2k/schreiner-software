@@ -31,6 +31,17 @@ const browser = await chromium.launch();
 const app = (page, f, arg) => page.evaluate(([f, arg]) => new Function("a", "arg", f)(Alpine.$data(document.body), arg), [f, arg]);
 const bild = async (page, name) => { if (BILDER) await page.screenshot({ path: `${BILDER}/${name}.png` }); };
 const SCHLUESSEL = "schreiner-plattform-v1";
+/** Datenstand und Server-Basis im Gerätespeicher (IndexedDB, siehe app/js/speicher.js), unabhängig von der App gelesen. */
+const gespeichert = (page) => page.evaluate(() => new Promise((ok) => {
+  const a = indexedDB.open("schreiner-stand", 1);
+  a.onupgradeneeded = () => a.result.createObjectStore("kv");
+  a.onerror = () => ok({ stand: {}, server: null });
+  a.onsuccess = () => {
+    const t = a.result.transaction("kv"), s = t.objectStore("kv"), aus = {};
+    for (const k of ["stand", "server"]) s.get(k).onsuccess = (e) => { aus[k] = e.target.result ?? null; };
+    t.oncomplete = () => { a.result.close(); ok({ stand: JSON.parse(aus.stand || "{}"), server: aus.server }); };
+  };
+}));
 
 async function geraet(name, benutzer, opt = {}) {
   const ctx = await browser.newContext({ viewport: { width: 1440, height: 900 }, deviceScaleFactor: 1, timezoneId: "Europe/Berlin", locale: "de-DE", ...opt });
@@ -192,20 +203,20 @@ try {
   // ---------- 4. Abgelaufene Sitzung, dann Sperre ----------
   console.log("4. Sitzung abgelaufen / Zugang gesperrt");
   const werk2 = await geraet("werk2", "werk2", { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
-  const kunden = await werk2.page.evaluate((k) => JSON.parse(localStorage.getItem(k)).kunden.length, SCHLUESSEL);
+  const kunden = (await gespeichert(werk2.page)).stand.kunden.length;
   pruefe(kunden > 0, `Gerät hält den Datenstand (${kunden} Kunden)`);
   const cookies = await werk2.ctx.cookies();
   await werk2.ctx.clearCookies();
   await abgleich(werk2);
   pruefe(await app(werk2.page, "return a.srv.anmelden"), "Sitzung weg: Anmeldemaske");
-  pruefe((await werk2.page.evaluate((k) => JSON.parse(localStorage.getItem(k)).kunden.length, SCHLUESSEL)) === kunden, "abgelaufene Sitzung löscht nichts am Gerät");
+  pruefe(((await gespeichert(werk2.page)).stand.kunden.length) === kunden, "abgelaufene Sitzung löscht nichts am Gerät");
   await werk2.ctx.setOffline(true);
   await werk2.page.reload().catch(() => {});
   await werk2.ctx.setOffline(false);
   await werk2.ctx.addCookies(cookies);
   await werk2.page.goto(SERVER + "/");
   await werk2.page.waitForFunction(() => window.Alpine && Alpine.$data(document.body).srv?.ich && Alpine.$data(document.body).team.status === "ok");
-  pruefe((await werk2.page.evaluate((k) => JSON.parse(localStorage.getItem(k)).kunden.length, SCHLUESSEL)) === kunden, "wieder angemeldet, Daten noch da");
+  pruefe(((await gespeichert(werk2.page)).stand.kunden.length) === kunden, "wieder angemeldet, Daten noch da");
   // Foto im Gerätespeicher, damit auch der geleert wird
   await mangelMitFoto(werk2, "Probe: vor der Sperre", "#334");
   await abgleich(werk2);
@@ -220,12 +231,13 @@ try {
   await Promise.all([werk2.page.waitForURL(/anmeldefehler|\/$/, { timeout: 20000 }).catch(() => {}), abgleich(werk2).catch(() => {})]);
   await werk2.page.waitForFunction(() => window.Alpine && Alpine.$data(document.body).srv?.anmelden === true, null, { timeout: 20000 });
   const rest = await werk2.page.evaluate(async (k) => {
-    const d = JSON.parse(localStorage.getItem(k) || "{}");
     const fotos = await new Promise((ok) => { const a = indexedDB.open("schreiner-fotos", 1); a.onupgradeneeded = () => a.result.createObjectStore("fotos"); a.onsuccess = () => { const q = a.result.transaction("fotos").objectStore("fotos").count(); q.onsuccess = () => ok(q.result); }; a.onerror = () => ok(-1); });
-    return { kunden: (d.kunden || []).length, projekte: (d.projekte || []).length, aufgaben: (d.aufgaben || []).length, basis: localStorage.getItem(k + "-server"), ich: localStorage.getItem(k + "-server-ich"), fotos };
+    return { alt: localStorage.getItem(k), basis: localStorage.getItem(k + "-server"), rest: localStorage.getItem(k + "-rest"), ich: localStorage.getItem(k + "-server-ich"), fotos };
   }, SCHLUESSEL);
-  pruefe(rest.kunden === 0 && rest.projekte === 0 && rest.aufgaben === 0, `gesperrt: Datenstand am Gerät ist leer (${JSON.stringify(rest)})`);
-  pruefe(rest.basis === null && rest.ich === null && rest.fotos === 0, "Basis, gemerkte Anmeldung und Fotos sind entfernt");
+  const g = await gespeichert(werk2.page);
+  Object.assign(rest, { kunden: (g.stand.kunden || []).length, projekte: (g.stand.projekte || []).length, aufgaben: (g.stand.aufgaben || []).length, post: (g.stand.post || []).length });
+  pruefe(rest.kunden === 0 && rest.projekte === 0 && rest.aufgaben === 0 && rest.post === 0, `gesperrt: Datenstand am Gerät ist leer (${JSON.stringify(rest)})`);
+  pruefe(rest.basis === null && g.server === null && rest.alt === null && rest.rest === null && rest.ich === null && rest.fotos === 0, "Basis, gemerkte Anmeldung und Fotos sind entfernt");
   pruefe(await werk2.page.getByText("Dieser Zugang wurde gesperrt").isVisible(), "Hinweis „Dieser Zugang wurde gesperrt“ an der Anmeldemaske");
   await bild(werk2.page, "4-gesperrt");
   await werk2.page.fill('input[autocomplete="username"]', "werk2");
