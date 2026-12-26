@@ -8,6 +8,8 @@
 #   plattform aktualisieren       Neue Version holen; geht es schief, automatisch zurück zur alten
 #   plattform notfall [NAME]      Zugang wieder öffnen (Passwort/Handy verloren)
 #   plattform adresse NAME        Eigene Adresse einstellen (z. B. plattform.schreinerei.de; DNS muss auf den Server zeigen)
+#   plattform ki-schluessel       KI-Schlüssel (console.anthropic.com) eintragen; fragt verdeckt, bleibt nur am Server
+#   plattform meldung URL         Ausfall-Meldung einrichten (Ping-Adresse von healthchecks.io)
 #   plattform neustart            Alles neu starten
 #   plattform protokoll           Die letzten Meldungen des Servers
 #   plattform waechter            Prüfung (läuft automatisch alle 10 Minuten) und Meldung an MELDUNG_URL
@@ -28,6 +30,12 @@ SICHERUNG="$(wert SICHERUNG_ORDNER)"; SICHERUNG="${SICHERUNG:-./sicherung}"
 ZUSTAND="daten/zustand"
 mkdir -p "$ZUSTAND"
 dc() { docker compose "$@"; }
+env_setzen() { # env_setzen NAME WERT – ersetzt die Zeile oder hängt sie an; Datei bleibt nur für root lesbar
+    if grep -qE "^$1=" .env; then
+        WERT="$2" awk -v n="$1" 'BEGIN{FS=OFS="="} $1==n{print n "=" ENVIRON["WERT"]; next} {print}' .env > .env.neu && cat .env.neu > .env && rm -f .env.neu
+    else printf '%s=%s\n' "$1" "$2" >> .env; fi
+    chmod 600 .env
+}
 gruen() { printf '\033[32m%s\033[0m\n' "$*"; }
 rot() { printf '\033[31m%s\033[0m\n' "$*"; }
 merken() { # merken <schluessel> <wert>: kleine Zustandsdatei, die auch die App liest (nur Verwalter sehen sie)
@@ -184,8 +192,22 @@ case "$befehl" in
         sed -i "s|^DOMAIN=.*|DOMAIN=$neu|" .env
         dc up -d && warte_gesund && gruen "Neue Adresse: https://$neu (Zertifikat kommt in wenigen Minuten). Installierte Symbole auf den Geräten bitte einmal neu anlegen."
         ;;
+    ki-schluessel|ki)
+        schluessel="${1:-}"
+        if [ -z "$schluessel" ]; then read -r -s -p "KI-Schlüssel einfügen (beginnt mit sk-ant-, wird nicht angezeigt): " schluessel </dev/tty; echo; fi
+        schluessel="$(printf '%s' "$schluessel" | tr -d '[:space:]')"
+        case "$schluessel" in sk-ant-*) ;; "") rot "Kein Schlüssel eingegeben."; exit 1 ;; *) rot "Das sieht nicht nach einem Schlüssel von console.anthropic.com aus (beginnt mit sk-ant-)."; exit 1 ;; esac
+        env_setzen ANTHROPIC_API_KEY "$schluessel"
+        dc up -d web worker && warte_gesund && gruen "KI-Schlüssel eingetragen. In der Plattform unter Einstellungen › KI steht jetzt „bereit“."
+        ;;
+    meldung)
+        url="${1:-}"
+        case "$url" in https://*) ;; *) echo "Aufruf: plattform meldung https://hc-ping.com/…  (Ping-Adresse aus healthchecks.io)"; exit 1 ;; esac
+        env_setzen MELDUNG_URL "$url"
+        curl -fsS --max-time 10 "$url" >/dev/null && gruen "Meldung eingerichtet und Probe-Ping gesendet. Bei healthchecks.io steht der Prüfpunkt jetzt auf grün." || rot "Ping ging nicht durch. Adresse prüfen."
+        ;;
     neustart) dc up -d && dc restart && warte_gesund && gruen "Läuft wieder." ;;
     protokoll|logs) dc logs --tail 80 web worker ;;
     waechter) waechter ;;
-    *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
+    *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

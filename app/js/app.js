@@ -273,16 +273,28 @@ document.addEventListener("alpine:init", () => {
       // Zurück-Taste (vor allem am Handy): ein offenes Fenster schließt sich, die Seite bleibt stehen.
       // Dazu bekommt jedes Fenster einen eigenen Verlaufseintrag mit derselben Adresse.
       let fensterOffen = false;
+      let selbstZurueck = 0; // eigene history.back(): der folgende popstate darf nichts schließen (sonst ginge die Druckansicht darunter mit zu)
       this.$watch("dialog", (d) => {
         const offen = !!d;
         if (offen === fensterOffen) return;
         fensterOffen = offen;
         if (offen) history.pushState({ fenster: true }, "");
-        else if (history.state?.fenster) history.back(); // per Knopf geschlossen und nicht weitergegangen: Eintrag wieder wegnehmen
+        else if (history.state?.fenster) { selbstZurueck++; history.back(); } // per Knopf geschlossen und nicht weitergegangen: Eintrag wieder wegnehmen
+      });
+      // Die Druckansicht (Angebot, Rechnung, Protokoll) deckt alles zu: auch sie schließt die Zurück-Taste
+      let druckOffen = false;
+      this.$watch("druck", (d) => {
+        const offen = !!d;
+        if (offen === druckOffen) return;
+        druckOffen = offen;
+        if (offen) history.pushState({ druck: true }, "");
+        else if (history.state?.druck) history.replaceState({ alt: true }, ""); // per Knopf geschlossen: nicht zurückspringen (danach öffnet oft gleich ein Fenster), Eintrag nur als erledigt markieren
       });
       window.addEventListener("popstate", (ev) => {
+        if (selbstZurueck > 0) { selbstZurueck--; return; }
         if (this.dialog) { fensterOffen = false; this.dialogSchliessen(); if (this.dialog) { fensterOffen = true; history.pushState({ fenster: true }, ""); } } // Rückfrage verneint: Fenster bleibt
-        else if (ev.state?.fenster) history.back(); // liegengebliebener Eintrag eines längst geschlossenen Fensters
+        else if (this.druck) { druckOffen = false; this.druck = null; }
+        else if (ev.state?.fenster || ev.state?.druck || ev.state?.alt) history.back(); // liegengebliebener Eintrag eines längst geschlossenen Fensters
       });
       Alpine.effect(() => {
         const text = JSON.stringify(this.db);

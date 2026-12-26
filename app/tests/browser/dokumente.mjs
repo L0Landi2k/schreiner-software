@@ -323,7 +323,10 @@ try {
   let w = await handy(ctx, profil, 30);
   pruefe(await app(w, "return a.werkstatt() === true;"), "Werkstatt-Ansicht ohne Preise");
   const tkarte = w.locator(".card.tagesplan", { hasText: titel });
+  // Tagesplan erst fertig aufbauen lassen: entweder die Karte oder der Knopf für weitere Aufträge erscheint
+  for (let i = 0; i < 50 && !(await tkarte.isVisible()) && !(await w.locator(".tp-weitere-knopf").isVisible()); i++) await w.waitForTimeout(100);
   if (!(await tkarte.isVisible()) && await w.locator(".tp-weitere-knopf").isVisible()) await w.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
+  await tkarte.locator(".tp-mehr").waitFor({ timeout: 3000 }).catch(() => {});
   if (await tkarte.locator(".tp-mehr").isVisible().catch(() => false) && !(await tkarte.locator(".tp-details").isVisible())) { await tkarte.locator(".tp-mehr").click(); await tkarte.locator(".tp-details").waitFor(); } // Details der Karte aufklappen
   pruefe(await tkarte.isVisible(), "Auftrag steht im Tagesplan");
   const knopf = tkarte.locator(".btn", { hasText: "Unterlagen" });

@@ -2241,3 +2241,14 @@ button.hinweis-zeile.dublette { cursor: pointer; }
 .tp-mehr[aria-expanded="true"] .icon { transform: rotate(-90deg); }
 .tp-details { border-top: 1px solid var(--line, #e7e3da); }
 .checkliste .haken { width: 40px; height: 40px; flex: none; }
+
+/* Zugangszettel (Einstellungen › Zugänge) */
+.papier.zugang-zettel h1 { margin: 8mm 0 6mm; }
+.zugang-zettel .zettel-oben { display: flex; gap: 8mm; align-items: center; margin-bottom: 6mm; }
+.zugang-zettel .zettel-qr { width: 42mm; height: 42mm; flex: none; }
+.zugang-zettel .zettel-qr path { fill: #000; }
+.zugang-zettel .zettel-daten { margin: 0; display: grid; gap: 3mm; }
+.zugang-zettel .zettel-daten dt { font-size: .8rem; color: #666; margin: 0; }
+.zugang-zettel .zettel-daten dd { margin: 0; font-weight: 600; word-break: break-all; }
+.zugang-zettel .gross-code { font-size: 1.3em; letter-spacing: .04em; white-space: nowrap; }
+.zugang-zettel .schritte-liste li { margin-bottom: 3mm; }

@@ -280,7 +280,12 @@ export function lagerseite() {
     },
     druckEtiketten() { return this.druck?.art === "etiketten" ? this.druck.ids.map((i) => this.material(i)).filter(Boolean) : []; },
     /** Druckansichten des Lagers: ohne Briefkopf, ohne PDF und Mail. */
-    lgDruck() { return this.druck?.art === "etiketten" || this.druck?.art === "inventur"; },
+    // Druckansichten ohne PDF/Mail-Knöpfe (nur Drucken): Etiketten, Inventur, Zugangszettel
+    lgDruck() { return ["etiketten", "inventur", "zugang"].includes(this.druck?.art); },
+    qrText(text) { // QR-Code als SVG-Pfad für beliebigen Text (z. B. Server-Adresse auf dem Zugangszettel)
+      if (!qr.has(text)) { try { qr.set(text, L.qrPfad(L.qrMatrix(text))); } catch { qr.set(text, { d: "", groesse: 1 }); } }
+      return qr.get(text);
+    },
     lgQr(m) {
       const code = L.etikettCode(m);
       if (!qr.has(code)) { try { qr.set(code, L.qrPfad(L.qrMatrix(code))); } catch { qr.set(code, { d: "", groesse: 1 }); } }

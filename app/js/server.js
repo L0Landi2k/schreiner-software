@@ -360,7 +360,7 @@ export function server(SCHLUESSEL, startBasis = null) {
     async verwAnlegen() {
       try {
         const d = await anfrage("verwaltung/mitglieder", { methode: "POST", daten: this.srv.verw.neu });
-        this.srv.verw.start = { name: d.mitglied.benutzername, passwort: d.startpasswort };
+        this.srv.verw.start = { name: d.mitglied.benutzername, passwort: d.startpasswort, person: this.srv.verw.neu?.name || "" };
         this.srv.verw.neu = null;
         await this.verwLaden();
       } catch (e) { this.melde(e.message); }
@@ -369,10 +369,17 @@ export function server(SCHLUESSEL, startBasis = null) {
       if (frage && !confirm(frage)) return;
       try {
         const d = await anfrage(`verwaltung/mitglieder/${m.id}`, { methode: "POST", daten });
-        if (d.startpasswort) this.srv.verw.start = { name: m.benutzername, passwort: d.startpasswort };
+        if (d.startpasswort) this.srv.verw.start = { name: m.benutzername, passwort: d.startpasswort, person: this.verwPerson(m.personId)?.name || "" };
         await this.verwLaden();
         this.melde("Gespeichert.");
       } catch (e) { this.melde(e.message); }
+    },
+    /** Zugangszettel zum Ausdrucken: Adresse mit QR-Code, Benutzername, Startpasswort, drei Schritte. Bleibt nur im Speicher. */
+    verwZettel() {
+      const st = this.srv.verw.start;
+      if (!st) return;
+      const adresse = location.origin + location.pathname.replace(/[^/]*$/, "");
+      this.druck = { art: "zugang", benutzer: st.name, passwort: st.passwort, person: st.person || "", adresse };
     },
     async verwBetrieb(daten) {
       try { this.srv.verw.betrieb = await anfrage("verwaltung/betrieb", { methode: "POST", daten }); this.melde("Gespeichert."); } catch (e) { this.melde(e.message); }

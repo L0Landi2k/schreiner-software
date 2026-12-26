@@ -3395,7 +3395,7 @@
                 <b>Zugangsdaten für <span x-text="srv.verw.start?.name"></span></b>
                 <p>Startpasswort: <code class="gross-code" x-text="srv.verw.start?.passwort"></code></p>
                 <small class="klein-text">Nur jetzt sichtbar. Persönlich oder telefonisch weitergeben, nicht per Mail. Bei der ersten Anmeldung legt die Person ein eigenes Passwort fest.</small>
-                <div><button class="btn klein" @click="srv.verw.start = null">Erledigt</button></div>
+                <div class="reihe"><button class="btn klein primary" @click="verwZettel()"><svg class="icon"><use href="#i-printer"/></svg>Zugangszettel drucken</button><button class="btn klein" @click="srv.verw.start = null">Erledigt</button></div>
               </div></div>
             </div>
           </div>
@@ -3460,8 +3460,8 @@
             <div class="card-body felder">
               <p>Mit diesen beiden Kennungen liest die Plattform den Outlook-Posteingang und gleicht die Teamdatei über OneDrive ab, auch am Handy. Alles läuft direkt in diesem Browser, ohne eigenen Server, und es wird kein Passwort gespeichert. Die Anmeldung gilt, bis der Browser geschlossen wird.</p>
               <div class="huelle" :inert="srvNurLesen()">
-              <label class="feld ganz"><span>Anwendungs-ID (Client-ID)</span><input x-model="db.outlook.clientId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
-              <label class="feld ganz"><span>Verzeichnis-ID (Tenant-ID)</span><input x-model="db.outlook.tenantId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
+              <label class="feld ganz"><span>Anwendungs-ID <small class="dim">(heißt bei Microsoft „Client-ID“, aus der Checkliste)</small></span><input x-model="db.outlook.clientId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
+              <label class="feld ganz"><span>Verzeichnis-ID <small class="dim">(heißt bei Microsoft „Tenant-ID“)</small></span><input x-model="db.outlook.tenantId" placeholder="00000000-0000-0000-0000-000000000000" autocomplete="off"></label>
               <label class="feld ganz"><span>Gemeinsames Postfach <small class="dim">leer lassen für das eigene Postfach</small></span><input type="email" x-model="db.outlook.postfach" placeholder="z. B. bestellung@firma.de" autocomplete="off"></label>
               <label class="schalter"><input type="checkbox" x-model="db.outlook.kategorien"><i></i><span>Sortierung auch in Outlook als Kategorie setzen (braucht das Recht Mail.ReadWrite)</span></label>
               <label class="schalter"><input type="checkbox" x-model="db.outlook.senden"><i></i><span>Mails direkt senden: Angebote, Rechnungen, Antworten und andere Mails mit Textbaustein gehen über das eigene Outlook raus und liegen dort unter „Gesendete Elemente“ (braucht das Recht Mail.Send)</span></label>
@@ -3652,11 +3652,19 @@
           </div>
         </div>
 
-        <div x-show="einstTab === 'ki'" class="stapel schmal-spalte">
-          <div class="card" :inert="srvNurLesen()">
+        <div x-show="einstTab === 'ki'" class="stapel schmal-spalte" x-effect="if (einstTab === 'ki' && srv.aktiv) serverKiStandLaden()">
+          <div class="card" x-show="srv.aktiv">
+            <div class="card-head"><h2>KI am Server</h2><span class="badge" :class="pf.serverKi?.bereit ? 'ok' : 'warn'" x-text="pf.serverKi?.bereit ? 'bereit' : 'nicht eingerichtet'"></span></div>
+            <div class="card-body stapel eng">
+              <p>Alle Geräte nutzen den KI-Schlüssel des Servers: Scannen, Angebotstexte, Handschrift im Aufmaß und der Posteingang. Auf den Geräten ist nichts einzutragen, der Schlüssel verlässt den Server nie.</p>
+              <p class="klein-text" x-show="!pf.serverKi?.bereit">Einrichten: Bei console.anthropic.com einen Schlüssel erzeugen, dann bei Hetzner die Konsole des Servers öffnen und <code>plattform ki-schluessel</code> eingeben. Die Checkliste beschreibt es Schritt für Schritt.</p>
+              <p class="klein-text" x-show="pf.serverKi?.bereit" x-text="'Verbrauch diesen Monat: ' + euro(kiVerbrauchMonat()) + ' von ' + euro(kiBudget())"></p>
+            </div>
+          </div>
+          <div class="card" :inert="srvNurLesen()" x-show="!srv.aktiv">
             <div class="card-head"><h2>KI für Angebotstexte, Scans und den Posteingang</h2><span class="badge" :class="kiBereit() ? 'ok' : ''" x-text="kiBereit() ? 'an' : 'aus'"></span></div>
             <div class="card-body felder">
-              <p>Mit einem Claude-API-Schlüssel formuliert die Plattform Angebotstexte, liest Scans und Fotos und ordnet Mails ein, die die Regeln nicht sicher erkennen. Digitale PDFs und E-Rechnungen werden ohne KI gelesen. Der Schlüssel bleibt nur in diesem Browser und wird weder abgeglichen noch in die Sicherungsdatei geschrieben.</p>
+              <p>Mit einem KI-Zugang (Schlüssel von Anthropic) formuliert die Plattform Angebotstexte, liest Scans und Fotos und ordnet Mails ein, die die Regeln nicht sicher erkennen. Digitale PDFs und E-Rechnungen werden ohne KI gelesen. Der Schlüssel bleibt nur in diesem Browser und wird weder abgeglichen noch in die Sicherungsdatei geschrieben.</p>
               <p class="klein-text" x-show="srv.aktiv">Im Server-Betrieb nutzt der Posteingang den Schlüssel des Servers; Budget und Verbrauch führt der Server.</p>
               <label class="feld ganz"><span>API-Schlüssel</span><input type="password" autocomplete="off" x-model="db.ki.schluessel" placeholder="sk-ant-…"></label>
               <label class="feld"><span>Modell für Texte und Scans</span><input x-model="db.ki.modell"></label>
@@ -3666,7 +3674,7 @@
             </div>
           </div>
           <div class="card">
-            <div class="card-head"><div><h2>Verbrauch</h2><small class="dim">Kosten werden aus den gemeldeten Tokens und den Preisen unten berechnet</small></div><b class="betrag" x-text="euro(kiVerbrauchMonat()) + ' von ' + euro(kiBudget())"></b></div>
+            <div class="card-head"><div><h2>Verbrauch</h2><small class="dim">Die Kosten rechnet die Plattform aus der Textmenge jeder Anfrage und den Preisen unten</small></div><b class="betrag" x-text="euro(kiVerbrauchMonat()) + ' von ' + euro(kiBudget())"></b></div>
             <div class="liste">
               <template x-for="[monat, v] in Object.entries(db.kiVerbrauch).sort((a, b) => b[0].localeCompare(a[0])).slice(0, 12)" :key="monat">
                 <div class="liste-zeile kompakt"><div><b x-text="monat"></b><small x-text="v.aufrufe + ' Aufrufe'"></small></div><b class="betrag" x-text="euro(v.eur)"></b></div>
@@ -3675,7 +3683,7 @@
             </div>
           </div>
           <div class="card" :inert="srvNurLesen()">
-            <div class="card-head"><div><h2>Preise je Modell</h2><small class="dim">€ je 1 Mio. Tokens, Eingabe / Ausgabe – bitte an die aktuelle Preisliste anpassen</small></div></div>
+            <div class="card-head"><div><h2>Preise je Modell</h2><small class="dim">Nur ändern, wenn Anthropic die Preise ändert (€ je 1 Mio. Tokens, also etwa 750.000 Wörter; Eingabe / Ausgabe)</small></div></div>
             <div class="card-body felder">
               <template x-for="[modell, p] in Object.entries(db.ki.preise)" :key="modell">
                 <div class="reihe"><span class="wachsen" x-text="modell === 'standard' ? 'andere Modelle' : modell"></span><div class="mit-einheit klein-feld"><input type="number" min="0" step="0.01" x-model.number="p.ein" :aria-label="modell + ' Eingabe'"><em>ein</em></div><div class="mit-einheit klein-feld"><input type="number" min="0" step="0.01" x-model.number="p.aus" :aria-label="modell + ' Ausgabe'"><em>aus</em></div></div>
@@ -5234,6 +5242,27 @@
       <button class="btn" :class="{ laedt: pdfLaeuft }" :disabled="pdfLaeuft" @click="zlMahnungPost()">Per Post verschickt</button>
     </div>
   </template>
+  <template x-if="druck?.art === 'zugang'">
+    <article class="papier zugang-zettel">
+      <header class="brief-kopf"><div class="brief-logo"><img :src="druckLogo()" alt="" x-show="druckLogoOk"><b x-show="!druckLogoOk" x-text="druckFirmaZeilen().name"></b></div></header>
+      <h1 x-text="'Dein Zugang' + (druck.person ? ', ' + druck.person : '')"></h1>
+      <div class="zettel-oben">
+        <svg class="zettel-qr" :view-box.camel="'0 0 ' + qrText(druck.adresse).groesse + ' ' + qrText(druck.adresse).groesse" shape-rendering="crispEdges" aria-hidden="true"><path :d="qrText(druck.adresse).d"/></svg>
+        <dl class="zettel-daten">
+          <div><dt>Adresse</dt><dd x-text="druck.adresse"></dd></div>
+          <div><dt>Benutzername</dt><dd><code class="gross-code" x-text="druck.benutzer"></code></dd></div>
+          <div><dt>Startpasswort</dt><dd><code class="gross-code" x-text="druck.passwort"></code></dd></div>
+        </dl>
+      </div>
+      <ol class="schritte-liste">
+        <li><b>Öffnen:</b> Mit der Handy-Kamera auf den Code halten und den Link antippen. Am PC die Adresse in Edge oder Chrome eintippen.</li>
+        <li><b>Anmelden:</b> Benutzername und Startpasswort von diesem Zettel eingeben. Danach ein eigenes Passwort festlegen (mindestens 10 Zeichen) und gut merken.</li>
+        <li><b>Zweiter Faktor (nur wenn gefragt):</b> App „Microsoft Authenticator“ oder „Google Authenticator“ installieren, den angezeigten Code damit fotografieren und die sechs Ziffern eingeben.</li>
+        <li><b>Als App einrichten:</b> Auf „Heute“ den Hinweis „Als App einrichten“ antippen und den Schritten folgen. Danach liegt das Symbol auf dem Startbildschirm bzw. Desktop. Ab dann immer darüber öffnen.</li>
+      </ol>
+      <p class="dim">Das Startpasswort gilt 7 Tage. Diesen Zettel nach dem Anmelden vernichten. Passwort vergessen oder Handy verloren: im Büro melden, dort gibt es ein neues Startpasswort.</p>
+    </article>
+  </template>
   <template x-if="druck?.art === 'etiketten'">
     <article class="papier etiketten">
       <template x-for="m in druckEtiketten()" :key="m.id">
@@ -5486,6 +5515,7 @@
           <label class="feld"><span>Steuernummer oder USt-ID</span><input x-model="db.firma.ustid"></label>
           <label class="feld ganz"><span>Logo</span><input type="file" accept="image/*" @change="logoLaden($event)"></label>
         </div>
+        <p class="hinweis-zeile" x-show="!db.firma.iban || !db.firma.ustid"><b>Ohne IBAN und Steuernummer kann die Plattform keine Rechnung schreiben</b> (gesetzliche Pflichtangaben). Angebote gehen schon. Nachtragen geht jederzeit unter Einstellungen › Firma.</p>
       </div>
 
       <div class="assistent-inhalt" x-show="assistentSchritt() === 'team'">
@@ -5521,7 +5551,7 @@
         <h2>Zusammenarbeit</h2><p>Diese Punkte kannst du auch später unter Einstellungen erledigen.</p>
         <div class="wahl-karte fest"><svg class="icon"><use href="#i-users"/></svg><div><b>Gemeinsame Teamdatei</b><small x-text="team.verbunden ? 'Verbunden mit ' + team.name : 'Hält alle PCs und Handys auf demselben Stand, über Microsoft 365 oder als Datei im gemeinsamen Ordner. Das geht auch später unter Einstellungen, Daten.'"></small></div><button class="btn klein" x-show="!team.verbunden" @click="assistentEnde(); einstTab = 'daten'; gehe('einstellungen')">Einrichten</button><span class="badge ok" x-show="team.verbunden">verbunden</span></div>
         <div class="wahl-karte fest"><svg class="icon"><use href="#i-mail"/></svg><div><b>Outlook-Postfach</b><small>Braucht einmal eure IT. Die Anleitung steht unter Einstellungen, Outlook. Bis dahin Lieferscheine einfach hineinziehen oder scannen.</small></div></div>
-        <div class="wahl-karte fest"><svg class="icon"><use href="#i-camera"/></svg><div><b>Scannen mit dem Handy</b><small>Zum Lesen von Fotos braucht es einen Claude-API-Schlüssel.</small><input type="password" autocomplete="off" x-model="db.ki.schluessel" placeholder="sk-ant-… (optional)" aria-label="API-Schlüssel"></div></div>
+        <div class="wahl-karte fest"><svg class="icon"><use href="#i-camera"/></svg><div><b>Scannen mit dem Handy</b><small x-text="srv.aktiv ? 'Läuft über euren Server, hier ist nichts einzutragen.' : 'Optional: Zum Lesen von Fotos braucht die Plattform einen KI-Zugang (Schlüssel von Anthropic, beginnt mit sk-ant-). Kann später unter Einstellungen › KI nachgetragen werden.'"></small><input type="password" autocomplete="off" x-model="db.ki.schluessel" placeholder="sk-ant-… (optional)" aria-label="KI-Schlüssel" x-show="!srv.aktiv"></div></div>
       </div>
 
       <div class="assistent-inhalt" x-show="assistentSchritt() === 'teamdatei'">

@@ -3,6 +3,48 @@
 Eine Anleitung für jeden Betrieb, egal ob 5 oder 100 Leute. Dieselbe Software läuft bei allen gleich; nur die
 Einstellungen in der Datei `.env` unterscheiden sich. Aufbau und Rechte: `docs/ARCHITEKTUR_SERVER.md`.
 
+## Schnellweg ohne IT: gemieteter Server (empfohlen)
+
+Für Betriebe ohne eigene IT. Die Schritt-für-Schritt-Fassung mit Bildschirmwegen steht in der Checkliste bis zum
+Live-Gang (Link in der App unter Einstellungen); hier die technische Zusammenfassung.
+
+1. Cloud-Server mit Ubuntu 24.04 bestellen (z. B. Hetzner CX33, 4 Kerne, 8 GB; Backups des Anbieters anhaken).
+   Unter „Cloud config“ einfügen:
+   ```
+   #cloud-config
+   runcmd:
+     - curl -fsSL https://raw.githubusercontent.com/L0Landi2k/schreiner-software/main/installieren.sh | FIRMA="…" PASSWORT="mind. 12 Zeichen" MELDUNG_URL="https://hc-ping.com/…" bash
+   ```
+   Alternativ in der Server-Konsole als root: `curl -fsSL …/installieren.sh | bash` (fragt nach).
+2. `installieren.sh` richtet ein: Docker, Plattform in `/opt/schreiner-plattform`, `.env` mit Zufallsschlüsseln,
+   Firewall (22/80/443), unbeaufsichtigte Sicherheitsupdates (Neustart 04:30), HTTPS über Caddy, systemd-Timer
+   `schreiner-waechter.timer` (alle 10 Min.) und `schreiner-update.timer` (So 03:15), erste Sicherung,
+   Zugangsdaten in `/root/plattform-zugang.txt`. Ohne `ADRESSE` gilt vorläufig `https://<IP-mit-Bindestrichen>.sslip.io`.
+3. Eigene Adresse: A-Eintrag auf die Server-IP, dann `plattform adresse plattform.firma.de` (prüft DNS vorher).
+   Vor dem Einrichten der Geräte erledigen, denn installierte App-Symbole merken sich die Adresse.
+4. KI: `plattform ki-schluessel` (fragt verdeckt, schreibt `ANTHROPIC_API_KEY`, startet web/worker neu).
+   Ausfall-Meldung nachträglich: `plattform meldung https://hc-ping.com/…`.
+5. Zugänge in der App anlegen (Einstellungen › Zugänge) und je Person den **Zugangszettel** drucken
+   (Adresse als QR-Code, Benutzername, Startpasswort, vier Schritte bis zum App-Symbol).
+
+Der Befehl `plattform` (Hilfe ohne Argument) deckt den Alltag ab:
+
+| Befehl | Wirkung |
+| --- | --- |
+| `plattform status` | Gesundheit, letzte Sicherung, letztes Update, Speicher |
+| `plattform sicherung` / `sicherungen` | jetzt sichern / Liste (neueste zuerst) |
+| `plattform zurueckspielen [N]` | Sicherung N zurückspielen; sichert vorher den heutigen Stand |
+| `plattform aktualisieren [--immer]` | neue Fassung holen; schlägt der Start fehl: alter Commit, Neubau, Sicherung zurück, Meldung |
+| `plattform notfall [NAME]` | Startpasswort für 7 Tage, zweiter Faktor zurückgesetzt, alle Sitzungen beendet |
+| `plattform adresse NAME` | eigene Adresse setzen |
+| `plattform ki-schluessel`, `plattform meldung URL` | KI-Schlüssel bzw. Ausfall-Meldung eintragen |
+| `plattform neustart`, `plattform protokoll` | neu starten / letzte Meldungen |
+| `plattform waechter` | Prüfung wie der Timer: Gesundheit (startet einmal neu), Sicherung älter als 36 h, Platte über 90 %, fehlgeschlagenes Update; meldet an `MELDUNG_URL` und schreibt `daten/zustand/probleme` (Verwalter sehen das als Band auf „Heute“) |
+
+Nicht gegen einen echten Hetzner-Server geprüft: Let's Encrypt, der apt-Schritt und das Auslösen der systemd-Timer.
+Geprüft (Docker hier): Installation mit nachgestelltem apt/ufw/systemd, Sicherung und Zurückspielen,
+Update mit Rückweg bei kaputtem Commit, Notfallzugang, Caddy mit HTTPS.
+
 ## Was läuft wo
 
 | Container | Aufgabe |
