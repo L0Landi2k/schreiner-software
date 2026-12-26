@@ -89,13 +89,16 @@ export function vorgang() {
     laufendeProjekte() { return this.db.projekte.filter((p) => !AR.istAbgeschlossen(this.db, p)); },
     heuteListe() {
       const liste = [];
-      for (const p of this.laufendeProjekte()) {
-        const s = this.schritt(p);
-        if (s.dringend && !s.ruht) liste.push({ p, s, rang: { nachfassen: 0, angebotSenden: 1, bestellen: 2, bestellungSenden: 2, termin: 3 }[s.aktion] ?? 4 });
-      }
+      // eine Lager-Zuteilung für alle Aufträge der Liste (R.mitZuteilung), nicht je Auftrag eine neue
+      R.mitZuteilung(this.db, () => {
+        for (const p of this.laufendeProjekte()) {
+          const s = this.schritt(p);
+          if (s.dringend && !s.ruht) liste.push({ p, s, rang: { nachfassen: 0, angebotSenden: 1, bestellen: 2, bestellungSenden: 2, termin: 3 }[s.aktion] ?? 4 });
+        }
+      });
       return liste.sort((a, b) => a.rang - b.rang || a.p.nr.localeCompare(b.p.nr));
     },
-    wartenListe() { return this.laufendeProjekte().map((p) => ({ p, s: this.schritt(p) })).filter((x) => x.s.wartet); },
+    wartenListe() { return R.mitZuteilung(this.db, () => this.laufendeProjekte().map((p) => ({ p, s: this.schritt(p) })).filter((x) => x.s.wartet)); },
     termineHeute() { const h = heute(); return this.termineSichtbar().filter((t) => t.datum <= h && (t.bis || t.datum) >= h); },
     termineMorgen() { const m = A.plusTage(heute(), 1); return this.termineSichtbar().filter((t) => t.datum <= m && (t.bis || t.datum) >= m); },
     /** Offene Aufgaben, wie die Karte „Aufgaben“ sie dieser Person zeigt (eigene und die für alle; Büro auf Wunsch alle). */
