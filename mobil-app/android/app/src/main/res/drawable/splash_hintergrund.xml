@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Startbild: Papierfarbe mit Logo in der Mitte (nicht gestreckt) -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item><color android:color="#F3F1EC" /></item>
+    <item android:width="96dp" android:height="96dp" android:gravity="center" android:drawable="@drawable/splash" />
+</layer-list>

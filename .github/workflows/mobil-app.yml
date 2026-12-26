@@ -1,0 +1,182 @@
+# Baut die Store-App (mobil-app/) in der Cloud, ohne Mac und ohne Android Studio.
+# - Bei jeder Änderung: Tests + Probe-Bau für Android und iPhone (unsigniert, wird nirgends hochgeladen).
+# - Von Hand („Run workflow“): Android-Paket (.aab) zum Hochladen in die Play Console und/oder iPhone-Fassung direkt
+#   zu TestFlight. Das passiert nur, wenn Andreas die Variablen und Secrets eingetragen hat (siehe mobil-app/README.md).
+#   Veröffentlicht wird dabei nichts: Android landet als Datei zum Herunterladen hier, iPhone nur in TestFlight.
+name: Store-App bauen
+
+on:
+  push:
+    paths: ["mobil-app/**", "app/js/nativ.js", "app/js/bluetoothBruecke.js", ".github/workflows/mobil-app.yml"]
+  workflow_dispatch:
+    inputs:
+      ziel:
+        description: "Was soll entstehen?"
+        type: choice
+        default: probe
+        options: [probe, android, iphone-testflight, beide, android-schluessel-erzeugen]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobil-app-${{ github.ref }}-${{ inputs.ziel || 'probe' }}
+  cancel-in-progress: true
+
+env:
+  APP_ID: ${{ vars.APP_ID }}
+  APP_NAME: ${{ vars.APP_NAME }}
+  BUILD: ${{ github.run_number }}
+
+jobs:
+  pruefen:
+    if: github.event_name != 'workflow_dispatch' || inputs.ziel != 'android-schluessel-erzeugen'
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobil-app } }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobil-app/package-lock.json }
+      - run: npm ci
+      - name: Tests (Startbildschirm, Laser-Brücke)
+        run: npm test && node --test ../app/tests/bluetoothBruecke.test.mjs
+
+  # Einmalig: Upload-Schlüssel für Google Play erzeugen, ohne dass auf dem PC etwas installiert werden muss.
+  # Vorher das Secret ANDROID_KEYSTORE_PASSWORT anlegen (zufällig, mindestens 20 Zeichen, aus dem Passwort-Manager). Die Schlüsseldatei
+  # ist mit genau diesem Passwort geschützt; der Lauf legt sie einen Tag lang als Text zum Herunterladen ab. Inhalt als
+  # Secret ANDROID_KEYSTORE_BASE64 eintragen, Datei und Lauf danach löschen.
+  android-schluessel:
+    if: github.event_name == 'workflow_dispatch' && inputs.ziel == 'android-schluessel-erzeugen'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Schlüssel erzeugen
+        env:
+          PASSWORT: ${{ secrets.ANDROID_KEYSTORE_PASSWORT }}
+        run: |
+          [ ${#PASSWORT} -ge 20 ] || { echo "::error::Zuerst das Secret ANDROID_KEYSTORE_PASSWORT anlegen (zufällig, mindestens 20 Zeichen)"; exit 1; }
+          keytool -genkeypair -v -storetype PKCS12 -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$PASSWORT" -keypass "$PASSWORT" -dname "CN=Schreiner-Plattform Upload, C=DE" > /dev/null
+          mkdir aus && base64 -w0 upload.jks > aus/ANDROID_KEYSTORE_BASE64.txt && rm upload.jks
+          echo "Fertig. Unter Artifacts die Datei herunterladen, den Text als Secret ANDROID_KEYSTORE_BASE64 eintragen, dann diesen Lauf löschen." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: android-upload-schluessel, path: aus/ANDROID_KEYSTORE_BASE64.txt, retention-days: 1 }
+
+  android:
+    needs: pruefen
+    if: github.event_name != 'workflow_dispatch' || (inputs.ziel != 'iphone-testflight' && inputs.ziel != 'android-schluessel-erzeugen')
+    runs-on: ubuntu-latest
+    defaults: { run: { working-directory: mobil-app } }
+    env:
+      VEROEFFENTLICHEN: ${{ github.event_name == 'workflow_dispatch' && (inputs.ziel == 'android' || inputs.ziel == 'beide') }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobil-app/package-lock.json }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - run: npm ci
+      - name: Voraussetzungen prüfen
+        if: env.VEROEFFENTLICHEN == 'true'
+        env:
+          HAT_SCHLUESSEL: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' && secrets.ANDROID_KEYSTORE_PASSWORT != '' }}
+        run: |
+          [ -n "$APP_ID" ] || { echo "::error::GitHub-Variable APP_ID fehlt (Checkliste: App-ID festlegen)"; exit 1; }
+          [ "$HAT_SCHLUESSEL" = "true" ] || { echo "::error::Secrets ANDROID_KEYSTORE_BASE64/ANDROID_KEYSTORE_PASSWORT fehlen"; exit 1; }
+      - name: App-ID, Name und Version setzen
+        run: VERSION=$(node -p "require('./package.json').version") node werkzeuge/kennung.mjs
+      - name: Plattform als Beispielbetrieb beilegen und Projekte abgleichen
+        run: npm run vorbereiten
+      - name: Probe-Bau (unsigniert)
+        if: env.VEROEFFENTLICHEN != 'true'
+        working-directory: mobil-app/android
+        run: ./gradlew --no-daemon assembleDebug -PversionCode=$BUILD
+      - name: Paket für die Play Console bauen (signiert mit dem Upload-Schlüssel)
+        if: env.VEROEFFENTLICHEN == 'true'
+        working-directory: mobil-app/android
+        env:
+          ANDROID_KEYSTORE_PASSWORT: ${{ secrets.ANDROID_KEYSTORE_PASSWORT }}
+          ANDROID_KEY_PASSWORT: ${{ secrets.ANDROID_KEY_PASSWORT }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+        run: |
+          export ANDROID_KEYSTORE_DATEI="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$ANDROID_KEYSTORE_DATEI"' EXIT
+          echo "$KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_DATEI"
+          VERSION=$(node -p "require('../package.json').version")
+          ./gradlew --no-daemon bundleRelease -PappId="$APP_ID" -PversionCode=$BUILD -PversionName="$VERSION"
+      - name: Ergebnis ablegen
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ env.VEROEFFENTLICHEN == 'true' && format('android-play-console-{0}', github.run_number) || 'android-probe' }}
+          path: |
+            mobil-app/android/app/build/outputs/bundle/release/*.aab
+            mobil-app/android/app/build/outputs/apk/debug/*.apk
+          retention-days: 14
+          if-no-files-found: error
+
+  iphone:
+    needs: pruefen
+    if: github.event_name != 'workflow_dispatch' || (inputs.ziel != 'android' && inputs.ziel != 'android-schluessel-erzeugen')
+    runs-on: macos-latest
+    defaults: { run: { working-directory: mobil-app } }
+    env:
+      VEROEFFENTLICHEN: ${{ github.event_name == 'workflow_dispatch' && (inputs.ziel == 'iphone-testflight' || inputs.ziel == 'beide') }}
+      APPLE_TEAM_ID: ${{ vars.APPLE_TEAM_ID }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: mobil-app/package-lock.json }
+      - run: npm ci
+      - name: Neuestes Xcode wählen
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
+          [ -n "$X" ] && sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version
+      - name: Voraussetzungen prüfen
+        if: env.VEROEFFENTLICHEN == 'true'
+        env:
+          HAT_SCHLUESSEL: ${{ secrets.ASC_KEY_ID != '' && secrets.ASC_ISSUER_ID != '' && secrets.ASC_KEY_P8 != '' }}
+        run: |
+          [ -n "$APP_ID" ] || { echo "::error::GitHub-Variable APP_ID fehlt (Checkliste: App-ID festlegen)"; exit 1; }
+          [ -n "$APPLE_TEAM_ID" ] || { echo "::error::GitHub-Variable APPLE_TEAM_ID fehlt"; exit 1; }
+          [ "$HAT_SCHLUESSEL" = "true" ] || { echo "::error::Secrets ASC_KEY_ID/ASC_ISSUER_ID/ASC_KEY_P8 fehlen (App-Store-Connect-API-Schlüssel)"; exit 1; }
+      - name: App-ID, Name und Version setzen
+        run: VERSION=$(node -p "require('./package.json').version") node werkzeuge/kennung.mjs
+      - name: Plattform als Beispielbetrieb beilegen und Projekte abgleichen
+        run: npm run vorbereiten
+      - name: Probe-Bau für den Simulator (unsigniert)
+        if: env.VEROEFFENTLICHEN != 'true'
+        working-directory: mobil-app/ios/App
+        run: xcodebuild -project App.xcodeproj -scheme App -configuration Debug -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build | tail -n 40; exit ${PIPESTATUS[0]}
+      - name: Archivieren, signieren und zu TestFlight hochladen
+        if: env.VEROEFFENTLICHEN == 'true'
+        working-directory: mobil-app/ios/App
+        env:
+          ASC_KEY_ID: ${{ secrets.ASC_KEY_ID }}
+          ASC_ISSUER_ID: ${{ secrets.ASC_ISSUER_ID }}
+          ASC_KEY_P8: ${{ secrets.ASC_KEY_P8 }}
+        run: |
+          set -o pipefail
+          SCHLUESSEL="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$SCHLUESSEL"' EXIT
+          printf '%s' "$ASC_KEY_P8" > "$SCHLUESSEL"
+          ANMELDUNG=(-allowProvisioningUpdates -authenticationKeyPath "$SCHLUESSEL" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
+          xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
+            -archivePath "$RUNNER_TEMP/App.xcarchive" "${ANMELDUNG[@]}" archive | tail -n 60
+          cat > "$RUNNER_TEMP/export.plist" <<PLIST
+          <?xml version="1.0" encoding="UTF-8"?>
+          <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+          <plist version="1.0"><dict>
+            <key>method</key><string>app-store-connect</string>
+            <key>destination</key><string>upload</string>
+            <key>teamID</key><string>$APPLE_TEAM_ID</string>
+            <key>signingStyle</key><string>automatic</string>
+            <key>manageAppVersionAndBuildNumber</key><false/>
+            <key>testFlightInternalTestingOnly</key><false/>
+          </dict></plist>
+          PLIST
+          xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
+            -exportPath "$RUNNER_TEMP/export" "${ANMELDUNG[@]}" | tail -n 40
+          echo "Hochgeladen. In App Store Connect › TestFlight erscheint die Fassung nach etwa 10–30 Minuten Verarbeitung." >> "$GITHUB_STEP_SUMMARY"

@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Keine Verbindung</title>
+  <!-- Alles eingebettet: Auf Android liefert die App ohne Server nur genau diese Datei aus -->
+  <style>
+:root { --bg: #f3f1ec; --karte: #fff; --ink: #1a1b19; --dim: #6a6d65; --linie: #e8e4db; --eiche: #935d21; --schlecht: #b03a31; color-scheme: light dark; }
+@media (prefers-color-scheme: dark) { :root { --bg: #121311; --karte: #1c1d1a; --ink: #f1efe9; --dim: #a3a59c; --linie: #2e2f2b; --eiche: #d9a262; --schlecht: #ef8a80; } }
+* { box-sizing: border-box; }
+html, body { margin: 0; min-height: 100%; background: var(--bg); color: var(--ink); font: 16px/1.45 ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; -webkit-text-size-adjust: 100%; }
+body { display: grid; place-items: center; min-height: 100vh; padding: max(24px, env(safe-area-inset-top)) 20px max(24px, env(safe-area-inset-bottom)); }
+main { width: 100%; max-width: 420px; display: grid; gap: 18px; }
+.marke { display: flex; align-items: center; gap: 14px; }
+.marke img { width: 56px; height: 56px; border-radius: 14px; }
+.marke b { font-size: 20px; letter-spacing: -.01em; }
+.marke small { display: block; color: var(--dim); font-size: 14px; }
+.karte { background: var(--karte); border: 1px solid var(--linie); border-radius: 20px; padding: 22px; display: grid; gap: 14px; box-shadow: 0 1px 2px rgba(0,0,0,.04), 0 6px 20px -8px rgba(0,0,0,.1); }
+h1 { font-size: 22px; margin: 0; letter-spacing: -.015em; }
+p { margin: 0; color: var(--dim); }
+label { display: grid; gap: 6px; font-weight: 600; font-size: 14px; }
+input { font: inherit; font-size: 17px; padding: 14px; border-radius: 12px; border: 1px solid var(--linie); background: var(--bg); color: var(--ink); width: 100%; }
+input:focus { outline: none; border-color: var(--eiche); box-shadow: 0 0 0 3px rgba(147,93,33,.22); }
+button { font: inherit; font-weight: 650; font-size: 17px; border-radius: 14px; padding: 15px; border: 0; cursor: pointer; width: 100%; }
+.haupt { background: var(--ink); color: var(--bg); }
+.haupt[disabled] { opacity: .6; }
+.neben { background: transparent; color: var(--ink); border: 1px solid var(--linie); }
+.fehler { color: var(--schlecht); font-weight: 600; min-height: 1.2em; }
+.hinweis { font-size: 14px; }
+.klein { font-size: 13px; color: var(--dim); text-align: center; }
+  </style>
+</head>
+<body>
+  <main>
+    <div class="marke"><svg width="56" height="56" style="border-radius:14px" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512"><rect width="512" height="512" rx="112" fill="#1b1c1a"/><g fill="none" stroke="#f4f2ed" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"><path d="M150 360h212"/><path d="M180 360V200l76-56 76 56v160"/><path d="M228 360v-78h56v78"/></g><path d="M118 404h276" stroke="#c99357" stroke-width="22" stroke-linecap="round"/></svg><div><b>Schreiner-Plattform</b><small id="server"></small></div></div>
+    <div class="karte">
+      <h1>Keine Verbindung zum Server</h1>
+      <p>Die Plattform lässt sich gerade nicht laden. Meist fehlt kurz der Empfang oder das WLAN. Was du schon eingegeben hast, ist auf dem Gerät gespeichert.</p>
+      <button class="haupt" id="nochmal" type="button">Nochmal versuchen</button>
+      <button class="neben" id="wechseln" type="button">Anderen Firmenserver wählen</button>
+    </div>
+  </main>
+  <script type="module">
+    const cap = globalThis.Capacitor;
+    const nativ = (m, o = {}) => cap.nativePromise("SchreinerApp", m, o);
+    let adresse = "";
+    if (cap) nativ("lesen").then((i) => { adresse = i.adresse || ""; document.getElementById("server").textContent = adresse.replace(/^https:\/\//, "").replace(/\/$/, ""); }).catch(() => {});
+    document.getElementById("nochmal").onclick = () => { if (adresse) nativ("setzen", { adresse }); else nativ("vergessen"); };
+    document.getElementById("wechseln").onclick = () => { if (confirm("Mit einem anderen Firmenserver verbinden?")) nativ("vergessen"); };
+  </script>
+</body>
+</html>
