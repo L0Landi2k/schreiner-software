@@ -401,7 +401,7 @@ test("Weiterleitung durch einen Kollegen („WG:“ im Text bzw. als angehängte
   assert.deepEqual([f.mail.klasse, f.mail.stand, f.mail.lieferantId], ["eingangsrechnung", "abgelegt", "seefelder"]);
   assert.equal(db.belege.find((b) => b.nummer === "555").anhangId, "a1.1");
   // interne Mail ohne Weiterleitung
-  const i = verarbeiten(db, await mail({ von: "tobias.esser@schreinereirauscher.de", betreff: "Werkstatt morgen", text: "Kommen um 7." }));
+  const i = verarbeiten(db, await mail({ von: "werkstatt@schreinereirauscher.de", betreff: "Werkstatt morgen", text: "Kommen um 7." }));
   assert.deepEqual([i.mail.klasse, i.mail.stand], ["sonstiges", "abgelegt"]);
 });
 
@@ -792,10 +792,10 @@ test("Netz intern: Formular-/Systemabsender, Postfach an sich selbst und fremde 
   const p = verarbeiten(db, await mail({ von: "buero@schreinereirauscher.de", an: ["buero@schreinereirauscher.de"], vonName: "Büro", betreff: "Hinweis", text: "Bitte beachten." }));
   assert.match(p.mail.pruefGruende.join(), /Postfach selbst/);
   // Kollegin mit fremder Adresse als Formularfeld → prüfen
-  const k = verarbeiten(db, await mail({ von: "lena@schreinereirauscher.de", vonName: "Lena", betreff: "Rückruf", text: "Bitte zurückrufen.\nE-Mail: holger.brandt@example.org" }));
+  const k = verarbeiten(db, await mail({ von: "kollegin@schreinereirauscher.de", vonName: "Kollegin", betreff: "Rückruf", text: "Bitte zurückrufen.\nE-Mail: holger.brandt@example.org" }));
   assert.match(k.mail.pruefGruende.join(), /Fremde Kontaktdaten/);
   // echte interne Mail bleibt ohne Prüfung
-  const i = verarbeiten(db, await mail({ von: "lena@schreinereirauscher.de", vonName: "Lena", betreff: "Leim", text: "Leim ist alle, bestelle morgen nach." }));
+  const i = verarbeiten(db, await mail({ von: "kollegin@schreinereirauscher.de", vonName: "Kollegin", betreff: "Leim", text: "Leim ist alle, bestelle morgen nach." }));
   assert.deepEqual([i.mail.klasse, i.mail.stand], ["sonstiges", "abgelegt"]);
   // Formular über einen fremden Website-Dienst (noreply) → Kundenanfrage
   const w = verarbeiten(db, await mail({ von: "no-reply@baukasten-web.example", vonName: "Baukasten", betreff: "Sie haben eine neue Nachricht", text: "Name: Jonas Weber\nTelefon: 089 445566\nNachricht: Wir suchen jemanden für eine Treppenverkleidung." }));

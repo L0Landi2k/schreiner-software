@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { standard } from "../js/standard.js";
-import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon, mischen, vereinigung } from "../js/abgleich.js";
+import { teamStand, stempeln, zusammenfuehren, uebernehmen, kanon, mischen, vereinigung, lagerSchonGebucht } from "../js/abgleich.js";
 
 const kopie = (x) => JSON.parse(JSON.stringify(x));
 const neu = () => { const d = standard(); d.kunden = [{ id: "k1", name: "Anna" }, { id: "k2", name: "Bernd" }]; d.projekte = [{ id: "p1", titel: "Schrank", positionen: [] }]; return d; };
@@ -527,5 +527,81 @@ test("Inventur: zwei Geräte zählen verschiedene Zeilen, beide Zählungen bleib
     assert.equal(z.tp.menge, 9);
     assert.equal(z[anderes(g).id].menge, 4);
     assert.equal(g.db.inventuren[0].status, "laeuft");
+  }
+});
+
+// ---------- Lager: Abgleich wird wiederholt (Teamdatei geschrieben, neuer gemeinsamer Stand nicht mehr gemerkt) ----------
+test("Lager: unterbrochener Abgleich wird wiederholt – jede Buchung zählt genau einmal", () => {
+  const datei = { inhalt: null };
+  const a = geraet(lagerStand()), b = geraet(lagerStand());
+  a.sync(datei, 1000); b.sync(datei, 1100);
+  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), 3, { wer: "Felix", zeit: "2026-12-10T08:00:00.000Z" });
+  LG.entnahmeBuchen(b.db, p1Von(b), tpVon(b), 2, { wer: "Jonas", zeit: "2026-12-10T08:00:30.000Z" });
+  b.sync(datei, 2000);
+  // Felix: Die Teamdatei wird geschrieben, aber das Handy merkt sich weder Ergebnis noch Basis (Funkloch, App zu)
+  const lokal = stempeln(a.basis, teamStand(a.db), 2100);
+  datei.inhalt = kopie(zusammenfuehren(lokal, kopie(datei.inhalt), a.basis));
+  assert.equal(datei.inhalt.materialien.find((m) => m.id === "tp").bestand, 5);
+  // derselbe Abgleich noch einmal, mit der alten Basis
+  a.sync(datei, 2200);
+  assert.equal(tpVon(a).bestand, 5, "Bestand wurde beim Wiederholen noch einmal abgezogen");
+  assert.equal(p1Von(a).entnahme.tp, 5, "Entnahme wurde beim Wiederholen doppelt gezählt");
+  b.sync(datei, 2300);
+  assert.equal(tpVon(b).bestand, 5);
+  assert.equal(b.db.lagerbuch.length, 2);
+});
+
+test("Lager: wiederholter Abgleich mit einer neuen Buchung dazu – nur die neue zählt noch", () => {
+  const datei = { inhalt: null };
+  const a = geraet(lagerStand()), b = geraet(lagerStand());
+  a.sync(datei, 1000); b.sync(datei, 1100);
+  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), 3, { wer: "Felix", zeit: "2026-12-10T08:00:00.000Z" });
+  LG.entnahmeBuchen(b.db, p1Von(b), tpVon(b), 2, { wer: "Jonas", zeit: "2026-12-10T08:00:30.000Z" });
+  b.sync(datei, 2000);
+  datei.inhalt = kopie(zusammenfuehren(stempeln(a.basis, teamStand(a.db), 2100), kopie(datei.inhalt), a.basis));
+  LG.entnahmeBuchen(a.db, p1Von(a), tpVon(a), 1, { wer: "Felix", zeit: "2026-12-10T09:00:00.000Z" });
+  LG.entnahmeBuchen(b.db, p1Von(b), tpVon(b), 1, { wer: "Jonas", zeit: "2026-12-10T09:00:30.000Z" });
+  b.sync(datei, 2150);
+  a.sync(datei, 2200); b.sync(datei, 2300); a.sync(datei, 2400);
+  for (const g of [a, b]) {
+    assert.equal(tpVon(g).bestand, 3); // 10 − 3 − 2 − 1 − 1
+    assert.equal(p1Von(g).entnahme.tp, 7);
+    assert.equal(g.db.lagerbuch.length, 4);
+  }
+});
+
+test("lagerSchonGebucht: nichts bekannt → null; sonst nur, was noch fehlt", () => {
+  const e = (id, menge, art = "entnahme") => ({ id, materialId: "tp", projektId: "p1", menge, art });
+  assert.equal(lagerSchonGebucht("materialien", "tp", [e("a", -3)], new Set()), null);
+  assert.equal(lagerSchonGebucht("materialien", "tp", [e("a", -3), e("b", -1)], new Set(["a"])), -1);
+  assert.deepEqual(lagerSchonGebucht("projekte", "p1", [e("a", -3), e("b", -1), e("c", 2, "zugang")], new Set(["a"])), { tp: 1 });
+  assert.equal(lagerSchonGebucht("kunden", "k1", [e("a", -3)], new Set(["a"])), null);
+});
+
+// ---------- Abnahme: Zusammenspiel der neuen Strukturen ----------
+test("Dokumente: beide Geräte laden hoch – die Geräte kommen zur Ruhe (kein Hin und Her mit immer neuem Stempel)", () => {
+  const d = () => { const s = standard(); s.projekte = [{ id: "p1", nr: "2026-001", titel: "Küche", status: "Fertigung", positionen: [], verlauf: [], dokumente: [{ id: "d0", name: "Plan.pdf", nurBuero: false }] }]; return s; };
+  const datei = { inhalt: null }, a = geraet(d()), b = geraet(d());
+  a.sync(datei, 1000); b.sync(datei, 1100);
+  a.db.projekte[0].dokumente.push({ id: "dA", name: "A.jpg", nurBuero: false });
+  b.db.projekte[0].dokumente.push({ id: "dB", name: "B.pdf", nurBuero: true });
+  b.db.projekte[0].dokumente[0] = { id: "d0", name: "Plan.pdf", geloescht: "2026-12-10T08:00:00Z" };
+  a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200); b.sync(datei, 2300);
+  const stempel = datei.inhalt.projekte[0]._g;
+  a.sync(datei, 2400); b.sync(datei, 2500); a.sync(datei, 2600);
+  assert.equal(datei.inhalt.projekte[0]._g, stempel, "Projekt wird bei jedem Abgleich neu geschrieben");
+  assert.equal(kanon(a.db.projekte), kanon(b.db.projekte));
+  assert.deepEqual(a.db.projekte[0].dokumente.map((x) => x.id + (x.geloescht ? "†" : "")).sort(), ["d0†", "dA", "dB"]);
+});
+
+test("Urlaub: Antrag wird geändert, während das Büro genehmigt – nie „genehmigt“ mit anderem Zeitraum", () => {
+  const d = () => { const s = standard(); s.abwesenheiten = [{ id: "u1", benutzerId: "b3", person: "Werk", von: "2027-02-01", bis: "2027-02-05", art: "urlaub", status: "beantragt", notiz: "" }]; return s; };
+  for (const zuerst of ["antrag", "buero"]) {
+    const datei = { inhalt: null }, a = geraet(d()), b = geraet(d());
+    a.sync(datei, 1000); b.sync(datei, 1100);
+    a.db.abwesenheiten[0].bis = "2027-02-12";
+    Object.assign(b.db.abwesenheiten[0], { status: "genehmigt", tage: 5, tageListe: [{ tag: "2027-02-01", wert: 1 }], entschiedenVon: "Büro" });
+    if (zuerst === "antrag") { a.sync(datei, 2000); b.sync(datei, 2100); a.sync(datei, 2200); } else { b.sync(datei, 2000); a.sync(datei, 2100); b.sync(datei, 2200); }
+    for (const g of [a, b]) assert.deepEqual([g.db.abwesenheiten[0].status, g.db.abwesenheiten[0].bis, g.db.abwesenheiten[0].tage], ["genehmigt", "2027-02-05", 5], zuerst);
   }
 });
