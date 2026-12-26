@@ -217,12 +217,49 @@ def _r3(n):
     return int(r) if r == int(r) else r
 
 
-def lager_mischen(liste, b, l, f, m, zeit=""):
+def lager_schon_gebucht(liste, schluessel, eingehend, vorhanden):
+    """Kommt eine Buchung zum zweiten Mal an (die Antwort ging verloren, das Gerät schickt sie mit der alten Basis
+    noch einmal)? Das Lagerbuch entscheidet: ``eingehend`` = Lagerbuch-Einträge derselben Sendung [(Schlüssel,
+    Eintrag)], ``vorhanden`` = Schlüssel, die es am Server schon gibt. Liefert None (nichts davon ist bekannt:
+    zusammenführen wie üblich) oder die Mengen, die wirklich noch fehlen: Material → Änderung des Bestands,
+    Projekt → {materialId: Änderung der Entnahme}. Wie ``lagerSchonGebucht`` in app/js/abgleich.js."""
+    if liste == "materialien":
+        meine = [(k, e) for k, e in eingehend if _obj(e) and str(e.get("materialId")) == schluessel]
+    elif liste == "projekte":
+        meine = [(k, e) for k, e in eingehend if _obj(e) and str(e.get("projektId")) == schluessel and e.get("art") in ("entnahme", "rueckgabe")]
+    else:
+        return None
+    if not any(k in vorhanden for k, _ in meine):
+        return None
+    neu = [e for k, e in meine if k not in vorhanden and _ist_zahl(e.get("menge"))]
+    if liste == "materialien":
+        return sum(float(e["menge"]) for e in neu)
+    aus = {}
+    for e in neu:
+        aus[str(e.get("materialId"))] = aus.get(str(e.get("materialId")), 0.0) - float(e["menge"])
+    return aus
+
+
+def lager_mischen(liste, b, l, f, m, zeit="", fehlt=None):
     """Mengen im Lager zusammenführen, wenn zwei Geräte gleichzeitig gebucht haben (wie ``lagerMischen`` in
     app/js/abgleich.js). Material: Bestand = Basis + beide Änderungen; ginge er unter 0, bleibt er bei 0 mit Vermerk
     „Bestand prüfen“. Projekt: ``entnahme`` je Material = Basis + beide Änderungen, ``entnommen`` fällt nie zurück.
-    b = gemeinsamer Stand, l/f = eingehend/Server, m = feldweise zusammengeführter Datensatz (wird verändert)."""
+    b = gemeinsamer Stand, l/f = eingehend/Server, m = feldweise zusammengeführter Datensatz (wird verändert).
+    ``fehlt`` (aus ``lager_schon_gebucht``): Die Sendung ist ganz oder zum Teil schon gebucht – dann gilt der Stand
+    am Server plus das, was davon noch fehlt, und nichts wird doppelt gezählt."""
     if not (_obj(l) and _obj(f) and _obj(m)):
+        return m
+    if fehlt is not None:
+        if liste == "materialien" and _ist_zahl(f.get("bestand")) and not isinstance(fehlt, dict):
+            m["bestand"] = max(0, _r3(float(f["bestand"]) + fehlt))
+        if liste == "projekte" and isinstance(fehlt, dict) and (_obj(l.get("entnahme")) or _obj(f.get("entnahme"))):
+            fe = f["entnahme"] if _obj(f.get("entnahme")) else {}
+            aus = {k: v for k, v in fe.items()}
+            for k, d in fehlt.items():
+                aus[k] = max(0, _r3((float(fe[k]) if _ist_zahl(fe.get(k)) else 0.0) + d))
+            m["entnahme"] = aus
+            if l.get("entnommen") or f.get("entnommen"):
+                m["entnommen"] = True
         return m
     if liste == "materialien" and _obj(b) and all(_ist_zahl(s.get("bestand")) for s in (b, l, f)):
         bb, lb, fb = float(b["bestand"]), float(l["bestand"]), float(f["bestand"])

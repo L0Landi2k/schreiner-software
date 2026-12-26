@@ -449,6 +449,22 @@ const klein = (x) => (x < 0.005 ? 0 : x);
  * die kein Auftrag braucht), lieferung(projektId, materialId) }.
  */
 export function lagerZuteilung(db, projekt = null) {
+  if (geteilt && geteilt.db === db && (!projekt || geteilt.projekte.has(projekt))) return geteilt.zuteilung;
+  return zuteilungRechnen(db, projekt);
+}
+let geteilt = null;
+/**
+ * Eine Zuteilung für viele Aufträge: Solange `fn` läuft (synchron, nur lesend – z. B. die Liste „Zu tun“ über alle
+ * laufenden Aufträge), liefert `lagerZuteilung(db, …)` für die Projekte aus `db.projekte` dieselbe, einmal gerechnete
+ * Zuteilung, statt sie je Auftrag neu zu rechnen (sonst wächst die Rechenzeit mit dem Quadrat der Aufträge).
+ * Kopien und Entwürfe (nicht dasselbe Objekt wie in `db.projekte`) rechnen weiter für sich.
+ */
+export function mitZuteilung(db, fn) {
+  if (geteilt) return fn();
+  geteilt = { db, projekte: new Set(db.projekte || []), zuteilung: zuteilungRechnen(db, null) };
+  try { return fn(); } finally { geteilt = null; }
+}
+function zuteilungRechnen(db, projekt) {
   const lief = new Map(), lagerKommt = new Map(), unterwegs = new Map();
   const hol = (pid, mid) => { const k = pid + "\u0001" + mid; return lief.get(k) || lief.set(k, { bestellt: 0, geliefert: 0, unterwegs: 0 }).get(k); };
   const plus = (map, k, n) => map.set(k, (map.get(k) || 0) + n);

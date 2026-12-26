@@ -5,7 +5,7 @@ import time
 from django.db import transaction
 
 from . import rechte
-from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER, VEREINIGEN, dokumente_mischen, gleich, kanon, lager_mischen, mischen_datensatz, vereinigung
+from .mischen import EINSTELLUNG, LAGERBUCH, NUMMER, VEREINIGEN, dokumente_mischen, gleich, kanon, lager_mischen, lager_schon_gebucht, mischen_datensatz, vereinigung
 from .models import Betrieb, Datensatz, Protokoll
 
 SEITE = 2000
@@ -137,6 +137,12 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
     zu_viele = bremse and loeschungen and (loeschungen + _loeschungen_zuletzt(betrieb_id, benutzer)) > MAX_LOESCHEN[sicht.verwalter]
     with transaction.atomic():
         betrieb = Betrieb.objects.select_for_update().get(pk=betrieb_id)
+        # Lagerbuch-Einträge dieser Sendung: Gibt es einen davon schon, kommt die Buchung zum zweiten Mal an
+        # (Antwort verloren, Gerät wiederholt mit alter Basis) und darf Bestand und Entnahme nicht noch einmal ändern.
+        buch = [(str(a.get("s")), a.get("d")) for a in aenderungen
+                if isinstance(a, dict) and a.get("l") == LAGERBUCH and isinstance(a.get("s"), str) and isinstance(a.get("d"), dict)]
+        buch_da = set(Datensatz.objects.filter(betrieb=betrieb, liste=LAGERBUCH, schluessel__in=[k for k, _ in buch])
+                      .values_list("schluessel", flat=True)) if buch else set()
         for a in aenderungen:
             if not isinstance(a, dict):
                 ergebnisse.append({"l": None, "s": None, "status": "fehler", "grund": "Ungültiger Datensatz"})
@@ -187,7 +193,8 @@ def aenderungen_einspielen(sicht, betrieb_id, benutzer, aenderungen, geraet="", 
                     neu = mischen_datensatz(b, eingehend, am_server, zeit >= obj.geaendert_zeit)
                     # Lager: Zwei Geräte haben gleichzeitig gebucht → Bestand und Entnahmen als Summe beider Änderungen
                     if b is not None and liste in ("materialien", "projekte"):
-                        neu = lager_mischen(liste, b, eingehend, am_server, neu, _iso(zeit))
+                        neu = lager_mischen(liste, b, eingehend, am_server, neu, _iso(zeit),
+                                            fehlt=lager_schon_gebucht(liste, schluessel, buch, buch_da) if buch_da else None)
             elif obj and obj.version != basis_v and neu is None and alt is not None:
                 # Gelöscht auf einem Gerät, das den neuesten Stand nicht kannte: Änderung bleibt
                 ergebnisse.append(antwort("verworfen", "Inzwischen geändert, nicht gelöscht"))
