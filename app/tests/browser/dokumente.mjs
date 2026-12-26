@@ -323,6 +323,8 @@ try {
   let w = await handy(ctx, profil, 30);
   pruefe(await app(w, "return a.werkstatt() === true;"), "Werkstatt-Ansicht ohne Preise");
   const tkarte = w.locator(".card.tagesplan", { hasText: titel });
+  if (!(await tkarte.isVisible()) && await w.locator(".tp-weitere-knopf").isVisible()) await w.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
+  if (await tkarte.locator(".tp-mehr").isVisible().catch(() => false) && !(await tkarte.locator(".tp-details").isVisible())) { await tkarte.locator(".tp-mehr").click(); await tkarte.locator(".tp-details").waitFor(); } // Details der Karte aufklappen
   pruefe(await tkarte.isVisible(), "Auftrag steht im Tagesplan");
   const knopf = tkarte.locator(".btn", { hasText: "Unterlagen" });
   pruefe((await knopf.locator(".dok-zahl").innerText()) === String(frei), `Knopf „Unterlagen“ mit Zahl ${frei} (ohne das Angebot)`);

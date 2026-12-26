@@ -138,14 +138,18 @@ export function akte() {
       const n = this.agLeistungen(p).filter((pos) => pos.zeilen?.length || !pos.nachtrag).length;
       const offen = this.checklistenTagesplan(p).reduce((s, c) => s + c.gesamt - c.erledigt, 0);
       const aufmass = (p.aufmass || []).length;
-      return [n ? (n === 1 ? "1 Position" : n + " Positionen") : "", offen ? offen + " Punkte abzuhaken" : "", aufmass ? (aufmass === 1 ? "1 Aufmaß" : aufmass + " Aufmaße") : "", "Details zeigen ›"].filter(Boolean).join(" · ");
+      return [n ? (n === 1 ? "1 Position" : n + " Positionen") : "", offen ? (offen === 1 ? "1 Punkt" : offen + " Punkte") + " abzuhaken" : "", aufmass ? (aufmass === 1 ? "1 Aufmaß" : aufmass + " Aufmaße") : "", ].filter(Boolean).join(" · ") || "Material, Foto, Hinweis";
     },
     checklistenOffen(p) { return this.checklistenVon(p).filter((c) => c.erledigt < c.gesamt); },
     /** Für den Tagesplan: Werkstatt sieht keine Büro-Punkte (Material bestellt, Kundentermin …). Alte Punkte ohne
      *  Kennzeichen schlägt die Vorlage nach. */
     checklistenTagesplan(p) {
       if (!this.werkstatt()) return this.checklistenOffen(p);
-      const buero = (a) => a.buero || !!(this.db.checklisten || []).find((v) => v.id === a.checkliste)?.punkte?.find((x) => x.buero && `cl-${p.id}-${v.id}-${x.id}` === a.id);
+      const buero = (a) => {
+        if (a.buero) return true;
+        const v = (this.db.checklisten || []).find((x) => x.id === a.checkliste);
+        return !!v?.punkte?.some((x) => x.buero && `cl-${p.id}-${v.id}-${x.id}` === a.id);
+      };
       return this.checklistenVon(p).map((c) => { const punkte = c.punkte.filter((a) => !buero(a)); return { ...c, punkte, erledigt: punkte.filter((a) => a.erledigt).length, gesamt: punkte.length }; }).filter((c) => c.gesamt && c.erledigt < c.gesamt);
     },
     checklistenWahl(p) { return (this.db.checklisten || []).filter((v) => !this.db.aufgaben.some((a) => a.projektId === p.id && a.checkliste === v.id)); },

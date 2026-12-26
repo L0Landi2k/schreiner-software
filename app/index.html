@@ -458,7 +458,7 @@
                   </div>
                 </div>
                 <template x-for="(x, xi) in tagesplanProjekte()" :key="x.p.id">
-                  <div class="card tagesplan" x-data="{ tpOffen: innerWidth >= 860 || tagesplanProjekte().length === 1 }">
+                  <div class="card tagesplan" x-data="{ tpOffen: innerWidth >= 860 || tagesplanProjekte().length === 1 }" x-show="tagesplanSichtbar(x)">
                     <div class="card-head">
                       <div><h2 x-text="x.p.titel"></h2><small class="dim" x-text="'Kommission ' + x.p.nr + ' · ' + kundeName(x.p.kundeId) + (baustelleHat(x.p) ? ' · Baustelle: ' + baustelleText(x.p) : kunde(x.p.kundeId)?.ort ? ', ' + kunde(x.p.kundeId).ort : '')"></small></div>
                       <div class="reihe"><span class="badge" :class="x.montage ? 's-4' : 's-3'" x-text="artKurz(x.p) ? artVon(x.p).name : x.montage ? 'Montage' + (x.p.montageTermin ? ' ' + tagName(x.p.montageTermin) : '') : 'Werkstatt'"></span><span class="badge" :class="lieferQuote(x.p).da === lieferQuote(x.p).gesamt ? 'ok' : 'warn'" x-show="lieferQuote(x.p).gesamt" x-text="lieferQuote(x.p).da === lieferQuote(x.p).gesamt ? 'Ware komplett' : 'Ware ' + lieferQuote(x.p).da + ' von ' + lieferQuote(x.p).gesamt"></span></div>
@@ -478,13 +478,14 @@
           </template>
           <button class="link stand-mehr" x-show="hinweisBand(x.p).length > 1" @click="mehr = !mehr" x-text="mehr ? 'Weniger zeigen' : '+' + (hinweisBand(x.p).length - 1) + (hinweisBand(x.p).length === 2 ? ' weiterer' : ' weitere')"></button>
         </div>
-                    <button class="tp-kurz" x-show="!tpOffen" @click="tpOffen = true" x-text="tagesplanKurz(x.p)"></button>
                     <div class="card-body reihe tp-haupt">
                       <button class="btn primary" x-show="meineUhr()?.projektId !== x.p.id" @click="uhrStart(x.p.id, x.montage ? 'Montage' : 'Werkstatt')"><svg class="icon"><use href="#i-play"/></svg>Zeit starten</button>
                       <button class="btn primary" x-show="meineUhr()?.projektId === x.p.id" @click="uhrStop()"><svg class="icon"><use href="#i-stop"/></svg><span x-text="meineUhr() ? uhrText(meineUhr()) + ' · Beenden' : ''"></span></button>
                       <button class="btn" @click="dokUnterlagen(x.p)"><svg class="icon"><use href="#i-folder"/></svg>Unterlagen<i class="dok-zahl" x-show="dokAlle(x.p).length" x-text="dokAlle(x.p).length"></i></button>
-                      <button class="btn ghost tp-mehr" @click="tpOffen = !tpOffen" :aria-expanded="tpOffen"><svg class="icon"><use href="#i-chevron"/></svg><span x-text="tpOffen ? 'Weniger' : 'Mehr'"></span></button>
+                      <a class="btn" x-show="x.montage && !artKurz(x.p)" :href="'#/projekt/' + x.p.id + '/abnahme'"><svg class="icon"><use href="#i-check"/></svg>Abnahme</a>
+                      <button class="btn" x-show="artKurz(x.p) && schritt(x.p).aktion === 'erledigt'" @click="kaErledigtDialog(x.p)"><svg class="icon"><use href="#i-check"/></svg>Erledigt melden</button>
                     </div>
+                    <button class="tp-mehr" @click="tpOffen = !tpOffen" :aria-expanded="tpOffen"><span x-text="tpOffen ? 'Weniger zeigen' : tagesplanKurz(x.p)"></span><svg class="icon"><use href="#i-chevron"/></svg></button>
                     <div class="tp-details" x-show="tpOffen">
                     <div class="liste">
                       <template x-for="pos in agLeistungen(x.p).filter(pos => pos.zeilen.length || !pos.nachtrag)" :key="pos.id">
@@ -508,8 +509,6 @@
                     </div>
                     <div class="card-body reihe tp-weitere">
                       <button class="btn" @click="lgEntnahmeOeffnen(x.p)"><svg class="icon"><use href="#i-package"/></svg>Material entnehmen</button>
-                      <a class="btn" x-show="x.montage && !artKurz(x.p)" :href="'#/projekt/' + x.p.id + '/abnahme'"><svg class="icon"><use href="#i-check"/></svg>Abnahme</a>
-                      <button class="btn" x-show="artKurz(x.p) && schritt(x.p).aktion === 'erledigt'" @click="kaErledigtDialog(x.p)"><svg class="icon"><use href="#i-check"/></svg>Erledigt melden</button>
                       <label class="btn" :class="{ laedt: dokLaeuft }" title="Foto zum Auftrag ablegen"><svg class="icon"><use href="#i-camera"/></svg>Foto<input type="file" accept="image/*" capture="environment" hidden @change="dokHochladen(x.p, $event)"></label>
                       <button class="btn" @click="hinweisNeu(x.p)"><svg class="icon"><use href="#i-alert"/></svg>Hinweis</button>
                       <button class="btn" @click="aufgabeNeu(x.p, 'mangel')"><svg class="icon"><use href="#i-alert"/></svg>Problem melden</button>
@@ -518,6 +517,7 @@
                     </div>
                   </div>
                 </template>
+                <button class="btn tonal breit-btn tp-weitere-knopf" x-show="tagesplanWeitereZahl() > 0" @click="tpWeitere = !tpWeitere" x-text="tpWeitere ? 'Nur heutige Aufträge zeigen' : 'Weitere laufende Aufträge (' + tagesplanWeitereZahl() + ')'"></button>
                 <div class="card leer-karte" x-show="!tagesplanProjekte().length"><b>Heute ist nichts eingeplant.</b><span>Aufträge in Fertigung und Montage erscheinen hier automatisch, ohne Preise.</span></div>
               </div>
             </template>

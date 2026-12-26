@@ -47,6 +47,12 @@ test("Neues Dokument: Art-Vorschlag nach Typ, „nur Büro“ folgt der Art, Nam
   const r = standard().regeln;
   assert.equal(D.artVorschlag(r, { name: "x.pdf", type: "application/pdf" }), "plan");
   assert.equal(D.artVorschlag(r, { name: "x.jpg", type: "image/jpeg" }), "foto-baustelle");
+  // Belege am Namen erkennen, nie als frei sichtbarer „Plan“
+  assert.equal(D.artVorschlag(r, { name: "Angebot_AN-2026-0049_unterschrieben.pdf", type: "application/pdf" }), "angebot");
+  assert.equal(D.artVorschlag(r, { name: "RE-2026-0012 Rechnung.pdf", type: "application/pdf" }), "rechnung");
+  assert.equal(D.artVorschlag(r, { name: "AB 24-1187.pdf", type: "application/pdf" }), "vertrag");
+  assert.equal(D.artVorschlag(r, { name: "Grundriss Küche Stand 12.pdf", type: "application/pdf" }), "plan");
+  assert.equal(D.artVorschlag(r, { name: "Abholung.pdf", type: "application/pdf" }), "plan");
   const d = D.dokumentNeu(r, { id: "d1", name: "image", typ: "image/jpeg", groesse: 1000, datei: "pdok:d1", wer: "Tom", benutzerId: "b3", zeit: "2026-12-25T08:00:00Z" });
   assert.deepEqual({ name: d.name, art: d.art, nurBuero: d.nurBuero, quelle: d.quelle }, { name: "image.jpg", art: "foto-baustelle", nurBuero: false, quelle: "upload" });
   assert.equal(D.dokumentNeu(r, { id: "d2", name: "RE.pdf", typ: "application/pdf", art: "rechnung", datei: "pdok:d2" }).nurBuero, true);

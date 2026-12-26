@@ -214,6 +214,7 @@ document.addEventListener("alpine:init", () => {
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
+    tpWeitere: false,
     assistent: null,
     tour: null,
     kalenderAnsicht: innerWidth < 860 ? "liste" : "woche",

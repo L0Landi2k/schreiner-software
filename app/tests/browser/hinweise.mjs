@@ -151,11 +151,14 @@ try {
   let h = await handy(ctx, profil, 20);
   pruefe(await app(h, "return a.werkstatt();"), "Felix arbeitet ohne Preise");
   const karte = h.locator(".card.tagesplan", { hasText: "Teeküche Praxis" });
+  if (!(await karte.isVisible()) && await h.locator(".tp-weitere-knopf").isVisible()) await h.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
   const bandH = karte.locator(".stand-band").first();
   await bandH.scrollIntoViewIfNeeded();
   pruefe(await bandH.isVisible() && (await bandH.innerText()).includes(TEXT), "Tagesplan: Band an der Karte der Teeküche");
   pruefe(/heute 10:05 von Michael Berger/.test(await bandH.innerText()), "Band nennt Zeit und Person");
   pruefe(!(await bandH.locator("button", { hasText: "Erledigt" }).isVisible()), "Werkstatt kann den Hinweis des Büros nicht aufheben");
+  pruefe(/abzuhaken/.test(await karte.locator(".tp-mehr").innerText()), "Tagesplan am Handy zugeklappt, nennt offene Punkte");
+  await karte.locator(".tp-mehr").click();
   pruefe(await karte.locator(".checkliste").count() >= 1, "Tagesplan: offene Checkliste an der Karte – " + (await karte.locator(".checkliste-kopf").first().innerText().catch(() => "")).replace(/\n/g, " "));
   const breit = await h.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1);
   pruefe(breit, "Handy 390 px: nichts ragt seitlich heraus");
@@ -180,6 +183,7 @@ try {
   // Werkstatt legt selbst einen Hinweis an (vom Tagesplan aus)
   await app(h, "a.gehe('start');");
   await ruhe(h);
+  if (!(await karte.locator("button", { hasText: "Hinweis" }).isVisible())) await karte.locator(".tp-mehr").click(); // am Handy unter „Mehr“
   await karte.locator("button", { hasText: "Hinweis" }).click();
   await ruhe(h);
   await h.locator(".dialog textarea").fill("Schlüssel liegt beim Nachbarn, Hausnummer 4");

@@ -2235,9 +2235,9 @@ button.hinweis-zeile.dublette { cursor: pointer; }
 @media (max-width: 859px) { .uhr-karte.mit-leiste > .card-body { display: none; } .uhr-karte.mit-leiste:not(:has(.liste-zeile)) { display: none; } }
 
 /* Tagesplan-Karte: am Handy zugeklappt */
-.tp-kurz { display: block; width: 100%; text-align: left; padding: .2rem 1.1rem .4rem; background: none; border: 0; color: var(--dim, #6b6a65); font: inherit; font-size: .9rem; cursor: pointer; }
 .tp-haupt { flex-wrap: wrap; }
-.tp-haupt .tp-mehr { margin-left: auto; }
-.tp-haupt .tp-mehr[aria-expanded="true"] .icon { transform: rotate(-90deg); }
-.tp-haupt .tp-mehr .icon { transform: rotate(90deg); transition: transform .15s; }
+.tp-mehr { display: flex; align-items: center; justify-content: space-between; gap: .5rem; width: 100%; min-height: 44px; padding: .5rem 1.1rem; background: none; border: 0; border-top: 1px solid var(--line, #e7e3da); color: var(--dim, #6b6a65); font: inherit; font-size: .9rem; text-align: left; cursor: pointer; }
+.tp-mehr .icon { flex: none; transform: rotate(90deg); transition: transform .15s; }
+.tp-mehr[aria-expanded="true"] .icon { transform: rotate(-90deg); }
+.tp-details { border-top: 1px solid var(--line, #e7e3da); }
 .checkliste .haken { width: 40px; height: 40px; flex: none; }

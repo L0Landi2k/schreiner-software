@@ -74,6 +74,14 @@ export function artVorschlag(regeln, datei, wunsch = "") {
   const da = (id) => !!artVon(regeln, id);
   if (wunsch && da(wunsch)) return wunsch;
   const typ = typVon(datei?.name, datei?.type ?? datei?.typ);
+  // Am Namen erkennbare Belege nie als „Plan“ (frei für die Werkstatt) ablegen: Angebote, Rechnungen, Aufträge mit Preisen
+  const name = String(datei?.name || "").toLowerCase().replace(/[_.-]+/g, " ");
+  const ausName = /angebot|kostenvoranschlag|quotation/.test(name) ? "angebot"
+    : /rechnung|invoice|gutschrift|mahnung|zahlungserinnerung/.test(name) ? "rechnung"
+    : /auftragsbest|bestellbest|vertrag|(^|\s)ab\s?(nr\s?)?\d/.test(name) ? "vertrag"
+    : /lieferschein/.test(name) ? "lieferschein"
+    : /abnahme/.test(name) ? "abnahme" : "";
+  if (ausName && da(ausName)) return ausName;
   const erste = /^image\//.test(typ) ? ["foto-baustelle", "foto-fertig"] : ["plan"];
   return [...erste, "sonstiges"].find(da) || arten(regeln)[0]?.id || "";
 }

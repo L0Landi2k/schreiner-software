@@ -74,6 +74,8 @@ try {
   await app(h, "a.benutzerAnwenden(a.db.benutzer.find(x => x.id === 'b3')); a.tour = null; a.gehe('start');");
   await ruhe(h);
   const karte = h.locator(".card.tagesplan", { hasText: "Teeküche Praxis" });
+  if (!(await karte.isVisible()) && await h.locator(".tp-weitere-knopf").isVisible()) await h.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
+  if (await karte.locator(".tp-mehr").isVisible().catch(() => false) && !(await karte.locator(".tp-details").isVisible())) { await karte.locator(".tp-mehr").click(); await karte.locator(".tp-details").waitFor(); } // Details der Karte aufklappen
   pruefe(await karte.locator("button", { hasText: "Foto für Kunden" }).isVisible(), "Tagesplan: „Foto für Kunden“ an der Teeküche (Fertigung)");
   pruefe(!(await h.locator(".card.tagesplan", { hasText: "Einbauschrank" }).locator("button", { hasText: "Foto für Kunden" }).count()) || !(await h.locator(".card.tagesplan", { hasText: "Einbauschrank" }).locator("button", { hasText: "Foto für Kunden" }).isVisible()), "Kein Foto-Knopf bei Montage");
   await karte.locator("button", { hasText: "Foto für Kunden" }).click();

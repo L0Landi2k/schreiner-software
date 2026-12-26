@@ -116,6 +116,18 @@ export function vorgang() {
         .map((p) => ({ p, montage: A.phase(this.db, p) === "montage" || (p.montageTermin && p.montageTermin <= A.plusTage(h, 1)), termin: meineTermine.has(p.id) }))
         .sort((a, b) => Number(b.termin) - Number(a.termin) || Number(b.montage) - Number(a.montage) || (a.p.montageTermin || "9").localeCompare(b.p.montageTermin || "9"));
     },
+    /** Am Handy stehen nur die Aufträge mit eigenem Termin heute/morgen (und der mit laufender Zeit) offen da, ohne
+     *  Termin die ersten drei; der Rest liegt unter „Weitere laufende Aufträge“. Am PC alles. */
+    tagesplanSichtbar(x) {
+      if (this.tpWeitere || innerWidth >= 860) return true;
+      return this.tagesplanHaupt().has(x.p.id);
+    },
+    tagesplanHaupt() {
+      const liste = this.tagesplanProjekte();
+      const haupt = liste.filter((x) => x.termin || (x.montage && x.p.montageTermin === heute()) || this.meineUhr()?.projektId === x.p.id);
+      return new Set((haupt.length ? haupt : liste.slice(0, 3)).map((x) => x.p.id));
+    },
+    tagesplanWeitereZahl() { return innerWidth >= 860 ? 0 : this.tagesplanProjekte().length - this.tagesplanHaupt().size; },
     masse(pos) {
       const e = pos.eingabe;
       if (!e || !R.zahl(e.breite)) return "";

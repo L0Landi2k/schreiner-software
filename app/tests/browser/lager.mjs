@@ -108,6 +108,9 @@ try {
   await gehe("#/start");
   pruefe(await app("return a.werkstatt()"), "Werkstatt-Ansicht ohne Preise");
   const karte = page.locator(".card.tagesplan").filter({ hasText: "Regal Probe A" });
+  if (!(await karte.isVisible()) && await page.locator(".tp-weitere-knopf").isVisible()) await page.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
+  if (await karte.locator(".tp-mehr").isVisible().catch(() => false) && !(await karte.locator(".tp-details").isVisible())) { await karte.locator(".tp-mehr").click(); await karte.locator(".tp-details").waitFor(); } // Details der Karte aufklappen
+  if (!(await karte.getByRole("button", { name: "Material entnehmen" }).isVisible())) await karte.locator(".tp-mehr").click(); // am Handy unter „Mehr“
   await karte.getByRole("button", { name: "Material entnehmen" }).click(); await page.waitForTimeout(300);
   pruefe(/Soll 6 · entnommen 0 · Lager 10 Stk/.test(await zeile("lg-platte").innerText()), "Fenster zeigt Soll, entnommen und Lagerbestand");
   await zeile("lg-platte").getByRole("button", { name: "mehr" }).click(); await zeile("lg-platte").getByRole("button", { name: "mehr" }).click();
@@ -295,7 +298,11 @@ try {
 }
 async function karteOeffnen() {
   await gehe("#/start");
-  await page.locator(".card.tagesplan").filter({ hasText: "Regal Probe A" }).getByRole("button", { name: "Material entnehmen" }).click();
+  const karte = page.locator(".card.tagesplan").filter({ hasText: "Regal Probe A" });
+  if (!(await karte.isVisible()) && await page.locator(".tp-weitere-knopf").isVisible()) await page.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
+  if (await karte.locator(".tp-mehr").isVisible().catch(() => false) && !(await karte.locator(".tp-details").isVisible())) { await karte.locator(".tp-mehr").click(); await karte.locator(".tp-details").waitFor(); } // Details der Karte aufklappen
+  if (!(await karte.getByRole("button", { name: "Material entnehmen" }).isVisible())) await karte.locator(".tp-mehr").click();
+  await karte.getByRole("button", { name: "Material entnehmen" }).click();
   await page.waitForTimeout(300);
 }
 for (const k of konsole) { console.log("  KONSOLE  " + k); fehler.push(k); }
