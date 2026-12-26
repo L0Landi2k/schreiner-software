@@ -345,17 +345,19 @@ ABLAGE = {
 ABLAGE_KENNUNG = re.compile(r"^[A-Za-z0-9_-]{6,64}$")
 
 
-def projektdokument_lesbar(betrieb, kennung):
-    """Ob eine Rolle ohne Preise die Datei ``pdok:<kennung>`` lesen darf (siehe Kommentar an ``ABLAGE``)."""
+def projektdokument_lesbar(betrieb, kennung, sicht=None):
+    """Ob eine Rolle ohne Preise die Datei ``pdok:<kennung>`` lesen darf (siehe Kommentar an ``ABLAGE``).
+    Rolle „nur Zeiten“: nur, wenn eines ihrer eigenen Projekte die Datei führt (andere Projekte sieht sie nicht)."""
     ref = f"pdok:{kennung}"
     frei = False
-    for daten in Datensatz.objects.filter(betrieb=betrieb, liste="projekte", geloescht=False,
-                                          daten__dokumente__contains=[{"datei": ref}]).values_list("daten", flat=True):
+    for schluessel, daten in Datensatz.objects.filter(betrieb=betrieb, liste="projekte", geloescht=False,
+                                                      daten__dokumente__contains=[{"datei": ref}]).values_list("schluessel", "daten"):
         for d in (daten or {}).get("dokumente") or []:
             if isinstance(d, dict) and d.get("datei") == ref:
                 if rechte.dokument_nur_buero(d) or d.get("geloescht"):
                     return False
-                frei = True
+                if sicht is None or not sicht.nur_zeiten or schluessel in sicht.eigene_projekte:
+                    frei = True
     return frei
 
 
@@ -384,7 +386,7 @@ def ablage(request, art, kennung):
     if request.method == "GET":
         if not d or (d.nur_preise and not request.sicht.voll):
             raise Http404
-        if art == "pdok" and not request.sicht.voll and not projektdokument_lesbar(b, kennung):
+        if art == "pdok" and not request.sicht.voll and not projektdokument_lesbar(b, kennung, request.sicht):
             raise Http404
         return _datei_antwort(d)
     if d:

@@ -275,3 +275,23 @@ test("QR-Code: Fehlerkorrektur und Matrix stimmen mit bekannten Werten überein"
   assert.equal(typeof (pfad.d ?? pfad), "string");
   assert.throws(() => L.qrMatrix("x".repeat(500)));
 });
+
+// ---------- Abnahme: eine Zuteilung für viele Aufträge (R.mitZuteilung) ----------
+test("mitZuteilung: gleiche Zahlen wie einzeln gerechnet, nur einmal gerechnet; Kopien rechnen für sich", () => {
+  const db = lager(10);
+  const a = auftrag(db, "a", "2026-12-01"), b = auftrag(db, "b", "2026-12-02"), c = auftrag(db, "c", "2026-12-03", 2, "Angebot");
+  const einzeln = [a, b, c].map((p) => [R.materialBedarf(db, p), lieferstand(db, p)]);
+  const zusammen = R.mitZuteilung(db, () => {
+    assert.equal(R.lagerZuteilung(db, a), R.lagerZuteilung(db, b)); // dieselbe Zuteilung, nicht neu gerechnet
+    const kopie = { ...a, positionen: JSON.parse(JSON.stringify(a.positionen)) }; kopie.positionen[0].zeilen[0].menge = 9;
+    assert.notEqual(R.lagerZuteilung(db, kopie), R.lagerZuteilung(db, a)); // Entwurf zählt mit seinen eigenen Mengen
+    assert.equal(R.materialBedarf(db, kopie).find((x) => x.material.id === "tp").bedarf, 9);
+    return [a, b, c].map((p) => [R.materialBedarf(db, p), lieferstand(db, p)]);
+  });
+  assert.deepEqual(zusammen, einzeln);
+  // danach wieder frisch: eine Buchung wirkt sofort
+  L.entnahmeBuchen(db, a, tp(db), 6, { wer: "Test" });
+  assert.equal(zeile(db, a).entnommen, 6);
+  assert.throws(() => R.mitZuteilung(db, () => { throw new Error("x"); }));
+  assert.notEqual(R.lagerZuteilung(db), R.lagerZuteilung(db)); // nach einem Fehler bleibt nichts hängen
+});

@@ -108,13 +108,46 @@ export function dokumenteMischen(b, l, f, lGewinnt) {
 }
 const istZahl = (v) => v !== null && v !== "" && Number.isFinite(Number(v));
 const r3 = (n) => Math.round(n * 1000) / 1000;
+const buchSchluessel = (e) => e.id || `${e.datum}|${e.materialId}|${e.menge}`;
+/**
+ * Kommt eine Buchung zum zweiten Mal an? (Die Teamdatei wurde geschrieben, aber das Gerät hat sich den neuen
+ * gemeinsamen Stand nicht mehr gemerkt – Verbindung weg, App geschlossen – und führt mit der alten Basis noch einmal
+ * zusammen.) Das Lagerbuch entscheidet: `eigene` = Lagerbuch-Einträge dieses Geräts seit der Basis, `vorhanden` =
+ * Schlüssel, die die andere Seite schon kennt. Liefert null (nichts davon ist dort bekannt: zusammenführen wie üblich)
+ * oder was wirklich noch fehlt: Material → Änderung des Bestands, Projekt → { materialId: Änderung der Entnahme }.
+ * Wie lager_schon_gebucht in mischen.py.
+ */
+export function lagerSchonGebucht(liste, id, eigene, vorhanden) {
+  let meine;
+  if (liste === "materialien") meine = eigene.filter((e) => istObj(e) && String(e.materialId) === String(id));
+  else if (liste === "projekte") meine = eigene.filter((e) => istObj(e) && String(e.projektId) === String(id) && (e.art === "entnahme" || e.art === "rueckgabe"));
+  else return null;
+  if (!meine.some((e) => vorhanden.has(buchSchluessel(e)))) return null;
+  const neu = meine.filter((e) => !vorhanden.has(buchSchluessel(e)) && istZahl(e.menge));
+  if (liste === "materialien") return neu.reduce((s, e) => s + Number(e.menge), 0);
+  const aus = {};
+  for (const e of neu) aus[String(e.materialId)] = (aus[String(e.materialId)] || 0) - Number(e.menge);
+  return aus;
+}
 /**
  * Mengen im Lager zusammenführen, wenn zwei Geräte gleichzeitig gebucht haben (wie lager_mischen in mischen.py).
  * Material: Bestand = Basis + beide Änderungen; ginge er unter 0, bleibt er bei 0 mit Vermerk „Bestand prüfen“.
  * Projekt: `entnahme` je Material = Basis + beide Änderungen (nicht „neuester gewinnt“), `entnommen` fällt nie zurück.
  * b = gemeinsamer Stand, x/y = beide Seiten, m = feldweise zusammengeführter Datensatz (wird verändert).
  */
-export function lagerMischen(liste, b, x, y, m, zeit = 0) {
+export function lagerMischen(liste, b, x, y, m, zeit = 0, fehlt = null) {
+  // Die Buchungen dieses Geräts stehen ganz oder zum Teil schon in der Teamdatei (lagerSchonGebucht): Dann gilt ihr
+  // Stand plus das, was davon noch fehlt – nichts wird doppelt gezählt.
+  if (fehlt !== null) {
+    if (liste === "materialien" && typeof fehlt === "number" && istZahl(y?.bestand)) m.bestand = Math.max(0, r3(Number(y.bestand) + fehlt));
+    if (liste === "projekte" && istObj(fehlt) && (istObj(x?.entnahme) || istObj(y?.entnahme))) {
+      const ye = istObj(y.entnahme) ? y.entnahme : {}, aus = { ...ye };
+      for (const [id, d] of Object.entries(fehlt)) aus[id] = Math.max(0, r3((istZahl(ye[id]) ? Number(ye[id]) : 0) + d));
+      m.entnahme = aus;
+      if (x.entnommen || y.entnommen) m.entnommen = true;
+    }
+    return m;
+  }
   if (liste === "materialien" && [b, x, y].every((s) => istZahl(s?.bestand)) && Number(x.bestand) !== Number(b.bestand) && Number(y.bestand) !== Number(b.bestand)) {
     const summe = r3(Number(x.bestand) + Number(y.bestand) - Number(b.bestand));
     m.bestand = Math.max(0, summe);
@@ -226,6 +259,9 @@ export function mischen(b, l, f, lGewinnt) {
  *  feldweise zusammengeführt statt dass der neuere Datensatz ganz gewinnt. */
 export function zusammenfuehren(lokal, fern, basis = null) {
   const out = { version: Math.max(lokal.version || 1, fern.version || 1), geloescht: {}, stempel: {} };
+  // Lagerbuch-Einträge dieses Geräts seit dem letzten gemeinsamen Stand und was die Teamdatei davon schon kennt
+  const buchBasis = new Set((basis?.lagerbuch || []).map(buchSchluessel)), buchFern = new Set((fern.lagerbuch || []).map(buchSchluessel));
+  const buchEigen = basis ? (lokal.lagerbuch || []).filter((e) => !buchBasis.has(buchSchluessel(e))) : [];
   for (const k of LISTEN) {
     const tot = { ...(fern.geloescht?.[k] || {}) };
     for (const [id, t] of Object.entries(lokal.geloescht?.[k] || {})) tot[id] = Math.max(tot[id] || 0, t);
@@ -245,10 +281,16 @@ export function zusammenfuehren(lokal, fern, basis = null) {
       // Beide Seiten haben seit dem letzten gemeinsamen Stand geändert: feldweise zusammenführen.
       // Nicht, wenn die Datei älter ist als die Basis (veraltete Teamdatei): dann gilt der Stand dieses Geräts.
       if (y && b && kern(x) !== kern(y) && kern(x) !== kern(b) && kern(y) !== kern(b) && yg >= (b._g || 0) && k !== "rechnungen") {
-        const m = mischen(b, x, y, sieger === x);
+        let m = mischen(b, x, y, sieger === x);
+        // Abwesenheit: Der Antrag wurde geändert, während das Büro entschieden hat. Die Entscheidung gilt für den Antrag,
+        // wie er dem Büro vorlag (festgehaltene Tage) – nie „genehmigt“ mit anderem Zeitraum zusammensetzen.
+        if (k === "abwesenheiten" && x.status !== y.status && (x.status === "beantragt" || y.status === "beantragt")) {
+          const { _g, ...entschieden } = x.status === "beantragt" ? y : x;
+          m = entschieden;
+        }
         // Das Ergebnis ist ein neuer Stand und muss neuer sein als beide Seiten, sonst verwirft ihn das andere Gerät wieder
         // Lagerbestand und Entnahmen je Auftrag: beide Buchungen zählen (Stand beim letzten Abgleich plus beide Änderungen)
-        lagerMischen(k, b, x, y, m, Math.max(xg, yg));
+        lagerMischen(k, b, x, y, m, Math.max(xg, yg), buchEigen.length ? lagerSchonGebucht(k, x.id, buchEigen, buchFern) : null);
         sieger = kanon(m) === kern(y) ? y : { ...m, _g: Math.max(xg, yg) + 1 };
       }
       // Rechnungen sind festgeschrieben; nur „storniert“ und „bezahlt am“ ändern sich. Ein Storno fällt nie zurück,
@@ -268,7 +310,10 @@ export function zusammenfuehren(lokal, fern, basis = null) {
       // Projektmappe: Auch wenn nur eine Seite das Projekt geändert hat, geht kein Dokument durch bloßes Fehlen verloren
       if (y && k === "projekte" && (Array.isArray(x.dokumente) || Array.isArray(y.dokumente))) {
         const dok = dokumenteMischen(b?.dokumente, x.dokumente, y.dokumente, sieger === x);
-        if (kanon(dok) !== kanon(sieger.dokumente || [])) sieger = { ...sieger, dokumente: dok, _g: Math.max(xg, yg, sieger._g || 0) + 1 };
+        // Nur die Reihenfolge anders: Stand des Siegers lassen. Sonst schriebe jedes Gerät bei jedem Abgleich seine
+        // Reihenfolge mit neuem Stempel zurück, und die Geräte kämen nie zur Ruhe.
+        const menge = (l) => kanon([...l].sort((p, q) => (String(p?.id) < String(q?.id) ? -1 : 1)));
+        if (menge(dok) !== menge(sieger.dokumente || [])) sieger = { ...sieger, dokumente: dok, _g: Math.max(xg, yg, sieger._g || 0) + 1 };
       }
       if (lebt(sieger)) liste.push(sieger);
     }
