@@ -121,7 +121,7 @@ jobs:
   iphone:
     needs: pruefen
     if: github.event_name != 'workflow_dispatch' || (inputs.ziel != 'android' && inputs.ziel != 'android-schluessel-erzeugen')
-    runs-on: macos-26
+    runs-on: macos-latest
     defaults: { run: { working-directory: mobil-app } }
     env:
       VEROEFFENTLICHEN: ${{ github.event_name == 'workflow_dispatch' && (inputs.ziel == 'iphone-testflight' || inputs.ziel == 'beide') }}
@@ -131,8 +131,11 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 24, cache: npm, cache-dependency-path: mobil-app/package-lock.json }
       - run: npm ci
-      - name: Xcode
-        run: xcodebuild -version
+      - name: Neuestes Xcode wählen
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app 2>/dev/null | grep -v beta | sort -V | tail -1)
+          [ -n "$X" ] && sudo xcode-select -s "$X/Contents/Developer"
+          xcodebuild -version
       - name: Voraussetzungen prüfen
         if: env.VEROEFFENTLICHEN == 'true'
         env:
