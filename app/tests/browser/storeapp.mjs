@@ -37,6 +37,7 @@ function dienen(wurzel, extra) {
   return new Promise((ok) => s.listen(0, "127.0.0.1", () => ok({ s, basis: `http://127.0.0.1:${s.address().port}` })));
 }
 const www = await dienen(path.join(REPO, "mobil-app/www"));
+www.basis = www.basis.replace("127.0.0.1", "localhost"); // wie in der App (https://localhost bzw. capacitor://localhost)
 // „Firmenserver“: liefert die Plattform aus app/ und meldet bei api/v1/ich „nicht angemeldet“
 const firma = await dienen(path.join(REPO, "app"), (p, r) => {
   if (p === "/api/v1/ich") { r.writeHead(401, { "content-type": "application/json" }); r.end(JSON.stringify({ angemeldet: false, server: true, anbieter: [{ id: "microsoft", name: "Microsoft" }, { id: "google", name: "Google" }] })); return true; }

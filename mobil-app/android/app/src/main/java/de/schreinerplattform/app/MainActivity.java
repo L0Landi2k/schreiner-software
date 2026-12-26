@@ -46,11 +46,17 @@ public class MainActivity extends BridgeActivity {
                 server = new JSONObject();
                 json.put("server", server);
             }
-            server.put("url", adresse);
+            // server.url nur als Herkunft (https://host[:port], ohne „/“): Capacitor nimmt sie als Regel für die
+            // Brücke, und WebView lehnt Regeln mit Pfad ab. Ein Unterordner kommt als appStartPath dazu.
+            Uri u = Uri.parse(adresse);
+            String herkunft = u.getScheme() + "://" + u.getHost() + (u.getPort() > 0 ? ":" + u.getPort() : "");
+            String pfad = u.getPath() == null || u.getPath().isEmpty() ? "/" : u.getPath();
+            server.put("url", herkunft);
+            server.put("appStartPath", pfad);
             // Firmenserver plus die Microsoft-Anmeldeseiten aus capacitor.config.json (Anmeldung mit Microsoft bleibt in der App)
             JSONArray erlaubt = server.optJSONArray("allowNavigation");
             if (erlaubt == null) erlaubt = new JSONArray();
-            erlaubt.put(Uri.parse(adresse).getHost());
+            erlaubt.put(u.getHost());
             server.put("allowNavigation", erlaubt);
             File ordner = new File(getFilesDir(), "firmenserver");
             if (!ordner.isDirectory() && !ordner.mkdirs()) throw new IllegalStateException("Ordner nicht anlegbar");

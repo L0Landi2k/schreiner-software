@@ -88,9 +88,17 @@ public class SchreinerAppPlugin: CAPPlugin, CAPBridgedPlugin {
             call.reject("Bitte eine Adresse mit https:// angeben.")
             return
         }
-        Firmenserver.adresse = a
-        call.resolve()
-        neuStarten()
+        // Nur der Startbildschirm und die Fehlerseite (in der App, capacitor://localhost) dürfen die Adresse setzen,
+        // nicht die Seite eines Servers: sonst könnte eine fremde Seite die App dauerhaft umleiten.
+        DispatchQueue.main.async {
+            guard self.bridge?.webView?.url?.scheme == "capacitor" else {
+                call.reject("Nur vom Startbildschirm der App aus möglich.")
+                return
+            }
+            Firmenserver.adresse = a
+            call.resolve()
+            self.neuStarten()
+        }
     }
 
     @objc func vergessen(_ call: CAPPluginCall) {

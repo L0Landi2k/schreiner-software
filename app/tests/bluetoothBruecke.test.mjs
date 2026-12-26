@@ -75,6 +75,31 @@ for (const ios of [false, true]) {
   });
 }
 
+test("Nach Trennen und Neuverbinden kommt jede Meldung genau einmal an", async () => {
+  const n = nachgestellt();
+  const bt = bluetoothBruecke(n);
+  const zaehlen = { n: 0 };
+  const anmelden = async (g) => {
+    await g.gatt.connect();
+    const [d] = await g.gatt.getPrimaryServices();
+    const [c] = await d.getCharacteristics();
+    c.oncharacteristicvaluechanged = () => zaehlen.n++;
+    await c.startNotifications();
+    return c;
+  };
+  const g = await bt.requestDevice({ acceptAllDevices: true });
+  const c = await anmelden(g);
+  g.gatt.disconnect();          // Laser aus, „laserGetrennt“ verbindet still neu
+  await anmelden(g);
+  n.melden(DIENSTE.boschFde8, c.uuid, "01");
+  assert.equal(zaehlen.n, 1);
+  const g2 = await bt.requestDevice({ acceptAllDevices: true }); // neu gekoppelt, gleiches Gerät
+  await anmelden(g2);
+  zaehlen.n = 0;
+  n.melden(DIENSTE.boschFde8, c.uuid, "02");
+  assert.equal(zaehlen.n, 1);
+});
+
 test("Abbruch der Geräteauswahl ergibt NotFoundError (Aufmaß zeigt dann keinen Fehler)", async () => {
   const bt = bluetoothBruecke(nachgestellt({ abbrechen: true }));
   await assert.rejects(bt.requestDevice({ acceptAllDevices: true }), (e) => e.name === "NotFoundError");

@@ -27,6 +27,8 @@ function base64(blob) {
   });
 }
 
+const ENDUNG = { "application/pdf": ".pdf", "image/jpeg": ".jpg", "image/png": ".png", "image/webp": ".webp", "text/csv": ".csv", "application/zip": ".zip", "text/plain": ".txt", "message/rfc822": ".eml", "application/xml": ".xml", "text/xml": ".xml" };
+const abgebrochen = (f) => /cancel|abgebrochen|abort/i.test(String(f?.message || f));
 const dateiname = (name) => String(name || "datei").replace(/[\\/:*?"<>|]+/g, "_").slice(0, 120) || "datei";
 
 /** Datei in den Zwischenspeicher der App schreiben und das Teilen-Menü öffnen (Speichern in „Dateien“, Mail, WhatsApp …). */
@@ -36,7 +38,7 @@ export async function dateiTeilen(blob, name, { titel = "", text = "" } = {}) {
   try {
     await aufruf("Share", "share", { title: titel || name, text: text || undefined, files: [uri], dialogTitle: titel || name });
   } catch (f) {
-    if (!/cancel|abgebrochen/i.test(String(f?.message || f))) throw f;
+    if (!abgebrochen(f)) throw f;
   }
 }
 
@@ -52,6 +54,8 @@ export function nativEinrichten(melden = (t) => console.warn(t)) {
   if (eingerichtet || !inStoreApp()) return false;
   eingerichtet = true;
   document.documentElement.classList.add("store-app");
+  // Dateien, die beim letzten Mal zum Teilen abgelegt wurden, wegräumen
+  aufruf("Filesystem", "rmdir", { path: "teilen", directory: "CACHE", recursive: true }).catch(() => {});
   const fehler = (f) => melden("Teilen nicht möglich: " + (f?.message || f));
 
   // a.download mit blob:/data: (herunterladen() in app.js, Belegpaket, CSV, Anhänge …)
@@ -76,8 +80,9 @@ export function nativEinrichten(melden = (t) => console.warn(t)) {
   const oeffnenAlt = window.open.bind(window);
   window.open = (adresse, ziel, merkmale) => {
     const s = String(adresse || "");
+    if (!s || s === "about:blank") return null; // leeres Fenster (z. B. vor einem Download) gibt es in der App nicht
     if (/^(blob|data):/.test(s)) {
-      blobAusAdresse(s).then((b) => dateiTeilen(b, b.type === "application/pdf" ? "Dokument.pdf" : "Datei")).catch(fehler);
+      blobAusAdresse(s).then((b) => dateiTeilen(b, "Dokument" + (ENDUNG[(b.type || "").split(";")[0]] || ""))).catch(fehler);
       return null;
     }
     try {
@@ -98,10 +103,12 @@ export function nativEinrichten(melden = (t) => console.warn(t)) {
         const { uri } = await aufruf("Filesystem", "writeFile", { path: `teilen/${Date.now().toString(36)}/${dateiname(f.name)}`, data: await base64(f), directory: "CACHE", recursive: true });
         uris.push(uri);
       }
-      return aufruf("Share", "share", { title: d.title, text: d.text, files: uris, dialogTitle: d.title });
+      try { return await aufruf("Share", "share", { title: d.title, text: d.text, files: uris, dialogTitle: d.title }); }
+      catch (f) { throw abgebrochen(f) ? new DOMException("Teilen abgebrochen", "AbortError") : f; }
     }
     if (teilenAlt) return teilenAlt(d);
-    return aufruf("Share", "share", { title: d.title, text: d.text, url: d.url, dialogTitle: d.title });
+    try { return await aufruf("Share", "share", { title: d.title, text: d.text, url: d.url, dialogTitle: d.title }); }
+    catch (f) { throw abgebrochen(f) ? new DOMException("Teilen abgebrochen", "AbortError") : f; }
   };
   navigator.canShare = () => true;
 
@@ -113,7 +120,7 @@ export function nativEinrichten(melden = (t) => console.warn(t)) {
   };
 
   // Beispielbetrieb, der in der App mitgeliefert wird (ohne Server): Weg zurück zum Startbildschirm
-  if (/\/plattform\/index\.html$/.test(location.pathname) || /\/plattform\/$/.test(location.pathname)) {
+  if (location.hostname === "localhost" && /\/plattform\/(index\.html)?$/.test(location.pathname)) {
     const k = document.createElement("a");
     k.href = "../index.html"; k.className = "store-app-zurueck"; k.textContent = "Beispiel beenden";
     k.style.cssText = "position:fixed;z-index:9999;right:12px;bottom:calc(88px + env(safe-area-inset-bottom));padding:8px 13px;border-radius:999px;background:#1a1b19;color:#fff;font:600 14px system-ui;text-decoration:none;box-shadow:0 6px 20px rgba(0,0,0,.25)";

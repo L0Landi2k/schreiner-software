@@ -41,16 +41,17 @@ export function bytesZuHex(wert) {
 function fehler(f) {
   const text = String(f?.message || f || "Bluetooth-Fehler");
   const e = new Error(text);
-  e.name = /cancel|abgebrochen|no device|kein gerät/i.test(text) ? "NotFoundError" : /permission|berechtigung|denied/i.test(text) ? "NotAllowedError" : "NetworkError";
+  e.name = /cancel|abgebrochen|no device|not found|kein gerät/i.test(text) ? "NotFoundError" : /permission|berechtigung|denied/i.test(text) ? "NotAllowedError" : "NetworkError";
   return e;
 }
 
 export function bluetoothBruecke({ aufruf, hoeren }) {
   let bereit = null;
+  const geraete = new Map(); // deviceId → Abmelden der Hörer des zuletzt gewählten Geräte-Objekts
   const start = () => (bereit ||= aufruf(PLUGIN, "initialize", { androidNeverForLocation: true }).catch((f) => { bereit = null; throw fehler(f); }));
   const versuch = async (methode, optionen) => { try { return await aufruf(PLUGIN, methode, optionen); } catch (f) { throw fehler(f); } };
 
-  function merkmal(deviceId, dienstUuid, c) {
+  function merkmal(deviceId, dienstUuid, c, sammeln) {
     const m = new EventTarget();
     let hoerer = null;
     const props = c.properties || {};
@@ -70,6 +71,7 @@ export function bluetoothBruecke({ aufruf, hoeren }) {
           };
           hoerer = [];
           for (const s of uuidFormen(dienstUuid)) for (const k of uuidFormen(m.uuid)) hoerer.push(await hoeren(PLUGIN, `notification|${deviceId}|${s}|${k}`, melden));
+          sammeln(() => { for (const h of hoerer || []) h?.remove?.(); hoerer = null; });
         }
         await versuch("startNotifications", opt());
         return m;
@@ -88,9 +90,9 @@ export function bluetoothBruecke({ aufruf, hoeren }) {
     return m;
   }
 
-  function dienst(deviceId, s) {
+  function dienst(deviceId, s, sammeln) {
     const uuid = uuidVoll(s.uuid);
-    const liste = (s.characteristics || []).map((c) => merkmal(deviceId, uuid, c));
+    const liste = (s.characteristics || []).map((c) => merkmal(deviceId, uuid, c, sammeln));
     return {
       uuid, isPrimary: true,
       async getCharacteristics(u) { return u ? liste.filter((c) => c.uuid === uuidVoll(u)) : liste; },
@@ -106,12 +108,17 @@ export function bluetoothBruecke({ aufruf, hoeren }) {
     const g = new EventTarget();
     const id = d.deviceId;
     let verbunden = false, trennHoerer = null, dienste = null;
+    // Benachrichtigungs-Hörer der Merkmale: beim Trennen und vor neuem Verbinden abmelden, sonst kämen Messwerte
+    // nach dem Neuverbinden mehrfach an (Bosch setzt Rahmen aus mehreren Meldungen zusammen)
+    let aufraeumen = [];
+    const abmelden = () => { for (const f of aufraeumen) f(); aufraeumen = []; dienste = null; };
     const gatt = {
       device: g,
       get connected() { return verbunden; },
       async connect() {
+        abmelden();
         trennHoerer ||= await hoeren(PLUGIN, `disconnected|${id}`, () => {
-          verbunden = false; dienste = null;
+          verbunden = false; abmelden();
           g.dispatchEvent(new Event("gattserverdisconnected"));
         });
         await versuch("connect", { deviceId: id });
@@ -123,7 +130,7 @@ export function bluetoothBruecke({ aufruf, hoeren }) {
         aufruf(PLUGIN, "disconnect", { deviceId: id }).catch(() => {});
       },
       async getPrimaryServices(u) {
-        dienste ||= ((await versuch("getServices", { deviceId: id }))?.services || []).map((s) => dienst(id, s));
+        dienste ||= ((await versuch("getServices", { deviceId: id }))?.services || []).map((s) => dienst(id, s, (f) => aufraeumen.push(f)));
         return u ? dienste.filter((s) => s.uuid === uuidVoll(u)) : dienste;
       },
       async getPrimaryService(u) {
@@ -132,6 +139,8 @@ export function bluetoothBruecke({ aufruf, hoeren }) {
         return s;
       },
     };
+    geraete.get(id)?.();             // dasselbe Gerät neu gewählt: Hörer des alten Objekts abmelden
+    geraete.set(id, abmelden);
     return Object.assign(g, { id, name: d.name || "", gatt });
   }
 

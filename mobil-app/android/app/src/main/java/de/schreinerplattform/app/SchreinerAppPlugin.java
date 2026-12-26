@@ -55,9 +55,19 @@ public class SchreinerAppPlugin extends Plugin {
             call.reject("Bitte eine Adresse mit https:// angeben.");
             return;
         }
-        speichern(a);
-        call.resolve();
-        neuStarten();
+        // Nur der Startbildschirm und die Fehlerseite (in der App, https://localhost) dürfen die Adresse setzen,
+        // nicht die Seite eines Servers: sonst könnte eine fremde Seite die App dauerhaft umleiten.
+        getActivity().runOnUiThread(() -> {
+            String jetzt = getBridge().getWebView().getUrl();
+            String host = jetzt == null ? null : Uri.parse(jetzt).getHost();
+            if (!"localhost".equals(host)) {
+                call.reject("Nur vom Startbildschirm der App aus möglich.");
+                return;
+            }
+            speichern(a);
+            call.resolve();
+            neuStarten();
+        });
     }
 
     @PluginMethod

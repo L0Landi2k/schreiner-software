@@ -14,8 +14,8 @@ const team = (env.APPLE_TEAM_ID || "").trim();
 const version = (env.VERSION || "").trim();
 const build = (env.BUILD || "").trim();
 
-if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9_]*)+$/.test(appId)) throw new Error(`APP_ID „${appId}“ ist ungültig. Beispiel: de.schreinerrauscher.plattform (nur Kleinbuchstaben, Ziffern, Punkte)`);
-if (name.length > 30 || /[<>&"]/.test(name)) throw new Error("APP_NAME: höchstens 30 Zeichen, ohne < > & \"");
+if (!/^[a-z][a-z0-9]*(\.[a-z][a-z0-9]*)+$/.test(appId)) throw new Error(`APP_ID „${appId}“ ist ungültig. Beispiel: de.schreinerrauscher.plattform (nur Kleinbuchstaben, Ziffern, Punkte)`);
+if (name.length > 30 || /[<>&"'\\@?]/.test(name)) throw new Error("APP_NAME: höchstens 30 Zeichen, ohne < > & \" ' \\ @ ?");
 if (team && !/^[A-Z0-9]{10}$/.test(team)) throw new Error("APPLE_TEAM_ID: 10 Zeichen (Großbuchstaben/Ziffern), siehe developer.apple.com › Account › Mitgliedschaft");
 if (build && !/^\d+$/.test(build)) throw new Error("BUILD muss eine Zahl sein");
 

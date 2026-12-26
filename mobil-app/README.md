@@ -54,6 +54,13 @@ oder `beide`.
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORT` | Secret | Upload-Schlüssel für Google Play (optional `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORT`) |
 | `ASC_KEY_ID`, `ASC_ISSUER_ID`, `ASC_KEY_P8` | Secret | App-Store-Connect-API-Schlüssel (Rolle „Admin“, damit Zertifikat und Profil automatisch entstehen) |
 
+**Android-Upload-Schlüssel ohne Software am PC:** Secret `ANDROID_KEYSTORE_PASSWORT` anlegen (zufällig, mindestens
+20 Zeichen, im Passwort-Manager aufheben), dann „Run workflow“ › Ziel `android-schluessel-erzeugen`. Der Lauf legt
+die mit diesem Passwort geschützte Schlüsseldatei einen Tag lang als Text unter „Artifacts“ ab. Text als Secret
+`ANDROID_KEYSTORE_BASE64` eintragen und den Lauf sofort löschen: Im öffentlichen Repo kann jeder angemeldete
+GitHub-Nutzer Artefakte laden; geschützt ist die Datei dann nur durch das Passwort. Es ist nur der Upload-Schlüssel
+(Google signiert die App selbst, „Play App Signing“); ginge er verloren, setzt Google ihn auf Antrag zurück.
+
 Android: Ergebnis ist eine `.aab`-Datei unter „Artifacts“ des Laufs; sie wird in der Play Console im internen Test
 hochgeladen (das erste Mal muss das ohnehin von Hand geschehen). iPhone: geht direkt zu TestFlight.
 
@@ -62,14 +69,23 @@ Lokal (Node 24): `npm ci && npm test && npm run vorbereiten`. Browser-Test mit n
 
 ## Grenzen (Stand Dezember 2026)
 
-- **Nur gegen nachgestellte Geräte geprüft.** Die nativen Teile sind in der Cloud gebaut, aber noch auf keinem echten
-  Handy gelaufen. Erst der interne Test zeigt, ob Laser, Teilen und Drucken auf euren Geräten wie erwartet laufen.
+- **Nur gegen nachgestellte Geräte geprüft.** Der Probe-Bau läuft in der Cloud; signierte Fassungen (Play-Paket,
+  TestFlight) sind noch nie gebaut worden, und die App ist noch auf keinem echten Handy gelaufen. Erst der interne
+  Test zeigt, ob Laser, Teilen und Drucken auf euren Geräten wie erwartet laufen.
+- **iPhone-Signatur in der Cloud:** Xcode legt Zertifikat und Profil über den API-Schlüssel selbst an (Rolle „Admin“).
+  Bekannte Stolpersteine: Der App-Eintrag in App Store Connect muss vor dem Hochladen bestehen, und manche Konten
+  verlangen beim Archivieren mindestens ein registriertes Gerät (developer.apple.com › Devices, das eigene iPhone).
+  Meldet der Lauf das, Gerät eintragen und neu starten.
 - **Start ohne Empfang:** Am iPhone kann die App die Plattform ohne Netz nicht laden (Apple erlaubt den
   Offline-Zwischenspeicher in Apps nur für fest eingebaute Adressen); sie zeigt dann „Keine Verbindung“ mit
   „Nochmal versuchen“. Ist die Plattform einmal offen, arbeitet sie wie im Browser offline weiter. Android sollte
   über den Zwischenspeicher der Plattform (`sw.js`) auch offline starten; das ist noch auf keinem Gerät geprüft.
 - **Anmeldung mit Google** geht in Apps nicht (Google sperrt eingebettete Anmeldungen); der Knopf ist in der App
-  ausgeblendet. Benutzername/Passwort und Microsoft gehen.
+  ausgeblendet. Benutzername/Passwort und Microsoft gehen. Leitet Microsoft auf einen fremden Anmeldedienst weiter
+  (föderierte Anmeldung, z. B. ADFS), öffnet sich der Browser des Geräts und die Anmeldung kommt nicht in der App an;
+  dann Benutzername/Passwort nehmen.
+- **Große Dateien** (z. B. ein Belegpaket für den Steuerberater) gehen in der App komplett durch den Speicher; das
+  macht man besser am PC.
 - **Nur mit https.** Ein Server im Büro ohne Zertifikat (http://192.168…) geht in der App nicht.
 - **TestFlight:** Jede Fassung läuft nach 90 Tagen ab. Bis zum Wechsel in den Store (ggf. als „nicht gelistete App“)
   alle zwei bis drei Monate „Run workflow“ › `iphone-testflight` drücken.

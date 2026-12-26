@@ -8,8 +8,6 @@ name: Store-App bauen
 on:
   push:
     paths: ["mobil-app/**", "app/js/nativ.js", "app/js/bluetoothBruecke.js", ".github/workflows/mobil-app.yml"]
-  pull_request:
-    paths: ["mobil-app/**", "app/js/nativ.js", "app/js/bluetoothBruecke.js", ".github/workflows/mobil-app.yml"]
   workflow_dispatch:
     inputs:
       ziel:
@@ -44,7 +42,7 @@ jobs:
         run: npm test && node --test ../app/tests/bluetoothBruecke.test.mjs
 
   # Einmalig: Upload-Schlüssel für Google Play erzeugen, ohne dass auf dem PC etwas installiert werden muss.
-  # Vorher das Secret ANDROID_KEYSTORE_PASSWORT anlegen (langes Passwort aus dem Passwort-Manager). Die Schlüsseldatei
+  # Vorher das Secret ANDROID_KEYSTORE_PASSWORT anlegen (zufällig, mindestens 20 Zeichen, aus dem Passwort-Manager). Die Schlüsseldatei
   # ist mit genau diesem Passwort geschützt; der Lauf legt sie einen Tag lang als Text zum Herunterladen ab. Inhalt als
   # Secret ANDROID_KEYSTORE_BASE64 eintragen, Datei und Lauf danach löschen.
   android-schluessel:
@@ -57,7 +55,7 @@ jobs:
         env:
           PASSWORT: ${{ secrets.ANDROID_KEYSTORE_PASSWORT }}
         run: |
-          [ ${#PASSWORT} -ge 16 ] || { echo "::error::Zuerst das Secret ANDROID_KEYSTORE_PASSWORT anlegen (mindestens 16 Zeichen)"; exit 1; }
+          [ ${#PASSWORT} -ge 20 ] || { echo "::error::Zuerst das Secret ANDROID_KEYSTORE_PASSWORT anlegen (zufällig, mindestens 20 Zeichen)"; exit 1; }
           keytool -genkeypair -v -storetype PKCS12 -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
             -storepass "$PASSWORT" -keypass "$PASSWORT" -dname "CN=Schreiner-Plattform Upload, C=DE" > /dev/null
           mkdir aus && base64 -w0 upload.jks > aus/ANDROID_KEYSTORE_BASE64.txt && rm upload.jks
@@ -104,10 +102,10 @@ jobs:
           KEYSTORE_B64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
           export ANDROID_KEYSTORE_DATEI="$RUNNER_TEMP/upload.jks"
+          trap 'rm -f "$ANDROID_KEYSTORE_DATEI"' EXIT
           echo "$KEYSTORE_B64" | base64 -d > "$ANDROID_KEYSTORE_DATEI"
           VERSION=$(node -p "require('../package.json').version")
           ./gradlew --no-daemon bundleRelease -PappId="$APP_ID" -PversionCode=$BUILD -PversionName="$VERSION"
-          rm -f "$ANDROID_KEYSTORE_DATEI"
       - name: Ergebnis ablegen
         uses: actions/upload-artifact@v4
         with:
@@ -162,6 +160,7 @@ jobs:
         run: |
           set -o pipefail
           SCHLUESSEL="$RUNNER_TEMP/AuthKey_$ASC_KEY_ID.p8"
+          trap 'rm -f "$SCHLUESSEL"' EXIT
           printf '%s' "$ASC_KEY_P8" > "$SCHLUESSEL"
           ANMELDUNG=(-allowProvisioningUpdates -authenticationKeyPath "$SCHLUESSEL" -authenticationKeyID "$ASC_KEY_ID" -authenticationKeyIssuerID "$ASC_ISSUER_ID")
           xcodebuild -project App.xcodeproj -scheme App -configuration Release -destination 'generic/platform=iOS' \
@@ -180,5 +179,4 @@ jobs:
           PLIST
           xcodebuild -exportArchive -archivePath "$RUNNER_TEMP/App.xcarchive" -exportOptionsPlist "$RUNNER_TEMP/export.plist" \
             -exportPath "$RUNNER_TEMP/export" "${ANMELDUNG[@]}" | tail -n 40
-          rm -f "$SCHLUESSEL"
           echo "Hochgeladen. In App Store Connect › TestFlight erscheint die Fassung nach etwa 10–30 Minuten Verarbeitung." >> "$GITHUB_STEP_SUMMARY"
