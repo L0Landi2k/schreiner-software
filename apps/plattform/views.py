@@ -132,6 +132,21 @@ def api(verwalter=False, ohne_zweiten_faktor=False):
     return deko
 
 
+def _server_zustand():
+    """Was docker/plattform über den Server weiß (letzte Sicherung, Update, Probleme). Nur für Verwalter."""
+    import os
+    from pathlib import Path
+
+    ordner = Path(os.environ.get("ZUSTAND_ORDNER", "/daten/zustand"))
+    aus = {}
+    for name in ("probleme", "sicherung", "geprueft", "update", "update_fehler"):
+        try:
+            aus[name] = (ordner / name).read_text(encoding="utf-8").strip()[:500]
+        except OSError:
+            pass
+    return aus or None
+
+
 def _ich(request):
     m = request.user.mitglied
     s = rechte.sicht_fuer(m)
@@ -152,6 +167,7 @@ def _ich(request):
         "passwortAendern": m.passwort_aendern,
         "stand": m.betrieb.stand,
         "sicht": s.kennung,
+        **({"serverZustand": _server_zustand()} if s.verwalter else {}),
     }
 
 
@@ -844,11 +860,15 @@ def ki(request):
     from django.conf import settings
     from django.http import HttpResponse
 
-    if not request.sicht.voll:
-        return fehler("KI über den Server nur mit Preisrecht.", 403, code="preise")
+    # Werkstatt darf Fotos lesen lassen (Scannen von Lieferscheinen), damit kein Handy einen eigenen Schlüssel braucht.
+    # Das Budget gilt für alle; Verbrauch und Modelle sieht nur, wer Preise sieht. „Nur Zeiten“ scannt nicht.
+    if request.sicht.nur_zeiten:
+        return fehler("KI über den Server ist für diese Rolle nicht freigegeben.", 403, code="preise")
     b = request.mitglied.betrieb
     lage = _ki_lage(b)
     erschoepft = lage["budget"] <= 0 or lage["verbrauch"]["eur"] >= lage["budget"]
+    if request.method == "GET" and not request.sicht.voll:
+        return JsonResponse({"bereit": lage["schluessel"] and bool(lage["modelle"]) and not erschoepft})
     if request.method == "GET":
         return JsonResponse({"bereit": lage["schluessel"] and bool(lage["modelle"]) and not erschoepft,
                              "schluessel": lage["schluessel"], "budgetMonat": lage["budget"], "verbrauch": lage["verbrauch"],
@@ -866,7 +886,8 @@ def ki(request):
     fremd = sorted(set(anfrage) - KI_FELDER)
     if fremd:
         return fehler("Nicht erlaubte Felder: " + ", ".join(fremd[:10]))
-    modell = anfrage.get("model")
+    modell = anfrage.get("model") or (lage["modelle"][0] if lage["modelle"] else None)  # Geräte ohne Preisrecht kennen die Einstellung nicht
+    anfrage["model"] = modell
     if modell not in lage["modelle"]:
         return fehler("Modell nicht erlaubt. Erlaubt: " + (", ".join(lage["modelle"]) or "keins eingestellt (ki.modell)"), 400, code="modell")
     preis = lage["preise"].get(modell) or lage["preise"].get("standard")

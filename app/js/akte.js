@@ -81,9 +81,10 @@ export function akte() {
     },
     /** Ohne Preisrecht nur eigene, zugewiesene und Aufgaben für alle abhaken oder ändern (wie der Server). */
     aufgabeDarf(a) { const ich = this.ich(); return H.aufgabeDarf(a, { name: ich?.name || "", benutzerId: ich?.id || "", buero: !this.werkstatt() }); },
-    aufgabeNeu(p = null) {
+    /** art „mangel“: Problem/Mangel am Auftrag (erscheint in der Abnahme und beim Büro), sonst eine Aufgabe. */
+    aufgabeNeu(p = null, art = "aufgabe") {
       const ich = this.ich();
-      this.dialog = { art: "aufgabe", neu: true, daten: { id: id(), art: "aufgabe", text: "", person: ich?.name || "", frist: "", projektId: p?.id || "", foto: "", erledigt: false, erstellt: heute(), von: ich?.name || "", vonId: ich?.id || "" } };
+      this.dialog = { art: "aufgabe", neu: true, daten: { id: id(), art: art === "mangel" ? "mangel" : "aufgabe", text: "", person: art === "mangel" ? "" : ich?.name || "", frist: "", projektId: p?.id || "", foto: "", erledigt: false, erstellt: heute(), von: ich?.name || "", vonId: ich?.id || "" } };
     },
     aufgabeOeffnen(a) {
       if (!this.aufgabeDarf(a)) return this.melde("Diese Aufgabe gehört " + (a.person || "jemand anderem") + ".");
@@ -108,11 +109,13 @@ export function akte() {
     aufgabeSpeichern() {
       const d = this.dialog, daten = d.daten;
       daten.text = daten.text.trim();
-      if (!daten.text) return this.melde("Bitte kurz schreiben, was zu tun ist.");
+      const mangel = daten.art === "mangel";
+      if (!daten.text) return this.melde(mangel ? "Bitte kurz beschreiben, was nicht stimmt." : "Bitte kurz schreiben, was zu tun ist.");
       const p = this.db.projekte.find((x) => x.id === daten.projektId);
+      if (mangel && !p) return this.melde("Bitte das Projekt wählen, zu dem das Problem gehört.");
       if (d.neu) {
         this.db.aufgaben.push(daten);
-        if (p) this.verlauf(p, `Aufgabe angelegt: ${daten.text}${daten.person ? " (" + daten.person + ")" : ""}`, { art: "aenderung" });
+        if (p) this.verlauf(p, `${mangel ? "Problem gemeldet" : "Aufgabe angelegt"}: ${daten.text}${daten.person ? " (" + daten.person + ")" : ""}`, { art: "aenderung" });
       } else {
         const ziel = this.db.aufgaben.find((a) => a.id === daten.id);
         if (ziel) Object.assign(ziel, daten);
@@ -130,7 +133,21 @@ export function akte() {
 
     // ---------- Checklisten ----------
     checklistenVon(p) { return H.checklistenStand(this.db.aufgaben, p.id); },
+    /** Eine Zeile für die zugeklappte Tagesplan-Karte am Handy: was drinsteckt, ohne Preise. */
+    tagesplanKurz(p) {
+      const n = this.agLeistungen(p).filter((pos) => pos.zeilen?.length || !pos.nachtrag).length;
+      const offen = this.checklistenTagesplan(p).reduce((s, c) => s + c.gesamt - c.erledigt, 0);
+      const aufmass = (p.aufmass || []).length;
+      return [n ? (n === 1 ? "1 Position" : n + " Positionen") : "", offen ? offen + " Punkte abzuhaken" : "", aufmass ? (aufmass === 1 ? "1 Aufmaß" : aufmass + " Aufmaße") : "", "Details zeigen ›"].filter(Boolean).join(" · ");
+    },
     checklistenOffen(p) { return this.checklistenVon(p).filter((c) => c.erledigt < c.gesamt); },
+    /** Für den Tagesplan: Werkstatt sieht keine Büro-Punkte (Material bestellt, Kundentermin …). Alte Punkte ohne
+     *  Kennzeichen schlägt die Vorlage nach. */
+    checklistenTagesplan(p) {
+      if (!this.werkstatt()) return this.checklistenOffen(p);
+      const buero = (a) => a.buero || !!(this.db.checklisten || []).find((v) => v.id === a.checkliste)?.punkte?.find((x) => x.buero && `cl-${p.id}-${v.id}-${x.id}` === a.id);
+      return this.checklistenVon(p).map((c) => { const punkte = c.punkte.filter((a) => !buero(a)); return { ...c, punkte, erledigt: punkte.filter((a) => a.erledigt).length, gesamt: punkte.length }; }).filter((c) => c.gesamt && c.erledigt < c.gesamt);
+    },
     checklistenWahl(p) { return (this.db.checklisten || []).filter((v) => !this.db.aufgaben.some((a) => a.projektId === p.id && a.checkliste === v.id)); },
     checklisteAnlegen(p, v) {
       if (!v) return;

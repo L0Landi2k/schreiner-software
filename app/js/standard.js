@@ -12,10 +12,10 @@ import { zahlungStandard, mahnungStandard, erechnungStandard } from "./zahlungen
 
 /** Checklisten-Vorlagen als Vorschlag: der Betrieb ändert sie unter Einstellungen › Checklisten. `ausloeser` = Statusname oder "" (von Hand). */
 export function checklistenStandard() {
-  const P = (id, text) => ({ id, text });
+  const P = (id, text, buero = false) => ({ id, text, ...(buero ? { buero: true } : {}) }); // buero: nicht im Tagesplan der Werkstatt
   return [
-    { id: "cl-auftrag", name: "Auftrag starten", ausloeser: "Auftrag", punkte: [P("material", "Material bestellt"), P("zeichnung", "Werkstattzeichnung fertig"), P("liefertermine", "Liefertermine geprüft")] },
-    { id: "cl-montage", name: "Montage vorbereiten", ausloeser: "Montage", punkte: [P("beschlaege", "Beschläge vollständig?"), P("werkzeug", "Werkzeug und Maschinen gerichtet"), P("termin", "Kundentermin bestätigt"), P("abdecken", "Abdeckmaterial eingepackt"), P("zugang", "Schlüssel / Zugang geklärt")] },
+    { id: "cl-auftrag", name: "Auftrag starten", ausloeser: "Auftrag", punkte: [P("material", "Material bestellt", true), P("zeichnung", "Werkstattzeichnung fertig"), P("liefertermine", "Liefertermine geprüft", true)] },
+    { id: "cl-montage", name: "Montage vorbereiten", ausloeser: "Montage", punkte: [P("beschlaege", "Beschläge vollständig?"), P("werkzeug", "Werkzeug und Maschinen gerichtet"), P("termin", "Kundentermin bestätigt", true), P("abdecken", "Abdeckmaterial eingepackt"), P("zugang", "Schlüssel / Zugang geklärt")] },
   ];
 }
 /** Arbeitszeit und Überstundenkonto (Platzhalter, in der App unter Einstellungen › Team änderbar). Index 0 = Montag … 6 = Sonntag. */

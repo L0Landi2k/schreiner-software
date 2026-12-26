@@ -713,7 +713,8 @@ def test_ki_budget_modell_felder_rechte(betrieb, django_user_model, ki_bereit, s
     assert ki_bereit == []  # vor dem Aufruf abgelehnt, nichts verbraucht
     w, _ = _zugang(betrieb, django_user_model, "tom", "b3")
     _login(w, "tom")
-    assert _ki(w, ANFRAGE).status_code == 403 and w.get("/api/v1/ki").status_code == 403
+    # Werkstatt darf Fotos lesen lassen (Scannen), sieht aber weder Verbrauch noch Modelle; das Budget gilt auch für sie
+    assert _ki(w, ANFRAGE).status_code == 402 and w.get("/api/v1/ki").json() == {"bereit": False}
     from django.test import Client
 
     assert Client().post("/api/v1/ki", json.dumps(ANFRAGE), content_type="application/json").status_code == 401

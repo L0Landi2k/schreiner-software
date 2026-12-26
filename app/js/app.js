@@ -33,6 +33,7 @@ import { urlaubsseite } from "./urlaubsseite.js";
 import { angebotseite } from "./angebotseite.js";
 import { artenseite } from "./artenseite.js";
 import { auswertungsseite } from "./auswertungsseite.js";
+import { installieren } from "./installieren.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -207,6 +208,7 @@ document.addEventListener("alpine:init", () => {
     ...angebotseite(),
     ...artenseite(),
     ...auswertungsseite(),
+    ...installieren(),
     speicherSchluessel: SCHLUESSEL,
     jetzt: Date.now(),
     uhr: { projektId: "", gruppe: "" },
@@ -256,6 +258,7 @@ document.addEventListener("alpine:init", () => {
     kiEingabe: "",
 
     init() {
+      this.instInit();
       this.spNeu();
       if (DEMO && !this.db.meta.demo && !this.db.projekte.length) { this.geraet.benutzerId ||= "b2"; this.geraetSpeichern(); this.demoLaden(); }
       else if (DEMO && this.db.meta.demo && !this.db.feierabende.length) this.demoStunden(); // Demo von vor dem Stundenkonto

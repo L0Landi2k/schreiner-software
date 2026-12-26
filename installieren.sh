@@ -100,7 +100,7 @@ setze DOMAIN "$ADRESSE"
 setze DJANGO_ALLOWED_HOSTS "localhost,127.0.0.1"
 setze DJANGO_CSRF_TRUSTED_ORIGINS ""
 setze COMPOSE_PROFILES "https"
-setze DJANGO_SECURE_COOKIES "1"
+sed -i "s/^DJANGO_SECURE_COOKIES=.*/DJANGO_SECURE_COOKIES=1/" .env
 [ -n "${MELDUNG_URL:-}" ] && setze MELDUNG_URL "$MELDUNG_URL"
 grep -q '^MELDUNG_URL=' .env || echo 'MELDUNG_URL=' >> .env
 grep -q '^UPDATE_ZWEIG=' .env || echo "UPDATE_ZWEIG=$ZWEIG" >> .env

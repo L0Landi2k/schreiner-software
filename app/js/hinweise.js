@@ -92,7 +92,7 @@ export function checklistenFaellig(db, p, status) {
  */
 export function checklisteAufgaben(vorlage, p, { heute, von = "", vonId = "" } = {}) {
   return (vorlage.punkte || []).filter((x) => (x.text || "").trim()).map((x, i) => ({
-    id: `cl-${p.id}-${vorlage.id}-${x.id || i}`, projektId: p.id, art: "aufgabe", text: x.text.trim(), person: "", frist: "", foto: "", erledigt: false, erstellt: heute, von, vonId, checkliste: vorlage.id, checklisteName: vorlage.name || "Checkliste", nr: i,
+    id: `cl-${p.id}-${vorlage.id}-${x.id || i}`, projektId: p.id, art: "aufgabe", text: x.text.trim(), person: "", frist: "", foto: "", erledigt: false, erstellt: heute, von, vonId, checkliste: vorlage.id, checklisteName: vorlage.name || "Checkliste", nr: i, ...(x.buero ? { buero: true } : {}),
   }));
 }
 /** Checklisten eines Projekts mit Fortschritt: [{ id, name, punkte, erledigt, gesamt }]. */

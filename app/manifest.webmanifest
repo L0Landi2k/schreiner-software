@@ -1,16 +1,28 @@
 {
+  "id": "./",
   "name": "Schreiner-Plattform",
   "short_name": "Schreiner",
   "description": "Schnellpreis, Kalkulation, Angebot, Lager und Bestellung für die Schreinerei.",
   "lang": "de",
+  "dir": "ltr",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",
+  "display_override": ["standalone"],
+  "orientation": "any",
   "background_color": "#f4f2ed",
   "theme_color": "#1b1c1a",
+  "categories": ["business", "productivity"],
   "icons": [
-    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png" },
-    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png" },
-    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+    { "src": "img/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "img/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "img/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "img/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ],
+  "shortcuts": [
+    { "name": "Heute", "url": "./#/start", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Schnellpreis", "url": "./#/schnellpreis", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] },
+    { "name": "Projekte", "url": "./#/projekte", "icons": [{ "src": "img/icon-192.png", "sizes": "192x192" }] }
   ]
 }
