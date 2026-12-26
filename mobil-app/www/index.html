@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Schreiner-Plattform</title>
+  <link rel="stylesheet" href="start.css">
+</head>
+<body>
+  <main>
+    <div class="marke"><img src="icon.svg" alt=""><div><b>Schreiner-Plattform</b><small>Für Werkstatt, Montage und Büro</small></div></div>
+    <form class="karte" id="formular" novalidate>
+      <h1>Mit eurem Betrieb verbinden</h1>
+      <p>Gib einmal die Adresse eurer Plattform ein. Sie steht in der Einladung, die du vom Büro bekommen hast.</p>
+      <label>Adresse<input id="adresse" type="url" inputmode="url" autocomplete="url" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="plattform.eure-firma.de" enterkeyhint="go"></label>
+      <div class="fehler" id="fehler" role="alert"></div>
+      <button class="haupt" id="verbinden" type="submit">Verbinden</button>
+      <p class="hinweis">Danach meldest du dich mit deinem eigenen Zugang an. Die App merkt sich die Adresse.</p>
+    </form>
+    <button class="neben" id="demo" type="button">Ohne Zugang ansehen (Beispielbetrieb)</button>
+    <div class="klein" id="version"></div>
+  </main>
+  <script type="module" src="verbinden.js"></script>
+</body>
+</html>

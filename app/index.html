@@ -156,10 +156,11 @@
             <button class="link" type="button" x-show="srv.code" @click="srv.code = false; srv.eingabe.code = ''">Zurück</button>
             <template x-if="srv.anbieter.length && !srv.code">
               <div class="stapel eng"><div class="trenner"><span>oder</span></div>
-                <template x-for="a in srv.anbieter" :key="a.id"><button class="btn voll" type="button" @click="serverAnbieter(a)" x-text="'Mit ' + a.name + ' anmelden'"></button></template>
+                <template x-for="a in srv.anbieter.filter((a) => !(inStoreApp() && a.id === 'google'))" :key="a.id"><button class="btn voll" type="button" @click="serverAnbieter(a)" x-text="'Mit ' + a.name + ' anmelden'"></button></template>
               </div>
             </template>
             <small class="klein-text dim">Kein Zugang oder Passwort vergessen? Der Verwalter deines Betriebs legt Zugänge an und setzt Passwörter zurück.</small>
+            <button class="link" type="button" x-show="inStoreApp()" @click="appServerWechseln()">Anderen Firmenserver wählen</button>
           </form>
         </template>
         <template x-if="serverSperre() === 'passwort'">

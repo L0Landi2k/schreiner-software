@@ -1,0 +1,40 @@
+{
+  "appId": "de.platzhalter.schreinerplattform",
+  "appName": "Schreiner-Plattform",
+  "webDir": "www",
+  "backgroundColor": "#f4f2ed",
+  "server": {
+    "androidScheme": "https",
+    "allowNavigation": [
+      "login.microsoftonline.com",
+      "login.microsoft.com",
+      "login.live.com"
+    ],
+    "errorPath": "fehler.html"
+  },
+  "android": {
+    "allowMixedContent": false
+  },
+  "ios": {
+    "contentInset": "never",
+    "limitsNavigationsToAppBoundDomains": false
+  },
+  "plugins": {
+    "SplashScreen": {
+      "launchShowDuration": 600,
+      "backgroundColor": "#f4f2ed",
+      "showSpinner": false
+    },
+    "CapacitorHttp": {
+      "enabled": false
+    },
+    "BluetoothLe": {
+      "displayStrings": {
+        "scanning": "Suche Laser …",
+        "cancel": "Abbrechen",
+        "availableDevices": "Gefundene Geräte",
+        "noDeviceFound": "Kein Gerät gefunden"
+      }
+    }
+  }
+}

@@ -20,6 +20,7 @@ import { server } from "./server.js";
 import { anfahrt } from "./anfahrt.js";
 import { aufmassWerkzeug } from "./aufmass.js";
 import { stundenkonto } from "./stundenkonto.js";
+import { nativ, nativEinrichten } from "./nativ.js";
 import { speicherOeffnen, geraetespeicher } from "./speicher.js";
 import { kundenupdates } from "./kundenupdates.js";
 import { akte } from "./akte.js";
@@ -198,6 +199,7 @@ document.addEventListener("alpine:init", () => {
     ...anfahrt(SCHLUESSEL),
     ...aufmassWerkzeug(),
     ...stundenkonto(),
+    ...nativ(),
     ...kundenupdates(),
     ...akte(),
     ...mappe(),
@@ -285,6 +287,7 @@ document.addEventListener("alpine:init", () => {
         this.gsGeaendert(text); // entprellt in den Gerätespeicher, danach Teamabgleich anstoßen (speicher.js)
       });
       window.addEventListener("afterprint", () => document.body.classList.remove("druckt"));
+      nativEinrichten((t) => this.melde(t)); // nur in der Store-App: Teilen statt Herunterladen, Drucken, Laser
       this.protokollStart(); // Änderungen an Positionen, Kunde und Montagetermin zusammengefasst in den Verlauf (akte.js)
       this.neueRechnung.prozent = this.db.werte.abschlagProzent;
       this.fotosUmziehen();
