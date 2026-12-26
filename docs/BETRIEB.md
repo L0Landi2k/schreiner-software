@@ -33,13 +33,19 @@ Der Befehl `plattform` (Hilfe ohne Argument) deckt den Alltag ab:
 | --- | --- |
 | `plattform status` | Gesundheit, letzte Sicherung, letztes Update, Speicher |
 | `plattform sicherung` / `sicherungen` | jetzt sichern / Liste (neueste zuerst) |
-| `plattform zurueckspielen [N]` | Sicherung N zurückspielen; sichert vorher den heutigen Stand |
-| `plattform aktualisieren [--immer]` | neue Fassung holen; schlägt der Start fehl: alter Commit, Neubau, Sicherung zurück, Meldung |
+| `plattform zurueckspielen [N]` | Sicherung N zurückspielen; sichert vorher den heutigen Stand, spielt erst in eine zweite Datenbank und tauscht nur bei Erfolg |
+| `plattform aktualisieren [--immer]` | neue Fassung holen; Bau scheitert: alte läuft unberührt weiter; Start scheitert: alter Commit, Neubau, Sicherung zurück, Meldung |
 | `plattform notfall [NAME]` | Startpasswort für 7 Tage, zweiter Faktor zurückgesetzt, alle Sitzungen beendet |
 | `plattform adresse NAME` | eigene Adresse setzen |
 | `plattform ki-schluessel`, `plattform meldung URL` | KI-Schlüssel bzw. Ausfall-Meldung eintragen |
 | `plattform neustart`, `plattform protokoll` | neu starten / letzte Meldungen |
 | `plattform waechter` | Prüfung wie der Timer: Gesundheit (startet einmal neu), Sicherung älter als 36 h, Platte über 90 %, fehlgeschlagenes Update; meldet an `MELDUNG_URL` und schreibt `daten/zustand/probleme` (Verwalter sehen das als Band auf „Heute“) |
+
+Sicherung, Zurückspielen, Update und Wächter teilen sich eine Sperre (`/run/lock/schreiner-plattform.lock`); der
+Wächter überspringt seinen Lauf, solange etwas anderes läuft. Werte in `.env` stehen in einfachen Anführungszeichen
+(`$`, `#` und Leerzeichen bleiben wörtlich). Das Installationsprotokoll `/var/log/schreiner-installation.log` ist nur
+für root lesbar und enthält kein Passwort; der erste Verwalter muss sein Passwort beim ersten Anmelden ändern.
+Schlägt die Installation fehl, geht eine Meldung an `MELDUNG_URL/fail`; ein zweiter Lauf ist gefahrlos.
 
 Nicht gegen einen echten Hetzner-Server geprüft: Let's Encrypt, der apt-Schritt und das Auslösen der systemd-Timer.
 Geprüft (Docker hier): Installation mit nachgestelltem apt/ufw/systemd, Sicherung und Zurückspielen,

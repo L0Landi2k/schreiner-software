@@ -58,3 +58,17 @@ def test_server_zustand_ohne_ordner(betrieb, django_user_model, tmp_path, monkey
     chef, _ = _zugang(betrieb, django_user_model, "chef", "b1", verwalter=True)
     _login(chef, "chef")
     assert chef.get("/api/v1/ich").json()["serverZustand"] is None
+
+
+@pytest.mark.django_db
+def test_erster_verwalter_aus_env_muss_passwort_aendern(monkeypatch, django_user_model):
+    """installieren.sh legt den Verwalter mit ADMIN_PASSWORT aus .env an (Cloud-config, Protokoll): beim ersten Anmelden ändern."""
+    from apps.plattform.models import Betrieb
+    if Betrieb.objects.exists():
+        pytest.skip("Betrieb existiert schon")
+    django_user_model.objects.create_user(username="chef", password="vorlaeufig-123456")
+    monkeypatch.setenv("BETRIEB_NAME", "Testbetrieb")
+    monkeypatch.setenv("ADMIN_BENUTZER", "chef")
+    monkeypatch.setenv("ADMIN_PASSWORT", "vorlaeufig-123456")
+    call_command("betrieb_anlegen", "--aus-umgebung", stdout=io.StringIO())
+    assert Mitglied.objects.get(benutzer__username="chef").passwort_aendern

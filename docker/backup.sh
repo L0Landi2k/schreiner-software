@@ -12,18 +12,27 @@ sichern() {
     STEMPEL=$(date +%Y-%m-%d_%H%M%S)
     mkdir -p "$ZIEL"
     echo "[$STEMPEL] Sicherung startet"
-    PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h "${POSTGRES_HOST:-db}" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f "$ZIEL/datenbank_$STEMPEL.dump"
-    tar -czf "$ZIEL/dateien_$STEMPEL.tar.gz" -C /daten dateien
-    # Prüfen, ob sich der Dump wieder lesen lässt (eine Sicherung, die nicht zurückgeht, ist keine)
-    pg_restore -l "$ZIEL/datenbank_$STEMPEL.dump" > /dev/null
+    # Erst in .tmp schreiben und prüfen; nur eine vollständige, lesbare Sicherung bekommt ihren Namen.
+    # (Eine halbe Datei mit frischem Datum würde der Wächter sonst für gut halten.)
+    if PGPASSWORD="$POSTGRES_PASSWORD" pg_dump -h "${POSTGRES_HOST:-db}" -U "$POSTGRES_USER" -d "$POSTGRES_DB" -Fc -f "$ZIEL/.datenbank_$STEMPEL.tmp" \
+        && pg_restore -l "$ZIEL/.datenbank_$STEMPEL.tmp" > /dev/null \
+        && tar -czf "$ZIEL/.dateien_$STEMPEL.tmp" -C /daten dateien \
+        && mv "$ZIEL/.dateien_$STEMPEL.tmp" "$ZIEL/dateien_$STEMPEL.tar.gz" \
+        && mv "$ZIEL/.datenbank_$STEMPEL.tmp" "$ZIEL/datenbank_$STEMPEL.dump"; then :
+    else
+        rm -f "$ZIEL/.datenbank_$STEMPEL.tmp" "$ZIEL/.dateien_$STEMPEL.tmp" "$ZIEL/dateien_$STEMPEL.tar.gz"
+        echo "[$STEMPEL] Sicherung FEHLGESCHLAGEN"
+        return 1
+    fi
     find "$ZIEL" -name 'datenbank_*.dump' -mtime +"$TAGE" -delete
     find "$ZIEL" -name 'dateien_*.tar.gz' -mtime +"$TAGE" -delete
+    find "$ZIEL" -name '.*.tmp' -mmin +600 -delete
     date '+%Y-%m-%d %H:%M' > "$ZIEL/.letzte_sicherung"
     echo "[$STEMPEL] Sicherung fertig: $(du -sh "$ZIEL" | cut -f1) belegt"
 }
 
 if [ "$1" = "jetzt" ]; then
-    sichern
+    sichern || exit 1
     exit 0
 fi
 

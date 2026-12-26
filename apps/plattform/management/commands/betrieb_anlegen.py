@@ -46,5 +46,7 @@ class Command(BaseCommand):
                 u = User.objects.create_user(username=o["verwalter"], password=pw, email=o["email"])
             if hasattr(u, "mitglied"):
                 raise CommandError(f"{u.username} gehört schon zu einem Betrieb.")
-            Mitglied.objects.create(benutzer=u, betrieb=b, verwalter=True, passwort_aendern=bool(pw))
+            # Aus .env angelegt (installieren.sh, Cloud-config): das Passwort stand im Klartext in Dateien → beim ersten Anmelden ändern
+            aus_env = o["aus_umgebung"] and bool(os.environ.get("ADMIN_PASSWORT", "").strip())
+            Mitglied.objects.create(benutzer=u, betrieb=b, verwalter=True, passwort_aendern=bool(pw) or aus_env)
             self.stdout.write(self.style.SUCCESS(f"Verwalter „{u.username}“ zugeordnet." + (f" Startpasswort: {pw}" if pw else "")))

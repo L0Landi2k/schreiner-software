@@ -25,16 +25,25 @@ fi
 cd "$ORDNER" || { echo "Ordner $ORDNER fehlt."; exit 1; }
 [ -f .env ] || { echo "Die Datei .env fehlt in $ORDNER. Zuerst installieren.sh ausführen."; exit 1; }
 
-wert() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+wert() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e "s/^[\"']//" -e "s/[\"']\$//"; }
 SICHERUNG="$(wert SICHERUNG_ORDNER)"; SICHERUNG="${SICHERUNG:-./sicherung}"
 ZUSTAND="daten/zustand"
 mkdir -p "$ZUSTAND"
 dc() { docker compose "$@"; }
-env_setzen() { # env_setzen NAME WERT – ersetzt die Zeile oder hängt sie an; Datei bleibt nur für root lesbar
+env_setzen() { # env_setzen NAME WERT – ersetzt die Zeile oder hängt sie an; Wert in einfachen Anführungszeichen ($, # und Leerzeichen bleiben wörtlich)
+    case "$2" in *"'"*|*$'\n'*) rot "Der Wert darf kein ' und keinen Zeilenumbruch enthalten."; return 1 ;; esac
+    local alt_umask; alt_umask="$(umask)"; umask 077
     if grep -qE "^$1=" .env; then
-        WERT="$2" awk -v n="$1" 'BEGIN{FS=OFS="="} $1==n{print n "=" ENVIRON["WERT"]; next} {print}' .env > .env.neu && cat .env.neu > .env && rm -f .env.neu
-    else printf '%s=%s\n' "$1" "$2" >> .env; fi
-    chmod 600 .env
+        WERT="'$2'" awk -v n="$1" 'BEGIN{FS=OFS="="} $1==n{print n "=" ENVIRON["WERT"]; next} {print}' .env > .env.neu && mv -f .env.neu .env
+    else printf "%s='%s'\n" "$1" "$2" >> .env; fi
+    umask "$alt_umask"; chmod 600 .env
+}
+# Eine Sperre für alles, was Container stoppt oder neu baut: Wächter, Update, Sicherung, Zurückspielen dürfen sich nie überholen
+SPERRE="/run/lock/schreiner-plattform.lock"; [ -w /run/lock ] || SPERRE="/tmp/schreiner-plattform.lock"
+sperren() { # sperren [warten|nicht-warten]
+    exec 9>"$SPERRE"
+    if [ "${1:-warten}" = nicht-warten ]; then flock -n 9 || { echo "Gerade läuft ein Update, eine Sicherung oder ein Zurückspielen. Übersprungen."; exit 0; }
+    else flock -w 3600 9 || { echo "Gerade läuft schon etwas (Update oder Sicherung) und wird nicht fertig. Später nochmal versuchen."; exit 1; }; fi
 }
 gruen() { printf '\033[32m%s\033[0m\n' "$*"; }
 rot() { printf '\033[31m%s\033[0m\n' "$*"; }
@@ -85,14 +94,17 @@ zurueckspielen() {
         [ "$ok" = ja ] || { echo "Abgebrochen."; return 1; }
     fi
     sichern || { rot "Ohne Sicherung des heutigen Stands spiele ich nichts zurück."; return 1; }
-    echo "Stoppe Plattform …"; dc stop web worker
     local db user
     db="$(wert POSTGRES_DB)"; db="${db:-schreiner}"; user="$(wert POSTGRES_USER)"; user="${user:-schreiner}"
+    # Erst in eine zweite Datenbank zurückspielen; nur wenn das klappt, wird getauscht. Eine kaputte Sicherung ändert nichts.
     echo "Spiele Datenbank vom $stempel zurück …"
-    dc exec -T db psql -q -U "$user" -d postgres -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE);" -c "CREATE DATABASE \"$db\" OWNER \"$user\";" || { rot "Datenbank konnte nicht neu angelegt werden."; dc start web worker; return 1; }
-    if ! dc exec -T db pg_restore -U "$user" -d "$db" --no-owner --role="$user" < "$dump"; then
-        rot "Beim Zurückspielen gab es Fehler (siehe oben)."
+    dc exec -T db psql -q -U "$user" -d postgres -c "DROP DATABASE IF EXISTS \"${db}_neu\" WITH (FORCE);" -c "CREATE DATABASE \"${db}_neu\" OWNER \"$user\";" || { rot "Datenbank konnte nicht angelegt werden. Nichts geändert."; return 1; }
+    if ! dc exec -T db pg_restore -U "$user" -d "${db}_neu" --no-owner --role="$user" --exit-on-error < "$dump"; then
+        dc exec -T db psql -q -U "$user" -d postgres -c "DROP DATABASE IF EXISTS \"${db}_neu\" WITH (FORCE);" >/dev/null 2>&1
+        rot "Diese Sicherung lässt sich nicht zurückspielen (siehe oben). Der heutige Stand bleibt unverändert."; return 1
     fi
+    echo "Stoppe Plattform …"; dc stop web worker
+    dc exec -T db psql -q -U "$user" -d postgres -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE);" -c "ALTER DATABASE \"${db}_neu\" RENAME TO \"$db\";" || { rot "Tausch der Datenbank fehlgeschlagen. Bitte 'plattform zurueckspielen' noch einmal."; dc start web worker; return 1; }
     if [ -f "$dateien" ]; then
         # Im Ordner selbst ersetzen, nicht umbenennen: Die Container binden genau diesen Ordner ein.
         echo "Spiele Dateien zurück …"
@@ -123,15 +135,23 @@ aktualisieren() {
     echo "Neue Version gefunden. Sichere vorher …"
     sichern || { merken update_fehler "$(jetzt) Sicherung vor dem Update fehlgeschlagen"; return 1; }
     local vorher; vorher="$(liste | head -1)"
-    git checkout -q --detach "$neu"
-    if dc build -q && dc up -d --remove-orphans && warte_gesund; then
+    git checkout -q -f --detach "$neu" && [ "$(git rev-parse HEAD)" = "$neu" ] || { rot "Neue Version ließ sich nicht auspacken."; git checkout -q -f --detach "$alt"; merken update_fehler "$(jetzt) Neue Version ließ sich nicht auspacken"; melden fehler "Update: Auspacken fehlgeschlagen"; return 1; }
+    if ! dc build -q; then
+        # Bau gescheitert (oft nur Netz bei Docker Hub/PyPI): laufende Version ist unberührt, nichts zurückspielen, nächstes Mal neu versuchen
+        rot "Neue Version ließ sich nicht bauen. Die bisherige läuft unverändert weiter."
+        git checkout -q -f --detach "$alt"
+        merken update_fehler "$(jetzt) Neue Version ließ sich nicht bauen (alte läuft weiter)"
+        melden fehler "Update: Bau fehlgeschlagen, alte Version läuft weiter."
+        return 1
+    fi
+    if dc up -d --remove-orphans && warte_gesund; then
         gruen "Update fertig: $(git log -1 --format='%cd · %s' --date=short)"
         merken update "$(jetzt) $(git rev-parse --short HEAD)"; rm -f "$ZUSTAND/update_fehler"
-        docker image prune -f >/dev/null 2>&1
+        docker image prune -f >/dev/null 2>&1; docker builder prune -f --filter until=720h >/dev/null 2>&1
         return 0
     fi
     rot "Neue Version startet nicht. Gehe zurück zur alten Version und zum Stand vor dem Update …"
-    git checkout -q --detach "$alt"
+    git checkout -q -f --detach "$alt"
     dc build -q && dc up -d --remove-orphans
     [ -n "$vorher" ] && JA=1 zurueckspielen "$vorher"
     merken update_fehler "$(jetzt) Neue Version startete nicht, alte Version läuft wieder"
@@ -164,6 +184,11 @@ waechter() {
         [ "$alter" -gt 36 ] && probleme+=("Letzte Sicherung vor $alter Stunden")
         merken sicherung "$(date -r "$letzte" '+%Y-%m-%d %H:%M')"
     fi
+    # Auch von außen prüfen (Caddy, Zertifikat, Adresse); in der ersten Stunde nach der Einrichtung noch nicht
+    local domain; domain="$(wert DOMAIN)"
+    if [ -n "$domain" ] && [ "$domain" != localhost ] && [ "$(( $(date +%s) - $(stat -c %Y .env) ))" -gt 3600 ] && gesund; then
+        curl -fs --max-time 20 "https://$domain/gesund/" >/dev/null || probleme+=("Von außen nicht erreichbar: https://$domain (Zertifikat oder Adresse)")
+    fi
     frei=$(df --output=pcent . | tail -1 | tr -dc 0-9)
     [ "$frei" -gt 90 ] && probleme+=("Speicher zu $frei % voll")
     # Ein gescheitertes Update (alte Version läuft weiter) nur einen Tag lang melden, sonst stumpft die Meldung ab
@@ -176,10 +201,10 @@ waechter() {
 befehl="${1:-status}"; shift || true
 case "$befehl" in
     status) status ;;
-    sicherung|sichern) sichern ;;
+    sicherung|sichern) sperren; sichern ;;
     sicherungen) liste | sed "s|.*/datenbank_||; s|\.dump||" ;;
-    zurueckspielen|wiederherstellen) zurueckspielen "${1:-}" ;;
-    aktualisieren|update) aktualisieren "${1:-}" ;;
+    zurueckspielen|wiederherstellen) sperren; zurueckspielen "${1:-}" ;;
+    aktualisieren|update) sperren; aktualisieren "${1:-}" ;;
     notfall) dc exec web python manage.py zugang_notfall "${1:-}" ;;
     adresse)
         neu="${1:-}"; [ -n "$neu" ] || { echo "Aktuelle Adresse: https://$(wert DOMAIN)"; echo "Ändern: plattform adresse plattform.firma.de"; exit 0; }
@@ -189,25 +214,25 @@ case "$befehl" in
             rot "$neu zeigt noch nicht auf diesen Server (DNS: ${ip_dns:-kein Eintrag}, Server: $ip_ich)."
             echo "Beim Anbieter der Webseite einen A-Eintrag für $neu auf $ip_ich anlegen und in einer Stunde wieder versuchen."; exit 1
         fi
-        sed -i "s|^DOMAIN=.*|DOMAIN=$neu|" .env
+        sperren; env_setzen DOMAIN "$neu" || exit 1
         dc up -d && warte_gesund && gruen "Neue Adresse: https://$neu (Zertifikat kommt in wenigen Minuten). Installierte Symbole auf den Geräten bitte einmal neu anlegen."
         ;;
     ki-schluessel|ki)
-        schluessel="${1:-}"
-        if [ -z "$schluessel" ]; then read -r -s -p "KI-Schlüssel einfügen (beginnt mit sk-ant-, wird nicht angezeigt): " schluessel </dev/tty; echo; fi
+        # Nur verdeckt abfragen, nie als Argument (sonst stünde der Schlüssel in der Befehlsliste der Konsole)
+        if [ -t 0 ]; then read -r -s -p "KI-Schlüssel einfügen (beginnt mit sk-ant-, wird nicht angezeigt): " schluessel; echo; else read -r schluessel; fi
         schluessel="$(printf '%s' "$schluessel" | tr -d '[:space:]')"
         case "$schluessel" in sk-ant-*) ;; "") rot "Kein Schlüssel eingegeben."; exit 1 ;; *) rot "Das sieht nicht nach einem Schlüssel von console.anthropic.com aus (beginnt mit sk-ant-)."; exit 1 ;; esac
-        env_setzen ANTHROPIC_API_KEY "$schluessel"
+        sperren; env_setzen ANTHROPIC_API_KEY "$schluessel" || exit 1
         dc up -d web worker && warte_gesund && gruen "KI-Schlüssel eingetragen. In der Plattform unter Einstellungen › KI steht jetzt „bereit“."
         ;;
     meldung)
         url="${1:-}"
         case "$url" in https://*) ;; *) echo "Aufruf: plattform meldung https://hc-ping.com/…  (Ping-Adresse aus healthchecks.io)"; exit 1 ;; esac
-        env_setzen MELDUNG_URL "$url"
+        env_setzen MELDUNG_URL "$url" || exit 1
         curl -fsS --max-time 10 "$url" >/dev/null && gruen "Meldung eingerichtet und Probe-Ping gesendet. Bei healthchecks.io steht der Prüfpunkt jetzt auf grün." || rot "Ping ging nicht durch. Adresse prüfen."
         ;;
-    neustart) dc up -d && dc restart && warte_gesund && gruen "Läuft wieder." ;;
+    neustart) sperren; dc up -d && dc restart && warte_gesund && gruen "Läuft wieder." ;;
     protokoll|logs) dc logs --tail 80 web worker ;;
-    waechter) waechter ;;
+    waechter) sperren nicht-warten; waechter ;;
     *) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//' ;;
 esac

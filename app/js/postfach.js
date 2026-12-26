@@ -238,7 +238,9 @@ export function postfach(SCHLUESSEL, PROFIL) {
       const server = !!this.srv?.aktiv;
       if (!this.kiBereit()) return { ok: false, grund: "keine KI eingerichtet" };
       if (this.kiMonatFrei() <= 0) return this.kiBudgetLeer();
-      const model = modell || this.db.ki.modellPost || this.db.ki.modell;
+      let model = modell || this.db.ki.modellPost || this.db.ki.modell;
+      // Werkstatt sieht die KI-Einstellungen nicht (Werte nur Büro): am Server das dort eingestellte Modell nehmen
+      if (server && this.werkstatt() && this.pf.serverKi?.modell) model = this.pf.serverKi.modell;
       const body = { model, max_tokens: maxTokens, system, messages: [{ role: "user", content: inhalt }] };
       if (schema) body.output_config = { format: { type: "json_schema", schema: schemaStreng(schema) } };
       if (/^claude-haiku-5/.test(model)) body.thinking = { type: "disabled" };

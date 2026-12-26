@@ -868,7 +868,9 @@ def ki(request):
     lage = _ki_lage(b)
     erschoepft = lage["budget"] <= 0 or lage["verbrauch"]["eur"] >= lage["budget"]
     if request.method == "GET" and not request.sicht.voll:
-        return JsonResponse({"bereit": lage["schluessel"] and bool(lage["modelle"]) and not erschoepft})
+        # Das Modell ist kein Geheimnis; ohne es schickten Werkstatt-Geräte ihren Standard und scheiterten, sobald der Verwalter es ändert
+        return JsonResponse({"bereit": lage["schluessel"] and bool(lage["modelle"]) and not erschoepft,
+                             "modell": lage["modelle"][-1] if lage["modelle"] else ""})
     if request.method == "GET":
         return JsonResponse({"bereit": lage["schluessel"] and bool(lage["modelle"]) and not erschoepft,
                              "schluessel": lage["schluessel"], "budgetMonat": lage["budget"], "verbrauch": lage["verbrauch"],
