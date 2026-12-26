@@ -12,11 +12,11 @@ android {
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         // App-ID legt Andreas fest (GitHub-Variable APP_ID); ohne sie entsteht nur eine Probe-App
-        applicationId project.findProperty("appId") ?: "de.platzhalter.schreinerplattform"
+        applicationId = (project.findProperty("appId") ?: "de.platzhalter.schreinerplattform")
         minSdkVersion rootProject.ext.minSdkVersion
         // Beim Bau in der Cloud setzt der Arbeitsablauf Nummer und Fassung (-PversionCode=… -PversionName=…)
-        versionCode (project.findProperty("versionCode") ?: "1").toInteger()
-        versionName project.findProperty("versionName") ?: "1.0"
+        versionCode = Integer.parseInt((project.findProperty("versionCode") ?: "1").toString())
+        versionName = (project.findProperty("versionName") ?: "1.0").toString()
         testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
         aaptOptions {
              // Files and dirs to omit from the packaged assets dir, modified to accommodate modern web apps.

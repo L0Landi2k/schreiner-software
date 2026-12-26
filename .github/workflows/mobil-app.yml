@@ -16,7 +16,7 @@ on:
         description: "Was soll entstehen?"
         type: choice
         default: probe
-        options: [probe, android, iphone-testflight, beide]
+        options: [probe, android, iphone-testflight, beide, android-schluessel-erzeugen]
 
 permissions:
   contents: read
@@ -32,6 +32,7 @@ env:
 
 jobs:
   pruefen:
+    if: github.event_name != 'workflow_dispatch' || inputs.ziel != 'android-schluessel-erzeugen'
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobil-app } }
     steps:
@@ -42,9 +43,31 @@ jobs:
       - name: Tests (Startbildschirm, Laser-Brücke)
         run: npm test && node --test ../app/tests/bluetoothBruecke.test.mjs
 
+  # Einmalig: Upload-Schlüssel für Google Play erzeugen, ohne dass auf dem PC etwas installiert werden muss.
+  # Vorher das Secret ANDROID_KEYSTORE_PASSWORT anlegen (langes Passwort aus dem Passwort-Manager). Die Schlüsseldatei
+  # ist mit genau diesem Passwort geschützt; der Lauf legt sie einen Tag lang als Text zum Herunterladen ab. Inhalt als
+  # Secret ANDROID_KEYSTORE_BASE64 eintragen, Datei und Lauf danach löschen.
+  android-schluessel:
+    if: github.event_name == 'workflow_dispatch' && inputs.ziel == 'android-schluessel-erzeugen'
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Schlüssel erzeugen
+        env:
+          PASSWORT: ${{ secrets.ANDROID_KEYSTORE_PASSWORT }}
+        run: |
+          [ ${#PASSWORT} -ge 16 ] || { echo "::error::Zuerst das Secret ANDROID_KEYSTORE_PASSWORT anlegen (mindestens 16 Zeichen)"; exit 1; }
+          keytool -genkeypair -v -storetype PKCS12 -keystore upload.jks -alias upload -keyalg RSA -keysize 4096 -validity 10000 \
+            -storepass "$PASSWORT" -keypass "$PASSWORT" -dname "CN=Schreiner-Plattform Upload, C=DE" > /dev/null
+          mkdir aus && base64 -w0 upload.jks > aus/ANDROID_KEYSTORE_BASE64.txt && rm upload.jks
+          echo "Fertig. Unter Artifacts die Datei herunterladen, den Text als Secret ANDROID_KEYSTORE_BASE64 eintragen, dann diesen Lauf löschen." >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        with: { name: android-upload-schluessel, path: aus/ANDROID_KEYSTORE_BASE64.txt, retention-days: 1 }
+
   android:
     needs: pruefen
-    if: github.event_name != 'workflow_dispatch' || inputs.ziel != 'iphone-testflight'
+    if: github.event_name != 'workflow_dispatch' || (inputs.ziel != 'iphone-testflight' && inputs.ziel != 'android-schluessel-erzeugen')
     runs-on: ubuntu-latest
     defaults: { run: { working-directory: mobil-app } }
     env:
@@ -97,7 +120,7 @@ jobs:
 
   iphone:
     needs: pruefen
-    if: github.event_name != 'workflow_dispatch' || inputs.ziel != 'android'
+    if: github.event_name != 'workflow_dispatch' || (inputs.ziel != 'android' && inputs.ziel != 'android-schluessel-erzeugen')
     runs-on: macos-26
     defaults: { run: { working-directory: mobil-app } }
     env:
