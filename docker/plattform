@@ -1,0 +1,191 @@
+#!/usr/bin/env bash
+# Schreiner-Plattform: ein Befehl für alles, was am Server anfällt. Für Betriebe ohne IT.
+#
+#   plattform status              Läuft alles? Letzte Sicherung, letztes Update, freier Speicher
+#   plattform sicherung           Jetzt sichern
+#   plattform sicherungen         Vorhandene Sicherungen auflisten
+#   plattform zurueckspielen [N]  Sicherung zurückspielen (ohne N: Liste, dann Auswahl)
+#   plattform aktualisieren       Neue Version holen; geht es schief, automatisch zurück zur alten
+#   plattform notfall [NAME]      Zugang wieder öffnen (Passwort/Handy verloren)
+#   plattform adresse NAME        Eigene Adresse einstellen (z. B. plattform.schreinerei.de; DNS muss auf den Server zeigen)
+#   plattform neustart            Alles neu starten
+#   plattform protokoll           Die letzten Meldungen des Servers
+#   plattform waechter            Prüfung (läuft automatisch alle 10 Minuten) und Meldung an MELDUNG_URL
+#
+# Installiert von installieren.sh nach /usr/local/bin/plattform; arbeitet im Ordner der Installation.
+set -uo pipefail
+
+ORDNER="${PLATTFORM_ORDNER:-}"
+if [ -z "$ORDNER" ]; then
+    hier="$(cd "$(dirname "$(readlink -f "$0")")" && pwd)"
+    if [ -f "$hier/../docker-compose.yml" ]; then ORDNER="$(cd "$hier/.." && pwd)"; else ORDNER=/opt/schreiner-plattform; fi
+fi
+cd "$ORDNER" || { echo "Ordner $ORDNER fehlt."; exit 1; }
+[ -f .env ] || { echo "Die Datei .env fehlt in $ORDNER. Zuerst installieren.sh ausführen."; exit 1; }
+
+wert() { grep -E "^$1=" .env | tail -1 | cut -d= -f2- | sed -e 's/^"//' -e 's/"$//'; }
+SICHERUNG="$(wert SICHERUNG_ORDNER)"; SICHERUNG="${SICHERUNG:-./sicherung}"
+ZUSTAND="daten/zustand"
+mkdir -p "$ZUSTAND"
+dc() { docker compose "$@"; }
+gruen() { printf '\033[32m%s\033[0m\n' "$*"; }
+rot() { printf '\033[31m%s\033[0m\n' "$*"; }
+merken() { # merken <schluessel> <wert>: kleine Zustandsdatei, die auch die App liest (nur Verwalter sehen sie)
+    printf '%s' "$2" > "$ZUSTAND/$1"
+}
+jetzt() { date '+%Y-%m-%d %H:%M'; }
+
+gesund() { curl -fs --max-time 10 "http://127.0.0.1:$(wert PORT | sed 's/^$/8000/')/gesund/" >/dev/null; }
+warte_gesund() { # bis zu 5 Minuten
+    for _ in $(seq 1 60); do gesund && return 0; sleep 5; done
+    return 1
+}
+
+melden() { # melden ok|fehler <text>
+    local url; url="$(wert MELDUNG_URL)"
+    [ -n "$url" ] || return 0
+    if [ "$1" = ok ]; then curl -fsS -m 15 --retry 3 --data-raw "$2" "$url" >/dev/null 2>&1
+    else curl -fsS -m 15 --retry 3 --data-raw "$2" "$url/fail" >/dev/null 2>&1; fi
+}
+
+sichern() {
+    echo "Sicherung läuft …"
+    if dc exec -T backup /bin/sh /backup.sh jetzt; then gruen "Sicherung fertig."; return 0; fi
+    rot "Sicherung fehlgeschlagen."; merken sicherung_fehler "$(jetzt)"; return 1
+}
+
+liste() { ls -1t "$SICHERUNG"/datenbank_*.dump 2>/dev/null; }
+
+zurueckspielen() {
+    local auswahl="${1:-}" dump stempel dateien
+    mapfile -t alle < <(liste)
+    [ ${#alle[@]} -gt 0 ] || { rot "Keine Sicherung in $SICHERUNG gefunden."; return 1; }
+    if [ -z "$auswahl" ]; then
+        echo "Vorhandene Sicherungen (neueste zuerst):"
+        local i=1; for d in "${alle[@]}"; do echo "  $i) $(basename "$d" .dump | sed 's/datenbank_//')"; i=$((i+1)); done
+        read -r -p "Welche zurückspielen? Nummer eingeben (Enter = abbrechen): " auswahl </dev/tty || return 1
+        [ -n "$auswahl" ] || { echo "Abgebrochen."; return 1; }
+    fi
+    if [[ "$auswahl" =~ ^[0-9]+$ ]] && [ "$auswahl" -ge 1 ] && [ "$auswahl" -le ${#alle[@]} ]; then dump="${alle[$((auswahl-1))]}"
+    elif [ -f "$auswahl" ]; then dump="$auswahl"
+    else rot "Unbekannte Auswahl: $auswahl"; return 1; fi
+    stempel="$(basename "$dump" .dump | sed 's/datenbank_//')"
+    dateien="$SICHERUNG/dateien_$stempel.tar.gz"
+    if [ "${JA:-}" != 1 ]; then
+        echo "Der heutige Stand wird durch den Stand vom $stempel ersetzt. Vorher wird der heutige Stand noch gesichert."
+        read -r -p "Wirklich? (ja/nein): " ok </dev/tty || return 1
+        [ "$ok" = ja ] || { echo "Abgebrochen."; return 1; }
+    fi
+    sichern || { rot "Ohne Sicherung des heutigen Stands spiele ich nichts zurück."; return 1; }
+    echo "Stoppe Plattform …"; dc stop web worker
+    local db user
+    db="$(wert POSTGRES_DB)"; db="${db:-schreiner}"; user="$(wert POSTGRES_USER)"; user="${user:-schreiner}"
+    echo "Spiele Datenbank vom $stempel zurück …"
+    dc exec -T db psql -q -U "$user" -d postgres -c "DROP DATABASE IF EXISTS \"$db\" WITH (FORCE);" -c "CREATE DATABASE \"$db\" OWNER \"$user\";" || { rot "Datenbank konnte nicht neu angelegt werden."; dc start web worker; return 1; }
+    if ! dc exec -T db pg_restore -U "$user" -d "$db" --no-owner --role="$user" < "$dump"; then
+        rot "Beim Zurückspielen gab es Fehler (siehe oben)."
+    fi
+    if [ -f "$dateien" ]; then
+        # Im Ordner selbst ersetzen, nicht umbenennen: Die Container binden genau diesen Ordner ein.
+        echo "Spiele Dateien zurück …"
+        rm -rf daten/.zurueck && mkdir -p daten/.zurueck
+        if tar -xzf "$dateien" -C daten/.zurueck && [ -d daten/.zurueck/dateien ]; then
+            find daten/dateien -mindepth 1 -delete && cp -a daten/.zurueck/dateien/. daten/dateien/ && chown -R 1000:1000 daten/dateien
+        else
+            rot "Dateien konnten nicht gelesen werden; die Dateien bleiben wie sie sind."
+        fi
+        rm -rf daten/.zurueck
+    fi
+    dc start web worker; dc restart backup >/dev/null 2>&1
+    if warte_gesund; then gruen "Stand vom $stempel ist zurückgespielt. Die Geräte gleichen beim nächsten Öffnen ab."; merken zurueckgespielt "$(jetzt) $stempel"
+    else rot "Die Plattform startet nicht. Bitte 'plattform protokoll' ansehen."; return 1; fi
+}
+
+aktualisieren() {
+    [ -d .git ] || { rot "Kein Git-Ordner: Update nur über eine Installation mit installieren.sh."; return 1; }
+    local alt neu zweig
+    zweig="$(wert UPDATE_ZWEIG)"; zweig="${zweig:-main}"
+    alt="$(git rev-parse HEAD)"
+    git fetch -q origin "$zweig" || { rot "GitHub nicht erreichbar."; merken update_fehler "$(jetzt) GitHub nicht erreichbar"; return 1; }
+    neu="$(git rev-parse FETCH_HEAD)"
+    if [ "$alt" = "$neu" ] && [ "${1:-}" != "--immer" ]; then echo "Schon auf dem neuesten Stand ($(git log -1 --format=%cd --date=short))."; merken update "$(jetzt) aktuell"; return 0; fi
+    if [ "${1:-}" != "--immer" ] && [ "$(cat "$ZUSTAND/update_verworfen" 2>/dev/null)" = "$neu" ]; then
+        echo "Diese Version ist beim letzten Versuch nicht gestartet; warte auf die nächste (erzwingen: plattform aktualisieren --immer)."; return 0
+    fi
+    echo "Neue Version gefunden. Sichere vorher …"
+    sichern || { merken update_fehler "$(jetzt) Sicherung vor dem Update fehlgeschlagen"; return 1; }
+    local vorher; vorher="$(liste | head -1)"
+    git checkout -q --detach "$neu"
+    if dc build -q && dc up -d --remove-orphans && warte_gesund; then
+        gruen "Update fertig: $(git log -1 --format='%cd · %s' --date=short)"
+        merken update "$(jetzt) $(git rev-parse --short HEAD)"; rm -f "$ZUSTAND/update_fehler"
+        docker image prune -f >/dev/null 2>&1
+        return 0
+    fi
+    rot "Neue Version startet nicht. Gehe zurück zur alten Version und zum Stand vor dem Update …"
+    git checkout -q --detach "$alt"
+    dc build -q && dc up -d --remove-orphans
+    [ -n "$vorher" ] && JA=1 zurueckspielen "$vorher"
+    merken update_fehler "$(jetzt) Neue Version startete nicht, alte Version läuft wieder"
+    merken update_verworfen "$neu"
+    melden fehler "Update fehlgeschlagen, alte Version läuft wieder."
+    return 1
+}
+
+status() {
+    echo "Schreiner-Plattform in $ORDNER"
+    dc ps --format 'table {{.Service}}\t{{.Status}}'
+    if gesund; then gruen "Plattform antwortet."; else rot "Plattform antwortet NICHT."; fi
+    local letzte; letzte="$(liste | head -1)"
+    if [ -n "$letzte" ]; then echo "Letzte Sicherung: $(basename "$letzte" .dump | sed 's/datenbank_//') ($(du -sh "$SICHERUNG" | cut -f1) im Ordner $SICHERUNG)"
+    else rot "Noch keine Sicherung."; fi
+    [ -f "$ZUSTAND/update" ] && echo "Letzte Update-Prüfung: $(cat "$ZUSTAND/update")"
+    [ -f "$ZUSTAND/update_fehler" ] && rot "Update-Problem: $(cat "$ZUSTAND/update_fehler")"
+    echo "Freier Speicher: $(df -h . | awk 'NR==2{print $4" von "$2}')"
+    if [ -d .git ]; then echo "Version: $(git log -1 --format='%cd (%h)' --date=short)"; fi
+}
+
+waechter() {
+    local probleme=() letzte alter frei
+    gesund || { dc up -d >/dev/null 2>&1; sleep 20; gesund || probleme+=("Plattform antwortet nicht"); }
+    letzte="$(liste | head -1)"
+    if [ -z "$letzte" ]; then
+        [ "$(( $(date +%s) - $(stat -c %Y .env) ))" -gt 129600 ] && probleme+=("Noch keine Sicherung")
+    else
+        alter=$(( ($(date +%s) - $(stat -c %Y "$letzte")) / 3600 ))
+        [ "$alter" -gt 36 ] && probleme+=("Letzte Sicherung vor $alter Stunden")
+        merken sicherung "$(date -r "$letzte" '+%Y-%m-%d %H:%M')"
+    fi
+    frei=$(df --output=pcent . | tail -1 | tr -dc 0-9)
+    [ "$frei" -gt 90 ] && probleme+=("Speicher zu $frei % voll")
+    # Ein gescheitertes Update (alte Version läuft weiter) nur einen Tag lang melden, sonst stumpft die Meldung ab
+    [ -n "$(find "$ZUSTAND" -name update_fehler -mmin -1440 2>/dev/null)" ] && probleme+=("Update: $(cat "$ZUSTAND/update_fehler")")
+    merken geprueft "$(jetzt)"
+    if [ ${#probleme[@]} -eq 0 ]; then rm -f "$ZUSTAND/probleme"; melden ok "Alles in Ordnung ($(jetzt))"; echo "Alles in Ordnung."
+    else printf '%s\n' "${probleme[@]}" > "$ZUSTAND/probleme"; melden fehler "$(printf '%s; ' "${probleme[@]}")"; printf '%s\n' "${probleme[@]}"; return 1; fi
+}
+
+befehl="${1:-status}"; shift || true
+case "$befehl" in
+    status) status ;;
+    sicherung|sichern) sichern ;;
+    sicherungen) liste | sed "s|.*/datenbank_||; s|\.dump||" ;;
+    zurueckspielen|wiederherstellen) zurueckspielen "${1:-}" ;;
+    aktualisieren|update) aktualisieren "${1:-}" ;;
+    notfall) dc exec web python manage.py zugang_notfall "${1:-}" ;;
+    adresse)
+        neu="${1:-}"; [ -n "$neu" ] || { echo "Aktuelle Adresse: https://$(wert DOMAIN)"; echo "Ändern: plattform adresse plattform.firma.de"; exit 0; }
+        neu="${neu#https://}"; neu="${neu%%/*}"
+        ip_dns="$(getent ahostsv4 "$neu" | awk 'NR==1{print $1}')"; ip_ich="$(curl -4 -fsS --max-time 10 https://api.ipify.org || true)"
+        if [ -n "$ip_ich" ] && [ "$ip_dns" != "$ip_ich" ]; then
+            rot "$neu zeigt noch nicht auf diesen Server (DNS: ${ip_dns:-kein Eintrag}, Server: $ip_ich)."
+            echo "Beim Anbieter der Webseite einen A-Eintrag für $neu auf $ip_ich anlegen und in einer Stunde wieder versuchen."; exit 1
+        fi
+        sed -i "s|^DOMAIN=.*|DOMAIN=$neu|" .env
+        dc up -d && warte_gesund && gruen "Neue Adresse: https://$neu (Zertifikat kommt in wenigen Minuten). Installierte Symbole auf den Geräten bitte einmal neu anlegen."
+        ;;
+    neustart) dc up -d && dc restart && warte_gesund && gruen "Läuft wieder." ;;
+    protokoll|logs) dc logs --tail 80 web worker ;;
+    waechter) waechter ;;
+    *) sed -n '2,14p' "$0" | sed 's/^# \{0,1\}//' ;;
+esac

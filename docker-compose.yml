@@ -44,6 +44,10 @@ services:
       POSTGRES_HOST: db
       MEDIA_ROOT: /daten/dateien
       MIGRATIONEN: "1"
+    volumes:
+      - ./daten/dateien:/daten/dateien
+      # Zustand des Servers (letzte Sicherung, Update, Probleme), geschrieben von docker/plattform; nur lesen
+      - ./daten/zustand:/daten/zustand:ro
     ports:
       # Direkt nur vom Server selbst. Für einen ersten Test im Büro-Netz ohne HTTPS: PORT_BIND=0.0.0.0
       - "${PORT_BIND:-127.0.0.1}:${PORT:-8000}:8000"
@@ -81,7 +85,9 @@ services:
     image: caddy:2-alpine
     profiles: ["https"]
     environment:
-      DOMAIN: ${DOMAIN:?DOMAIN in .env setzen}
+      # Nicht mit ":?" erzwingen: Compose prüft das auch ohne Profil https, dann scheitert jeder andere Start.
+      DOMAIN: ${DOMAIN:-}
+    entrypoint: ["/bin/sh", "-c", "if [ -z \"$$DOMAIN\" ]; then echo 'FEHLER: DOMAIN in der Datei .env setzen (z. B. plattform.schreinerei.de)'; exit 1; fi; exec caddy run --config /etc/caddy/Caddyfile --adapter caddyfile"]
     ports:
       - "80:80"
       - "443:443"
@@ -99,7 +105,7 @@ services:
     profiles: ["tunnel"]
     command: ["tunnel", "--no-autoupdate", "run"]
     environment:
-      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:?CLOUDFLARE_TUNNEL_TOKEN in .env setzen}
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
     depends_on:
       - web
     restart: unless-stopped
