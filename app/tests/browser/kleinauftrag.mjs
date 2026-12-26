@@ -115,7 +115,9 @@ try {
   await app(page, "a.dialog = null; a.tour = null;");
   pruefe(await app(page, "return a.werkstatt()"), "Werkstatt-Ansicht ohne Preise");
   const karte = page.locator(".card.tagesplan").filter({ hasText: "Fenstergriff tauschen" });
+  for (let i = 0; i < 50 && !(await karte.isVisible()) && !(await page.locator(".tp-weitere-knopf").isVisible()); i++) await page.waitForTimeout(100); // Tagesplan fertig aufbauen lassen
   if (!(await karte.isVisible()) && await page.locator(".tp-weitere-knopf").isVisible()) await page.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
+  await karte.locator(".tp-mehr").waitFor({ timeout: 3000 }).catch(() => {});
   if (await karte.locator(".tp-mehr").isVisible().catch(() => false) && !(await karte.locator(".tp-details").isVisible())) { await karte.locator(".tp-mehr").click(); await karte.locator(".tp-details").waitFor(); } // Details der Karte aufklappen
   pruefe((await karte.count()) === 1, "Der Kleinauftrag steht im Tagesplan des Monteurs");
   await karte.getByRole("button", { name: "Zeit starten" }).click(); klicks++;

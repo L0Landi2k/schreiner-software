@@ -108,7 +108,9 @@ try {
   await gehe("#/start");
   pruefe(await app("return a.werkstatt()"), "Werkstatt-Ansicht ohne Preise");
   const karte = page.locator(".card.tagesplan").filter({ hasText: "Regal Probe A" });
+  for (let i = 0; i < 50 && !(await karte.isVisible()) && !(await page.locator(".tp-weitere-knopf").isVisible()); i++) await page.waitForTimeout(100); // Tagesplan fertig aufbauen lassen
   if (!(await karte.isVisible()) && await page.locator(".tp-weitere-knopf").isVisible()) await page.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
+  await karte.locator(".tp-mehr").waitFor({ timeout: 3000 }).catch(() => {});
   if (await karte.locator(".tp-mehr").isVisible().catch(() => false) && !(await karte.locator(".tp-details").isVisible())) { await karte.locator(".tp-mehr").click(); await karte.locator(".tp-details").waitFor(); } // Details der Karte aufklappen
   if (!(await karte.getByRole("button", { name: "Material entnehmen" }).isVisible())) await karte.locator(".tp-mehr").click(); // am Handy unter „Mehr“
   await karte.getByRole("button", { name: "Material entnehmen" }).click(); await page.waitForTimeout(300);
@@ -146,7 +148,8 @@ try {
   pruefe(await app("return a.dialog?.art === 'lgEntnahme'"), "Rückgabe ohne Grund wird nicht gebucht");
   await page.locator(".dialog .feld", { hasText: "Grund" }).locator("input").fill("Rest übrig");
   await klick("Zurückbuchen (1)");
-  st = await app("const p = a.lgProjekt(arg); return { entnahme: p.entnahme, bestand: a.material('lg-platte').bestand, buch: a.db.lagerbuch[0], verlauf: p.verlauf[0].text }", ids.a);
+  await page.waitForFunction(() => !Alpine.$data(document.body).dialog, null, { timeout: 3000 }).catch(() => {}); // Buchung abwarten
+  st = await app("const p = a.lgProjekt(arg); return { entnahme: p.entnahme, bestand: a.material('lg-platte').bestand, buch: a.db.lagerbuch.find((b) => b.materialId === 'lg-platte'), verlauf: p.verlauf[0].text }", ids.a); // nicht [0]: im Demo bucht der Posteingang nebenher Lieferscheine
   pruefe(st.entnahme["lg-platte"] === 5 && st.bestand === 5 && st.buch.art === "rueckgabe" && st.buch.menge === 1 && /Rest übrig/.test(st.buch.grund), "Rückgabe: 1 Stück zurück, Bestand 5, Grund im Lagerbuch");
   pruefe(await app("return a.zuBestellen(a.lgProjekt(arg)) === 0 || a.lieferstand(a.lgProjekt(arg))[0].ausLager > 0", ids.a), "Zurückgegebenes liegt wieder für den Auftrag bereit, nichts wird bestellt");
 
@@ -299,7 +302,9 @@ try {
 async function karteOeffnen() {
   await gehe("#/start");
   const karte = page.locator(".card.tagesplan").filter({ hasText: "Regal Probe A" });
+  for (let i = 0; i < 50 && !(await karte.isVisible()) && !(await page.locator(".tp-weitere-knopf").isVisible()); i++) await page.waitForTimeout(100); // Tagesplan fertig aufbauen lassen
   if (!(await karte.isVisible()) && await page.locator(".tp-weitere-knopf").isVisible()) await page.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
+  await karte.locator(".tp-mehr").waitFor({ timeout: 3000 }).catch(() => {});
   if (await karte.locator(".tp-mehr").isVisible().catch(() => false) && !(await karte.locator(".tp-details").isVisible())) { await karte.locator(".tp-mehr").click(); await karte.locator(".tp-details").waitFor(); } // Details der Karte aufklappen
   if (!(await karte.getByRole("button", { name: "Material entnehmen" }).isVisible())) await karte.locator(".tp-mehr").click();
   await karte.getByRole("button", { name: "Material entnehmen" }).click();

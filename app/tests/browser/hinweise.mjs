@@ -151,6 +151,7 @@ try {
   let h = await handy(ctx, profil, 20);
   pruefe(await app(h, "return a.werkstatt();"), "Felix arbeitet ohne Preise");
   const karte = h.locator(".card.tagesplan", { hasText: "Teeküche Praxis" });
+  for (let i = 0; i < 50 && !(await karte.isVisible()) && !(await h.locator(".tp-weitere-knopf").isVisible()); i++) await h.waitForTimeout(100); // Tagesplan fertig aufbauen lassen
   if (!(await karte.isVisible()) && await h.locator(".tp-weitere-knopf").isVisible()) await h.locator(".tp-weitere-knopf").click(); // am Handy: weitere Aufträge aufklappen
   const bandH = karte.locator(".stand-band").first();
   await bandH.scrollIntoViewIfNeeded();

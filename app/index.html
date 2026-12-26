@@ -485,7 +485,7 @@
                       <a class="btn" x-show="x.montage && !artKurz(x.p)" :href="'#/projekt/' + x.p.id + '/abnahme'"><svg class="icon"><use href="#i-check"/></svg>Abnahme</a>
                       <button class="btn" x-show="artKurz(x.p) && schritt(x.p).aktion === 'erledigt'" @click="kaErledigtDialog(x.p)"><svg class="icon"><use href="#i-check"/></svg>Erledigt melden</button>
                     </div>
-                    <button class="tp-mehr" @click="tpOffen = !tpOffen" :aria-expanded="tpOffen"><span x-text="tpOffen ? 'Weniger zeigen' : tagesplanKurz(x.p)"></span><svg class="icon"><use href="#i-chevron"/></svg></button>
+                    <button class="tp-mehr" @click="tpOffen = !tpOffen" :aria-expanded="tpOffen"><span x-text="tpOffen ? 'Weniger zeigen' : 'Mehr zeigen · ' + tagesplanKurz(x.p)"></span><svg class="icon"><use href="#i-chevron"/></svg></button>
                     <div class="tp-details" x-show="tpOffen">
                     <div class="liste">
                       <template x-for="pos in agLeistungen(x.p).filter(pos => pos.zeilen.length || !pos.nachtrag)" :key="pos.id">
