@@ -120,7 +120,7 @@ try {
   pruefe(knopf.width >= 44 && knopf.height >= 44, "Plus-Taste ist groß genug für den Daumen (" + Math.round(knopf.width) + " px)");
   await bild("handy-entnahme");
   await klick("Entnehmen (1)");
-  let st = await app("const p = a.lgProjekt(arg); return { entnahme: p.entnahme, bestand: a.material('lg-platte').bestand, buch: a.db.lagerbuch[0], verlauf: p.verlauf[0] }", ids.a);
+  let st = await app("const p = a.lgProjekt(arg); return { entnahme: p.entnahme, bestand: a.material('lg-platte').bestand, buch: a.db.lagerbuch.find((b) => b.materialId === 'lg-platte'), verlauf: p.verlauf[0] }", ids.a); // nicht [0]: im Demo bucht der Posteingang nebenher Lieferscheine
   pruefe(st.entnahme["lg-platte"] === 2 && st.bestand === 8, "2 Stück entnommen, Bestand 8");
   pruefe(st.buch.art === "entnahme" && st.buch.menge === -2 && st.buch.bestand === 8 && st.buch.projektId === ids.a && !!st.buch.wer && !("preis" in st.buch), "Lagerbuch: wer, Projekt, Menge, Bestand danach, kein Preis – " + JSON.stringify(st.buch));
   pruefe(/Aus dem Lager entnommen: 2 Stk Testplatte/.test(st.verlauf.text) && !st.verlauf.nurBuero && !st.verlauf.text.includes("€"), "Verlauf am Projekt ohne Beträge: " + st.verlauf.text);
@@ -142,7 +142,7 @@ try {
   pruefe(st.entnahme["lg-schraube"] === 20 && st.bestand === 80 && st.bedarf === 1, "Zusatz-Material (Schrauben) entnommen, ohne die Kalkulation zu ändern");
   // Rückgabe mit Grund
   await karte.getByRole("button", { name: "Material entnehmen" }).click(); await page.waitForTimeout(300);
-  await klick("Zurück ins Lager");
+  await page.getByRole("radio", { name: "Zurück ins Lager" }).check();
   await zeile("lg-platte").getByRole("button", { name: "mehr" }).click();
   await klick("Zurückbuchen (1)");
   pruefe(await app("return a.dialog?.art === 'lgEntnahme'"), "Rückgabe ohne Grund wird nicht gebucht");
@@ -213,7 +213,7 @@ try {
   pruefe(await app("return a.material('lg-schraube').bestand === 0"), "Korrektur ohne Grund wird nicht gebucht");
   await page.getByLabel("Grund der Korrektur").fill("nachgezählt");
   await klick("Korrektur buchen");
-  st = await app("return { m: a.material('lg-schraube'), buch: a.db.lagerbuch[0] }");
+  st = await app("return { m: a.material('lg-schraube'), buch: a.db.lagerbuch.find((b) => b.materialId === 'lg-schraube') }");
   pruefe(st.m.bestand === 75 && !st.m.bestandPruefen && st.buch.art === "korrektur" && /nachgezählt/.test(st.buch.grund) && st.buch.bestand === 75, "Korrektur mit Grund: Bestand 75, Vermerk weg, im Lagerbuch");
   await bild("pc-material-bewegungen");
   await klick("Fertig", true);
@@ -244,7 +244,7 @@ try {
   pruefe(diff.length === 1 && /Testplatte/.test(diff[0]) && /-1/.test(diff[0]) && /12,50/.test(diff[0]), "Abschluss zeigt eine Differenz (−1) mit Wert fürs Büro – " + diff.join(" | "));
   await bild("pc-inventur-abschluss");
   await klick("Differenzen buchen und abschließen");
-  st = await app("const i = a.db.inventuren.at(-1); return { status: i.status, ergebnis: i.ergebnis.length, bestand: a.material('lg-platte').bestand, buch: a.db.lagerbuch[0] }");
+  st = await app("const i = a.db.inventuren.at(-1); return { status: i.status, ergebnis: i.ergebnis.length, bestand: a.material('lg-platte').bestand, buch: a.db.lagerbuch.find((b) => b.materialId === 'lg-platte') }");
   pruefe(st.status === "abgeschlossen" && st.ergebnis === 3 && st.bestand === 3 && st.buch.art === "inventur" && st.buch.menge === -1, "Differenz als „Inventur“ gebucht: Bestand 5 − 1 (Entnahme danach) − 1 (Differenz) = 3");
   const laden = page.waitForEvent("download");
   await klick("CSV");

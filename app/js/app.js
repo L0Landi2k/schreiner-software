@@ -35,6 +35,7 @@ import { angebotseite } from "./angebotseite.js";
 import { artenseite } from "./artenseite.js";
 import { auswertungsseite } from "./auswertungsseite.js";
 import { installieren } from "./installieren.js";
+import { effekteEinrichten } from "./effekte.js";
 
 const PARAM = new URLSearchParams(location.search);
 const DEMO = PARAM.has("demo");
@@ -143,6 +144,7 @@ function startFehler(sp) {
 }
 const id = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 const heute = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; }; // Ortszeit, nicht UTC
+let letzteSicherungsDatei = null; // für „Noch einmal herunterladen“, nur im Speicher
 const herunterladen = (name, inhalt, typ) => {
   const a = document.createElement("a");
   a.href = URL.createObjectURL(new Blob([inhalt], { type: typ }));
@@ -184,6 +186,7 @@ document.addEventListener("alpine:init", () => {
     Alpine.mutateDom(() => document.body.setAttribute("x-data", wurzel));
     Alpine.initTree(document.body);
   });
+  effekteEinrichten(Alpine);
   Alpine.data("zeichnen", zeichnen);
   Alpine.data("app", () => ({
     ...geraetespeicher(START, SCHLUESSEL, { ergaenzen, verdichten: (db) => EG.verdichten(db, heute()) }),
@@ -937,14 +940,25 @@ document.addEventListener("alpine:init", () => {
       leser.readAsDataURL(datei);
       ev.target.value = "";
     },
-    async sichern() {
-      this.db.meta.letzteSicherung = new Date().toISOString();
+    /** report(0…100) meldet den echten Fortschritt (gelesene Fotos/Dateien) an den Knopf in den Einstellungen. */
+    async sichern(report) {
       const kopie = JSON.parse(JSON.stringify(this.db));
-      kopie.fotoDateien = await this.fotosFuerSicherung(kopie); // Fotos liegen im Gerätespeicher, nicht im Datenstand
+      const gesamt = this.sicherungDateienZahl(kopie);
+      let fertig = 0;
+      const schritt = () => { fertig++; if (report && gesamt) report(Math.min(99, (fertig / gesamt) * 100)); };
+      kopie.fotoDateien = await this.fotosFuerSicherung(kopie, schritt); // Fotos liegen im Gerätespeicher, nicht im Datenstand
       kopie.ki.schluessel = ""; // Geheimnisse gehören nicht in Dateien
-      kopie.dokDateien = await this.doksFuerSicherung(kopie); // Belegdateien des Posteingangs (Gerätespeicher)
-      herunterladen(`schreiner-plattform_sicherung_${heute()}.json`, JSON.stringify(kopie, null, 1), "application/json");
+      kopie.dokDateien = await this.doksFuerSicherung(kopie, schritt); // Belegdateien des Posteingangs (Gerätespeicher)
+      const zeit = new Date().toISOString();
+      kopie.meta.letzteSicherung = zeit;
+      letzteSicherungsDatei = { name: `schreiner-plattform_sicherung_${heute()}.json`, inhalt: JSON.stringify(kopie, null, 1) };
+      herunterladen(letzteSicherungsDatei.name, letzteSicherungsDatei.inhalt, "application/json");
+      this.db.meta.letzteSicherung = zeit;
       this.melde("Sicherung heruntergeladen.");
+    },
+    /** Fertiger Sicherungs-Knopf: dieselbe Datei noch einmal (falls der Browser den Download verschluckt hat). */
+    sicherungErneut() {
+      if (letzteSicherungsDatei) herunterladen(letzteSicherungsDatei.name, letzteSicherungsDatei.inhalt, "application/json");
     },
     async wiederherstellen(ev) {
       const datei = ev.target.files[0];

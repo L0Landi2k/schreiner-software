@@ -312,28 +312,39 @@ export function fotos(PROFIL) {
       return n;
     },
     /** Für die Sicherungsdatei: alle verwendeten Fotos als data:-Adressen. */
-    async fotosFuerSicherung(db) {
+    async fotosFuerSicherung(db, schritt) {
       const out = {};
       for (const s of fotoStellen(db)) {
         if (!s.wert.startsWith(FOTO) || out[s.wert]) continue;
         const b = await this.fotoBlob(s.wert).catch(() => null);
         if (b) out[s.wert] = await alsDataUrl(b);
+        schritt?.();
       }
       return out;
     },
+    /** Wie viele Dateien fotosFuerSicherung + doksFuerSicherung lesen (für den Fortschritt der Sicherung). */
+    sicherungDateienZahl(db) {
+      const ids = new Set();
+      for (const s of fotoStellen(db)) if (s.wert.startsWith(FOTO)) ids.add(s.wert);
+      for (const b of db.belege || []) if (b.dok?.startsWith(DOK)) ids.add(b.dok);
+      for (const p of db.projekte || []) for (const d of Array.isArray(p.dokumente) ? p.dokumente : []) if (d?.datei?.startsWith?.(PDOK) && !d.geloescht) ids.add(d.datei);
+      return ids.size;
+    },
     /** Für die Sicherungsdatei: Belegdateien des Posteingangs als data:-Adressen. */
-    async doksFuerSicherung(db) {
+    async doksFuerSicherung(db, schritt) {
       const out = {};
       for (const b of db.belege || []) {
         if (!b.dok?.startsWith(DOK) || out[b.dok]) continue;
         const blob = await this.dokBlob(b.dok).catch(() => null);
         if (blob) out[b.dok] = { url: await alsDataUrl(blob), name: b.datei?.name || "", typ: b.datei?.typ || blob.type || "" };
+        schritt?.();
       }
       // Dokumente der Projektmappe: nur, was auf diesem Gerät liegt (ausgelagerte große Dateien bleiben im Team/am Server)
       for (const p of db.projekte || []) for (const d of Array.isArray(p.dokumente) ? p.dokumente : []) {
         if (!d?.datei?.startsWith?.(PDOK) || d.geloescht || out[d.datei]) continue;
         const blob = (await ablage.holen(d.datei.slice(PDOK.length)).catch(() => null))?.blob;
         if (blob) out[d.datei] = { url: await alsDataUrl(blob), name: d.name || "", typ: d.typ || blob.type || "" };
+        schritt?.();
       }
       return out;
     },

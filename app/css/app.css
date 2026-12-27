@@ -2252,3 +2252,75 @@ button.hinweis-zeile.dublette { cursor: pointer; }
 .zugang-zettel .zettel-daten dd { margin: 0; font-weight: 600; word-break: break-all; }
 .zugang-zettel .gross-code { font-size: 1.3em; letter-spacing: .04em; white-space: nowrap; }
 .zugang-zettel .schritte-liste li { margin-bottom: 3mm; }
+
+/* ============ BEDIEN-EFFEKTE (Vorlage, js/effekte.js) ============
+   Die beiden Blöcke unten sind unverändert aus der gemeinsamen Vorlage übernommen.
+   Anpassen nur hier über die Variablen --fx-…; Zeiten und Kurven bleiben fest. */
+.fx-glide, .fx-progress {
+  --fx-bar: var(--surface-3); --fx-pill: var(--surface); --fx-text: var(--ink-2); --fx-text-on: var(--ink);
+  --fx-focus: var(--oak);
+  --fx-btn: var(--accent); --fx-btn-text: var(--accent-ink); --fx-track: var(--surface-3); --fx-fill: var(--oak); --fx-note: var(--muted);
+}
+.fx-glide { --fx-radius: 12px; }
+.fx-progress { --fx-radius: var(--r-sm); }
+
+/* fx-glide: gleitende Auswahl. Anpassen nur über die Variablen, Zeiten und Kurve bleiben fest. */
+.fx-glide {
+  --_bar: var(--fx-bar, #ecebe7);
+  --_pill: var(--fx-pill, #ffffff);
+  --_text: var(--fx-text, #55534e);
+  --_text-on: var(--fx-text-on, #141414);
+  --_focus: var(--fx-focus, #141414);
+  --_radius: var(--fx-radius, 999px);
+  --_curve: cubic-bezier(.2, .75, .2, 1);
+  position: relative; display: inline-flex; box-sizing: border-box; max-width: 100%; min-width: 0; margin: 0; padding: 4px;
+  border: 0; border-radius: var(--_radius); background: var(--_bar); font: inherit; overflow-x: auto; scrollbar-width: none;
+}
+.fx-glide::-webkit-scrollbar { display: none; }
+.fx-glide--full { display: flex; width: 100%; }
+.fx-glide--full label { flex: 1 0 auto; }
+.fx-glide legend { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fx-glide label { position: relative; flex: none; margin: 0; cursor: pointer; }
+.fx-glide input { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; opacity: 0; cursor: inherit; }
+.fx-glide label > span { display: flex; align-items: center; justify-content: center; min-height: 44px; padding: 0 18px; border-radius: var(--_radius); color: var(--_text); font-weight: 600; white-space: nowrap; transition: color 200ms linear; }
+.fx-glide input:checked + span { color: var(--_text-on); }
+.fx-glide input:focus-visible + span { outline: 2px solid var(--_focus); outline-offset: -2px; }
+.fx-glide input:disabled + span { opacity: .4; }
+.fx-glide-pill { position: absolute; top: 4px; bottom: 4px; left: var(--l, 4px); right: var(--r, 100%); border-radius: var(--_radius); background: var(--_pill); box-shadow: 0 1px 4px rgba(0, 0, 0, .14); }
+.fx-glide.is-ready .fx-glide-pill { transition: left 380ms var(--_curve), right 200ms var(--_curve); }
+.fx-glide.is-ready.to-left .fx-glide-pill { transition: left 200ms var(--_curve), right 380ms var(--_curve); }
+@media (prefers-reduced-motion: reduce) {
+  .fx-glide .fx-glide-pill, .fx-glide label > span { transition: none !important; }
+}
+
+/* fx-progress: Knopf wird zum Ladebalken. Anpassen nur über die Variablen, Zeiten und Kurve bleiben fest. */
+.fx-progress {
+  --_btn: var(--fx-btn, #141414);
+  --_btn-text: var(--fx-btn-text, #ffffff);
+  --_track: var(--fx-track, #dddbd5);
+  --_fill: var(--fx-fill, #4f7a63);
+  --_note: var(--fx-note, #55534e);
+  --_focus: var(--fx-focus, #141414);
+  --_radius: var(--fx-radius, 999px);
+  --_curve: cubic-bezier(.2, .75, .2, 1);
+  position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box;
+  width: var(--fx-width, 240px); max-width: 100%; height: 84px; font: inherit;
+}
+.fx-progress-btn {
+  position: relative; display: flex; align-items: center; justify-content: center; box-sizing: border-box; flex: none; max-width: 100%; height: 48px; margin: 0; padding: 0 26px; border: 0; border-radius: var(--_radius); overflow: hidden;
+  background: var(--_btn); color: var(--_btn-text); font: inherit; font-weight: 600; white-space: nowrap; cursor: pointer;
+  transition: width 280ms var(--_curve), height 280ms var(--_curve), background-color 280ms linear;
+}
+.fx-progress-btn:focus-visible { outline: 2px solid var(--_focus); outline-offset: 3px; }
+.fx-progress-label { position: relative; transition: opacity 120ms linear; }
+.fx-progress-fill { position: absolute; inset: 0; border-radius: inherit; background: var(--_fill); opacity: 0; transform: translateX(calc(var(--p, 0) * 1% - 100%)); transition: transform 200ms linear, opacity 200ms linear; }
+.fx-progress-num { position: absolute; left: 0; right: 0; top: 54px; text-align: center; color: var(--_note); font-size: 14px; font-variant-numeric: tabular-nums; opacity: 0; transition: opacity 120ms linear; }
+.fx-progress-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.fx-progress.is-busy .fx-progress-btn { height: 6px; padding: 0; background: var(--_track); border-radius: 999px; cursor: default; }
+.fx-progress.is-busy .fx-progress-label { opacity: 0; }
+.fx-progress.is-busy .fx-progress-fill, .fx-progress.is-busy .fx-progress-num { opacity: 1; }
+.fx-progress.is-endless .fx-progress-fill { width: 35%; right: auto; transform: none; animation: fx-progress-run 1200ms ease-in-out infinite alternate; }
+@keyframes fx-progress-run { from { transform: translateX(0); } to { transform: translateX(186%); } }
+@media (prefers-reduced-motion: reduce) {
+  .fx-progress *, .fx-progress.is-endless .fx-progress-fill { transition: none !important; animation: none !important; }
+}

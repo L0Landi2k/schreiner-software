@@ -3769,7 +3769,11 @@
                 <button class="btn klein" x-show="!gs.dauerhaft" @click="gsDauerhaft()">Dauerhaft speichern</button>
               </div>
               <div class="reihe">
-                <button class="btn primary" @click="sichern()"><svg class="icon"><use href="#i-download"/></svg>Sicherung herunterladen</button>
+                <div class="fx-progress" x-fx-progress="{ job: (report) => sichern(report), onDone: () => sicherungErneut(), texts: { busy: 'Sicherung wird erstellt', wait: 'Wird zusammengestellt …', done: 'Noch einmal herunterladen', ready: 'Sicherung heruntergeladen', retry: 'Noch einmal versuchen', failed: 'Die Sicherung hat nicht geklappt' } }">
+                  <button type="button" class="fx-progress-btn"><span class="fx-progress-fill" aria-hidden="true"></span><span class="fx-progress-label">Sicherung herunterladen</span></button>
+                  <span class="fx-progress-num" aria-hidden="true"></span>
+                  <span class="fx-progress-sr" role="status"></span>
+                </div>
                 <label class="btn">Sicherung einspielen<input type="file" accept="application/json,.json" hidden @change="wiederherstellen($event)"></label>
               </div>
             </div>
@@ -4417,7 +4421,7 @@
       <div class="dialog-kopf"><div><h2>Korrektur oder Auszahlung</h2><small class="dim" x-text="dialog.benutzer.name"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt">
         <p class="hinweis-zeile neutral" x-show="dialog.gesperrt">Dieser Monat ist bestätigt.</p>
-        <div class="segment"><button type="button" :class="{ an: dialog.daten.richtung === 'ab' }" @click="dialog.daten.richtung = 'ab'">Abziehen</button><button type="button" :class="{ an: dialog.daten.richtung === 'zu' }" @click="dialog.daten.richtung = 'zu'">Gutschreiben</button></div>
+        <fieldset class="fx-glide fx-glide--full" x-fx-glide="dialog?.daten?.richtung"><legend>Richtung</legend><span class="fx-glide-pill" aria-hidden="true"></span><label><input type="radio" name="st-richtung" value="ab" x-model="dialog.daten.richtung"><span>Abziehen</span></label><label><input type="radio" name="st-richtung" value="zu" x-model="dialog.daten.richtung"><span>Gutschreiben</span></label></fieldset>
         <label class="feld"><span>Stunden</span><div class="mit-einheit gross"><input type="number" step="0.25" min="0" inputmode="decimal" x-model="dialog.daten.betrag" x-init="$nextTick(() => $el.focus())"><em>Std.</em></div></label>
         <label class="feld"><span>Datum</span><input type="date" x-model="dialog.daten.datum"></label>
         <label class="feld"><span>Grund</span><input x-model="dialog.daten.notiz" placeholder="z. B. 10 Std. mit Lohn November ausgezahlt"></label>
@@ -4940,7 +4944,7 @@
     <div class="dialog lg-dialog" role="dialog" aria-modal="true" x-data="{ get p() { return lgProjekt(dialog?.projektId) || {} } }">
       <div class="dialog-kopf"><div><h2 x-text="dialog.modus === 'rueckgabe' ? 'Material zurückgeben' : 'Material entnehmen'"></h2><small class="dim" x-text="p.nr + ' · ' + p.titel"></small></div><button class="btn icon-btn ghost" @click="dialog = null" aria-label="Schließen"><svg class="icon"><use href="#i-x"/></svg></button></div>
       <div class="dialog-inhalt">
-        <div class="segment"><button type="button" :class="{ an: dialog.modus === 'entnahme' }" @click="dialog.modus = 'entnahme'; dialog.mengen = {}; dialog.warnung = null">Entnehmen</button><button type="button" :class="{ an: dialog.modus === 'rueckgabe' }" @click="dialog.modus = 'rueckgabe'; dialog.mengen = {}; dialog.warnung = null">Zurück ins Lager</button></div>
+        <fieldset class="fx-glide fx-glide--full" x-fx-glide="dialog?.modus" @change="if ($event.target.name === 'lg-modus') { dialog.mengen = {}; dialog.warnung = null }"><legend>Entnehmen oder zurückgeben</legend><span class="fx-glide-pill" aria-hidden="true"></span><label><input type="radio" name="lg-modus" value="entnahme" x-model="dialog.modus"><span>Entnehmen</span></label><label><input type="radio" name="lg-modus" value="rueckgabe" x-model="dialog.modus"><span>Zurück ins Lager</span></label></fieldset>
         <div class="liste lg-liste">
           <template x-for="z in lgZeilen()" :key="z.material.id">
             <div class="lg-zeile" :class="{ fertig: dialog.modus === 'entnahme' && !z.zusatz && z.rest <= 0 }" :data-lg="z.material.id">
